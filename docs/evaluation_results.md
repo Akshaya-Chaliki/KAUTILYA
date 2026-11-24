@@ -80,3 +80,14 @@ Ground truth balances were calculated directly from raw transaction records with
   - *Reason*: Benign high-velocity accounts (e.g., payment aggregators with fast pass-through settling within business hours) closely mimic mule transit speed.
 - **False Negative Accounts (0 sample)**: None
   - *Reason*: Mules exhibiting atypical holding patterns or low pass-through ratios (partial retention > 40%).
+
+## 8. Network Intelligence: Entity-Link Feature Recall Evaluation
+Evaluation testing whether entity-link features (clustering on shared device IDs, IPs, and directors) improve detection recall on device-sharing syndicate mules whose behavioral features alone (PTR, speed, fan-in) overlap with benign accounts:
+
+| Model Configuration | Device-Sharing Mule Recall | False Positive Rate | Recall Delta |
+| :--- | :---: | :---: | :---: |
+| **Baseline XGBoost** (Behavioural + Centrality features only) | 80.65% | 0.33% | — |
+| **Augmented XGBoost** (With Entity Link / Shared Device features) | **100.00%** | **0.33%** | **+19.35%** |
+
+*Key Finding*: Resolving hardware and corporate entity links bridges the detection gap for sophisticated syndicates operating slower transit and partial retention across multiple accounts.
+
