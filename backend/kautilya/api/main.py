@@ -28,6 +28,7 @@ from kautilya.api.schemas import (
     HealthResponse,
 )
 from kautilya.config import SAMPLE_DIR
+from kautilya.audit.log import audit_log
 from kautilya.ingestion.validator import Transaction
 from kautilya.pipeline import run_case
 
@@ -210,4 +211,13 @@ def approve_freeze(req: FreezeApprovalRequest) -> FreezeApprovalResponse:
         approved_at=datetime.now(timezone.utc).isoformat(),
     )
     _approvals.append(approval)
+    audit_log.log_action(
+        action="approve",
+        actor=req.investigator,
+        case_id=req.case_id,
+        account_id=req.account_id,
+        model_version="v1.0.0",
+        details={"approved_at": approval.approved_at},
+        timestamp=approval.approved_at,
+    )
     return approval

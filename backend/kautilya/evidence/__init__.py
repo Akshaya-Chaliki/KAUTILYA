@@ -1,1 +1,5 @@
-"""STRETCH: SHA-256 hash chain for tamper-evident audit trail."""
+"""Cryptographic evidence and hash chain exports."""
+
+from kautilya.evidence.hash_chain import EvidenceBlock, EvidenceHashChain
+
+__all__ = ["EvidenceBlock", "EvidenceHashChain"]
