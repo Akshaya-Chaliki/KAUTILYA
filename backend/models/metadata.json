@@ -1,0 +1,29 @@
+{
+  "version": "1.0.0",
+  "features": [
+    "inflow",
+    "outflow",
+    "ptr",
+    "retention",
+    "dwell_minutes",
+    "speed",
+    "unrelated_senders",
+    "fan_in",
+    "new_counterparty",
+    "pagerank",
+    "betweenness",
+    "in_degree",
+    "out_degree"
+  ],
+  "weights": {
+    "alpha": 0.3,
+    "beta": 0.5,
+    "gamma": 0.2
+  },
+  "precision": 0.9655,
+  "recall": 1.0,
+  "f1": 0.9825,
+  "roc_auc": 1.0,
+  "train_samples": 1257,
+  "test_samples": 759
+}

@@ -6,7 +6,8 @@ graph → recovery → freeze-list and returns everything in a single dict.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Set
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from kautilya.features.behaviour import AccountFeatures, compute_all_features
 from kautilya.graph.analysis import betweenness, top_collector, weighted_pagerank
@@ -21,6 +22,13 @@ from kautilya.ingestion.validator import (
 from kautilya.recovery.balances import RecoveryResult, recovery_summary
 from kautilya.recovery.freeze_list import FreezeEntry, compute_freeze_list
 from kautilya.scoring.logistic_core import logistic_risk
+from kautilya.scoring.ml_models import (
+    blend_scores,
+    extract_features,
+    load_models,
+    predict_isolation_forest_risk,
+    predict_xgboost_risk,
+)
 from kautilya.scoring.rules import RuleFlag, apply_rules
 
 
@@ -29,6 +37,9 @@ def run_case(
     account_types: Optional[Dict[str, str]] = None,
     victims: Optional[Set[str]] = None,
     offramps: Optional[Set[str]] = None,
+    use_ml: bool = False,
+    models: Optional[Tuple[Any, Any, Dict[str, Any]]] = None,
+    models_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Execute the full pipeline and return all intermediate results."""
     account_types = account_types or {}
@@ -52,10 +63,39 @@ def run_case(
         if flags:
             rule_flags[aid] = flags
 
-    # 4. Logistic scores (all accounts)
-    all_scores: Dict[str, float] = {
-        aid: logistic_risk(feat) for aid, feat in features.items()
-    }
+    # 4. Scoring (all accounts)
+    all_scores: Dict[str, float] = {}
+
+    if use_ml:
+        try:
+            if models is None:
+                xgb_m, if_m, meta = load_models(models_dir)
+            else:
+                xgb_m, if_m, meta = models
+
+            X, aids, _ = extract_features(clean, account_types)
+            xgb_risks = predict_xgboost_risk(xgb_m, X)
+            if_risks = predict_isolation_forest_risk(if_m, X)
+            weights = meta.get("weights", {"alpha": 0.3, "beta": 0.5, "gamma": 0.2})
+
+            for i, aid in enumerate(aids):
+                feat = features[aid]
+                r_lr = logistic_risk(feat)
+                r_xgb = float(xgb_risks[i])
+                r_if = float(if_risks[i])
+                all_scores[aid] = blend_scores(
+                    r_lr, r_xgb, r_if,
+                    alpha=weights.get("alpha", 0.3),
+                    beta=weights.get("beta", 0.5),
+                    gamma=weights.get("gamma", 0.2),
+                )
+        except Exception:
+            # Fallback to transparent logistic core if models are not loaded/found
+            for aid, feat in features.items():
+                all_scores[aid] = logistic_risk(feat)
+    else:
+        for aid, feat in features.items():
+            all_scores[aid] = logistic_risk(feat)
 
     # 5. Graph
     graph = build_graph(clean, account_types, features)
