@@ -28,6 +28,7 @@ class CaseResult:
     labels: List[Dict[str, any]]  # account_id, is_mule, role, typology, case_id
     victims: Set[str] = field(default_factory=set)
     offramps: Set[str] = field(default_factory=set)
+    account_metadata: Dict[str, Dict[str, any]] = field(default_factory=dict)
 
 
 def generate_layering_case(
@@ -144,6 +145,30 @@ def generate_layering_case(
         txn_count += 1
         transactions.append((f"TX_{case_id}_{txn_count:03d}", col_id, off_id, off_amt, t_step.isoformat(), "RTGS"))
 
+    # Entity metadata for network intelligence
+    meta: Dict[str, Dict[str, any]] = {}
+    shared_device = f"DEV_LAYER_{case_num}"
+    shared_ip = f"192.168.{case_num % 250}.10"
+    for idx, m in enumerate(m_ids):
+        dev = shared_device if idx < 2 else f"DEV_M_{case_num}_{idx}"
+        meta[m] = {
+            "device_id": dev,
+            "ip": shared_ip,
+            "phone": f"+9198{case_num:02d}{idx:02d}1234",
+            "address": f"Flat {idx+1}, Mule Colony, Mumbai",
+        }
+
+    shared_director = f"Director_Layer_{case_num}"
+    shared_addr = f"Unit 40{case_num}, Shell Plaza, Mumbai"
+    inc_date = (base_time - timedelta(days=int(rng.integers(20, 60)))).strftime("%Y-%m-%d")
+    for co in co_ids:
+        meta[co] = {
+            "director": shared_director,
+            "address": shared_addr,
+            "incorporation_date": inc_date,
+            "declared_turnover": int(rng.integers(100_000, 250_000)),
+        }
+
     return CaseResult(
         case_id=case_id,
         typology="layering",
@@ -152,6 +177,7 @@ def generate_layering_case(
         labels=labels,
         victims=set(v_ids),
         offramps={off_id},
+        account_metadata=meta,
     )
 
 
@@ -281,6 +307,18 @@ def generate_circular_case(
         txn_count += 1
         transactions.append((f"TX_{case_id}_{txn_count:03d}", nodes[-1], off_id, exit_amt, t_step.isoformat(), "RTGS"))
 
+    # Entity metadata for circular trading companies
+    meta: Dict[str, Dict[str, any]] = {}
+    shared_circ_dir = f"Director_Circ_{case_num}"
+    shared_circ_addr = f"Plot 10{case_num}, Circular Heights, Delhi"
+    for n in nodes:
+        meta[n] = {
+            "director": shared_circ_dir,
+            "address": shared_circ_addr,
+            "incorporation_date": (base_time - timedelta(days=int(rng.integers(15, 45)))).strftime("%Y-%m-%d"),
+            "declared_turnover": int(rng.integers(200_000, 400_000)),
+        }
+
     return CaseResult(
         case_id=case_id,
         typology="circular",
@@ -289,6 +327,7 @@ def generate_circular_case(
         labels=labels,
         victims={src_id},
         offramps={off_id},
+        account_metadata=meta,
     )
 
 

@@ -38,3 +38,35 @@ def top_collector(G: nx.DiGraph) -> str:
         for node in G.nodes()
     }
     return max(inflow, key=lambda k: inflow[k])
+
+
+def detect_cycles(
+    G: nx.DiGraph, min_length: int = 2
+) -> List[List[str]]:
+    """Detect circular trading loops in the transaction graph.
+
+    Uses `nx.simple_cycles` to find all elementary directed cycles
+    with length >= `min_length`.
+    """
+    cycles = [c for c in nx.simple_cycles(G) if len(c) >= min_length]
+    # Sort cycles for deterministic output
+    return sorted(cycles, key=lambda c: (len(c), c[0] if c else ""))
+
+
+def detect_communities(
+    G: nx.DiGraph, method: str = "greedy_modularity"
+) -> List[Set[str]]:
+    """Partition the transaction graph into densely connected communities.
+
+    Operates on the undirected projection using greedy modularity
+    maximization (Clauset-Newman-Moore).
+    """
+    undirected = G.to_undirected()
+    if undirected.number_of_nodes() == 0:
+        return []
+    communities = nx.community.greedy_modularity_communities(undirected)
+    # Sort communities by size descending, then by first node name
+    sorted_comms = [set(c) for c in communities]
+    sorted_comms.sort(key=lambda s: (-len(s), sorted(list(s))[0] if s else ""))
+    return sorted_comms
+

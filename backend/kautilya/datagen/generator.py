@@ -210,10 +210,36 @@ def generate_dataset(
         out_dir = Path(out_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
 
+        all_account_metadata: Dict[str, Dict[str, Any]] = {}
+        for c in cases:
+            all_account_metadata.update(c.account_metadata)
+
         with open(out_dir / "accounts.csv", "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
-            writer.writerow(["account_id", "account_type"])
-            writer.writerows(all_accounts)
+            writer.writerow([
+                "account_id",
+                "account_type",
+                "phone",
+                "device_id",
+                "ip",
+                "address",
+                "director",
+                "incorporation_date",
+                "declared_turnover",
+            ])
+            for aid, atype in all_accounts:
+                meta = all_account_metadata.get(aid, {})
+                writer.writerow([
+                    aid,
+                    atype,
+                    meta.get("phone", ""),
+                    meta.get("device_id", ""),
+                    meta.get("ip", ""),
+                    meta.get("address", ""),
+                    meta.get("director", ""),
+                    meta.get("incorporation_date", ""),
+                    meta.get("declared_turnover", ""),
+                ])
 
         with open(out_dir / "transactions.csv", "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)

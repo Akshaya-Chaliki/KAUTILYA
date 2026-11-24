@@ -7,7 +7,7 @@ incoming data and verify that money is conserved across the case.
 from __future__ import annotations
 
 from pydantic import BaseModel, field_validator
-from typing import List, Set
+from typing import List, Optional, Set
 
 
 # ── Pydantic domain models ──────────────────────────────────────────
@@ -18,6 +18,13 @@ class Account(BaseModel):
 
     account_id: str
     account_type: str  # victim | mule | company | control | offramp
+    phone: Optional[str] = None
+    device_id: Optional[str] = None
+    ip: Optional[str] = None
+    address: Optional[str] = None
+    director: Optional[str] = None
+    incorporation_date: Optional[str] = None
+    declared_turnover: Optional[int] = None
 
 
 class Transaction(BaseModel):

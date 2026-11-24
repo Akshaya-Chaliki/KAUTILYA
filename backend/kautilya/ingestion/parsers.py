@@ -73,7 +73,26 @@ def parse_accounts_csv(path: Union[str, Path]) -> ParseResult[Account]:
                 if not acct_type:
                     raise ValueError("account_type is required")
 
-                acct = Account(account_id=acct_id, account_type=acct_type)
+                phone = (row.get("phone") or "").strip() or None
+                device_id = (row.get("device_id") or "").strip() or None
+                ip = (row.get("ip") or "").strip() or None
+                address = (row.get("address") or "").strip() or None
+                director = (row.get("director") or "").strip() or None
+                inc_date = (row.get("incorporation_date") or "").strip() or None
+                turnover_raw = (row.get("declared_turnover") or "").strip()
+                turnover = int(turnover_raw) if turnover_raw else None
+
+                acct = Account(
+                    account_id=acct_id,
+                    account_type=acct_type,
+                    phone=phone,
+                    device_id=device_id,
+                    ip=ip,
+                    address=address,
+                    director=director,
+                    incorporation_date=inc_date,
+                    declared_turnover=turnover,
+                )
                 records.append(acct)
             except (ValueError, ValidationError) as exc:
                 errors.append(
