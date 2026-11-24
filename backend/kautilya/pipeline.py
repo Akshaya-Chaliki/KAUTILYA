@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from kautilya.features.behaviour import AccountFeatures, compute_all_features
 from kautilya.graph.analysis import betweenness, top_collector, weighted_pagerank
 from kautilya.graph.builder import build_graph
+from kautilya.crypto.matcher import crypto_watchlist
 from kautilya.ingestion.validator import (
     ConservationResult,
     Transaction,
@@ -99,9 +100,11 @@ def run_case(
 
     # 5. Graph
     graph = build_graph(clean, account_types, features)
+    crypto_watchlist.enrich_graph(graph)
     pr = weighted_pagerank(graph)
     bc = betweenness(graph)
     collector = top_collector(graph)
+    crypto_matches = crypto_watchlist.match_accounts(list(graph.nodes()))
 
     # 6. Recovery & freeze list (intermediary scores only)
     recovery = recovery_summary(clean, victims, offramps)
@@ -126,4 +129,5 @@ def run_case(
         },
         "recovery": recovery,
         "freeze_list": freeze_list,
+        "crypto_matches": crypto_matches,
     }

@@ -1,0 +1,44 @@
+{
+  "description": "SYNTHETIC CRYPTO OFF-RAMP WATCHLIST (FOR SIMULATION AND AML INVESTIGATION TESTING ONLY - NO REAL ACCOUNTS)",
+  "version": "1.0.0",
+  "is_synthetic": true,
+  "last_updated": "2024-01-15T00:00:00Z",
+  "entries": [
+    {
+      "account_id": "OFFRAMP",
+      "exchange_name": "CoinDCX / P2P Settlement Escrow",
+      "wallet_address": "0x71C...38f98A4",
+      "asset": "USDT (TRC-20)",
+      "category": "exchange_deposit_gateway",
+      "risk_level": "CRITICAL",
+      "notes": "Synthetic primary exit node in demo fraud syndicate; immediate conversion to stablecoin"
+    },
+    {
+      "account_id": "LAY_OFF_1",
+      "exchange_name": "Binance P2P Merchant Node",
+      "wallet_address": "0x4b2...99C12d3",
+      "asset": "USDT (ERC-20)",
+      "category": "p2p_merchant",
+      "risk_level": "CRITICAL",
+      "notes": "Synthetic OTC high-velocity buyer account"
+    },
+    {
+      "account_id": "LAY_OFF_2",
+      "exchange_name": "WazirX Fast Deposit Gateway",
+      "wallet_address": "0x8fa...10b42E1",
+      "asset": "BTC",
+      "category": "exchange_deposit_gateway",
+      "risk_level": "CRITICAL",
+      "notes": "Synthetic layered exit account"
+    },
+    {
+      "account_id": "CIRC_OFF_1",
+      "exchange_name": "ZebPay Instant Liquidity Node",
+      "wallet_address": "0x91e...22c77A0",
+      "asset": "USDT",
+      "category": "exchange_deposit_gateway",
+      "risk_level": "CRITICAL",
+      "notes": "Synthetic circular wash-trading terminal offramp"
+    }
+  ]
+}
