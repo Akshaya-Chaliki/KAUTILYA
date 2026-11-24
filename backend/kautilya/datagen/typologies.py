@@ -34,11 +34,13 @@ def generate_layering_case(
     case_num: int,
     rng: np.random.Generator,
     base_time: datetime,
+    noise_level: str = "medium",
 ) -> CaseResult:
     """Generate a mule-and-shell layering case (like the demo case).
 
     Victims -> Mules -> Shell Companies -> Collector -> Offramp.
     Preserves money conservation: victim outflow == offramp inflow + intermediary balances.
+    Supports noise levels: 'easy', 'medium', 'hard' (partial retention, slower forwarding).
     """
     case_id = f"case_layering_{case_num:03d}"
     num_victims = rng.integers(3, 6)
@@ -93,49 +95,51 @@ def generate_layering_case(
             transactions.append((f"TX_{case_id}_{txn_count:03d}", extra_v, m, amt, t_step.isoformat(), "UPI"))
             t_step += timedelta(minutes=5)
 
-    # 2. Mules -> Companies (high PTR > 0.88, fast dwell 15-45 min)
-    t_step += timedelta(minutes=int(rng.integers(15, 40)))
+    # 2. Mules -> Companies
+    # Adjust forwarding ratio and dwell time based on noise_level
+    if noise_level == "easy":
+        fwd_min, fwd_max = 0.94, 0.98
+        dwell_min_base, dwell_max_base = 15, 35
+    elif noise_level == "hard":
+        # Noisy cases: partial retention (mules retain up to 30%), slower forwarding (dwell > 150 min)
+        fwd_min, fwd_max = 0.70, 0.85
+        dwell_min_base, dwell_max_base = 120, 240
+    else:  # medium
+        fwd_min, fwd_max = 0.88, 0.95
+        dwell_min_base, dwell_max_base = 25, 75
+
+    t_step += timedelta(minutes=int(rng.integers(dwell_min_base, dwell_max_base)))
     co_inflows: Dict[str, int] = {co: 0 for co in co_ids}
     for m in m_ids:
         tot = mule_inflows[m]
-        # Mule retains 2% to 8%
-        forward_amt = int(tot * rng.uniform(0.92, 0.98))
+        forward_amt = int(tot * rng.uniform(fwd_min, fwd_max))
         if forward_amt <= 0:
             continue
-        # Split between companies
         split_co = rng.choice(co_ids)
         co_inflows[split_co] += forward_amt
         txn_count += 1
         transactions.append((f"TX_{case_id}_{txn_count:03d}", m, split_co, forward_amt, t_step.isoformat(), "NEFT"))
-        t_step += timedelta(minutes=int(rng.integers(5, 15)))
-
-    # Ensure every company gets some funds
-    for co in co_ids:
-        if co_inflows[co] == 0:
-            # Rebalance from a company with excess
-            best_co = max(co_inflows, key=lambda c: co_inflows[c])
-            shift = co_inflows[best_co] // 2
-            if shift > 1000:
-                co_inflows[best_co] -= shift
-                co_inflows[co] += shift
-                # Add an internal adjustment or modify previous transaction
+        t_step += timedelta(minutes=int(rng.integers(5, 20)))
 
     # 3. Companies -> Collector (aggregate funds)
-    t_step += timedelta(minutes=int(rng.integers(40, 90)))
+    co_delay = 180 if noise_level == "hard" else 60
+    t_step += timedelta(minutes=int(rng.integers(30, co_delay)))
     col_inflow = 0
     for co in co_ids:
         tot = co_inflows[co]
         if tot <= 0:
             continue
-        forward_amt = int(tot * rng.uniform(0.90, 0.96))
+        co_fwd = rng.uniform(0.75, 0.90) if noise_level == "hard" else rng.uniform(0.90, 0.96)
+        forward_amt = int(tot * co_fwd)
         col_inflow += forward_amt
         txn_count += 1
         transactions.append((f"TX_{case_id}_{txn_count:03d}", co, col_id, forward_amt, t_step.isoformat(), "RTGS"))
-        t_step += timedelta(minutes=int(rng.integers(10, 20)))
+        t_step += timedelta(minutes=int(rng.integers(10, 25)))
 
     # 4. Collector -> Offramp
-    t_step += timedelta(minutes=int(rng.integers(60, 150)))
-    off_amt = int(col_inflow * rng.uniform(0.70, 0.85))
+    t_step += timedelta(minutes=int(rng.integers(60, 180)))
+    off_fwd = rng.uniform(0.60, 0.75) if noise_level == "hard" else rng.uniform(0.70, 0.85)
+    off_amt = int(col_inflow * off_fwd)
     if off_amt > 0:
         txn_count += 1
         transactions.append((f"TX_{case_id}_{txn_count:03d}", col_id, off_id, off_amt, t_step.isoformat(), "RTGS"))

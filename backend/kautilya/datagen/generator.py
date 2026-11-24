@@ -99,6 +99,7 @@ def generate_dataset(
     target_txns: int = 30000,
     seed: int = 42,
     out_dir: Optional[Path] = None,
+    noise_level: str = "medium",
 ) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str, str, int, str, str]], List[Dict[str, Any]], List[CaseResult]]:
     """Generate complete synthetic dataset with normal baseline + injected fraud cases.
 
@@ -114,7 +115,7 @@ def generate_dataset(
     # 8 Layering cases
     for i in range(8):
         t_base = start_time + timedelta(days=int(rng.integers(2, 40)), hours=int(rng.integers(9, 14)))
-        cases.append(generate_layering_case(i + 1, rng, t_base))
+        cases.append(generate_layering_case(i + 1, rng, t_base, noise_level=noise_level))
 
     # 8 Fan-in / Fan-out cases
     for i in range(8):

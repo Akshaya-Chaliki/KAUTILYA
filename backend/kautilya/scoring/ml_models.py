@@ -133,6 +133,125 @@ def load_dataset_from_csv(
     return X, y, account_ids, case_ids
 
 
+def train_val_test_split_by_case(
+    X: np.ndarray,
+    y: np.ndarray,
+    case_ids: List[str],
+    val_size: float = 0.2,
+    test_size: float = 0.2,
+    seed: int = 42,
+) -> Tuple[
+    np.ndarray, np.ndarray, np.ndarray,
+    np.ndarray, np.ndarray, np.ndarray,
+    List[int], List[int], List[int],
+]:
+    """Split data into train, val, and test sets strictly by case (zero leakage)."""
+    rng = np.random.default_rng(seed)
+    unique_cases = sorted(set(case_ids) - {"case_normal"})
+    rng.shuffle(unique_cases)
+
+    num_test = max(1, int(len(unique_cases) * test_size))
+    num_val = max(1, int(len(unique_cases) * val_size))
+
+    test_cases_set = set(unique_cases[:num_test])
+    val_cases_set = set(unique_cases[num_test : num_test + num_val])
+    train_cases_set = set(unique_cases[num_test + num_val:])
+
+    # Verify strict disjointness
+    assert len(train_cases_set & val_cases_set) == 0
+    assert len(val_cases_set & test_cases_set) == 0
+    assert len(train_cases_set & test_cases_set) == 0
+
+    # Split normal background accounts without overlap
+    normal_indices = [i for i, cid in enumerate(case_ids) if cid == "case_normal"]
+    rng.shuffle(normal_indices)
+    n_norm = len(normal_indices)
+    n_norm_test = int(n_norm * test_size)
+    n_norm_val = int(n_norm * val_size)
+
+    test_normal_idx = set(normal_indices[:n_norm_test])
+    val_normal_idx = set(normal_indices[n_norm_test : n_norm_test + n_norm_val])
+    train_normal_idx = set(normal_indices[n_norm_test + n_norm_val:])
+
+    train_idx: List[int] = []
+    val_idx: List[int] = []
+    test_idx: List[int] = []
+
+    for i, cid in enumerate(case_ids):
+        if cid == "case_normal":
+            if i in test_normal_idx:
+                test_idx.append(i)
+            elif i in val_normal_idx:
+                val_idx.append(i)
+            else:
+                train_idx.append(i)
+        elif cid in test_cases_set:
+            test_idx.append(i)
+        elif cid in val_cases_set:
+            val_idx.append(i)
+        else:
+            train_idx.append(i)
+
+    return (
+        X[train_idx], X[val_idx], X[test_idx],
+        y[train_idx], y[val_idx], y[test_idx],
+        train_idx, val_idx, test_idx,
+    )
+
+
+def tune_blend_weights(
+    r_lr_val: np.ndarray,
+    r_xgb_val: np.ndarray,
+    r_if_val: np.ndarray,
+    y_val: np.ndarray,
+    max_fpr: float = 0.05,
+) -> Tuple[Dict[str, float], float, float]:
+    """Tune blend weights alpha, beta, gamma and threshold on VALIDATION split only.
+
+    Maximises F1 score subject to FPR < max_fpr.
+    Asserts alpha + beta + gamma == 1.0.
+    """
+    best_weights: Dict[str, float] = {"alpha": 0.25, "beta": 0.55, "gamma": 0.20}
+    best_threshold: float = 50.0
+    best_f1: float = -1.0
+
+    # Grid search over simplex alpha + beta + gamma = 1.0
+    steps = np.linspace(0.0, 1.0, 21)  # 0.05 step
+    for a in steps:
+        for b in steps:
+            c = round(1.0 - a - b, 4)
+            if c < -1e-5:
+                continue
+            c = max(0.0, c)
+            # Ensure constraint holds
+            assert abs(a + b + c - 1.0) < 1e-4, f"Sum must be 1: {a}+{b}+{c}"
+
+            # Compute blend on validation split
+            blend_val = a * r_lr_val + b * r_xgb_val + c * r_if_val
+
+            for th in [40.0, 45.0, 50.0, 52.0, 55.0, 58.0, 60.0]:
+                y_pred = (blend_val >= th).astype(int)
+                tp = int(np.sum((y_val == 1) & (y_pred == 1)))
+                fp = int(np.sum((y_val == 0) & (y_pred == 1)))
+                tn = int(np.sum((y_val == 0) & (y_pred == 0)))
+                fn = int(np.sum((y_val == 1) & (y_pred == 0)))
+
+                fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
+                if fpr >= max_fpr:
+                    continue
+
+                precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+                recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+                f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
+
+                if f1 > best_f1:
+                    best_f1 = f1
+                    best_weights = {"alpha": round(float(a), 4), "beta": round(float(b), 4), "gamma": round(float(c), 4)}
+                    best_threshold = float(th)
+
+    return best_weights, best_threshold, best_f1
+
+
 def train_test_split_by_case(
     X: np.ndarray,
     y: np.ndarray,
