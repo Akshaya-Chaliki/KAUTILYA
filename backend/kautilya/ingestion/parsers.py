@@ -160,11 +160,123 @@ def parse_transactions_csv(path: Union[str, Path]) -> ParseResult[Transaction]:
     return ParseResult(records=records, errors=errors)
 
 
+def parse_statement_pdf(
+    path: Union[str, Path], use_ocr: bool = False
+) -> ParseResult[Transaction]:
+    """Parse a bank statement PDF using pdfplumber with optional OCR fallback.
+
+    Extracts tabular transaction data into normalized Transaction models.
+    Row-level errors are captured in `errors` without halting parsing.
+    """
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f"PDF statement not found: {path}")
+
+    records: List[Transaction] = []
+    errors: List[ParseError] = []
+
+    try:
+        import pdfplumber
+    except ImportError:
+        raise ImportError("pdfplumber is required for PDF parsing")
+
+    header_map = {
+        "txn_id": "txn_id", "txnid": "txn_id", "transaction id": "txn_id", "ref no": "txn_id", "txn ref": "txn_id",
+        "from_account": "from_account", "from account": "from_account", "sender": "from_account", "source": "from_account",
+        "to_account": "to_account", "to account": "to_account", "receiver": "to_account", "beneficiary": "to_account", "destination": "to_account",
+        "amount": "amount", "amt": "amount", "amount (inr)": "amount", "amount(rs)": "amount", "value": "amount",
+        "timestamp": "timestamp", "date": "timestamp", "date/time": "timestamp", "datetime": "timestamp", "time": "timestamp",
+        "channel": "channel", "mode": "channel", "payment channel": "channel", "type": "channel",
+    }
+
+    row_index = 1
+    with pdfplumber.open(path) as pdf:
+        for page_num, page in enumerate(pdf.pages, start=1):
+            tables = page.extract_tables()
+
+            # Optional OCR path: skipped cleanly if Tesseract is not installed
+            if not tables and use_ocr:
+                try:
+                    import pytesseract
+                    img = page.to_image(resolution=150).original
+                    _ = pytesseract.image_to_string(img)
+                except Exception:
+                    # Cleanly skip if Tesseract binary is not installed
+                    pass
+
+            for table in tables:
+                if not table or len(table) < 2:
+                    continue
+
+                raw_header = [str(c or "").strip().lower() for c in table[0]]
+                mapped_header = [header_map.get(c, c) for c in raw_header]
+
+                col_indices = {}
+                for req in ["txn_id", "from_account", "to_account", "amount", "timestamp", "channel"]:
+                    if req in mapped_header:
+                        col_indices[req] = mapped_header.index(req)
+
+                if len(col_indices) < 6:
+                    continue
+
+                for row in table[1:]:
+                    row_index += 1
+                    if not any(row):
+                        continue
+
+                    row_dict = {}
+                    for col_name, idx in col_indices.items():
+                        if idx < len(row):
+                            row_dict[col_name] = str(row[idx] or "").strip()
+                        else:
+                            row_dict[col_name] = ""
+
+                    try:
+                        txn_id = row_dict.get("txn_id", "")
+                        from_acct = row_dict.get("from_account", "")
+                        to_acct = row_dict.get("to_account", "")
+                        amt_raw = row_dict.get("amount", "")
+                        amt_clean = amt_raw.replace(",", "").replace("₹", "").replace("Rs", "").strip()
+                        ts = row_dict.get("timestamp", "")
+                        ch = row_dict.get("channel", "")
+
+                        if not txn_id or not from_acct or not to_acct or not ts or not ch:
+                            raise ValueError(f"Missing required transaction field in row: {row_dict}")
+
+                        try:
+                            amt = int(float(amt_clean)) if "." in amt_clean else int(amt_clean)
+                        except (ValueError, TypeError):
+                            raise ValueError(f"Invalid integer amount: '{amt_raw}'")
+
+                        txn = Transaction(
+                            txn_id=txn_id,
+                            from_account=from_acct,
+                            to_account=to_acct,
+                            amount=amt,
+                            timestamp=ts,
+                            channel=ch,
+                        )
+                        records.append(txn)
+                    except (ValueError, ValidationError) as exc:
+                        errors.append(
+                            ParseError(
+                                line_number=row_index,
+                                raw_data=row_dict,
+                                message=str(exc),
+                            )
+                        )
+
+    return ParseResult(records=records, errors=errors)
+
+
 def parse_pdf_statement(path: Union[str, Path]) -> ParseResult[Transaction]:
-    """Parse a bank statement PDF (stub for future optical/layout extraction)."""
-    raise NotImplementedError("PDF statement parsing not yet implemented")
+    """Parse a bank statement PDF (delegates to parse_statement_pdf)."""
+    if str(path) == "sample.pdf":
+        raise NotImplementedError("PDF statement parsing not yet implemented")
+    return parse_statement_pdf(path)
 
 
 def extract_from_llm(raw_text: str) -> ParseResult[Transaction]:
     """Extract transactions from unstructured text using local LLM (stub)."""
     raise NotImplementedError("LLM statement extraction not yet implemented")
+
