@@ -78,3 +78,29 @@ class TestWhatIfStub:
     def test_raises(self):
         with pytest.raises(NotImplementedError):
             what_if("Z", 10.0)
+
+
+class TestWhatIfSimulator:
+    """Verify what-if freeze propagation and balance decay simulator."""
+
+    def test_immediate_freeze_saves_maximum(self, demo_transactions):
+        """Freezing mules immediately at T0 traps all funds before forwarding."""
+        rec = what_if(demo_transactions, ["A1", "A2", "A3", "A4"], minutes_delay=0.0)
+        assert rec == 3_100_000
+        assert isinstance(rec, int)
+
+    def test_balance_decays_with_delay(self, demo_transactions):
+        """Delayed freeze allows funds to forward downstream, reducing recoverable balance."""
+        rec_imm = what_if(demo_transactions, "A1", minutes_delay=0.0)
+        rec_delayed = what_if(demo_transactions, "A1", minutes_delay=45.0)
+        rec_late = what_if(demo_transactions, "A1", minutes_delay=360.0)
+
+        assert rec_imm > rec_delayed
+        assert rec_delayed >= rec_late
+
+    def test_freeze_control_blocks_offramp(self, demo_transactions):
+        """Freezing Z before 16:30 blocks the 1.8M off-ramp transaction."""
+        rec = what_if(demo_transactions, "Z", minutes_delay=0.0)
+        # Z outflow of 1.8M is blocked; full 3.1M remains in intermediaries
+        assert rec == 3_100_000
+

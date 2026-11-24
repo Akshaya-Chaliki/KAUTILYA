@@ -45,7 +45,7 @@ FEATURE_NAMES: List[str] = [
     "out_degree",
 ]
 
-DEFAULT_WEIGHTS = {"alpha": 0.3, "beta": 0.5, "gamma": 0.2}
+DEFAULT_WEIGHTS = {"alpha": 0.25, "beta": 0.55, "gamma": 0.20}
 MODELS_DIR = PROJECT_ROOT / "backend" / "models"
 
 
