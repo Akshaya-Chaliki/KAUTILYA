@@ -1,0 +1,105 @@
+{
+  "rules_only": {
+    "precision": 0.0525,
+    "recall": 0.9286,
+    "f1": 0.0994,
+    "fpr": 0.6416,
+    "tp": 26,
+    "fp": 469,
+    "tn": 262,
+    "fn": 2
+  },
+  "logistic_only": {
+    "precision": 0.8125,
+    "recall": 0.9286,
+    "f1": 0.8667,
+    "fpr": 0.0082,
+    "tp": 26,
+    "fp": 6,
+    "tn": 725,
+    "fn": 2
+  },
+  "xgboost_only": {
+    "precision": 0.9655,
+    "recall": 1.0,
+    "f1": 0.9825,
+    "fpr": 0.0014,
+    "tp": 28,
+    "fp": 1,
+    "tn": 730,
+    "fn": 0
+  },
+  "isolation_forest_only": {
+    "precision": 0.75,
+    "recall": 0.5357,
+    "f1": 0.625,
+    "fpr": 0.0068,
+    "tp": 15,
+    "fp": 5,
+    "tn": 726,
+    "fn": 13
+  },
+  "blend": {
+    "precision": 0.8485,
+    "recall": 1.0,
+    "f1": 0.918,
+    "fpr": 0.0068,
+    "tp": 28,
+    "fp": 5,
+    "tn": 726,
+    "fn": 0
+  },
+  "recovery_accuracy": {
+    "mean_recoverable_accuracy_pct": 100.0,
+    "cases": [
+      {
+        "case_id": "case_layering_001",
+        "true_recoverable": 1066058,
+        "predicted_recoverable": 1066058,
+        "accuracy": 100.0
+      },
+      {
+        "case_id": "case_layering_002",
+        "true_recoverable": 922942,
+        "predicted_recoverable": 922942,
+        "accuracy": 100.0
+      },
+      {
+        "case_id": "case_layering_003",
+        "true_recoverable": 813423,
+        "predicted_recoverable": 813423,
+        "accuracy": 100.0
+      },
+      {
+        "case_id": "case_layering_004",
+        "true_recoverable": 1225567,
+        "predicted_recoverable": 1225567,
+        "accuracy": 100.0
+      },
+      {
+        "case_id": "case_layering_005",
+        "true_recoverable": 770368,
+        "predicted_recoverable": 770368,
+        "accuracy": 100.0
+      },
+      {
+        "case_id": "case_layering_006",
+        "true_recoverable": 986027,
+        "predicted_recoverable": 986027,
+        "accuracy": 100.0
+      },
+      {
+        "case_id": "case_layering_007",
+        "true_recoverable": 781079,
+        "predicted_recoverable": 781079,
+        "accuracy": 100.0
+      },
+      {
+        "case_id": "case_layering_008",
+        "true_recoverable": 960491,
+        "predicted_recoverable": 960491,
+        "accuracy": 100.0
+      }
+    ]
+  }
+}
