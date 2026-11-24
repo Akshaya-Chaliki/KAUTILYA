@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Set, Union
 
+from kautilya.formulas import balance_at
 from kautilya.ingestion.validator import Transaction
 
 
@@ -129,8 +130,8 @@ def what_if(
 
     t_freeze = t0 + timedelta(minutes=minutes_delay)
 
-    # 3. Simulate Transaction Execution
-    current_balances: Dict[str, int] = {}
+    # 3. Simulate Transaction Execution using balance_at
+    executed_txns: List[Transaction] = []
 
     for t in sorted_txns:
         t_time = datetime.fromisoformat(t.timestamp)
@@ -140,24 +141,33 @@ def what_if(
         if is_after_freeze and t.from_account in freeze_set:
             continue
 
-        # Check available balance for non-victim senders
+        # Check available balance at t_time using balance_at
         if t.from_account not in victims:
-            avail = current_balances.get(t.from_account, 0)
+            avail = balance_at(t.from_account, t_time, executed_txns)
             if avail <= 0:
-                # Upstream funds were blocked; downstream transfer cannot occur
                 continue
             debit_amt = min(t.amount, avail)
         else:
             debit_amt = t.amount
 
-        current_balances[t.from_account] = current_balances.get(t.from_account, 0) - debit_amt
-        current_balances[t.to_account] = current_balances.get(t.to_account, 0) + debit_amt
+        executed_txns.append(
+            Transaction(
+                txn_id=t.txn_id,
+                from_account=t.from_account,
+                to_account=t.to_account,
+                amount=debit_amt,
+                timestamp=t.timestamp,
+                channel=t.channel,
+            )
+        )
 
-    # 4. Compute Recoverable Funds across Intermediaries
+    # 4. Compute Recoverable Funds across Intermediaries using balance_at at end
     excluded = victims | offramps
+    all_accts = {t.from_account for t in txns} | {t.to_account for t in txns}
+    end_time = datetime.fromisoformat(sorted_txns[-1].timestamp)
     recoverable = sum(
-        max(0, bal)
-        for acct, bal in current_balances.items()
+        max(0, balance_at(acct, end_time, executed_txns))
+        for acct in all_accts
         if acct not in excluded
     )
 
