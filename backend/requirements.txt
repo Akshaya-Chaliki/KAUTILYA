@@ -1,0 +1,11 @@
+pandas
+numpy
+scikit-learn
+xgboost
+shap
+networkx
+fastapi
+uvicorn
+pydantic
+requests
+pytest
