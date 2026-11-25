@@ -185,7 +185,8 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                 key={item.account_id}
                 data-testid={`alert-card-${item.account_id}`}
                 onClick={() => setFocusedId(item.account_id)}
-                className={`cursor-pointer rounded-2xl p-4 transition-colors duration-150 ${
+                style={{ "--k-stagger": Math.min(idx, 12) } as React.CSSProperties}
+                className={`k-stagger-item cursor-pointer rounded-2xl p-4 transition-colors duration-150 ${
                   isFocused
                     ? "bg-[#121826] border border-[#22D3EE] border-l-4 border-l-[#22D3EE]"
                     : "bg-[#121826] border border-white/[0.06] hover:bg-[#1A2233]"

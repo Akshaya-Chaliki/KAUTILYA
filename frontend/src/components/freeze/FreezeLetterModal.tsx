@@ -3,6 +3,7 @@ import { Printer, X } from "lucide-react";
 import type { FreezeItem, Role } from "../../api/types";
 import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR } from "../../utils/format";
+import { Logo } from "../common/Logo";
 
 interface FreezeLetterModalProps {
   bankName: string;
@@ -76,16 +77,20 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
         className="w-full max-w-2xl rounded-2xl bg-[#121826] border border-white/[0.1] p-6 space-y-5 shadow-2xl my-auto"
       >
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] pb-4">
-          <div>
-            <div className="text-xs font-medium text-[#22D3EE]">
-              RBI / CERT-In Cyber-Cell Debit Freeze Notice
+          <div className="flex items-center gap-3">
+            <Logo variant="lockup" size="sm" />
+            <div className="h-8 w-px bg-white/[0.1]" />
+            <div>
+              <div className="text-xs font-medium text-[#22D3EE]">
+                RBI / CERT-In Cyber-Cell Debit Freeze Notice
+              </div>
+              <h3
+                id="freeze-letter-title"
+                className="text-lg font-bold text-[#F1F5F9]"
+              >
+                Freeze Request Letter — {bankName}
+              </h3>
             </div>
-            <h3
-              id="freeze-letter-title"
-              className="text-lg font-bold text-[#F1F5F9] mt-0.5"
-            >
-              Freeze Request Letter — {bankName}
-            </h3>
           </div>
           <button
             type="button"

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { BookOpen, Search } from "lucide-react";
+import { BookOpen, Loader2, Search } from "lucide-react";
 import type { AlertItem, LegalRagResponse, Role } from "../../api/types";
 import { maskAccountId } from "../../utils/rbac";
 
@@ -104,8 +104,12 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
                 disabled={loading || !customQuery.trim()}
                 className="k-btn-primary px-4 shrink-0"
               >
-                <Search className="w-4 h-4" />
-                <span>Search</span>
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Search className="w-4 h-4" />
+                )}
+                <span>{loading ? "Searching..." : "Search"}</span>
               </button>
             </div>
           </form>

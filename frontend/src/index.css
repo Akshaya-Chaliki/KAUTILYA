@@ -25,7 +25,8 @@
     border: 1px solid var(--k-border-strong);
     border-radius: var(--k-radius-control);
     font-size: 14px;
-    transition: border-color 150ms ease, box-shadow 150ms ease;
+    transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"])::placeholder,
@@ -92,7 +93,9 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    transition: background-color 150ms ease, opacity 150ms ease;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .k-btn-primary:hover:not(:disabled) {
@@ -123,7 +126,9 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+    transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .k-btn-secondary:hover:not(:disabled) {
@@ -140,7 +145,6 @@
     cursor: not-allowed;
   }
 
-  /* Custom dark slider with cyan thumb */
   input[type="range"].kautilya-slider {
     -webkit-appearance: none;
     appearance: none;
@@ -162,7 +166,7 @@
     background: var(--k-accent);
     border: 2px solid #0b0f17;
     cursor: pointer;
-    transition: transform 150ms ease;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   input[type="range"].kautilya-slider::-webkit-slider-thumb:hover {
@@ -176,6 +180,266 @@
     background: var(--k-accent);
     border: 2px solid #0b0f17;
     cursor: pointer;
+  }
+}
+
+/* ── GPU-Friendly Transform/Opacity/Stroke Motion Keyframes ────────── */
+@keyframes k-stroke-draw {
+  from {
+    stroke-dashoffset: 320;
+    opacity: 0.35;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes k-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes k-wordmark-reveal {
+  from {
+    opacity: 0;
+    letter-spacing: 0.38em;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    letter-spacing: 0.14em;
+    transform: translateY(0);
+  }
+}
+
+@keyframes k-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes k-route-bar {
+  0% {
+    transform: scaleX(0.1);
+    opacity: 1;
+  }
+
+  70% {
+    transform: scaleX(0.88);
+    opacity: 1;
+  }
+
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+@keyframes k-page-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes k-shake-x {
+
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-6px);
+  }
+
+  50% {
+    transform: translateX(6px);
+  }
+
+  75% {
+    transform: translateX(-4px);
+  }
+}
+
+@keyframes k-shimmer-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes k-network-float-a {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(14px, -10px, 0);
+  }
+}
+
+@keyframes k-network-float-b {
+
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+
+  50% {
+    transform: translate3d(-12px, 12px, 0);
+  }
+}
+
+@keyframes k-line-draw-wide {
+  from {
+    stroke-dashoffset: 1200;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.k-logo-stroke-shield,
+.k-logo-stroke-k,
+.k-logo-stroke-arc {
+  stroke-dasharray: 320;
+  stroke-dashoffset: 320;
+  animation: k-stroke-draw 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.k-logo-tick {
+  opacity: 0;
+  animation: k-fade-in 250ms cubic-bezier(0.22, 1, 0.36, 1) 420ms forwards;
+}
+
+.k-logo-needle {
+  opacity: 0;
+  animation: k-fade-in 300ms cubic-bezier(0.22, 1, 0.36, 1) 520ms forwards;
+}
+
+.k-wordmark-enter {
+  opacity: 0;
+  animation: k-wordmark-reveal 400ms cubic-bezier(0.22, 1, 0.36, 1) 680ms forwards;
+}
+
+.k-tagline-enter {
+  opacity: 0;
+  animation: k-fade-in 300ms cubic-bezier(0.22, 1, 0.36, 1) 960ms forwards;
+}
+
+.k-splash-bar {
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: k-progress-fill 1350ms cubic-bezier(0.22, 1, 0.36, 1) 250ms forwards;
+}
+
+.k-route-progress {
+  transform-origin: left center;
+  animation: k-route-bar 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.k-page-enter {
+  animation: k-page-slide-up 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.k-stagger-item {
+  animation: k-page-slide-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--k-stagger, 0) * 40ms);
+}
+
+.k-shake {
+  animation: k-shake-x 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.k-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.k-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg,
+      transparent,
+      rgba(255, 255, 255, 0.06),
+      transparent);
+  animation: k-shimmer-sweep 1.4s infinite;
+}
+
+.k-network-drift-a {
+  animation: k-network-float-a 14s ease-in-out infinite;
+}
+
+.k-network-drift-b {
+  animation: k-network-float-b 18s ease-in-out infinite;
+}
+
+.k-paused {
+  animation-play-state: paused !important;
+}
+
+.k-chart-line-draw {
+  stroke-dasharray: 1200;
+  stroke-dashoffset: 1200;
+  animation: k-line-draw-wide 600ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.k-chart-area-fade {
+  opacity: 0;
+  animation: k-fade-in 350ms cubic-bezier(0.22, 1, 0.36, 1) 250ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .k-logo-stroke-shield,
+  .k-logo-stroke-k,
+  .k-logo-stroke-arc,
+  .k-logo-tick,
+  .k-logo-needle,
+  .k-wordmark-enter,
+  .k-tagline-enter,
+  .k-splash-bar,
+  .k-page-enter,
+  .k-stagger-item,
+  .k-chart-line-draw,
+  .k-chart-area-fade {
+    animation: k-fade-in 150ms linear forwards !important;
+    stroke-dashoffset: 0 !important;
+    transform: none !important;
+    letter-spacing: 0.14em !important;
+  }
+
+  .k-shake,
+  .k-network-drift-a,
+  .k-network-drift-b,
+  .k-shimmer::after {
+    animation: none !important;
   }
 }
 

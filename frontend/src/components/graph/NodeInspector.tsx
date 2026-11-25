@@ -102,13 +102,13 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
 
         {/* Scrollable Drawer Body */}
         {loading || !detail ? (
-          <div className="p-6 space-y-4 animate-pulse">
+          <div className="p-6 space-y-4">
             <div className="grid grid-cols-2 gap-3">
               {[0, 1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="h-16 rounded-xl bg-[#1A2233]" />
+                <div key={i} className="h-16 rounded-xl bg-[#1A2233] k-shimmer" />
               ))}
             </div>
-            <div className="h-32 rounded-xl bg-[#1A2233]" />
+            <div className="h-32 rounded-xl bg-[#1A2233] k-shimmer" />
           </div>
         ) : (
           <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">

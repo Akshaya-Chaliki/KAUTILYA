@@ -2,12 +2,12 @@ import React, { useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
-  Compass,
   Pause,
   Play,
   X,
 } from "lucide-react";
 import type { ScreenTab } from "../../hooks/useCaseData";
+import { Logo } from "./Logo";
 
 export interface GuidedStep {
   step: number;
@@ -123,7 +123,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-semibold text-[#22D3EE]">
-          <Compass className="w-4 h-4" />
+          <Logo variant="mark" size="xs" />
           <span>Guided 30-Second Demo ({stepIdx + 1} / 4)</span>
         </div>
         <button

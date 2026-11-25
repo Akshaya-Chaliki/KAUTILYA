@@ -12,7 +12,9 @@ import { AgentPipelinePanel } from "./components/agents/AgentPipelinePanel";
 import { AlertQueue } from "./components/alerts/AlertQueue";
 import { LoginPage, type OperatorSession } from "./components/auth/LoginPage";
 import { GuidedDemoOverlay } from "./components/common/GuidedDemoOverlay";
+import { Logo } from "./components/common/Logo";
 import { SkeletonLoader } from "./components/common/SkeletonLoader";
+import { shouldSkipSplash, SplashScreen } from "./components/common/SplashScreen";
 import { CopilotPanel } from "./components/copilot/CopilotPanel";
 import { CryptoWatchlistPanel } from "./components/crypto/CryptoWatchlistPanel";
 import { EvidenceAuditPanel } from "./components/evidence/EvidenceAuditPanel";
@@ -32,6 +34,7 @@ import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel
 import { useCaseData, type ScreenTab } from "./hooks/useCaseData";
 
 export function App(): React.ReactElement {
+  const [showSplash, setShowSplash] = useState<boolean>(() => !shouldSkipSplash());
   const [session, setSession] = useState<OperatorSession | null>(null);
   const [guidedOpen, setGuidedOpen] = useState(false);
 
@@ -126,6 +129,10 @@ export function App(): React.ReactElement {
     setActiveTab("graph");
   };
 
+  if (showSplash) {
+    return <SplashScreen onComplete={() => setShowSplash(false)} />;
+  }
+
   if (!session) {
     return <LoginPage onLogin={handleLogin} />;
   }
@@ -140,6 +147,12 @@ export function App(): React.ReactElement {
 
   return (
     <div className="h-screen overflow-hidden bg-[#0B0F17] text-[#F1F5F9] flex flex-col">
+      {/* 2px Cyan Route-Change Top Progress Bar */}
+      <div
+        key={`route-bar-${activeTab}`}
+        aria-hidden="true"
+        className="fixed top-0 left-0 right-0 h-[2px] z-50 bg-[#22D3EE] pointer-events-none k-route-progress"
+      />
       <TopHeader
         session={session}
         role={role}
@@ -311,97 +324,117 @@ export function App(): React.ReactElement {
                 ) : (
                   <>
                     {activeTab === "alerts" && alerts && (
-                      <AlertQueue
-                        alerts={alerts.alerts}
-                        topCollector={graph?.top_collector ?? ""}
-                        role={role}
-                        selectedAccountId={selectedAccountId}
-                        onInspectAccount={handleInspectAccount}
-                      />
+                      <div key="tab-alerts" className="k-page-enter">
+                        <AlertQueue
+                          alerts={alerts.alerts}
+                          topCollector={graph?.top_collector ?? ""}
+                          role={role}
+                          selectedAccountId={selectedAccountId}
+                          onInspectAccount={handleInspectAccount}
+                        />
+                      </div>
                     )}
 
                     {activeTab === "graph" && graph && (
-                      <MoneyFlowGraph
-                        graph={graph}
-                        role={role}
-                        selectedAccountId={selectedAccountId}
-                        selectedAccountDetail={selectedAccountDetail}
-                        accountDetailLoading={accountDetailLoading}
-                        onSelectAccount={(id) => void selectAccount(id)}
-                      />
+                      <div key="tab-graph" className="k-page-enter">
+                        <MoneyFlowGraph
+                          graph={graph}
+                          role={role}
+                          selectedAccountId={selectedAccountId}
+                          selectedAccountDetail={selectedAccountDetail}
+                          accountDetailLoading={accountDetailLoading}
+                          onSelectAccount={(id) => void selectAccount(id)}
+                        />
+                      </div>
                     )}
 
                     {activeTab === "replay" && replay && (
-                      <FundTrailReplay
-                        replay={replay}
-                        accountTypes={accountTypesMap}
-                        role={role}
-                      />
+                      <div key="tab-replay" className="k-page-enter">
+                        <FundTrailReplay
+                          replay={replay}
+                          accountTypes={accountTypesMap}
+                          role={role}
+                        />
+                      </div>
                     )}
 
                     {activeTab === "freeze" && freezeList && (
-                      <FreezeListPanel
-                        freezeList={freezeList}
-                        whatIf={whatIf}
-                        whatIfCurve={whatIfCurve}
-                        delayHours={delayHours}
-                        onDelayChange={(h) => void updateDelayHours(h)}
-                        role={role}
-                        approving={approving}
-                        lastApproval={lastApproval}
-                        onApproveFreeze={submitFreezeApproval}
-                      />
+                      <div key="tab-freeze" className="k-page-enter">
+                        <FreezeListPanel
+                          freezeList={freezeList}
+                          whatIf={whatIf}
+                          whatIfCurve={whatIfCurve}
+                          delayHours={delayHours}
+                          onDelayChange={(h) => void updateDelayHours(h)}
+                          role={role}
+                          approving={approving}
+                          lastApproval={lastApproval}
+                          onApproveFreeze={submitFreezeApproval}
+                        />
+                      </div>
                     )}
 
                     {activeTab === "agents" && agentsTrace && (
-                      <AgentPipelinePanel
-                        agentsTrace={agentsTrace}
-                        role={role}
-                        onGoToFreezeGate={() => setActiveTab("freeze")}
-                      />
+                      <div key="tab-agents" className="k-page-enter">
+                        <AgentPipelinePanel
+                          agentsTrace={agentsTrace}
+                          role={role}
+                          onGoToFreezeGate={() => setActiveTab("freeze")}
+                        />
+                      </div>
                     )}
 
                     {activeTab === "evidence" && evidenceAudit && (
-                      <EvidenceAuditPanel
-                        evidence={evidenceAudit}
-                        onVerifyChain={refreshAudit}
-                      />
+                      <div key="tab-evidence" className="k-page-enter">
+                        <EvidenceAuditPanel
+                          evidence={evidenceAudit}
+                          onVerifyChain={refreshAudit}
+                        />
+                      </div>
                     )}
 
                     {activeTab === "crypto" && cryptoWatchlist && (
-                      <CryptoWatchlistPanel
-                        crypto={cryptoWatchlist}
-                        role={role}
-                      />
+                      <div key="tab-crypto" className="k-page-enter">
+                        <CryptoWatchlistPanel
+                          crypto={cryptoWatchlist}
+                          role={role}
+                        />
+                      </div>
                     )}
 
                     {activeTab === "copilot" && (
-                      <CopilotPanel
-                        result={copilotResult}
-                        loading={copilotLoading}
-                        role={role}
-                        onRunQuery={executeCopilot}
-                        onHighlightInGraph={handleInspectAccount}
-                      />
+                      <div key="tab-copilot" className="k-page-enter">
+                        <CopilotPanel
+                          result={copilotResult}
+                          loading={copilotLoading}
+                          role={role}
+                          onRunQuery={executeCopilot}
+                          onHighlightInGraph={handleInspectAccount}
+                        />
+                      </div>
                     )}
 
                     {activeTab === "legal" && alerts && (
-                      <LegalRagPanel
-                        legalRag={legalRag}
-                        alerts={alerts.alerts}
-                        loading={legalLoading}
-                        role={role}
-                        onFetchForAccount={fetchLegalForAccount}
-                        onSearchQuery={searchLegalQuery}
-                      />
+                      <div key="tab-legal" className="k-page-enter">
+                        <LegalRagPanel
+                          legalRag={legalRag}
+                          alerts={alerts.alerts}
+                          loading={legalLoading}
+                          role={role}
+                          onFetchForAccount={fetchLegalForAccount}
+                          onSearchQuery={searchLegalQuery}
+                        />
+                      </div>
                     )}
 
                     {activeTab === "timeline" && replay && (
-                      <NetworkTimelinePanel
-                        replay={replay}
-                        accountTypes={accountTypesMap}
-                        role={role}
-                      />
+                      <div key="tab-timeline" className="k-page-enter">
+                        <NetworkTimelinePanel
+                          replay={replay}
+                          accountTypes={accountTypesMap}
+                          role={role}
+                        />
+                      </div>
                     )}
                   </>
                 )}
@@ -413,7 +446,8 @@ export function App(): React.ReactElement {
               className="pt-4 pb-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]"
             >
               <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#121826] border border-white/[0.06]">
-                Synthetic demo data - no real persons or institutions
+                <Logo variant="mark" size="xs" />
+                <span>Synthetic demo data - no real persons or institutions</span>
               </span>
               <span>Air-gapped CPU inference · Integer INR ledger</span>
             </footer>

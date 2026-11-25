@@ -291,6 +291,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                   <polygon
                     points={leakagePolygonPoints}
                     fill="rgba(239, 68, 68, 0.16)"
+                    className="k-chart-area-fade"
                   />
                 )}
 
@@ -302,6 +303,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   points={linePoints}
+                  className="k-chart-line-draw"
                 />
 
                 {/* Vertical marker at current selected delay */}

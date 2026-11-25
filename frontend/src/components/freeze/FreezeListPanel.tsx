@@ -3,6 +3,7 @@ import {
   Building2,
   CheckCircle2,
   FileText,
+  Loader2,
   Lock,
   MoreHorizontal,
   ShieldCheck,
@@ -189,11 +190,10 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
               </div>
               <div
                 data-testid="manual-delta"
-                className={`text-xs font-semibold ${
-                  comparison.leakageLoss > 0
-                    ? "text-[#EF4444]"
-                    : "text-[#94A3B8]"
-                }`}
+                className={`text-xs font-semibold ${comparison.leakageLoss > 0
+                  ? "text-[#EF4444]"
+                  : "text-[#94A3B8]"
+                  }`}
               >
                 {comparison.leakageLoss > 0
                   ? `-${formatINR(comparison.leakageLoss)} (-${comparison.leakagePct.toFixed(1)}% leaked vs 0h)`
@@ -263,11 +263,10 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
             role="switch"
             aria-checked={groupByBank}
             onClick={() => setGroupByBank((v) => !v)}
-            className={`h-9 px-3.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-2 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
-              groupByBank
-                ? "bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]"
-                : "bg-[#1A2233] border-white/[0.06] text-[#CBD5E1] hover:border-[#22D3EE]/50"
-            }`}
+            className={`h-9 px-3.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-2 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${groupByBank
+              ? "bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]"
+              : "bg-[#1A2233] border-white/[0.06] text-[#CBD5E1] hover:border-[#22D3EE]/50"
+              }`}
           >
             <Building2 className="w-4 h-4" />
             <span>Group by bank</span>
@@ -387,11 +386,11 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                     <tr
                       key={item.account_id}
                       data-testid={`freeze-row-${item.account_id}`}
-                      className={`transition-colors duration-150 ${
-                        isNextToFreeze
-                          ? "bg-[#22D3EE]/[0.07]"
-                          : "hover:bg-[#1A2233]/70"
-                      }`}
+                      style={{ "--k-stagger": Math.min(idx, 12) } as React.CSSProperties}
+                      className={`k-stagger-item transition-colors duration-150 ${isNextToFreeze
+                        ? "bg-[#22D3EE]/[0.07]"
+                        : "hover:bg-[#1A2233]/70"
+                        }`}
                     >
                       <td className="py-3.5 pr-3 font-mono text-[#94A3B8]">
                         <div className="flex items-center gap-2">
@@ -587,7 +586,10 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                 disabled={approving}
                 className="k-btn-primary px-5"
               >
-                {approving ? "Recording..." : "Confirm & Record Approval"}
+                {approving && <Loader2 className="w-4 h-4 animate-spin" />}
+                <span>
+                  {approving ? "Recording..." : "Confirm & Record Approval"}
+                </span>
               </button>
             </div>
           </form>

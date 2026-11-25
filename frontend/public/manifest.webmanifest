@@ -1,0 +1,21 @@
+{
+  "name": "Kautilya — War Room",
+  "short_name": "Kautilya",
+  "description": "Air-gapped financial cyber-forensics and Golden-Hour fund-freeze console for RBI and CERT-In cyber cells.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B0F17",
+  "icons": [
+    {
+      "src": "/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

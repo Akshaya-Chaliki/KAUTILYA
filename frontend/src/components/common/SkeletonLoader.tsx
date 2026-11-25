@@ -1,23 +1,29 @@
 import React from "react";
 
 export const SkeletonLoader: React.FC = () => (
-  <div data-testid="loading-state" className="space-y-6 animate-pulse">
+  <div data-testid="loading-state" className="space-y-6">
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       {[0, 1, 2, 3].map((idx) => (
         <div
           key={idx}
-          className="rounded-2xl bg-[#121826] border border-[#263045] p-6 space-y-3"
+          className="rounded-2xl bg-[#121826] border border-white/[0.06] p-5 space-y-3"
         >
-          <div className="h-3.5 w-28 rounded bg-[#1A2233]" />
-          <div className="h-8 w-36 rounded bg-[#1A2233]" />
-          <div className="h-3 w-44 rounded bg-[#1A2233]" />
+          <div className="h-3.5 w-28 rounded bg-[#1A2233] k-shimmer" />
+          <div className="h-8 w-36 rounded bg-[#1A2233] k-shimmer" />
+          <div className="h-3 w-44 rounded bg-[#1A2233] k-shimmer" />
         </div>
       ))}
     </div>
-    <div className="rounded-2xl bg-[#121826] border border-[#263045] p-6 space-y-4">
-      <div className="h-5 w-64 rounded bg-[#1A2233]" />
-      <div className="h-4 w-96 rounded bg-[#1A2233]" />
-      <div className="h-64 w-full rounded-xl bg-[#1A2233]" />
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="lg:col-span-6 space-y-3">
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="h-32 rounded-2xl bg-[#121826] border border-white/[0.06] k-shimmer"
+          />
+        ))}
+      </div>
+      <div className="lg:col-span-6 h-[408px] rounded-2xl bg-[#121826] border border-white/[0.06] k-shimmer" />
     </div>
   </div>
 );

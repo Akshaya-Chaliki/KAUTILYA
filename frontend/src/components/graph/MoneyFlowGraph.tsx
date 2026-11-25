@@ -309,8 +309,34 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
     cy.on("pan zoom resize render", syncViewport);
     syncViewport();
 
+    // Layer-by-layer reveal (nodes -> edges) when motion is allowed
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const timers: number[] = [];
+    if (!reduced) {
+      const tiers = ["victim", "mule", "company", "control", "offramp"];
+      cy.nodes().style("opacity", 0);
+      cy.edges().style("opacity", 0);
+      tiers.forEach((tierName, idx) => {
+        const tid = window.setTimeout(() => {
+          cy.nodes(`[type = "${tierName}"]`).animate(
+            { style: { opacity: 1 } },
+            { duration: 180 }
+          );
+        }, idx * 80);
+        timers.push(tid);
+      });
+      timers.push(
+        window.setTimeout(() => {
+          cy.edges().animate({ style: { opacity: 1 } }, { duration: 220 });
+        }, tiers.length * 80)
+      );
+    }
+
     cyRef.current = cy;
     return () => {
+      timers.forEach((t) => window.clearTimeout(t));
       cy.destroy();
       cyRef.current = null;
     };

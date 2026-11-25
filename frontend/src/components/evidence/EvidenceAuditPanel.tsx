@@ -11,6 +11,7 @@ import {
 import type { AuditBlockItem, EvidenceAuditResponse } from "../../api/types";
 import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
 import { CopyHash } from "../common/CopyHash";
+import { Logo } from "../common/Logo";
 import { PageHeader } from "../common/SkeletonLoader";
 import { Tooltip } from "../common/Tooltip";
 
@@ -56,11 +57,11 @@ function buildDeterministicQrCells(hexRoot: string, size = 15): boolean[][] {
         const lc = c < 4 ? c : c - (size - 4);
         row.push(
           lr === 0 ||
-            lr === 3 ||
-            lc === 0 ||
-            lc === 3 ||
-            (lr === 1 && lc === 1) ||
-            (lr === 2 && lc === 2)
+          lr === 3 ||
+          lc === 0 ||
+          lc === 3 ||
+          (lr === 1 && lc === 1) ||
+          (lr === 2 && lc === 2)
         );
       } else {
         const b = bytes[(r * size + c) % Math.max(1, bytes.length)];
@@ -77,6 +78,10 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   onVerifyChain,
 }) => {
   const [verifying, setVerifying] = useState(false);
+  const [litBlockCount, setLitBlockCount] = useState<number>(
+    evidence.blocks.length
+  );
+  const [qrVisible, setQrVisible] = useState<boolean>(true);
   const [tamperedCopy, setTamperedCopy] = useState<AuditBlockItem[] | null>(
     null
   );
@@ -93,10 +98,27 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   );
 
   const handleVerify = async () => {
-    if (!onVerifyChain) return;
     setVerifying(true);
+    setLitBlockCount(0);
+    setQrVisible(false);
     try {
-      await onVerifyChain();
+      if (onVerifyChain) {
+        await onVerifyChain();
+      }
+      const total = displayedBlocks.length;
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (reduced || total === 0) {
+        setLitBlockCount(total);
+        setQrVisible(true);
+      } else {
+        for (let i = 1; i <= total; i += 1) {
+          await new Promise((r) => window.setTimeout(r, 70));
+          setLitBlockCount(i);
+        }
+        setQrVisible(true);
+      }
     } finally {
       setVerifying(false);
     }
@@ -224,9 +246,8 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
       {/* 3 Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div
-          className={`k-card flex items-start gap-4 ${
-            effectiveValid ? "" : "border-[#EF4444]/60"
-          }`}
+          className={`k-card flex items-start gap-4 ${effectiveValid ? "" : "border-[#EF4444]/60"
+            }`}
         >
           {effectiveValid ? (
             <CheckCircle2 className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
@@ -237,9 +258,8 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
             <div className="text-xs font-medium text-[#94A3B8]">Hash Chain</div>
             <div
               data-testid="evidence-chain-status"
-              className={`text-lg font-bold ${
-                effectiveValid ? "text-[#F1F5F9]" : "text-[#EF4444]"
-              }`}
+              className={`text-lg font-bold ${effectiveValid ? "text-[#F1F5F9]" : "text-[#EF4444]"
+                }`}
             >
               {effectiveValid
                 ? `INTACT (${displayedBlocks.length} blocks)`
@@ -288,12 +308,18 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
       {/* 12-Column Split: Merkle Root QR + Immutable Ledger Table */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-5 k-card space-y-5">
-          <div className="flex items-center gap-2 text-base font-bold text-[#F1F5F9]">
-            <QrCode className="w-4 h-4 text-[#22D3EE]" />
-            <span>Merkle Root & Offline QR Seal</span>
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
+            <div className="flex items-center gap-2 text-base font-bold text-[#F1F5F9]">
+              <QrCode className="w-4 h-4 text-[#22D3EE]" />
+              <span>Evidence Pack & Merkle QR Seal</span>
+            </div>
+            <Logo variant="lockup" size="xs" />
           </div>
 
-          <div className="flex items-start gap-4">
+          <div
+            className={`flex items-start gap-4 transition-opacity duration-300 ${qrVisible ? "opacity-100" : "opacity-20"
+              }`}
+          >
             <div className="p-2.5 rounded-xl bg-white shrink-0">
               <svg
                 width="105"
@@ -377,8 +403,10 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
-                {displayedBlocks.map((blk) => {
+                {displayedBlocks.map((blk, rowIdx) => {
                   const isBroken = effectiveBrokenIndex === blk.index;
+                  const isLitGreen =
+                    !isBroken && effectiveValid && rowIdx < litBlockCount;
                   return (
                     <tr
                       key={blk.index}
@@ -387,11 +415,12 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                           ? "tampered-block-row"
                           : `evidence-block-${blk.index}`
                       }
-                      className={`transition-colors ${
-                        isBroken
-                          ? "bg-[#EF4444]/15 border-l-4 border-l-[#EF4444] text-[#FCA5A5]"
+                      className={`transition-colors duration-150 ${isBroken
+                        ? "bg-[#EF4444]/15 border-l-4 border-l-[#EF4444] text-[#FCA5A5]"
+                        : isLitGreen && verifying
+                          ? "bg-[#10B981]/15 border-l-2 border-l-[#10B981] text-[#F1F5F9]"
                           : "text-[#CBD5E1] even:bg-[#1A2233]/40 hover:bg-[#1A2233]/75"
-                      }`}
+                        }`}
                     >
                       <td className="py-2.5 px-3 font-mono">
                         <div className="flex items-center gap-1.5">
@@ -408,9 +437,8 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                       </td>
                       <td className="py-2.5 px-3">
                         <span
-                          className={`font-mono font-semibold ${
-                            isBroken ? "text-[#EF4444]" : "text-[#F1F5F9]"
-                          }`}
+                          className={`font-mono font-semibold ${isBroken ? "text-[#EF4444]" : "text-[#F1F5F9]"
+                            }`}
                         >
                           {String(blk.payload?.action ?? "event")}
                         </span>{" "}

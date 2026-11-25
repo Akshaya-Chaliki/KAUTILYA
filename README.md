@@ -1,3 +1,5 @@
+![Kautilya War Room Header](docs/assets/kautilya-header.png)
+
 # Kautilya: On-Premise AI Forensic Copilot for Banking Fraud & Money Layering
 
 > **"Follow the money. Explain every step. Require human sign-off before action."**

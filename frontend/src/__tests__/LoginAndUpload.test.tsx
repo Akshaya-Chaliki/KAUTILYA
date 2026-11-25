@@ -70,9 +70,16 @@ const SAMPLE_REPORT: CustomUploadResponse = {
 };
 
 describe("LoginPage RBAC Operator Gate", () => {
-  it("supports quick demo login and form validation", async () => {
+  it("supports minimal card, segmented roles, quick demo login and form validation", async () => {
     const onLogin = vi.fn();
     render(<LoginPage onLogin={onLogin} />);
+
+    expect(screen.getByTestId("login-card")).toBeInTheDocument();
+    expect(screen.getByTestId("role-segmented-control")).toBeInTheDocument();
+    expect(screen.getByTestId("kautilya-logo")).toHaveAttribute(
+      "data-variant",
+      "lockup"
+    );
 
     const user = userEvent.setup();
     await user.click(screen.getByTestId("quick-login-viewer"));
@@ -83,13 +90,16 @@ describe("LoginPage RBAC Operator Gate", () => {
       })
     );
 
-    await user.click(screen.getByTestId("role-card-supervisor"));
-    await user.clear(screen.getByLabelText("Operator Name"));
-    await user.click(screen.getByRole("button", { name: /Sign In to War Room/i }));
+    await user.click(screen.getByTestId("role-segment-supervisor"));
+    expect(screen.getByTestId("role-permission-hint")).toHaveTextContent(
+      /freeze/i
+    );
+    await user.clear(screen.getByLabelText("Operator name"));
+    await user.click(screen.getByRole("button", { name: /^Sign in$/i }));
     expect(screen.getByRole("alert")).toHaveTextContent("required");
 
-    await user.type(screen.getByLabelText("Operator Name"), "SP. Vikram");
-    await user.click(screen.getByRole("button", { name: /Sign In to War Room/i }));
+    await user.type(screen.getByLabelText("Operator name"), "SP. Vikram");
+    await user.click(screen.getByRole("button", { name: /^Sign in$/i }));
     expect(onLogin).toHaveBeenCalledWith(
       expect.objectContaining({
         role: "supervisor",

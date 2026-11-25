@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import type { FreezeListResponse, GraphResponse, Role } from "../../api/types";
 import type { ScreenTab } from "../../hooks/useCaseData";
@@ -99,13 +99,47 @@ interface KpiRowProps {
   role: Role;
 }
 
+function useCountUpOnce(target: number, durationMs = 600): number {
+  const isTestOrReduced =
+    (import.meta as unknown as { env?: Record<string, string> }).env?.MODE ===
+    "test" ||
+    (typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+
+  const [value, setValue] = useState<number>(() =>
+    isTestOrReduced ? target : 0
+  );
+
+  useEffect(() => {
+    if (isTestOrReduced) {
+      setValue(target);
+      return;
+    }
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setValue(Math.round(target * eased));
+      if (t < 1) {
+        raf = window.requestAnimationFrame(tick);
+      } else {
+        setValue(target);
+      }
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [target, durationMs, isTestOrReduced]);
+
+  return value;
+}
+
 export const KpiRow: React.FC<KpiRowProps> = ({
   freezeList,
   graph,
   highRiskCount,
   role,
 }) => {
-  const topCollector = graph?.top_collector
   const collectorInfo = graph?.top_collector
     ? getEntityDisplay(graph.top_collector, role)
     : null;
@@ -113,12 +147,21 @@ export const KpiRow: React.FC<KpiRowProps> = ({
     ? maskAccountId(graph.top_collector, role)
     : "—";
 
+  const animRecoverable = useCountUpOnce(freezeList?.total_recoverable ?? 0);
+  const animShareTenths = useCountUpOnce(
+    Math.round((freezeList?.recovery_share ?? 0) * 1000)
+  );
+  const animHighRisk = useCountUpOnce(highRiskCount);
+
   return (
     <div
       data-testid="kpi-row"
       className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums"
     >
-      <div className="k-card !p-5 space-y-1.5">
+      <div
+        className="k-card !p-5 space-y-1.5 k-stagger-item"
+        style={{ "--k-stagger": 0 } as React.CSSProperties}
+      >
         <div className="text-[13px] font-medium text-[#94A3B8]">
           Recoverable Held
         </div>
@@ -126,15 +169,17 @@ export const KpiRow: React.FC<KpiRowProps> = ({
           data-testid="kpi-recoverable"
           className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9]"
         >
-          {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
+          {freezeList ? formatINR(animRecoverable) : "—"}
         </div>
         <p className="text-xs text-[#94A3B8]">
-          Held balance across mule and shell accounts
           Funds currently remaining in intermediary accounts
         </p>
       </div>
 
-      <div className="k-card !p-5 space-y-1.5">
+      <div
+        className="k-card !p-5 space-y-1.5 k-stagger-item"
+        style={{ "--k-stagger": 1 } as React.CSSProperties}
+      >
         <div className="text-[13px] font-medium text-[#94A3B8]">
           <Tooltip term="Golden Hour">Golden-Hour Share (if frozen now)</Tooltip>
         </div>
@@ -142,14 +187,17 @@ export const KpiRow: React.FC<KpiRowProps> = ({
           data-testid="kpi-share"
           className="text-[28px] leading-tight font-bold font-mono text-[#22D3EE]"
         >
-          {freezeList ? formatSharePercent(freezeList.recovery_share) : "—"}
+          {freezeList ? formatSharePercent(animShareTenths / 1000) : "—"}
         </div>
         <p className="text-xs text-[#94A3B8]">
           Share of total victim loss recoverable before exit
         </p>
       </div>
 
-      <div className="k-card !p-5 space-y-1.5">
+      <div
+        className="k-card !p-5 space-y-1.5 k-stagger-item"
+        style={{ "--k-stagger": 2 } as React.CSSProperties}
+      >
         <div className="text-[13px] font-medium text-[#94A3B8]">
           Top Collector
         </div>
@@ -191,93 +239,97 @@ export const KpiRow: React.FC<KpiRowProps> = ({
         </p>
       </div>
 
-        <div className="k-card !p-5 space-y-1.5">
-          <div className="text-[13px] font-medium text-[#94A3B8]">
-            High-Risk Accounts
-          </div>
-          <div
-            data-testid="kpi-high-risk"
-            className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9]"
-          >
-            {graph ? highRiskCount : "—"}
-          </div>
-          <p className="text-xs text-[#94A3B8]">
-            Accounts exceeding high-risk threshold
-          </p>
+      <div
+        className="k-card !p-5 space-y-1.5 k-stagger-item"
+        style={{ "--k-stagger": 3 } as React.CSSProperties}
+      >
+        <div className="text-[13px] font-medium text-[#94A3B8]">
+          High-Risk Accounts
         </div>
+        <div
+          data-testid="kpi-high-risk"
+          className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9]"
+        >
+          {graph ? animHighRisk : "—"}
+        </div>
+        <p className="text-xs text-[#94A3B8]">
+          Accounts exceeding high-risk threshold
+        </p>
       </div>
-      );
+    </div>
+  );
 };
 
-      interface SlimSummaryBarProps {
-        freezeList: FreezeListResponse | null;
-      graph: GraphResponse | null;
-      highRiskCount: number;
-      role: Role;
+
+interface SlimSummaryBarProps {
+  freezeList: FreezeListResponse | null;
+  graph: GraphResponse | null;
+  highRiskCount: number;
+  role: Role;
 }
 
-      export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
-        freezeList,
-        graph,
-        highRiskCount,
-        role,
+export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
+  freezeList,
+  graph,
+  highRiskCount,
+  role,
 }) => {
   if (!freezeList && !graph) return null;
-        const collectorInfo = graph?.top_collector
-        ? getEntityDisplay(graph.top_collector, role)
-        : null;
-        const topCollector = graph?.top_collector
-        ? maskAccountId(graph.top_collector, role)
-        : "—";
+  const collectorInfo = graph?.top_collector
+    ? getEntityDisplay(graph.top_collector, role)
+    : null;
+  const topCollector = graph?.top_collector
+    ? maskAccountId(graph.top_collector, role)
+    : "—";
 
-        return (
-        <div
-          data-testid="slim-summary-bar"
-          className="h-10 rounded-xl bg-[#121826] border border-white/[0.06] px-4 flex flex-wrap items-center gap-4 text-[13px] text-[#CBD5E1] tabular-nums"
+  return (
+    <div
+      data-testid="slim-summary-bar"
+      className="h-10 rounded-xl bg-[#121826] border border-white/[0.06] px-4 flex flex-wrap items-center gap-4 text-[13px] text-[#CBD5E1] tabular-nums"
+    >
+      <span>
+        Recoverable{" "}
+        <strong data-testid="kpi-recoverable" className="font-mono text-[#F1F5F9]">
+          {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
+        </strong>
+      </span>
+      <span className="text-[#64748B]">·</span>
+      <span>
+        <strong data-testid="kpi-share" className="font-mono text-[#22D3EE]">
+          {freezeList ? formatSharePercent(freezeList.recovery_share) : "—"}
+        </strong>{" "}
+        Golden-Hour Share (if frozen now)
+      </span>
+      <span className="text-[#64748B]">·</span>
+      <span>
+        <strong data-testid="kpi-high-risk" className="font-mono text-[#F1F5F9]">
+          {highRiskCount}
+        </strong>{" "}
+        high-risk
+      </span>
+      <span className="text-[#64748B]">·</span>
+      <span className="inline-flex items-center gap-1.5">
+        <span>Top collector</span>
+        {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag && (
+          <span className="font-medium text-[#F1F5F9]">
+            {collectorInfo.displayName}
+          </span>
+        )}
+        <span
+          data-testid="kpi-top-collector"
+          className="font-mono font-semibold text-[#F1F5F9] px-2 py-0.5 rounded-md bg-[#1A2233]"
         >
-          <span>
-            Recoverable{" "}
-            <strong data-testid="kpi-recoverable" className="font-mono text-[#F1F5F9]">
-              {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
-            </strong>
-          </span>
-          <span className="text-[#64748B]">·</span>
-          <span>
-            <strong data-testid="kpi-share" className="font-mono text-[#22D3EE]">
-              {freezeList ? formatSharePercent(freezeList.recovery_share) : "—"}
-            </strong>{" "}
-            Golden-Hour Share (if frozen now)
-          </span>
-          <span className="text-[#64748B]">·</span>
-          <span>
-            <strong data-testid="kpi-high-risk" className="font-mono text-[#F1F5F9]">
-              {highRiskCount}
-            </strong>{" "}
-            high-risk
-          </span>
-          <span className="text-[#64748B]">·</span>
-          <span className="inline-flex items-center gap-1.5">
-            <span>Top collector</span>
-            {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag && (
-              <span className="font-medium text-[#F1F5F9]">
-                {collectorInfo.displayName}
-              </span>
-            )}
-            <span
-              data-testid="kpi-top-collector"
-              className="font-mono font-semibold text-[#F1F5F9] px-2 py-0.5 rounded-md bg-[#1A2233]"
-            >
-              {topCollector}
-            </span>
-          </span>
-          {graph && (
-            <span
-              data-testid="kpi-topology"
-              className="ml-auto text-xs font-mono text-[#94A3B8]"
-            >
-              {graph.nodes.length} nodes · {graph.edges.length} edges
-            </span>
-          )}
-        </div>
-        );
+          {topCollector}
+        </span>
+      </span>
+      {graph && (
+        <span
+          data-testid="kpi-topology"
+          className="ml-auto text-xs font-mono text-[#94A3B8]"
+        >
+          {graph.nodes.length} nodes · {graph.edges.length} edges
+        </span>
+      )}
+    </div>
+  );
 };

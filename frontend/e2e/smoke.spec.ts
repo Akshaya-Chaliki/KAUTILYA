@@ -4,10 +4,13 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/");
+  await page.goto("/?nosplash=1");
 
-  // 0. Quick demo sign in via Operator Login Gate
+  // 0. Quick demo sign in via minimal Operator Login Gate
   await expect(page.getByTestId("login-page")).toBeVisible();
+  await expect(page.getByTestId("login-card")).toBeVisible();
+  await expect(page.getByTestId("role-segmented-control")).toBeVisible();
+  await expect(page.getByTestId("kautilya-logo")).toBeVisible();
   await page.getByTestId("quick-login-supervisor").click();
 
   // 1. Open Ingestion via Case dropdown menu, verify Case Vault & upload custom CSV

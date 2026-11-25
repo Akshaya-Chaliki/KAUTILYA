@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ArrowUpRight,
   History,
+  Loader2,
   Send,
   ShieldAlert,
 } from "lucide-react";
@@ -40,6 +41,40 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
     "Who sent money to Bluepeak Enterprises in 24 hours?"
   );
   const [history, setHistory] = useState<string[]>([]);
+  const [streamedDesc, setStreamedDesc] = useState<string>(
+    result?.description ?? ""
+  );
+  const [streaming, setStreaming] = useState(false);
+
+  useEffect(() => {
+    const full = result?.description ?? "";
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const envMode = (
+      import.meta as unknown as { env?: Record<string, string> }
+    ).env?.MODE;
+    if (!full || reduced || envMode === "test") {
+      setStreamedDesc(full);
+      setStreaming(false);
+      return;
+    }
+
+    setStreamedDesc("");
+    setStreaming(true);
+    let idx = 0;
+    const step = Math.max(2, Math.ceil(full.length / 28));
+    const timer = window.setInterval(() => {
+      idx = Math.min(full.length, idx + step);
+      setStreamedDesc(full.slice(0, idx));
+      if (idx >= full.length) {
+        window.clearInterval(timer);
+        setStreaming(false);
+      }
+    }, 18);
+    return () => window.clearInterval(timer);
+  }, [result]);
 
   const execute = async (q: string) => {
     const clean = q.trim();
@@ -82,7 +117,11 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 disabled={loading || !query.trim()}
                 className="k-btn-primary px-5 shrink-0"
               >
-                <Send className="w-4 h-4" />
+                {loading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4" />
+                )}
                 <span>{loading ? "Running..." : "Run Query"}</span>
               </button>
             </form>
@@ -126,7 +165,15 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                       {result.intent}
                     </span>
                   </div>
-                  <p className="text-sm text-[#94A3B8]">{result.description}</p>
+                  <p className="text-sm text-[#94A3B8]">
+                    {streamedDesc}
+                    {streaming ? (
+                      <span
+                        aria-hidden="true"
+                        className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-[#22D3EE] animate-pulse"
+                      />
+                    ) : null}
+                  </p>
                 </div>
 
                 <div className="k-tile text-xs font-mono text-[#CBD5E1]">

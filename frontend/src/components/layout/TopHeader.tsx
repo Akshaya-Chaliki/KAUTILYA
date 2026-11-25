@@ -18,6 +18,7 @@ import type {
 import type { ScreenTab } from "../../hooks/useCaseData";
 import { formatINR } from "../../utils/format";
 import type { OperatorSession } from "../auth/LoginPage";
+import { Logo } from "../common/Logo";
 import { Tooltip } from "../common/Tooltip";
 
 interface TopHeaderProps {
@@ -92,16 +93,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   return (
     <header className="h-16 bg-[#121826] border-b border-white/[0.06] px-6 flex items-center justify-between gap-4 sticky top-0 z-40 shrink-0">
-      {/* Left: Logo + Kautilya + Case Dropdown */}
+      {/* Left: New Shield-Dial Logo Lockup + Case Dropdown */}
       <div className="flex items-center gap-4 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl bg-[#22D3EE]/15 border border-[#22D3EE]/50 flex items-center justify-center font-bold text-base text-[#22D3EE]">
-            K
-          </div>
-          <span className="text-base font-bold tracking-tight text-[#F1F5F9]">
-            Kautilya
-          </span>
-        </div>
+        <Logo variant="lockup" size="sm" />
 
         <div className="relative" ref={menuRef}>
           <button
