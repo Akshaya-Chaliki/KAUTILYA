@@ -1,0 +1,42 @@
+FIU-IND REPORTING GUIDELINES
+Financial Intelligence Unit - India
+Department of Revenue, Ministry of Finance
+
+1. OVERVIEW AND SCOPE
+
+1.1 The Financial Intelligence Unit – India (FIU-IND) was set up by the Government of India vide Office Memorandum dated 18th November, 2004, as the central national agency responsible for receiving, processing, analyzing and disseminating information relating to suspect financial transactions.
+
+1.2 All reporting entities including banks, financial institutions, insurance companies, payment system operators, and housing finance companies are required to register with FIU-IND.
+
+2. SUSPICIOUS TRANSACTION REPORTING (STR)
+
+2.1 Definition of suspicious transaction.
+A transaction whether or not made in cash which, to a person acting in good faith—
+(a) gives rise to a reasonable ground of suspicion that it may involve proceeds of an offence specified in the Schedule to the PMLA, regardless of the value involved; or
+(b) appears to be made in circumstances of unusual or unjustified complexity; or
+(c) appears to have no economic rationale or bona fide purpose; or
+(d) gives rise to a reasonable ground of suspicion that it may involve financing of the activities relating to terrorism.
+
+2.2 Reporting obligation.
+Every reporting entity shall furnish Suspicious Transaction Reports (STRs) to FIU-IND within 7 days of arriving at a conclusion of suspicion. The Principal Officer designated for this purpose shall be responsible for timely filing.
+
+2.3 Content of STR.
+The STR shall contain: (a) details of the person(s) involved; (b) details of the transaction(s); (c) the reason(s) for suspicion; (d) summary of action taken.
+
+3. CASH TRANSACTION REPORTS (CTR)
+
+3.1 All cash transactions of the value of more than Rs. 10,00,000 (Rupees ten lakhs) or its equivalent in foreign currency, whether comprised of a single transaction or several transactions which appear to be connected, shall be reported.
+
+3.2 All series of cash transactions integrally connected to each other which have been valued individually below Rs. 10,00,000 or its equivalent in foreign currency where such series of transactions have taken place within a month and the monthly aggregate exceeds Rs. 10,00,000 or its equivalent in foreign currency shall also be reported.
+
+4. RECORD KEEPING
+
+4.1 All records referred to in Rule 3 shall be maintained for a period of five years from the date of transaction between the client and the reporting entity.
+
+4.2 Records pertaining to the identification of the clients and beneficial owners as well as account files and business correspondence shall be maintained for a period of five years after the business relationship between a client and the reporting entity has ended.
+
+5. RBI MASTER DIRECTION ON KYC
+
+5.1 Risk categorisation. Banks shall apply enhanced due diligence measures for higher risk categories, including politically exposed persons, non-face-to-face customers, and customers from high-risk jurisdictions.
+
+5.2 Wire transfer rules. For cross-border wire transfers of Rs. 50,000 or above, the originating bank shall ensure that the message contains complete originator information including name, account number, and address.
