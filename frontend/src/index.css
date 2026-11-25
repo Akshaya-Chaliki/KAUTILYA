@@ -1,4 +1,26 @@
-/* Tailwind directives */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #061021;
+    color: #f1f5f9;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0b1d3a;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #1a3764;
+    border-radius: 4px;
+  }
+}
