@@ -11,8 +11,10 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+
+from kautilya.api.roles import Role, require_supervisor
 
 from kautilya.api.schemas import (
     AlertItem,
@@ -200,7 +202,10 @@ def get_freeze_list(case_id: str) -> FreezeListResponse:
 
 
 @app.post("/freeze/approve", response_model=FreezeApprovalResponse)
-def approve_freeze(req: FreezeApprovalRequest) -> FreezeApprovalResponse:
+def approve_freeze(
+    req: FreezeApprovalRequest,
+    role: Role = Depends(require_supervisor),
+) -> FreezeApprovalResponse:
     """Record an investigator's approval (does NOT trigger a real action)."""
     if req.case_id not in _cases:
         raise HTTPException(404, "Case not found")

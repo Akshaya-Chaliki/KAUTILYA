@@ -80,7 +80,7 @@ class TestFreezeApproval:
             "case_id": case_id,
             "account_id": "Z",
             "investigator": "Inspector Sharma",
-        })
+        }, headers={"X-Kautilya-Role": "supervisor"})
         assert r.status_code == 200
         body = r.json()
         assert body["account_id"] == "Z"
@@ -92,5 +92,5 @@ class TestFreezeApproval:
             "case_id": "nonexistent",
             "account_id": "Z",
             "investigator": "test",
-        })
+        }, headers={"X-Kautilya-Role": "supervisor"})
         assert r.status_code == 404
