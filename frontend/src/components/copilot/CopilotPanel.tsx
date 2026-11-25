@@ -147,7 +147,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           {result ? (
             <div
               data-testid="copilot-result-card"
-              className={`k-card space-y-4 ${result.accepted ? "" : "border-[#EF4444]/60"
+              className={`k-glass-solid p-6 space-y-4 ${result.accepted ? "" : "!border-[#EF4444]/60"
                 }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">

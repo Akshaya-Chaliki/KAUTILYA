@@ -131,7 +131,21 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await expect(page.getByTestId("evidence-chain-status")).toContainText("INTACT");
   await page.getByRole("button", { name: /Verify chain/i }).click();
 
-  // 7. Launch Guided Demo overlay from Header
+  // 7. Toggle Performance mode inside Case menu -> verifies solid fallback & backdrop toggle
+  await page.getByRole("button", { name: /^Case$/i }).click();
+  const perfToggle = page.getByTestId("performance-mode-toggle");
+  const initiallyOn = (await perfToggle.getAttribute("aria-checked")) === "true";
+  await perfToggle.click();
+  if (initiallyOn) {
+    await expect(page.locator("html")).not.toHaveClass(/k-perf-mode/);
+  } else {
+    await expect(page.locator("html")).toHaveClass(/k-perf-mode/);
+    await page.getByRole("button", { name: /^Case$/i }).click();
+    await page.getByTestId("performance-mode-toggle").click();
+    await expect(page.locator("html")).not.toHaveClass(/k-perf-mode/);
+  }
+
+  // 8. Launch Guided Demo overlay from Header
   await page.getByRole("button", { name: /Guided Demo/i }).click();
   await expect(page.getByTestId("guided-demo-overlay")).toBeVisible();
 });

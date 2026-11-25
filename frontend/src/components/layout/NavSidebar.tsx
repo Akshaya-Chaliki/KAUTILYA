@@ -80,7 +80,7 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
   return (
     <aside
       aria-label="Investigation navigation"
-      className="w-60 shrink-0 bg-[#121826] border-r border-white/[0.06] sticky top-[112px] h-[calc(100vh-112px)] overflow-y-auto px-4 py-5 flex flex-col gap-4"
+      className="w-60 shrink-0 k-glass-1 border-r sticky top-[112px] h-[calc(100vh-112px)] overflow-y-auto px-4 py-5 flex flex-col gap-4 z-20"
     >
       <nav role="tablist" aria-orientation="vertical" className="space-y-4">
         {NAV_GROUPS.map((group) => {
@@ -91,7 +91,7 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
                 type="button"
                 onClick={() => toggleGroup(group.id)}
                 aria-expanded={!isCollapsed}
-                className="w-full flex items-center justify-between px-2.5 py-1 text-xs font-semibold text-[#94A3B8] hover:text-[#F1F5F9] rounded-lg transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
+                className="w-full flex items-center justify-between px-2.5 py-1 text-xs font-semibold text-[#9FB0C8] hover:text-[#E8EEF7] rounded-lg transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
               >
                 <span>{group.label}</span>
                 {isCollapsed ? (
@@ -116,14 +116,14 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
                         onClick={() => onTabChange(item.id)}
                         className={`w-full h-10 flex items-center justify-between gap-2 px-3 rounded-xl text-sm font-medium transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
                           active
-                            ? "bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/45"
-                            : "text-[#CBD5E1] hover:bg-[#1A2233] hover:text-[#F1F5F9] border border-transparent"
+                            ? "k-selected-glass text-[#22D3EE]"
+                            : "text-[#9FB0C8] hover:bg-white/[0.06] hover:text-[#E8EEF7] border border-transparent"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <Icon
                             className={`w-4 h-4 shrink-0 ${
-                              active ? "text-[#22D3EE]" : "text-[#94A3B8]"
+                              active ? "text-[#22D3EE]" : "text-[#8395AE]"
                             }`}
                           />
                           <span className="truncate">{item.label}</span>
@@ -131,7 +131,7 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
                         {active && typeof count === "number" && (
                           <span
                             data-testid={`nav-badge-${item.id}`}
-                            className="font-mono text-xs font-semibold px-2 py-0.5 rounded-full bg-[#22D3EE]/20 text-[#22D3EE] shrink-0"
+                            className="font-mono text-xs font-semibold px-2 py-0.5 rounded-full k-chip-accent shrink-0"
                           >
                             {count}
                           </span>

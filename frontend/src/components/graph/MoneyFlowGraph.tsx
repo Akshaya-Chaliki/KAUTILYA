@@ -400,11 +400,11 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
       </div>
 
       <div className="flex gap-5 items-stretch">
-        <div className="flex-1 min-w-0 rounded-2xl bg-[#121826] border border-[#263045] flex flex-col overflow-hidden">
+        <div className="flex-1 min-w-0 k-glass-solid flex flex-col overflow-hidden">
           {/* Stage Progression Header Strip */}
           <div
             data-testid="graph-stage-strip"
-            className="px-4 py-3 bg-[#1A2233] border-b border-[#263045] flex flex-wrap items-center justify-between gap-2"
+            className="px-4 py-3 bg-white/[0.03] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2"
           >
             <div className="flex flex-wrap items-center gap-2 text-xs">
               {stages.map((st, idx) => (

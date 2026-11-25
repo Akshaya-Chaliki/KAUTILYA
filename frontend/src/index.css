@@ -5,7 +5,6 @@
 @tailwind utilities;
 
 @layer base {
-
   html,
   body {
     background-color: var(--k-bg);
@@ -16,17 +15,18 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Enforce dark styling on all native form controls */
+  /* Dark glass-solid inputs with subtle cyan focus glow */
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
-    background-color: var(--k-surface);
+    background-color: var(--glass-solid-bg);
     color: var(--k-text-primary);
-    border: 1px solid var(--k-border-strong);
+    border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: var(--k-radius-control);
     font-size: 14px;
     transition: border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"])::placeholder,
@@ -39,53 +39,158 @@
   textarea:focus {
     outline: none;
     border-color: var(--k-accent);
-    box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.28);
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.24);
   }
 
   option {
-    background-color: var(--k-surface);
+    background-color: #121826;
     color: var(--k-text-primary);
   }
 
+  /* Thin translucent scrollbars */
   ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
+    width: 6px;
+    height: 6px;
   }
 
   ::-webkit-scrollbar-track {
-    background: var(--k-bg);
+    background: #0b0f17;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
-    border-radius: 4px;
+    background: rgba(159, 176, 200, 0.24);
+    border-radius: 9999px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--k-accent);
+    background: rgba(34, 211, 238, 0.55);
   }
 }
 
 @layer components {
+  /* Glass Level 1: Persistent Shell (Header, Sidebar, Stepper) */
+  .k-glass-1 {
+    background-color: var(--glass-1-bg);
+    backdrop-filter: blur(var(--glass-1-blur)) saturate(var(--glass-1-sat));
+    -webkit-backdrop-filter: blur(var(--glass-1-blur)) saturate(var(--glass-1-sat));
+    border-color: var(--glass-1-border);
+  }
+
+  /* Glass Level 2: Section Cards & KPI Panels */
+  .k-glass-2 {
+    background-color: var(--glass-2-bg);
+    backdrop-filter: blur(var(--glass-2-blur));
+    -webkit-backdrop-filter: blur(var(--glass-2-blur));
+    border: 1px solid var(--glass-2-border);
+    box-shadow: var(--glass-2-highlight), 0 12px 32px -12px rgba(0, 0, 0, 0.35);
+    border-radius: var(--k-radius-card);
+  }
+
+  /* Glass Level 3: Drawers, Dropdowns, Modals, Login, Tooltips */
+  .k-glass-3 {
+    background-color: var(--glass-3-bg);
+    backdrop-filter: blur(var(--glass-3-blur)) saturate(135%);
+    -webkit-backdrop-filter: blur(var(--glass-3-blur)) saturate(135%);
+    border: 1px solid var(--glass-3-border);
+    box-shadow: var(--glass-3-shadow), var(--glass-2-highlight);
+    border-radius: var(--k-radius-card);
+  }
+
+  /* Glass Solid: Dense Data Tables, Ledgers, Lists, Graph Container */
+  .k-glass-solid {
+    background-color: var(--glass-solid-bg);
+    backdrop-filter: blur(var(--glass-solid-blur));
+    -webkit-backdrop-filter: blur(var(--glass-solid-blur));
+    border: 1px solid var(--glass-solid-border);
+    border-radius: var(--k-radius-card);
+  }
+
   .k-card {
-    background-color: var(--k-surface);
-    border: 1px solid var(--k-border);
+    background-color: var(--glass-2-bg);
+    backdrop-filter: blur(var(--glass-2-blur));
+    -webkit-backdrop-filter: blur(var(--glass-2-blur));
+    border: 1px solid var(--glass-2-border);
+    box-shadow: var(--glass-2-highlight), 0 12px 32px -12px rgba(0, 0, 0, 0.32);
     border-radius: var(--k-radius-card);
     padding: var(--k-pad-card);
   }
 
+  /* Dense child tile: NO backdrop-filter to preserve 15W laptop CPU budget */
   .k-tile {
-    background-color: var(--k-elevated);
+    background-color: rgba(14, 19, 30, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.06);
     border-radius: 12px;
     padding: 12px 14px;
   }
 
+  .k-kpi-card {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--glass-2-bg);
+    backdrop-filter: blur(var(--glass-2-blur));
+    -webkit-backdrop-filter: blur(var(--glass-2-blur));
+    border: 1px solid var(--glass-2-border);
+    box-shadow: var(--glass-2-highlight), 0 12px 28px -12px rgba(0, 0, 0, 0.35);
+    border-radius: var(--k-radius-card);
+    padding: 20px;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .k-kpi-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 16px;
+    right: 16px;
+    height: 2px;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, rgba(34, 211, 238, 0.85), rgba(99, 102, 241, 0.35), transparent);
+  }
+
+  .k-kpi-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(34, 211, 238, 0.25);
+  }
+
+  /* Selected glass row/nav item */
+  .k-selected-glass {
+    background-color: rgba(34, 211, 238, 0.12);
+    border: 1px solid rgba(34, 211, 238, 0.55);
+    box-shadow: inset 3px 0 0 #22d3ee;
+  }
+
+  /* Semantic Risk & Status Chips */
+  .k-chip-danger {
+    background-color: rgba(239, 68, 68, 0.15);
+    border: 1px solid rgba(239, 68, 68, 0.42);
+    color: #fca5a5;
+  }
+
+  .k-chip-warning {
+    background-color: rgba(245, 158, 11, 0.15);
+    border: 1px solid rgba(245, 158, 11, 0.42);
+    color: #fcd34d;
+  }
+
+  .k-chip-success {
+    background-color: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.42);
+    color: #6ee7b7;
+  }
+
+  .k-chip-accent {
+    background-color: rgba(34, 211, 238, 0.15);
+    border: 1px solid rgba(34, 211, 238, 0.42);
+    color: #67e8f9;
+  }
+
   .k-btn-primary {
-    height: 40px;
+    height: var(--k-btn-height);
     padding-left: 16px;
     padding-right: 16px;
-    border-radius: 10px;
-    background-color: var(--k-accent);
+    border-radius: var(--k-radius-control);
+    background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
     color: #0b0f17;
     font-weight: 700;
     font-size: 14px;
@@ -93,13 +198,14 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    transition: box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1),
       opacity 150ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+      filter 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .k-btn-primary:hover:not(:disabled) {
-    background-color: var(--k-accent-hover);
+    filter: brightness(1.06);
+    box-shadow: 0 10px 24px -6px rgba(34, 211, 238, 0.5);
   }
 
   .k-btn-primary:focus-visible {
@@ -113,12 +219,13 @@
   }
 
   .k-btn-secondary {
-    height: 40px;
+    height: var(--k-btn-height);
     padding-left: 16px;
     padding-right: 16px;
-    border-radius: 10px;
-    background-color: var(--k-elevated);
-    border: 1px solid var(--k-border);
+    border-radius: var(--k-radius-control);
+    background-color: var(--glass-2-bg);
+    border: 1px solid var(--glass-2-border);
+    box-shadow: var(--glass-2-highlight);
     color: var(--k-text-primary);
     font-weight: 600;
     font-size: 14px;
@@ -132,7 +239,8 @@
   }
 
   .k-btn-secondary:hover:not(:disabled) {
-    border-color: var(--k-accent);
+    border-color: rgba(34, 211, 238, 0.55);
+    background-color: rgba(34, 211, 238, 0.08);
   }
 
   .k-btn-secondary:focus-visible {
@@ -145,14 +253,42 @@
     cursor: not-allowed;
   }
 
+  .k-btn-ghost {
+    height: var(--k-btn-height);
+    padding-left: 12px;
+    padding-right: 12px;
+    border-radius: var(--k-radius-control);
+    background-color: transparent;
+    border: 1px solid transparent;
+    color: var(--k-text-secondary);
+    font-weight: 500;
+    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .k-btn-ghost:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.06);
+    color: var(--k-text-primary);
+  }
+
+  .k-btn-ghost:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--k-accent);
+  }
+
   input[type="range"].kautilya-slider {
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
     height: 8px;
     border-radius: 9999px;
-    background: var(--k-elevated);
-    border: 1px solid var(--k-border-strong);
+    background: var(--glass-solid-bg);
+    border: 1px solid rgba(255, 255, 255, 0.12);
     outline: none;
     cursor: pointer;
   }
@@ -165,6 +301,7 @@
     border-radius: 9999px;
     background: var(--k-accent);
     border: 2px solid #0b0f17;
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
     cursor: pointer;
     transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -183,13 +320,78 @@
   }
 }
 
+/* ── Shared 3-Orb Atmospheric Backdrop (60s transform-only drift) ────────── */
+@keyframes k-orb-drift-1 {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6vw, 4vh, 0) scale(1.06);
+  }
+}
+
+@keyframes k-orb-drift-2 {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-7vw, -5vh, 0) scale(1.05);
+  }
+}
+
+@keyframes k-orb-drift-3 {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4vw, -6vh, 0) scale(0.96);
+  }
+}
+
+.k-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(110px);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.k-orb-1 {
+  width: 560px;
+  height: 560px;
+  top: -140px;
+  left: -100px;
+  background: radial-gradient(circle, rgba(34, 211, 238, 0.18) 0%, transparent 72%);
+  animation: k-orb-drift-1 60s ease-in-out infinite;
+}
+
+.k-orb-2 {
+  width: 620px;
+  height: 620px;
+  top: 22%;
+  right: -160px;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.14) 0%, transparent 72%);
+  animation: k-orb-drift-2 60s ease-in-out infinite;
+}
+
+.k-orb-3 {
+  width: 520px;
+  height: 520px;
+  bottom: -160px;
+  left: 28%;
+  background: radial-gradient(circle, rgba(20, 184, 166, 0.10) 0%, transparent 72%);
+  animation: k-orb-drift-3 60s ease-in-out infinite;
+}
+
 /* ── GPU-Friendly Transform/Opacity/Stroke Motion Keyframes ────────── */
 @keyframes k-stroke-draw {
   from {
     stroke-dashoffset: 320;
     opacity: 0.35;
   }
-
   to {
     stroke-dashoffset: 0;
     opacity: 1;
@@ -200,7 +402,6 @@
   from {
     opacity: 0;
   }
-
   to {
     opacity: 1;
   }
@@ -212,7 +413,6 @@
     letter-spacing: 0.38em;
     transform: translateY(4px);
   }
-
   to {
     opacity: 1;
     letter-spacing: 0.14em;
@@ -224,7 +424,6 @@
   from {
     transform: scaleX(0);
   }
-
   to {
     transform: scaleX(1);
   }
@@ -235,12 +434,10 @@
     transform: scaleX(0.1);
     opacity: 1;
   }
-
   70% {
     transform: scaleX(0.88);
     opacity: 1;
   }
-
   100% {
     transform: scaleX(1);
     opacity: 0;
@@ -252,7 +449,6 @@
     opacity: 0;
     transform: translateY(8px);
   }
-
   to {
     opacity: 1;
     transform: translateY(0);
@@ -260,20 +456,16 @@
 }
 
 @keyframes k-shake-x {
-
   0%,
   100% {
     transform: translateX(0);
   }
-
   25% {
     transform: translateX(-6px);
   }
-
   50% {
     transform: translateX(6px);
   }
-
   75% {
     transform: translateX(-4px);
   }
@@ -283,31 +475,26 @@
   from {
     transform: translateX(-100%);
   }
-
   to {
     transform: translateX(100%);
   }
 }
 
 @keyframes k-network-float-a {
-
   0%,
   100% {
     transform: translate3d(0, 0, 0);
   }
-
   50% {
     transform: translate3d(14px, -10px, 0);
   }
 }
 
 @keyframes k-network-float-b {
-
   0%,
   100% {
     transform: translate3d(0, 0, 0);
   }
-
   50% {
     transform: translate3d(-12px, 12px, 0);
   }
@@ -317,7 +504,6 @@
   from {
     stroke-dashoffset: 1200;
   }
-
   to {
     stroke-dashoffset: 0;
   }
@@ -385,10 +571,7 @@
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg,
-      transparent,
-      rgba(255, 255, 255, 0.06),
-      transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
   animation: k-shimmer-sweep 1.4s infinite;
 }
 
@@ -415,8 +598,56 @@
   animation: k-fade-in 350ms cubic-bezier(0.22, 1, 0.36, 1) 250ms forwards;
 }
 
-@media (prefers-reduced-motion: reduce) {
+/* ── Performance Mode & Hardware/Transparency Fallbacks ──────────────────── */
+html.k-perf-mode {
+  --glass-1-bg: rgba(18, 24, 38, 0.96);
+  --glass-2-bg: rgba(24, 32, 48, 0.96);
+  --glass-3-bg: rgba(18, 24, 38, 0.98);
+  --glass-solid-bg: rgba(14, 19, 30, 0.98);
+}
 
+html.k-perf-mode .k-glass-1,
+html.k-perf-mode .k-glass-2,
+html.k-perf-mode .k-glass-3,
+html.k-perf-mode .k-glass-solid,
+html.k-perf-mode .k-card,
+html.k-perf-mode .k-kpi-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.k-perf-mode .k-orb-backdrop {
+  display: none !important;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  :root {
+    --glass-1-bg: rgba(18, 24, 38, 0.95);
+    --glass-2-bg: rgba(24, 32, 48, 0.95);
+    --glass-3-bg: rgba(18, 24, 38, 0.98);
+    --glass-solid-bg: rgba(14, 19, 30, 0.98);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-1-bg: rgba(18, 24, 38, 0.96);
+    --glass-2-bg: rgba(24, 32, 48, 0.96);
+    --glass-3-bg: rgba(18, 24, 38, 0.98);
+    --glass-solid-bg: rgba(14, 19, 30, 0.98);
+  }
+  .k-glass-1,
+  .k-glass-2,
+  .k-glass-3,
+  .k-glass-solid,
+  .k-card,
+  .k-kpi-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   .k-logo-stroke-shield,
   .k-logo-stroke-k,
   .k-logo-stroke-arc,
@@ -438,18 +669,48 @@
   .k-shake,
   .k-network-drift-a,
   .k-network-drift-b,
+  .k-orb,
   .k-shimmer::after {
     animation: none !important;
   }
 }
 
+/* ── Print Stylesheet: Disable Glass, Clean Crisp Evidence & Freeze Letters ── */
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .k-orb-backdrop,
+  .k-route-progress {
+    display: none !important;
+  }
+
+  .k-glass-1,
+  .k-glass-2,
+  .k-glass-3,
+  .k-glass-solid,
+  .k-card,
+  .k-kpi-card,
+  .k-tile {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+}
+
 @layer utilities {
   .obsidian-glass {
-    background-color: var(--k-surface);
+    background-color: var(--glass-solid-bg);
   }
 
   .chrome-card {
-    background-color: var(--k-elevated);
+    background-color: var(--glass-2-bg);
   }
 
   .hackathon-grid-bg {

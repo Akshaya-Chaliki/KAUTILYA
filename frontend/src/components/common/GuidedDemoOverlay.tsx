@@ -119,7 +119,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
       data-testid="guided-demo-overlay"
       role="dialog"
       aria-label="30-second Guided Demo Walkthrough"
-      className="fixed bottom-6 right-6 z-50 w-full max-w-md rounded-2xl bg-[#1A2233] border border-[#22D3EE]/60 p-6 shadow-2xl space-y-4 transition-all duration-150"
+      className="fixed bottom-6 right-6 z-50 w-full max-w-md k-glass-3 !border-[#22D3EE]/55 p-6 space-y-4 transition-all duration-150"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2 text-xs font-semibold text-[#22D3EE]">

@@ -347,16 +347,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
               </div>
 
               <div
-                className="relative xl:col-span-7 rounded-2xl border border-white/[0.08] p-5 flex flex-col justify-between gap-3 overflow-hidden"
-                style={{
-                  backgroundColor: "#08101a",
-                  backgroundImage: [
-                    "radial-gradient(62% 55% at 50% 105%, rgba(34, 211, 238, 0.22) 0%, rgba(22, 120, 255, 0.14) 38%, rgba(8, 16, 26, 0) 76%)",
-                    "radial-gradient(45% 40% at 88% 4%, rgba(46, 133, 255, 0.14) 0%, rgba(8, 16, 26, 0) 72%)",
-                  ].join(", "),
-                  boxShadow:
-                    "inset 0 -1px 0 rgba(194, 255, 255, 0.36), inset 0 -18px 42px -20px rgba(34, 211, 238, 0.35), 0 18px 40px -24px rgba(14, 80, 255, 0.45)",
-                }}
+                className="relative xl:col-span-7 k-glass-2 p-5 flex flex-col justify-between gap-3 overflow-hidden"
               >
                 <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
                   <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
@@ -471,7 +462,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                       </linearGradient>
                     </defs>
 
-                    {/* Soft ambient grid inside plot frame */}
+                    {/* Soft 6% white grid inside plot frame */}
                     <g mask="url(#kWhatIfGridMask)">
                       {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((h) => (
                         <line
@@ -480,7 +471,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                           y1={padT}
                           x2={xForHour(h)}
                           y2={padT + innerH}
-                          stroke="#5a87e1"
+                          stroke="rgba(255, 255, 255, 0.06)"
                           strokeWidth="1"
                         />
                       ))}
@@ -491,7 +482,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                           y1={padT + innerH * (1 - frac)}
                           x2={chartW - padR}
                           y2={padT + innerH * (1 - frac)}
-                          stroke="#5a87e1"
+                          stroke="rgba(255, 255, 255, 0.06)"
                           strokeWidth="1"
                         />
                       ))}
@@ -536,28 +527,20 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                       />
                     )}
 
-                    {/* Soft glow under-stroke + Crisp Monotone Cubic Curve */}
+                    {/* Glowing Monotone Cubic Curve (drop-shadow on stroke only) */}
                     {spline.linePath && (
-                      <>
-                        <path
-                          d={spline.linePath}
-                          fill="none"
-                          stroke="#22D3EE"
-                          strokeOpacity={0.22}
-                          strokeWidth="10"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        <path
-                          d={spline.linePath}
-                          fill="none"
-                          stroke="url(#kWhatIfLineGrad)"
-                          strokeWidth="4"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="k-chart-line-draw"
-                        />
-                      </>
+                      <path
+                        d={spline.linePath}
+                        fill="none"
+                        stroke="url(#kWhatIfLineGrad)"
+                        strokeWidth="3.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="k-chart-line-draw"
+                        style={{
+                          filter: "drop-shadow(0 0 8px rgba(34, 211, 238, 0.55))",
+                        }}
+                      />
                     )}
 
                     {/* Vertical marker hairline at active delay / hover */}

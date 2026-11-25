@@ -387,9 +387,9 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
         })()}
       </div>
 
-      {/* Split View: Appearing Edges vs Cumulative Balances */}
+      {/* Split View: Appearing Edges vs Cumulative Balances (glass-solid for dense readability) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="k-card">
+        <div className="k-glass-solid p-6">
           <h3 className="text-base font-bold text-[#F1F5F9] mb-3">
             Visible Transfers ({visibleSteps.length} / {replay.total_steps})
           </h3>
@@ -443,8 +443,8 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
           </div>
         </div>
 
-        <div className="k-card">
-          <h3 className="text-base font-bold text-[#F1F5F9] mb-3">
+        <div className="k-glass-solid p-6">
+          <h3 className="text-base font-bold text-[#E8EEF7] mb-3">
             Cumulative Account Balances at Step {state.currentStep}
           </h3>
           <div className="overflow-x-auto max-h-[360px] overflow-y-auto">

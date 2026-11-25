@@ -70,11 +70,11 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
       aria-labelledby="freeze-letter-title"
       data-testid="freeze-letter-modal"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 overflow-y-auto"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl rounded-2xl bg-[#121826] border border-white/[0.1] p-6 space-y-5 shadow-2xl my-auto"
+        className="w-full max-w-2xl k-glass-3 p-6 space-y-5 my-auto"
       >
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] pb-4">
           <div className="flex items-center gap-3">

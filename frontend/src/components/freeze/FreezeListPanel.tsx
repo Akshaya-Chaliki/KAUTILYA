@@ -242,8 +242,8 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         </div>
       )}
 
-      {/* Priority-Ranked Table OR Grouped By Bank View */}
-      <div className="k-card space-y-4">
+      {/* Priority-Ranked Table OR Grouped By Bank View (glass-solid for dense readability) */}
+      <div className="k-glass-solid p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-[#F1F5F9]">

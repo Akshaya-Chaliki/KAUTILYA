@@ -12,6 +12,7 @@ import { AgentPipelinePanel } from "./components/agents/AgentPipelinePanel";
 import { AlertQueue } from "./components/alerts/AlertQueue";
 import { HeroPage, shouldSkipHero } from "./components/auth/HeroPage";
 import { LoginPage, type OperatorSession } from "./components/auth/LoginPage";
+import { GlassBackdrop } from "./components/common/GlassBackdrop";
 import { GuidedDemoOverlay } from "./components/common/GuidedDemoOverlay";
 import { Logo } from "./components/common/Logo";
 import { SkeletonLoader } from "./components/common/SkeletonLoader";
@@ -32,11 +33,13 @@ import { LegalRagPanel } from "./components/legal/LegalRagPanel";
 import { FundTrailReplay } from "./components/replay/FundTrailReplay";
 import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel";
 import { useCaseData, type ScreenTab } from "./hooks/useCaseData";
+import { usePerformanceMode } from "./utils/performanceMode";
 
 export function App(): React.ReactElement {
   const [showHero, setShowHero] = useState<boolean>(() => !shouldSkipHero());
   const [session, setSession] = useState<OperatorSession | null>(null);
   const [guidedOpen, setGuidedOpen] = useState(false);
+  const { performanceMode, togglePerformanceMode } = usePerformanceMode();
 
   const {
     role,
@@ -159,7 +162,8 @@ export function App(): React.ReactElement {
     activeTab !== "evidence";
 
   return (
-    <div className="h-screen overflow-hidden bg-[#0B0F17] text-[#F1F5F9] flex flex-col">
+    <div className="relative h-screen overflow-hidden bg-[#0B0F17] text-[#E8EEF7] flex flex-col">
+      <GlassBackdrop paused={performanceMode} />
       {/* 2px Cyan Route-Change Top Progress Bar */}
       <div
         key={`route-bar-${activeTab}`}
@@ -182,11 +186,13 @@ export function App(): React.ReactElement {
         onResetCase={() => void resetCase()}
         presetsCount={presets.length}
         onOpenGuidedDemo={() => setGuidedOpen(true)}
+        performanceMode={performanceMode}
+        onTogglePerformanceMode={togglePerformanceMode}
       />
 
       <WorkflowStepper activeTab={activeTab} onTabChange={setActiveTab} />
 
-      <div className="flex flex-1 min-h-0 overflow-hidden">
+      <div className="relative z-10 flex flex-1 min-h-0 overflow-hidden">
         <NavSidebar
           activeTab={activeTab}
           onTabChange={setActiveTab}

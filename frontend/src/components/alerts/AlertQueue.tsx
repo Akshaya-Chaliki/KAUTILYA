@@ -42,39 +42,39 @@ function displayAccountRole(
     case "mule":
       return {
         label: "Mule",
-        className: "bg-[#EF4444]/15 text-[#F87171]",
+        className: "k-chip-danger",
       };
     case "company":
       return {
         label: "Shell / Mixer",
-        className: "bg-[#F59E0B]/15 text-[#F59E0B]",
+        className: "k-chip-warning",
       };
     case "victim":
       return {
         label: "Victim",
-        className: "bg-[#1A2233] text-[#CBD5E1]",
+        className: "bg-white/[0.06] border border-white/[0.1] text-[#E8EEF7]",
       };
     case "offramp":
       return {
         label: "Off-Ramp",
-        className: "bg-[#EF4444]/15 text-[#FCA5A5]",
+        className: "k-chip-danger",
       };
     default:
       return {
         label: item.role,
-        className: "bg-[#1A2233] text-[#CBD5E1]",
+        className: "bg-white/[0.06] border border-white/[0.1] text-[#9FB0C8]",
       };
   }
 }
 
 function riskBadgeClass(level: string): string {
   if (level === "HIGH") {
-    return "bg-[#EF4444]/15 text-[#F87171]";
+    return "k-chip-danger";
   }
   if (level === "MEDIUM") {
-    return "bg-[#F59E0B]/15 text-[#F59E0B]";
+    return "k-chip-warning";
   }
-  return "bg-[#10B981]/15 text-[#10B981]";
+  return "k-chip-success";
 }
 
 export const AlertQueue: React.FC<AlertQueueProps> = ({
@@ -188,8 +188,8 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                 style={{ "--k-stagger": Math.min(idx, 12) } as React.CSSProperties}
                 className={`k-stagger-item cursor-pointer rounded-2xl p-4 transition-colors duration-150 ${
                   isFocused
-                    ? "bg-[#121826] border border-[#22D3EE] border-l-4 border-l-[#22D3EE]"
-                    : "bg-[#121826] border border-white/[0.06] hover:bg-[#1A2233]"
+                    ? "k-selected-glass"
+                    : "bg-[rgba(14,19,30,0.88)] border border-white/[0.07] hover:bg-white/[0.04]"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">

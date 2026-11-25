@@ -1,38 +1,58 @@
-/* Kautilya Design System Tokens — Single Source of Truth */
+/* Kautilya Design System Tokens — Glassmorphism Single Source of Truth */
 :root {
-  /* Core Surfaces */
+  /* Deep Navy Canvas */
   --k-bg: #0b0f17;
   --k-surface: #121826;
   --k-elevated: #1a2233;
-  --k-border: rgba(255, 255, 255, 0.06);
-  --k-border-strong: rgba(255, 255, 255, 0.12);
+  --k-border: rgba(255, 255, 255, 0.08);
+  --k-border-strong: rgba(255, 255, 255, 0.14);
+
+  /* Glass Levels */
+  --glass-1-bg: rgba(18, 24, 38, 0.55);
+  --glass-1-blur: 16px;
+  --glass-1-sat: 140%;
+  --glass-1-border: rgba(255, 255, 255, 0.08);
+
+  --glass-2-bg: rgba(26, 34, 51, 0.5);
+  --glass-2-blur: 12px;
+  --glass-2-border: rgba(255, 255, 255, 0.1);
+  --glass-2-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  --glass-3-bg: rgba(18, 24, 38, 0.78);
+  --glass-3-blur: 24px;
+  --glass-3-border: rgba(255, 255, 255, 0.14);
+  --glass-3-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+
+  --glass-solid-bg: rgba(14, 19, 30, 0.88);
+  --glass-solid-blur: 4px;
+  --glass-solid-border: rgba(255, 255, 255, 0.08);
 
   /* Single Primary Accent */
   --k-accent: #22d3ee;
   --k-accent-hover: #06b6d4;
-  --k-accent-muted: rgba(34, 211, 238, 0.14);
+  --k-accent-muted: rgba(34, 211, 238, 0.12);
   --k-accent-border: rgba(34, 211, 238, 0.55);
 
   /* Semantic Status Colors */
   --k-danger: #ef4444;
-  --k-danger-muted: rgba(239, 68, 68, 0.14);
+  --k-danger-muted: rgba(239, 68, 68, 0.15);
   --k-warning: #f59e0b;
-  --k-warning-muted: rgba(245, 158, 11, 0.14);
+  --k-warning-muted: rgba(245, 158, 11, 0.15);
   --k-success: #10b981;
-  --k-success-muted: rgba(16, 185, 129, 0.14);
+  --k-success-muted: rgba(16, 185, 129, 0.15);
 
-  /* Typography Ink */
-  --k-text-primary: #f1f5f9;
-  --k-text-secondary: #cbd5e1;
-  --k-text-muted: #94a3b8;
+  /* Typography Ink (verified >= 4.5:1 WCAG AA contrast over glass + orbs) */
+  --k-text-primary: #e8eef7;
+  --k-text-secondary: #9fb0c8;
+  --k-text-muted: #8395ae;
 
-  /* Spacing & Radii (8px grid) */
+  /* Spacing & Radii */
   --k-radius-card: 16px;
-  --k-radius-control: 10px;
+  --k-radius-control: 12px;
   --k-pad-card: 24px;
   --k-btn-height: 40px;
 
-  /* Fonts (Air-gapped local stacks — zero external font CDNs) */
+  /* Fonts (Air-gapped local stacks) */
   --k-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --k-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { GlassBackdrop } from "../components/common/GlassBackdrop";
 import { NavSidebar } from "../components/layout/NavSidebar";
 import { TopHeader } from "../components/layout/TopHeader";
 import { KpiRow, WorkflowStepper } from "../components/layout/WorkspaceChrome";
@@ -13,9 +14,11 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
     const onLogout = vi.fn();
     const onTabChange = vi.fn();
     const onOpenGuidedDemo = vi.fn();
+    const onTogglePerf = vi.fn();
 
     render(
       <div>
+        <GlassBackdrop />
         <TopHeader
           session={{
             operatorName: "Observer Desk",
@@ -46,6 +49,8 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
           onResetCase={onResetCase}
           presetsCount={11}
           onOpenGuidedDemo={onOpenGuidedDemo}
+          performanceMode={false}
+          onTogglePerformanceMode={onTogglePerf}
         />
         <WorkflowStepper activeTab="alerts" onTabChange={onTabChange} />
         <NavSidebar
@@ -90,6 +95,7 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
       </div>
     );
 
+    expect(screen.getByTestId("glass-orb-backdrop")).toBeInTheDocument();
     expect(screen.getByTestId("hash-chain-badge")).toHaveTextContent(
       "Hash Chain Verified"
     );
@@ -121,6 +127,10 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
     await user.click(screen.getByRole("button", { name: /^Case$/i }));
     await user.click(screen.getByRole("menuitem", { name: /Reset Case/i }));
     expect(onResetCase).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: /^Case$/i }));
+    await user.click(screen.getByTestId("performance-mode-toggle"));
+    expect(onTogglePerf).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: /Guided Demo/i }));
     expect(onOpenGuidedDemo).toHaveBeenCalledTimes(1);

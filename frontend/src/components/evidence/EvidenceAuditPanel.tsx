@@ -386,8 +386,8 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
           </div>
         </div>
 
-        {/* Ledger Table at 13px with Sticky Header & Zebra Rows */}
-        <div className="xl:col-span-7 k-card space-y-4">
+        {/* Ledger Table at 13px with Sticky Header & Zebra Rows (glass-solid for dense readability) */}
+        <div className="xl:col-span-7 k-glass-solid p-6 space-y-4">
           <h2 className="text-base font-bold text-[#F1F5F9]">
             Immutable SHA-256 Custody Ledger ({displayedBlocks.length})
           </h2>

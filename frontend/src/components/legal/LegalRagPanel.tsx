@@ -137,25 +137,25 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
           {legalRag.citations.map((cit) => (
             <article
               key={cit.chunk_id}
-              className="rounded-2xl obsidian-glass border border-chrome-600/45 p-5 space-y-2.5"
+              className="k-glass-solid p-5 space-y-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono text-chrome-500">
+                  <span className="text-xs font-mono text-[#8395AE]">
                     #{cit.rank}
                   </span>
-                  <span className="text-xs font-mono font-bold uppercase px-2.5 py-0.5 rounded bg-crimson-500/20 border border-crimson-500/50 text-crimson-300">
+                  <span className="text-xs font-mono font-bold uppercase px-2.5 py-0.5 rounded-full k-chip-accent">
                     {cit.document}.txt
                   </span>
-                  <span className="text-sm font-bold text-chrome-100">
+                  <span className="text-sm font-bold text-[#E8EEF7]">
                     {cit.section}
                   </span>
                 </div>
-                <span className="text-xs font-mono font-bold text-chrome-200 tabular-nums">
+                <span className="text-xs font-mono font-bold text-[#9FB0C8] tabular-nums">
                   Similarity: {cit.score.toFixed(4)}
                 </span>
               </div>
-              <p className="text-xs text-chrome-300 leading-relaxed whitespace-pre-line">
+              <p className="text-sm text-[#9FB0C8] leading-relaxed whitespace-pre-line">
                 {cit.text}
               </p>
             </article>

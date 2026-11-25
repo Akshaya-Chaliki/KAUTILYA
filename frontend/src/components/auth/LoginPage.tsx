@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import type { Role } from "../../api/types";
+import { GlassBackdrop } from "../common/GlassBackdrop";
 import { Logo } from "../common/Logo";
 
 export interface OperatorSession {
@@ -128,8 +129,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   return (
     <div
       data-testid="login-page"
-      className="relative min-h-screen overflow-hidden bg-[#0B0F17] text-[#F1F5F9] flex items-center justify-center p-6"
+      className="relative min-h-screen overflow-hidden bg-[#0B0F17] text-[#E8EEF7] flex items-center justify-center p-6"
     >
+      <GlassBackdrop paused={tabHidden} />
       {/* Faint Drifting Network SVG Background (opacity <= 0.14, paused when tab hidden) */}
       <svg
         aria-hidden="true"
@@ -171,10 +173,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </g>
       </svg>
 
-      {/* Centered 400px Minimal Login Card */}
+      {/* Centered 400px Glass-3 Minimal Login Card */}
       <main
         data-testid="login-card"
-        className={`relative z-10 w-full max-w-[400px] rounded-2xl bg-[#121826] border border-white/[0.06] p-6 space-y-5 shadow-2xl k-page-enter ${
+        className={`relative z-10 w-full max-w-[400px] k-glass-3 p-6 space-y-5 k-page-enter ${
           shaking ? "k-shake" : ""
         }`}
       >

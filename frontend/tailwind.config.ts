@@ -13,11 +13,11 @@ const config: Config = {
           700: "#263045",
         },
         chrome: {
-          100: "#F1F5F9",
-          200: "#E2E8F0",
-          300: "#CBD5E1",
-          400: "#94A3B8",
-          500: "#64748B",
+          100: "#E8EEF7",
+          200: "#CBD5E1",
+          300: "#9FB0C8",
+          400: "#8395AE",
+          500: "#6B7C93",
           600: "#263045",
         },
         accent: {
@@ -40,6 +40,7 @@ const config: Config = {
       },
       borderRadius: {
         card: "16px",
+        control: "12px",
       },
       fontFamily: {
         sans: [

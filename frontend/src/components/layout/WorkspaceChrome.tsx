@@ -49,7 +49,7 @@ export const WorkflowStepper: React.FC<WorkflowStepperProps> = ({
   return (
     <div
       aria-label="Investigation progress stepper"
-      className="h-12 bg-[#121826]/95 backdrop-blur border-b border-white/[0.06] px-6 flex items-center sticky top-16 z-30 shrink-0"
+      className="h-12 k-glass-1 border-b px-6 flex items-center sticky top-16 z-30 shrink-0"
     >
       <div className="max-w-[1440px] w-full mx-auto flex items-center justify-between gap-2">
         {STEPPER_STEPS.map((step, idx) => {
@@ -61,18 +61,18 @@ export const WorkflowStepper: React.FC<WorkflowStepperProps> = ({
                 type="button"
                 onClick={() => onTabChange(step.targetTab)}
                 className={`flex items-center gap-2 px-3 py-1 rounded-xl text-sm font-medium transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${isCurrent
-                  ? "bg-[#22D3EE]/15 text-[#22D3EE]"
+                  ? "bg-[#22D3EE]/12 border border-[#22D3EE]/45 text-[#22D3EE]"
                   : isDone
-                    ? "text-[#10B981] hover:bg-[#1A2233]"
-                    : "text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1A2233]"
+                    ? "text-[#6EE7B7] hover:bg-white/[0.06]"
+                    : "text-[#9FB0C8] hover:text-[#E8EEF7] hover:bg-white/[0.06]"
                   }`}
               >
                 <span
                   className={`h-6 w-6 rounded-full text-xs font-mono font-bold flex items-center justify-center ${isCurrent
                     ? "bg-[#22D3EE] text-[#0B0F17]"
                     : isDone
-                      ? "bg-[#10B981]/20 text-[#10B981]"
-                      : "bg-[#1A2233] text-[#94A3B8]"
+                      ? "bg-[#10B981]/20 text-[#6EE7B7]"
+                      : "bg-white/[0.08] text-[#9FB0C8]"
                     }`}
                 >
                   {isDone ? <Check className="w-3.5 h-3.5" /> : step.num}
@@ -82,7 +82,7 @@ export const WorkflowStepper: React.FC<WorkflowStepperProps> = ({
                 </span>
               </button>
               {idx < STEPPER_STEPS.length - 1 && (
-                <div className="hidden sm:block flex-1 h-px bg-white/[0.06] mx-2" />
+                <div className="hidden sm:block flex-1 h-px bg-white/[0.08] mx-2" />
               )}
             </React.Fragment>
           );
@@ -159,28 +159,28 @@ export const KpiRow: React.FC<KpiRowProps> = ({
       className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums"
     >
       <div
-        className="k-card !p-5 space-y-1.5 k-stagger-item"
+        className="k-kpi-card space-y-1.5 k-stagger-item"
         style={{ "--k-stagger": 0 } as React.CSSProperties}
       >
-        <div className="text-[13px] font-medium text-[#94A3B8]">
+        <div className="text-[13px] font-medium text-[#9FB0C8]">
           Recoverable Held
         </div>
         <div
           data-testid="kpi-recoverable"
-          className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9]"
+          className="text-[28px] leading-tight font-bold font-mono text-[#E8EEF7]"
         >
           {freezeList ? formatINR(animRecoverable) : "—"}
         </div>
-        <p className="text-xs text-[#94A3B8]">
+        <p className="text-xs text-[#8395AE]">
           Funds currently remaining in intermediary accounts
         </p>
       </div>
 
       <div
-        className="k-card !p-5 space-y-1.5 k-stagger-item"
+        className="k-kpi-card space-y-1.5 k-stagger-item"
         style={{ "--k-stagger": 1 } as React.CSSProperties}
       >
-        <div className="text-[13px] font-medium text-[#94A3B8]">
+        <div className="text-[13px] font-medium text-[#9FB0C8]">
           <Tooltip term="Golden Hour">Golden-Hour Share (if frozen now)</Tooltip>
         </div>
         <div
@@ -189,27 +189,27 @@ export const KpiRow: React.FC<KpiRowProps> = ({
         >
           {freezeList ? formatSharePercent(animShareTenths / 1000) : "—"}
         </div>
-        <p className="text-xs text-[#94A3B8]">
+        <p className="text-xs text-[#8395AE]">
           Share of total victim loss recoverable before exit
         </p>
       </div>
 
       <div
-        className="k-card !p-5 space-y-1.5 k-stagger-item"
+        className="k-kpi-card space-y-1.5 k-stagger-item"
         style={{ "--k-stagger": 2 } as React.CSSProperties}
       >
-        <div className="text-[13px] font-medium text-[#94A3B8]">
+        <div className="text-[13px] font-medium text-[#9FB0C8]">
           Top Collector
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag ? (
             <>
-              <span className="text-lg font-bold text-[#F1F5F9] truncate">
+              <span className="text-lg font-bold text-[#E8EEF7] truncate">
                 {collectorInfo.displayName}
               </span>
               <code
                 data-testid="kpi-top-collector"
-                className="text-sm font-bold font-mono px-2 py-0.5 rounded-md bg-[#1A2233] text-[#F1F5F9]"
+                className="text-sm font-bold font-mono px-2 py-0.5 rounded-md bg-[rgba(14,19,30,0.85)] border border-white/[0.08] text-[#E8EEF7]"
               >
                 {topCollectorId}
               </code>
@@ -218,19 +218,19 @@ export const KpiRow: React.FC<KpiRowProps> = ({
             <>
               <span
                 data-testid="kpi-top-collector"
-                className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9] truncate"
+                className="text-[28px] leading-tight font-bold font-mono text-[#E8EEF7] truncate"
               >
                 {topCollectorId}
               </span>
               {graph?.top_collector && (
-                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#1A2233] text-[#CBD5E1]">
+                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.08] text-[#9FB0C8]">
                   Collector hub
                 </span>
               )}
             </>
           )}
         </div>
-        <p className="text-xs text-[#94A3B8]" data-testid="kpi-topology">
+        <p className="text-xs text-[#8395AE]" data-testid="kpi-topology">
           {collectorInfo?.secondaryLine
             ? `${collectorInfo.secondaryLine} · ${graph?.nodes.length ?? 0} nodes · ${graph?.edges.length ?? 0} edges`
             : graph
@@ -240,19 +240,19 @@ export const KpiRow: React.FC<KpiRowProps> = ({
       </div>
 
       <div
-        className="k-card !p-5 space-y-1.5 k-stagger-item"
+        className="k-kpi-card space-y-1.5 k-stagger-item"
         style={{ "--k-stagger": 3 } as React.CSSProperties}
       >
-        <div className="text-[13px] font-medium text-[#94A3B8]">
+        <div className="text-[13px] font-medium text-[#9FB0C8]">
           High-Risk Accounts
         </div>
         <div
           data-testid="kpi-high-risk"
-          className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9]"
+          className="text-[28px] leading-tight font-bold font-mono text-[#E8EEF7]"
         >
           {graph ? animHighRisk : "—"}
         </div>
-        <p className="text-xs text-[#94A3B8]">
+        <p className="text-xs text-[#8395AE]">
           Accounts exceeding high-risk threshold
         </p>
       </div>
@@ -285,39 +285,39 @@ export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
   return (
     <div
       data-testid="slim-summary-bar"
-      className="h-10 rounded-xl bg-[#121826] border border-white/[0.06] px-4 flex flex-wrap items-center gap-4 text-[13px] text-[#CBD5E1] tabular-nums"
+      className="h-10 k-glass-solid px-4 flex flex-wrap items-center gap-4 text-[13px] text-[#9FB0C8] tabular-nums"
     >
       <span>
         Recoverable{" "}
-        <strong data-testid="kpi-recoverable" className="font-mono text-[#F1F5F9]">
+        <strong data-testid="kpi-recoverable" className="font-mono text-[#E8EEF7]">
           {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
         </strong>
       </span>
-      <span className="text-[#64748B]">·</span>
+      <span className="text-[#8395AE]">·</span>
       <span>
         <strong data-testid="kpi-share" className="font-mono text-[#22D3EE]">
           {freezeList ? formatSharePercent(freezeList.recovery_share) : "—"}
         </strong>{" "}
         Golden-Hour Share (if frozen now)
       </span>
-      <span className="text-[#64748B]">·</span>
+      <span className="text-[#8395AE]">·</span>
       <span>
-        <strong data-testid="kpi-high-risk" className="font-mono text-[#F1F5F9]">
+        <strong data-testid="kpi-high-risk" className="font-mono text-[#E8EEF7]">
           {highRiskCount}
         </strong>{" "}
         high-risk
       </span>
-      <span className="text-[#64748B]">·</span>
+      <span className="text-[#8395AE]">·</span>
       <span className="inline-flex items-center gap-1.5">
         <span>Top collector</span>
         {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag && (
-          <span className="font-medium text-[#F1F5F9]">
+          <span className="font-medium text-[#E8EEF7]">
             {collectorInfo.displayName}
           </span>
         )}
         <span
           data-testid="kpi-top-collector"
-          className="font-mono font-semibold text-[#F1F5F9] px-2 py-0.5 rounded-md bg-[#1A2233]"
+          className="font-mono font-semibold text-[#E8EEF7] px-2 py-0.5 rounded-md bg-white/[0.07]"
         >
           {topCollector}
         </span>
@@ -325,7 +325,7 @@ export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
       {graph && (
         <span
           data-testid="kpi-topology"
-          className="ml-auto text-xs font-mono text-[#94A3B8]"
+          className="ml-auto text-xs font-mono text-[#8395AE]"
         >
           {graph.nodes.length} nodes · {graph.edges.length} edges
         </span>

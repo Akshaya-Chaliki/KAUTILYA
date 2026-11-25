@@ -36,17 +36,17 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[1px] flex justify-end"
+      className="fixed inset-0 z-50 bg-black/55 flex justify-end"
       onClick={onClose}
     >
       <aside
         aria-label="Node forensic inspector"
         data-testid="node-inspector-panel"
         onClick={(e) => e.stopPropagation()}
-        className="w-[440px] max-w-full h-full bg-[#121826] border-l border-white/[0.08] shadow-2xl flex flex-col"
+        className="w-[440px] max-w-full h-full k-glass-3 !rounded-none !border-y-0 !border-r-0 flex flex-col"
       >
         {/* Sticky Drawer Header */}
-        <div className="sticky top-0 z-10 bg-[#121826] border-b border-white/[0.06] px-6 py-4 flex items-start justify-between gap-4 shrink-0">
+        <div className="sticky top-0 z-10 bg-[rgba(18,24,38,0.92)] border-b border-white/[0.08] px-6 py-4 flex items-start justify-between gap-4 shrink-0">
           {loading || !detail ? (
             <div className="space-y-1">
               <div className="h-5 w-32 rounded bg-[#1A2233] animate-pulse" />
