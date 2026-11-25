@@ -129,10 +129,18 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
       )}
 
       {/* Ranked Freeze Table */}
-      <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-5 shadow-chrome">
+      <div className="rounded-xl obsidian-glass border border-chrome-600/45 p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <h3 className="font-bold text-chrome-100">
+            Priority-Ranked Intermediary Accounts ({freezeList.freeze_list.length})
+          </h3>
+          <span className="font-mono text-[11px] text-chrome-400">
+            Priority = Held Balance × Risk Score / 100
+          </span>
+        </div>
         <div className="overflow-x-auto">
           <table
-            className="w-full text-sm text-left"
+            className="w-full text-sm text-left tabular-nums"
             data-testid="freeze-list-table"
           >
             <thead className="text-xs uppercase text-chrome-400 border-b border-chrome-600/40">

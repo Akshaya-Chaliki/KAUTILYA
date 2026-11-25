@@ -3,7 +3,7 @@ import { formatINR, formatPtr, formatScore } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
 
 export const CARD_WIDTH = 240;
-export const CARD_HEIGHT = 110;
+export const CARD_HEIGHT = 108;
 
 export interface RoleVisualStyle {
   tag: string;
@@ -116,7 +116,7 @@ export function buildNodeCardDataUri(
 
   let subtitleText = `In ${formatINR(data.inflow)} · Out ${formatINR(data.outflow)}`;
   if (data.type === "victim") {
-    subtitleText = `Victim Outflow ${formatINR(data.outflow)}`;
+    subtitleText = `Outflow ${formatINR(data.outflow)}`;
   } else if (data.crypto_offramp?.matched && data.crypto_offramp.exchange_name) {
     subtitleText = truncateText(data.crypto_offramp.exchange_name, 30);
   }
@@ -138,7 +138,7 @@ export function buildNodeCardDataUri(
     );
     footerRightColor = "#FF4D6D";
   } else if (data.type === "victim") {
-    footerRight = "Complaint Source";
+    footerRight = "Complaint Origin";
     footerRightColor = "#94A3B8";
   } else if (typeof data.dwell_minutes === "number" && data.dwell_minutes <= 60) {
     footerRight = `PTR ${formatPtr(data.ptr ?? 0)} · ${data.dwell_minutes}m`;
@@ -158,15 +158,15 @@ export function buildNodeCardDataUri(
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
   <rect x="1" y="1" width="${CARD_WIDTH - 2}" height="${CARD_HEIGHT - 2}" rx="8" fill="#0B0D12" stroke="${borderColor}" stroke-width="${strokeWidth}"/>
-  <rect x="2" y="2" width="${CARD_WIDTH - 4}" height="3" rx="1.5" fill="${isTopCollector ? "#FF1E42" : style.border}" opacity="0.85"/>
+  <rect x="2" y="2" width="${CARD_WIDTH - 4}" height="3" rx="1.5" fill="${isTopCollector ? "#FF1E42" : style.border}" opacity="0.9"/>
   <text x="14" y="23" fill="${style.accent}" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.7">${escapeXml(style.tag)}</text>
   <rect x="${badgeX}" y="11" width="${badgeWidth}" height="16" rx="4" fill="${style.badgeBg}" stroke="${style.border}" stroke-width="0.7"/>
   <text x="${badgeX + badgeWidth / 2}" y="22" text-anchor="middle" fill="${isTopCollector ? "#FF4D6D" : style.accent}" font-family="ui-monospace, monospace" font-size="8.8" font-weight="700">${escapeXml(badgeText)}</text>
   <text x="14" y="47" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="14.5" font-weight="700">${escapeXml(truncateText(titleText, 20))}</text>
-  <text x="14" y="64" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="10.5">${escapeXml(truncateText(subtitleText, 33))}</text>
-  <line x1="12" y1="76" x2="${CARD_WIDTH - 12}" y2="76" stroke="#1E2430" stroke-width="1"/>
-  <text x="14" y="95" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="10.5">${escapeXml(truncateText(footerLeft, 20))}</text>
-  <text x="${CARD_WIDTH - 14}" y="95" text-anchor="end" fill="${footerRightColor}" font-family="ui-monospace, monospace" font-size="10" font-weight="600">${escapeXml(truncateText(footerRight, 20))}</text>
+  <text x="14" y="63" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="10.5">${escapeXml(truncateText(subtitleText, 33))}</text>
+  <line x1="12" y1="75" x2="${CARD_WIDTH - 12}" y2="75" stroke="#1E2430" stroke-width="1"/>
+  <text x="14" y="94" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="10.5">${escapeXml(truncateText(footerLeft, 20))}</text>
+  <text x="${CARD_WIDTH - 14}" y="94" text-anchor="end" fill="${footerRightColor}" font-family="ui-monospace, monospace" font-size="10" font-weight="600">${escapeXml(truncateText(footerRight, 20))}</text>
   ${hasLeftPort ? `<circle cx="3" cy="${CARD_HEIGHT / 2}" r="4" fill="#CBD5E1" stroke="#050608" stroke-width="1.5"/>` : ""}
   ${hasRightPort ? `<circle cx="${CARD_WIDTH - 3}" cy="${CARD_HEIGHT / 2}" r="4" fill="#FF1E42" stroke="#050608" stroke-width="1.5"/>` : ""}
 </svg>`;
@@ -203,12 +203,23 @@ export function getStageSummary(
     }));
 }
 
+/**
+ * Compute neat left-to-right tiered coordinates with neighbor-barycenter alignment
+ * so multi-stage fraud flows minimize edge crossings and align spine nodes cleanly.
+ */
 export function computeLayeredPositions(
   nodes: { data: GraphNodeData }[],
   edges: { data: GraphEdgeData }[],
   topCollector: string
 ): Record<string, { x: number; y: number }> {
   const tierBuckets = new Map<number, GraphNodeData[]>();
+  const incomingByNode = new Map<string, string[]>();
+
+  for (const e of edges) {
+    const preds = incomingByNode.get(e.data.target) ?? [];
+    preds.push(e.data.source);
+    incomingByNode.set(e.data.target, preds);
+  }
 
   for (const n of nodes) {
     let tier = TIER_ORDER[n.data.type] ?? 2;
@@ -220,29 +231,80 @@ export function computeLayeredPositions(
     tierBuckets.set(tier, list);
   }
 
-  const xStep = 345;
-  const yStep = 152;
+  const xStep = 355;
+  const yStep = 148;
   const maxTierCount = Math.max(
     1,
     ...Array.from(tierBuckets.values()).map((b) => b.length)
   );
-  const centerY = ((maxTierCount - 1) * yStep) / 2;
+  const canvasCenterY = ((maxTierCount - 1) * yStep) / 2 + 85;
 
   const positions: Record<string, { x: number; y: number }> = {};
-  for (const [tier, bucket] of Array.from(tierBuckets.entries()).sort(
+  const sortedTiers = Array.from(tierBuckets.entries()).sort(
     (a, b) => a[0] - b[0]
-  )) {
-    bucket.sort((a, b) => a.id.localeCompare(b.id));
-    const totalHeight = (bucket.length - 1) * yStep;
-    const startY = centerY - totalHeight / 2;
-    bucket.forEach((node, idx) => {
-      positions[node.id] = {
-        x: tier * xStep + 150,
-        y: startY + idx * yStep + 90,
-      };
+  );
+
+  for (const [tier, bucket] of sortedTiers) {
+    // Sort by average Y of already-placed predecessor nodes (minimizes edge crossings)
+    bucket.sort((a, b) => {
+      const predsA = (incomingByNode.get(a.id) ?? []).filter(
+        (id) => positions[id] !== undefined
+      );
+      const predsB = (incomingByNode.get(b.id) ?? []).filter(
+        (id) => positions[id] !== undefined
+      );
+      if (predsA.length > 0 && predsB.length > 0) {
+        const avgA =
+          predsA.reduce((acc, id) => acc + positions[id].y, 0) / predsA.length;
+        const avgB =
+          predsB.reduce((acc, id) => acc + positions[id].y, 0) / predsB.length;
+        if (Math.abs(avgA - avgB) > 1) {
+          return avgA - avgB;
+        }
+      }
+      return a.id.localeCompare(b.id);
     });
+
+    // If a tier has fewer nodes than the max tier, center it cleanly around the average
+    // Y of connected predecessors when available, spacing out overlaps deterministically.
+    const totalHeight = (bucket.length - 1) * yStep;
+    const defaultStartY = canvasCenterY - totalHeight / 2;
+
+    if (tier === 0 || bucket.length >= maxTierCount) {
+      bucket.forEach((node, idx) => {
+        positions[node.id] = {
+          x: tier * xStep + 150,
+          y: defaultStartY + idx * yStep,
+        };
+      });
+    } else {
+      const desiredYs = bucket.map((node, idx) => {
+        const preds = (incomingByNode.get(node.id) ?? []).filter(
+          (id) => positions[id] !== undefined
+        );
+        if (preds.length > 0) {
+          return (
+            preds.reduce((acc, id) => acc + positions[id].y, 0) / preds.length
+          );
+        }
+        return defaultStartY + idx * yStep;
+      });
+
+      // Enforce minimum vertical gap of yStep between adjacent cards in the same column
+      for (let i = 1; i < desiredYs.length; i += 1) {
+        if (desiredYs[i] - desiredYs[i - 1] < yStep) {
+          desiredYs[i] = desiredYs[i - 1] + yStep;
+        }
+      }
+
+      bucket.forEach((node, idx) => {
+        positions[node.id] = {
+          x: tier * xStep + 150,
+          y: desiredYs[idx],
+        };
+      });
+    }
   }
 
-  void edges;
   return positions;
 }

@@ -177,11 +177,22 @@ describe("Screen 3 — Forensic Graph Card & Layered Positions", () => {
       { data: { id: "Z", type: "control", risk_score: 48.4, inflow: 2_250_000, outflow: 1_800_000, is_top_collector: true } },
       { data: { id: "OFFRAMP", type: "offramp", risk_score: 0, inflow: 1_800_000, outflow: 0 } },
     ];
-    const pos = computeLayeredPositions(nodes, [], "Z");
+    const pos = computeLayeredPositions(
+      nodes,
+      [
+        { data: { id: "T1", source: "V1", target: "A1", amount: 800_000, timestamp: "2024-01-15T10:05:00" } },
+        { data: { id: "T2", source: "A1", target: "CO_X", amount: 800_000, timestamp: "2024-01-15T10:40:00" } },
+        { data: { id: "T3", source: "CO_X", target: "Z", amount: 800_000, timestamp: "2024-01-15T14:00:00" } },
+        { data: { id: "T4", source: "Z", target: "OFFRAMP", amount: 800_000, timestamp: "2024-01-15T16:30:00" } },
+      ],
+      "Z"
+    );
     expect(pos.V1.x).toBeLessThan(pos.A1.x);
     expect(pos.A1.x).toBeLessThan(pos.CO_X.x);
     expect(pos.CO_X.x).toBeLessThan(pos.Z.x);
     expect(pos.Z.x).toBeLessThan(pos.OFFRAMP.x);
+    expect(pos.V1.y).toBe(pos.A1.y);
+    expect(pos.Z.y).toBe(pos.OFFRAMP.y);
 
     const stages = getStageSummary(nodes, "Z");
     expect(stages.map((s) => s.label)).toEqual([

@@ -105,11 +105,10 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                 type="button"
                 onClick={() => setState((s) => ({ ...s, speed: spd }))}
                 aria-pressed={state.speed === spd}
-                className={`px-2.5 py-1 rounded-lg text-xs font-mono border transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
-                  state.speed === spd
-                    ? "bg-crimson-500/20 border-crimson-500 text-crimson-300 font-semibold"
-                    : "bg-obsidian-950 border-chrome-600/45 text-chrome-300 hover:bg-obsidian-800"
-                }`}
+                className={`px-2.5 py-1 rounded-lg text-xs font-mono border transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${state.speed === spd
+                  ? "bg-crimson-500/20 border-crimson-500 text-crimson-300 font-semibold"
+                  : "bg-obsidian-950 border-chrome-600/45 text-chrome-300 hover:bg-obsidian-800"
+                  }`}
               >
                 {spd}x
               </button>
@@ -255,7 +254,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
             Visible Transaction Edges ({visibleSteps.length} / {replay.total_steps})
           </h3>
           <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
-            <table className="w-full text-xs text-left">
+            <table className="w-full text-xs text-left tabular-nums">
               <thead className="text-chrome-400 border-b border-chrome-600/40 sticky top-0 bg-obsidian-900">
                 <tr>
                   <th className="py-2 pr-2">Txn</th>
@@ -303,7 +302,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
             Cumulative Account Balances at Step {state.currentStep}
           </h3>
           <div className="overflow-x-auto max-h-[380px] overflow-y-auto">
-            <table className="w-full text-xs text-left">
+            <table className="w-full text-xs text-left tabular-nums">
               <thead className="text-chrome-400 border-b border-chrome-600/40 sticky top-0 bg-obsidian-900">
                 <tr>
                   <th className="py-2 pr-2">Account</th>
@@ -331,13 +330,12 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                       {row.type}
                     </td>
                     <td
-                      className={`py-2 pr-2 font-mono text-right font-semibold ${
-                        row.balance > 0
-                          ? "text-chrome-100"
-                          : row.balance < 0
-                            ? "text-chrome-400"
-                            : "text-chrome-500"
-                      }`}
+                      className={`py-2 pr-2 font-mono text-right font-semibold ${row.balance > 0
+                        ? "text-chrome-100"
+                        : row.balance < 0
+                          ? "text-chrome-400"
+                          : "text-chrome-500"
+                        }`}
                     >
                       {formatINR(row.balance)}
                     </td>

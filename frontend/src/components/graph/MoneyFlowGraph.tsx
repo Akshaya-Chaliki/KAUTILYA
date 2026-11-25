@@ -91,7 +91,6 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
     }
   }, [nodesLocked]);
 
-  // Animate directional movement lines along edges ("marching laser flow")
   useEffect(() => {
     if (!flowMotion) return;
     let frameId = 0;
@@ -181,7 +180,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
       layout: {
         name: "preset",
         fit: true,
-        padding: 52,
+        padding: 56,
       },
       style: [
         {
@@ -202,7 +201,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
           selector: "node.top-collector",
           style: {
             "overlay-color": "#FF1E42",
-            "overlay-opacity": 0.06,
+            "overlay-opacity": 0.05,
           },
         },
         {
@@ -215,13 +214,13 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
         {
           selector: "node.dimmed",
           style: {
-            opacity: 0.28,
+            opacity: 0.3,
           },
         },
         {
           selector: "edge",
           style: {
-            width: 2,
+            width: 1.9,
             "line-color": "#475569",
             "line-style": "dashed",
             "line-dash-pattern": [8, 6],
@@ -229,14 +228,14 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
             "target-arrow-shape": "triangle",
             "arrow-scale": 1.15,
             "curve-style": "bezier",
-            "control-point-step-size": 56,
+            "control-point-step-size": 54,
             "source-endpoint": "90deg",
             "target-endpoint": "270deg",
             label: "data(amountLabel)",
             color: "#E2E8F0",
             "font-family": "ui-monospace, monospace",
             "font-size": "9.5px",
-            "text-background-color": "#0A0C10",
+            "text-background-color": "#090B10",
             "text-background-opacity": 0.96,
             "text-background-padding": "4px",
             "text-background-shape": "roundrectangle",
@@ -248,7 +247,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
         {
           selector: "edge.on-path-edge",
           style: {
-            width: 2.8,
+            width: 2.6,
             "line-color": "#FF1E42",
             "line-dash-pattern": [9, 5],
             "target-arrow-color": "#FF3B5C",
@@ -260,7 +259,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
         {
           selector: "edge.edge-hovered",
           style: {
-            width: 3.8,
+            width: 3.6,
             "line-color": "#F8FAFC",
             "target-arrow-color": "#F8FAFC",
             "text-border-color": "#F8FAFC",
@@ -270,7 +269,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
         {
           selector: "edge.dimmed-edge",
           style: {
-            opacity: 0.2,
+            opacity: 0.22,
           },
         },
       ],
@@ -324,7 +323,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
   };
 
   const handleFit = () => {
-    cyRef.current?.fit(undefined, 52);
+    cyRef.current?.fit(undefined, 56);
   };
 
   const minimapBounds = useMemo(() => {
@@ -352,17 +351,17 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
       className="flex gap-5 items-stretch"
     >
       <div className="flex-1 min-w-0 rounded-xl bg-obsidian-950 border border-chrome-600/45 flex flex-col overflow-hidden shadow-2xl">
-        {/* Stage Progression Header Strip (Left -> Right Story) */}
+        {/* Stage Progression Header Strip */}
         <div
           data-testid="graph-stage-strip"
-          className="px-4 py-2.5 bg-obsidian-900/95 border-b border-chrome-600/40 flex flex-wrap items-center justify-between gap-2"
+          className="px-4 py-2.5 bg-obsidian-900 border-b border-chrome-600/40 flex flex-wrap items-center justify-between gap-2"
         >
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             {stages.map((st, idx) => (
               <React.Fragment key={st.tier}>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-obsidian-950 border border-chrome-600/40 text-chrome-200">
                   <span className="font-semibold">{st.label}</span>
-                  <span className="font-mono text-crimson-400 font-bold">
+                  <span className="font-mono tabular-nums text-crimson-400 font-bold">
                     {st.count}
                   </span>
                 </span>
@@ -405,7 +404,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
           <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2 pointer-events-auto">
             <div className="inline-flex items-center gap-2 rounded-md bg-obsidian-900/95 border border-chrome-600/50 px-3 py-1.5 text-xs text-chrome-100 shadow-lg backdrop-blur">
               <span className="w-2 h-2 rounded-full bg-crimson-500 animate-pulse" />
-              <span className="font-medium">
+              <span className="font-medium tabular-nums">
                 Investigation Graph • {graph.nodes.length} Entities,{" "}
                 {graph.edges.length} Links
               </span>
@@ -448,7 +447,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
 
           {/* Hovered/Selected Transfer Pill at Bottom Center */}
           {hoveredEdge && (
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 rounded-lg bg-obsidian-900/95 border border-crimson-500/65 px-4 py-2 text-xs text-chrome-100 shadow-laser flex items-center gap-2.5 pointer-events-none">
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 rounded-lg bg-obsidian-900/95 border border-crimson-500/65 px-4 py-2 text-xs text-chrome-100 shadow-laser flex items-center gap-2.5 pointer-events-none tabular-nums">
               <span className="font-mono font-bold text-crimson-400">
                 {hoveredEdge.id}
               </span>

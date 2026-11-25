@@ -2,6 +2,8 @@ import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  ChevronDown,
+  ChevronUp,
   Filter,
   Info,
   ShieldAlert,
@@ -77,6 +79,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
   onInspectAccount,
 }) => {
   const [filter, setFilter] = useState<FilterKind>("all");
+  const [expandedShap, setExpandedShap] = useState<Record<string, boolean>>({});
 
   const filtered = useMemo(() => {
     return alerts.filter((a) => {
@@ -91,8 +94,12 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
     [alerts]
   );
 
+  const toggleShapExpand = (aid: string) => {
+    setExpandedShap((prev) => ({ ...prev, [aid]: !prev[aid] }));
+  };
+
   return (
-    <section aria-label="Alert queue and case overview" className="space-y-5">
+    <section aria-label="Alert queue and case overview" className="space-y-4">
       {/* Case Overview Banner */}
       <div className="rounded-xl obsidian-glass border border-chrome-600/45 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -106,9 +113,8 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
               {alerts.length} Entities
             </h2>
             <p className="text-xs text-chrome-400">
-              Sorted descending by risk score. Click{" "}
-              <strong className="text-chrome-200">Inspect in Graph</strong> on
-              any account to jump directly to its node and legal citations.
+              Ordered descending by backend risk score. Top 3 SHAP feature
+              attributions are shown inline for rapid investigator triage.
             </p>
           </div>
 
@@ -158,33 +164,40 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
           </div>
           <span>
             SHAP bars: <strong className="text-crimson-400">Red</strong>{" "}
-            increases fraud risk · <strong className="text-chrome-200">Silver</strong>{" "}
-            reduces risk
+            increases fraud risk ·{" "}
+            <strong className="text-chrome-200">Silver</strong> reduces risk
           </span>
         </div>
       </div>
 
-      {/* Alert Cards */}
+      {/* Neat Alert Cards */}
       <div className="space-y-3" data-testid="alert-queue-list">
         {filtered.map((item, idx) => {
           const roleBadge = displayAccountRole(item, topCollector);
           const maskedId = maskAccountId(item.account_id, role);
           const isSelected = selectedAccountId === item.account_id;
+          const isExpanded = Boolean(expandedShap[item.account_id]);
+          const shownShap = isExpanded
+            ? item.shap_reasons
+            : item.shap_reasons.slice(0, 3);
 
           return (
             <article
               key={item.account_id}
               data-testid={`alert-card-${item.account_id}`}
-              className={`rounded-xl border p-5 transition-all obsidian-glass ${
+              className={`rounded-xl border p-4 transition-all obsidian-glass ${
                 isSelected
                   ? "border-crimson-500 shadow-laser"
-                  : "border-chrome-600/40 hover:border-chrome-400/55"
+                  : item.risk_level === "HIGH"
+                    ? "border-crimson-500/35 hover:border-crimson-500/70"
+                    : "border-chrome-600/35 hover:border-chrome-400/50"
               }`}
             >
+              {/* Top Row: Identity, Alert Summary, Score & Inspect */}
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-2.5 max-w-2xl">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="text-xs font-mono text-chrome-500">
+                <div className="space-y-2 flex-1 min-w-[280px]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-mono tabular-nums text-chrome-500 w-6">
                       #{idx + 1}
                     </span>
                     <h3 className="text-base font-bold font-mono text-chrome-100">
@@ -215,7 +228,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                   {/* HIGH RISK Alert Text from backend */}
                   <p
                     data-testid={`alert-text-${item.account_id}`}
-                    className={`text-sm flex items-start gap-2 ${
+                    className={`text-xs sm:text-sm flex items-start gap-2 ${
                       item.risk_level === "HIGH"
                         ? "text-red-200 font-medium"
                         : "text-chrome-300"
@@ -227,46 +240,54 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                     <span>{item.alert_text}</span>
                   </p>
 
-                  {/* Metrics Row */}
-                  <div className="flex flex-wrap gap-5 pt-1 text-xs text-chrome-300">
-                    <div>
-                      <span className="text-chrome-400">Inflow: </span>
-                      <span className="font-mono font-semibold text-chrome-100">
+                  {/* Uniform 4-Metric Grid */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs tabular-nums">
+                    <div className="rounded-md bg-obsidian-950/90 border border-chrome-600/30 px-2.5 py-1.5">
+                      <div className="text-[10px] uppercase text-chrome-500">
+                        Inflow
+                      </div>
+                      <div className="font-mono font-semibold text-chrome-100">
                         {formatINR(item.inflow)}
-                      </span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-chrome-400">Outflow: </span>
-                      <span className="font-mono font-semibold text-chrome-100">
+                    <div className="rounded-md bg-obsidian-950/90 border border-chrome-600/30 px-2.5 py-1.5">
+                      <div className="text-[10px] uppercase text-chrome-500">
+                        Outflow
+                      </div>
+                      <div className="font-mono font-semibold text-chrome-100">
                         {formatINR(item.outflow)}
-                      </span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-chrome-400">PTR: </span>
-                      <span className="font-mono font-semibold text-crimson-300">
+                    <div className="rounded-md bg-obsidian-950/90 border border-chrome-600/30 px-2.5 py-1.5">
+                      <div className="text-[10px] uppercase text-chrome-500">
+                        Pass-Through (PTR)
+                      </div>
+                      <div className="font-mono font-semibold text-crimson-300">
                         {formatPtr(item.ptr)}
-                      </span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-chrome-400">Dwell: </span>
-                      <span className="font-mono text-chrome-200">
+                    <div className="rounded-md bg-obsidian-950/90 border border-chrome-600/30 px-2.5 py-1.5">
+                      <div className="text-[10px] uppercase text-chrome-500">
+                        Dwell Time
+                      </div>
+                      <div className="font-mono text-chrome-200">
                         {item.dwell_minutes !== null
                           ? `${item.dwell_minutes} min`
                           : "—"}
-                      </span>
+                      </div>
                     </div>
                   </div>
                 </div>
 
                 {/* Risk Score + Inspect button */}
-                <div className="flex flex-col items-end gap-3">
-                  <div className="text-right">
-                    <div className="text-[11px] uppercase tracking-wide text-chrome-400">
+                <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 shrink-0">
+                  <div className="text-right tabular-nums">
+                    <div className="text-[10px] uppercase tracking-wider text-chrome-400">
                       Risk Score
                     </div>
                     <div
                       data-testid={`alert-score-${item.account_id}`}
-                      className={`text-2xl font-extrabold font-mono ${
+                      className={`text-2xl font-extrabold font-mono leading-tight ${
                         item.risk_level === "HIGH"
                           ? "text-crimson-400"
                           : item.risk_level === "MEDIUM"
@@ -289,14 +310,34 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                 </div>
               </div>
 
-              {/* SHAP Top Reasons (Percent Contribution Bars) */}
-              {item.shap_reasons.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-chrome-600/35">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-chrome-400 mb-2">
-                    SHAP Top Feature Attributions (% contribution)
+              {/* SHAP Top Reasons (Uniform 3-Column Grid) */}
+              {shownShap.length > 0 && (
+                <div className="mt-3.5 pt-3 border-t border-chrome-600/30">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-chrome-400">
+                      SHAP Feature Attributions (% contribution)
+                    </span>
+                    {item.shap_reasons.length > 3 && (
+                      <button
+                        type="button"
+                        onClick={() => toggleShapExpand(item.account_id)}
+                        className="inline-flex items-center gap-1 text-[11px] text-chrome-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-crimson-500 rounded px-1"
+                      >
+                        <span>
+                          {isExpanded
+                            ? "Show top 3"
+                            : `Show all ${item.shap_reasons.length}`}
+                        </span>
+                        {isExpanded ? (
+                          <ChevronUp className="w-3 h-3" />
+                        ) : (
+                          <ChevronDown className="w-3 h-3" />
+                        )}
+                      </button>
+                    )}
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    {item.shap_reasons.map((reason) => {
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    {shownShap.map((reason) => {
                       const isPositive = reason.shap_value >= 0;
                       const widthPct = Math.min(
                         100,
@@ -305,7 +346,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                       return (
                         <div
                           key={reason.feature}
-                          className="rounded-lg bg-obsidian-950 border border-chrome-600/35 px-3 py-2"
+                          className="rounded-lg bg-obsidian-950 border border-chrome-600/35 px-3 py-2 tabular-nums"
                         >
                           <div className="flex items-center justify-between text-xs mb-1">
                             <span className="font-mono text-chrome-200">
@@ -313,7 +354,9 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                             </span>
                             <span
                               className={`font-mono font-semibold ${
-                                isPositive ? "text-crimson-400" : "text-chrome-300"
+                                isPositive
+                                  ? "text-crimson-400"
+                                  : "text-chrome-300"
                               }`}
                             >
                               {reason.contribution_pct.toFixed(1)}%

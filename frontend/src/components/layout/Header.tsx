@@ -71,8 +71,8 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="bg-obsidian-900/95 border-b border-chrome-600/40 px-6 py-4 space-y-4">
       {/* KPI strip */}
-      <div className="grid grid-cols-4 gap-4">
-        <div className="rounded-xl obsidian-glass border border-chrome-600/45 px-4 py-3">
+      <div className="grid grid-cols-4 gap-4 tabular-nums">
+        <div className="rounded-xl obsidian-glass border border-chrome-600/45 border-t-2 border-t-crimson-500/80 px-4 py-3">
           <div className="text-[11px] text-chrome-400 uppercase tracking-wider font-semibold">
             Recoverable Held Amount (M)
           </div>
@@ -87,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl obsidian-glass border border-chrome-600/45 px-4 py-3">
+        <div className="rounded-xl obsidian-glass border border-chrome-600/45 border-t-2 border-t-chrome-300/60 px-4 py-3">
           <div className="text-[11px] text-chrome-400 uppercase tracking-wider font-semibold">
             Recovery Share
           </div>
@@ -102,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl obsidian-glass border border-chrome-600/45 px-4 py-3">
+        <div className="rounded-xl obsidian-glass border border-chrome-600/45 border-t-2 border-t-chrome-300/60 px-4 py-3">
           <div className="text-[11px] text-chrome-400 uppercase tracking-wider font-semibold">
             Top Collector Node
           </div>
@@ -117,7 +117,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        <div className="rounded-xl obsidian-glass border border-chrome-600/45 px-4 py-3">
+        <div className="rounded-xl obsidian-glass border border-chrome-600/45 border-t-2 border-t-chrome-300/60 px-4 py-3">
           <div className="text-[11px] text-chrome-400 uppercase tracking-wider font-semibold">
             Topology & Alerts
           </div>

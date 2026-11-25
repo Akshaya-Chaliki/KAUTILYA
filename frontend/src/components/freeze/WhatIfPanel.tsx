@@ -22,7 +22,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
       : 100;
 
   return (
-    <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-5 space-y-4 shadow-chrome">
+    <div className="rounded-xl obsidian-glass border border-chrome-600/45 p-5 space-y-4 tabular-nums">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-crimson-400">

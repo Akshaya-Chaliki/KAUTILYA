@@ -95,7 +95,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
       </div>
 
       {/* Balances & Behavioural metrics */}
-      <div className="grid grid-cols-2 gap-2.5 text-xs">
+      <div className="grid grid-cols-2 gap-2.5 text-xs tabular-nums">
         <div className="rounded-lg bg-obsidian-950 border border-chrome-600/40 p-2.5">
           <div className="text-chrome-400">Net Balance</div>
           <div className="font-mono font-bold text-chrome-100 text-sm mt-0.5">

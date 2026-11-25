@@ -55,7 +55,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       aria-label="Case controls and RBAC sidebar"
-      className="w-76 shrink-0 bg-obsidian-900 border-r border-chrome-600/40 flex flex-col justify-between p-5 obsidian-glass"
+      className="w-72 shrink-0 bg-obsidian-900 border-r border-chrome-600/40 flex flex-col justify-between p-5 obsidian-glass"
     >
       <div className="space-y-6">
         {/* Brand */}
@@ -118,15 +118,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <div className="flex items-center gap-1.5 font-semibold">
               <UserCheck
-                className={`w-3.5 h-3.5 shrink-0 ${isSupervisor ? "text-crimson-400" : "text-chrome-300"
-                  }`}
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isSupervisor ? "text-crimson-400" : "text-chrome-300"
+                }`}
               />
               <span className="capitalize">{role} Permissions</span>
             </div>
             <p className="text-[11px] text-chrome-300 leading-relaxed">
               {ROLE_OPTIONS.find((r) => r.value === role)?.hint}
             </p>
-            <div className="pt-1 border-t border-chrome-600/25 grid grid-cols-1 gap-1 text-[11px]">
+            <div className="pt-1.5 border-t border-chrome-600/25 grid grid-cols-1 gap-1 text-[11px]">
               <div className="flex items-center justify-between">
                 <span className="text-chrome-400">Unmasked Account IDs</span>
                 {!isViewer ? (
@@ -176,11 +177,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {caseMeta && (
             <div
               data-testid="active-case-summary"
-              className="rounded-lg bg-obsidian-950 border border-chrome-600/40 p-3 text-xs space-y-1.5"
+              className="rounded-lg bg-obsidian-950 border border-chrome-600/40 p-3 text-xs space-y-1.5 tabular-nums"
             >
               <div className="flex justify-between text-chrome-400">
                 <span>Case ID</span>
-                <span className="font-mono text-chrome-200 truncate max-w-[130px]">
+                <span className="font-mono text-chrome-200 truncate max-w-[125px]">
                   {caseMeta.case_id}
                 </span>
               </div>
@@ -205,7 +206,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="pt-4 border-t border-chrome-600/35">
         <div
           data-testid="hash-chain-badge"
-          className={`rounded-lg border p-3 text-xs ${
+          className={`rounded-lg border p-3 text-xs tabular-nums ${
             auditStatus == null
               ? "bg-obsidian-950 border-chrome-600/40 text-chrome-400"
               : auditStatus.valid
