@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core } from "cytoscape";
-import { Maximize2, Route, ZoomIn, ZoomOut } from "lucide-react";
+import { Lock, Maximize2, Minus, Plus, Route, Unlock } from "lucide-react";
 import type {
   AccountDetailResponse,
   GraphResponse,
@@ -9,6 +9,13 @@ import type {
 import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
 import { NodeInspector } from "./NodeInspector";
+import {
+  buildNodeCardDataUri,
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  computeLayeredPositions,
+  getRoleVisualStyle,
+} from "./graphCardBuilder";
 
 interface MoneyFlowGraphProps {
   graph: GraphResponse;
@@ -19,14 +26,12 @@ interface MoneyFlowGraphProps {
   onSelectAccount: (accountId: string | null) => void;
 }
 
-const ROLE_COLORS: Record<string, string> = {
-  victim: "#38BDF8",
-  mule: "#E74C3C",
-  company: "#F1C40F",
-  control: "#1ABC9C",
-  offramp: "#A855F7",
-  unknown: "#64748B",
-};
+interface ViewportBox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
 
 export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
   graph,
@@ -39,6 +44,8 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<Core | null>(null);
   const [highlightPaths, setHighlightPaths] = useState(true);
+  const [nodesLocked, setNodesLocked] = useState(false);
+  const [viewportBox, setViewportBox] = useState<ViewportBox | null>(null);
 
   const pathSets = useMemo(() => {
     const pathNodes = new Set<string>();
@@ -54,26 +61,49 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
     return { pathNodes, pathEdges };
   }, [graph.victim_offramp_paths]);
 
+  const initialPositions = useMemo(
+    () =>
+      computeLayeredPositions(graph.nodes, graph.edges, graph.top_collector),
+    [graph.nodes, graph.edges, graph.top_collector]
+  );
+
+  // Sync lock/unlock dragging state without tearing down Cytoscape
+  useEffect(() => {
+    if (cyRef.current) {
+      cyRef.current.autoungrabify(nodesLocked);
+    }
+  }, [nodesLocked]);
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
     const elements = [
       ...graph.nodes.map((n) => {
-        const masked = maskAccountId(n.data.id, role);
-        const isTop = Boolean(n.data.is_top_collector || n.data.id === graph.top_collector);
+        const isTop = Boolean(
+          n.data.is_top_collector || n.data.id === graph.top_collector
+        );
         const onPath = pathSets.pathNodes.has(n.data.id);
+        const isSelected = selectedAccountId === n.data.id;
+        const cardUri = buildNodeCardDataUri(
+          n.data,
+          role,
+          isTop,
+          isSelected
+        );
         return {
           data: {
             ...n.data,
-            displayLabel: isTop ? `★ ${masked}` : masked,
-            color: ROLE_COLORS[n.data.type] ?? ROLE_COLORS.unknown,
+            cardUri,
           },
+          position: initialPositions[n.data.id],
           classes: [
             isTop ? "top-collector" : "",
             highlightPaths && onPath ? "on-path" : "",
-            highlightPaths && !onPath && pathSets.pathNodes.size > 0 ? "dimmed" : "",
-            selectedAccountId === n.data.id ? "selected-node" : "",
+            highlightPaths && !onPath && pathSets.pathNodes.size > 0
+              ? "dimmed"
+              : "",
+            isSelected ? "selected-node" : "",
           ]
             .filter(Boolean)
             .join(" "),
@@ -82,14 +112,17 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
       ...graph.edges.map((e) => {
         const key = `${e.data.source}->${e.data.target}`;
         const onPath = pathSets.pathEdges.has(key);
+        const channelSuffix = e.data.channel ? ` · ${e.data.channel}` : "";
         return {
           data: {
             ...e.data,
-            amountLabel: formatINR(e.data.amount),
+            amountLabel: `${formatINR(e.data.amount)}${channelSuffix}`,
           },
           classes: [
             highlightPaths && onPath ? "on-path-edge" : "",
-            highlightPaths && !onPath && pathSets.pathEdges.size > 0 ? "dimmed-edge" : "",
+            highlightPaths && !onPath && pathSets.pathEdges.size > 0
+              ? "dimmed-edge"
+              : "",
           ]
             .filter(Boolean)
             .join(" "),
@@ -100,101 +133,121 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
     const cy = cytoscape({
       container: el,
       elements,
+      minZoom: 0.28,
+      maxZoom: 2.4,
+      autoungrabify: nodesLocked,
       layout: {
-        name: "breadthfirst",
-        directed: true,
-        padding: 36,
-        spacingFactor: 1.35,
-        animate: false,
+        name: "preset",
+        fit: true,
+        padding: 44,
       },
       style: [
         {
           selector: "node",
           style: {
-            "background-color": "data(color)",
-            label: "data(displayLabel)",
-            color: "#F8FAFC",
-            "font-size": "12px",
-            "font-weight": "bold",
-            "text-valign": "bottom",
-            "text-margin-y": 6,
-            "text-background-color": "#061021",
-            "text-background-opacity": 0.8,
-            "text-background-padding": "2px",
-            width: 36,
-            height: 36,
-            "border-width": 2,
-            "border-color": "#0B1D3A",
+            shape: "round-rectangle",
+            width: CARD_WIDTH,
+            height: CARD_HEIGHT,
+            "background-color": "#131822",
+            "background-image": "data(cardUri)",
+            "background-fit": "cover",
+            "background-clip": "node",
+            "border-width": 0,
+            label: "",
           },
         },
         {
           selector: "node.top-collector",
           style: {
-            width: 52,
-            height: 52,
-            "border-width": 4,
-            "border-color": "#F1C40F",
-            "background-color": "#1ABC9C",
+            "overlay-color": "#F1C40F",
+            "overlay-opacity": 0.04,
           },
         },
         {
           selector: "node.selected-node",
           style: {
-            "border-width": 4,
-            "border-color": "#FFFFFF",
+            "overlay-color": "#2CE5BF",
+            "overlay-opacity": 0.08,
           },
         },
         {
           selector: "node.dimmed",
           style: {
-            opacity: 0.35,
+            opacity: 0.32,
           },
         },
         {
           selector: "edge",
           style: {
-            width: 2.2,
+            width: 1.8,
             "line-color": "#475569",
-            "target-arrow-color": "#475569",
+            "line-style": "dashed",
+            "line-dash-pattern": [6, 5],
+            "target-arrow-color": "#64748B",
             "target-arrow-shape": "triangle",
+            "arrow-scale": 0.9,
             "curve-style": "bezier",
+            "control-point-step-size": 45,
+            "source-endpoint": "90deg",
+            "target-endpoint": "270deg",
             label: "data(amountLabel)",
             color: "#CBD5E1",
-            "font-size": "10px",
-            "text-background-color": "#061021",
-            "text-background-opacity": 0.85,
-            "text-background-padding": "2px",
+            "font-family": "ui-monospace, monospace",
+            "font-size": "9.5px",
+            "text-background-color": "#111622",
+            "text-background-opacity": 0.95,
+            "text-background-padding": "4px",
+            "text-background-shape": "roundrectangle",
+            "text-border-color": "#273248",
+            "text-border-width": 1,
+            "text-border-opacity": 0.9,
           },
         },
         {
           selector: "edge.on-path-edge",
           style: {
-            width: 3.2,
+            width: 2.4,
             "line-color": "#1ABC9C",
-            "target-arrow-color": "#1ABC9C",
+            "target-arrow-color": "#2CE5BF",
             color: "#F7DC6F",
+            "text-border-color": "#1ABC9C",
           },
         },
         {
           selector: "edge.dimmed-edge",
           style: {
-            opacity: 0.25,
+            opacity: 0.22,
           },
         },
       ],
     });
 
+    const syncViewport = () => {
+      const ext = cy.extent();
+      setViewportBox({ x1: ext.x1, y1: ext.y1, x2: ext.x2, y2: ext.y2 });
+    };
+
     cy.on("tap", "node", (evt) => {
-      const id = evt.target.id();
-      onSelectAccount(id);
+      onSelectAccount(evt.target.id());
     });
+    cy.on("pan zoom resize render", syncViewport);
+    syncViewport();
 
     cyRef.current = cy;
     return () => {
       cy.destroy();
       cyRef.current = null;
     };
-  }, [graph, role, highlightPaths, pathSets, selectedAccountId, onSelectAccount]);
+  }, [
+    graph,
+    role,
+    highlightPaths,
+    pathSets,
+    selectedAccountId,
+    initialPositions,
+    onSelectAccount,
+    nodesLocked,
+  ]);
 
   const handleZoom = (factor: number) => {
     const cy = cyRef.current;
@@ -206,94 +259,200 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
   };
 
   const handleFit = () => {
-    cyRef.current?.fit(undefined, 36);
+    cyRef.current?.fit(undefined, 44);
   };
+
+  // Compute bounding box for the bottom-right Minimap
+  const minimapBounds = useMemo(() => {
+    const coords = Object.values(initialPositions);
+    if (coords.length === 0) {
+      return { minX: 0, minY: 0, width: 1400, height: 800 };
+    }
+    const xs = coords.map((c) => c.x);
+    const ys = coords.map((c) => c.y);
+    const minX = Math.min(...xs) - CARD_WIDTH;
+    const maxX = Math.max(...xs) + CARD_WIDTH;
+    const minY = Math.min(...ys) - CARD_HEIGHT;
+    const maxY = Math.max(...ys) + CARD_HEIGHT;
+    return {
+      minX,
+      minY,
+      width: Math.max(400, maxX - minX),
+      height: Math.max(300, maxY - minY),
+    };
+  }, [initialPositions]);
 
   return (
     <section
       aria-label="Interactive money flow graph"
       className="flex gap-5 items-stretch"
     >
-      <div className="flex-1 min-w-0 rounded-xl bg-navy-900/80 border border-navy-700/80 flex flex-col">
-        {/* Toolbar + Legend */}
-        <div className="px-4 py-3 border-b border-navy-700/80 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="font-semibold text-white">
-              Graph Topology ({graph.nodes.length} nodes, {graph.edges.length} edges)
-            </span>
-            {(
-              [
-                ["Victim", ROLE_COLORS.victim],
-                ["Mule", ROLE_COLORS.mule],
-                ["Shell Co.", ROLE_COLORS.company],
-                ["Collector (★ Z)", ROLE_COLORS.control],
-                ["Off-Ramp", ROLE_COLORS.offramp],
-              ] as [string, string][]
-            ).map(([label, color]) => (
-              <span key={label} className="inline-flex items-center gap-1.5 text-slate-300">
-                <span
-                  className="w-2.5 h-2.5 rounded-full inline-block"
-                  style={{ backgroundColor: color }}
-                />
-                {label}
-              </span>
-            ))}
-          </div>
+      <div className="flex-1 min-w-0 rounded-xl bg-[#090D14] border border-slate-800/90 flex flex-col overflow-hidden shadow-2xl">
+        {/* Interactive Dot-Grid Canvas Container */}
+        <div
+          className="relative w-full h-[610px]"
+          style={{
+            backgroundColor: "#080B11",
+            backgroundImage:
+              "radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)",
+            backgroundSize: "22px 22px",
+          }}
+        >
+          {/* Cytoscape Canvas */}
+          <div
+            ref={containerRef}
+            data-testid="cytoscape-canvas"
+            className="w-full h-full"
+          />
 
-          <div className="flex items-center gap-2">
+          {/* Top-Left Floating Status Pill (matching reference screenshot) */}
+          <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2 pointer-events-auto">
+            <div className="inline-flex items-center gap-2 rounded-md bg-[#121620]/95 border border-slate-800 px-3 py-1.5 text-xs text-slate-200 shadow-lg backdrop-blur">
+              <span className="w-2 h-2 rounded-full bg-teal-400 animate-pulse" />
+              <span className="font-medium">
+                Investigation Graph • {graph.nodes.length} Entities,{" "}
+                {graph.edges.length} Links
+              </span>
+            </div>
+
             <button
               type="button"
               onClick={() => setHighlightPaths((v) => !v)}
               aria-pressed={highlightPaths}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs border shadow-lg transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 ${
                 highlightPaths
-                  ? "bg-teal-500/20 border-teal-500 text-teal-300"
-                  : "bg-navy-950 border-navy-700 text-slate-300"
+                  ? "bg-teal-500/20 border-teal-500/60 text-teal-300"
+                  : "bg-[#121620]/95 border-slate-800 text-slate-400 hover:text-slate-200"
               }`}
             >
               <Route className="w-3.5 h-3.5" />
-              <span>Victim → Off-Ramp Paths ({graph.victim_offramp_paths.length})</span>
+              <span>
+                Victim → Off-Ramp ({graph.victim_offramp_paths.length})
+              </span>
             </button>
+          </div>
 
+          {/* Bottom-Left Vertical Canvas Controls (+ / - / Fit / Lock) */}
+          <div
+            role="group"
+            aria-label="Graph viewport controls"
+            className="absolute bottom-4 left-4 z-10 flex flex-col rounded-md overflow-hidden border border-slate-300/20 bg-white text-slate-900 shadow-xl"
+          >
             <button
               type="button"
-              onClick={() => handleZoom(1.2)}
+              onClick={() => handleZoom(1.22)}
               aria-label="Zoom in"
-              className="p-1.5 rounded-lg bg-navy-950 border border-navy-700 text-slate-200 hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              title="Zoom in"
+              className="p-2 hover:bg-slate-200 border-b border-slate-200 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500"
             >
-              <ZoomIn className="w-4 h-4" />
+              <Plus className="w-4 h-4" />
             </button>
             <button
               type="button"
-              onClick={() => handleZoom(0.8)}
+              onClick={() => handleZoom(0.82)}
               aria-label="Zoom out"
-              className="p-1.5 rounded-lg bg-navy-950 border border-navy-700 text-slate-200 hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              title="Zoom out"
+              className="p-2 hover:bg-slate-200 border-b border-slate-200 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500"
             >
-              <ZoomOut className="w-4 h-4" />
+              <Minus className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={handleFit}
               aria-label="Fit graph"
-              className="p-1.5 rounded-lg bg-navy-950 border border-navy-700 text-slate-200 hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              title="Fit view"
+              className="p-2 hover:bg-slate-200 border-b border-slate-200 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500"
             >
               <Maximize2 className="w-4 h-4" />
             </button>
+            <button
+              type="button"
+              onClick={() => setNodesLocked((v) => !v)}
+              aria-label={nodesLocked ? "Unlock node dragging" : "Lock node positions"}
+              aria-pressed={nodesLocked}
+              title={nodesLocked ? "Unlock nodes" : "Lock nodes"}
+              className={`p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-teal-500 ${
+                nodesLocked ? "bg-amber-100 text-amber-800" : "hover:bg-slate-200"
+              }`}
+            >
+              {nodesLocked ? (
+                <Lock className="w-4 h-4" />
+              ) : (
+                <Unlock className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+
+          {/* Bottom-Right Live Minimap */}
+          <div
+            aria-hidden="true"
+            className="absolute bottom-4 right-4 z-10 w-[184px] h-[118px] rounded-md bg-[#11151E]/95 border border-slate-800 shadow-2xl overflow-hidden pointer-events-none"
+          >
+            <svg
+              viewBox={`${minimapBounds.minX} ${minimapBounds.minY} ${minimapBounds.width} ${minimapBounds.height}`}
+              className="w-full h-full"
+            >
+              {graph.edges.map((e) => {
+                const p1 = initialPositions[e.data.source];
+                const p2 = initialPositions[e.data.target];
+                if (!p1 || !p2) return null;
+                const onPath = pathSets.pathEdges.has(
+                  `${e.data.source}->${e.data.target}`
+                );
+                return (
+                  <line
+                    key={e.data.id}
+                    x1={p1.x}
+                    y1={p1.y}
+                    x2={p2.x}
+                    y2={p2.y}
+                    stroke={onPath ? "#1ABC9C" : "#334155"}
+                    strokeWidth={8}
+                  />
+                );
+              })}
+              {graph.nodes.map((n) => {
+                const pos = initialPositions[n.data.id];
+                if (!pos) return null;
+                const isTop = Boolean(
+                  n.data.is_top_collector || n.data.id === graph.top_collector
+                );
+                const roleStyle = getRoleVisualStyle(n.data, isTop);
+                return (
+                  <rect
+                    key={n.data.id}
+                    x={pos.x - CARD_WIDTH / 2}
+                    y={pos.y - CARD_HEIGHT / 2}
+                    width={CARD_WIDTH}
+                    height={CARD_HEIGHT}
+                    rx={14}
+                    fill={roleStyle.accent}
+                    fillOpacity={selectedAccountId === n.data.id ? 0.95 : 0.65}
+                  />
+                );
+              })}
+              {viewportBox && (
+                <rect
+                  x={viewportBox.x1}
+                  y={viewportBox.y1}
+                  width={Math.max(40, viewportBox.x2 - viewportBox.x1)}
+                  height={Math.max(40, viewportBox.y2 - viewportBox.y1)}
+                  fill="rgba(26, 188, 156, 0.08)"
+                  stroke="#94A3B8"
+                  strokeWidth={10}
+                />
+              )}
+            </svg>
           </div>
         </div>
 
-        {/* Cytoscape Canvas + Accessible Node Quick-Pick strip */}
-        <div
-          ref={containerRef}
-          data-testid="cytoscape-canvas"
-          className="w-full h-[540px] bg-navy-950/90"
-        />
-
-        {/* Keyboard-accessible node strip for accessibility and quick selection */}
-        <div className="px-4 py-2.5 border-t border-navy-700/70 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-slate-400 mr-1">Inspect Node:</span>
+        {/* Keyboard-accessible entity selector footer */}
+        <div className="px-4 py-2.5 bg-[#0D1119] border-t border-slate-800/90 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-slate-400 mr-1">Entities:</span>
           {graph.nodes.map((n) => {
-            const isTop = Boolean(n.data.is_top_collector || n.data.id === graph.top_collector);
+            const isTop = Boolean(
+              n.data.is_top_collector || n.data.id === graph.top_collector
+            );
             return (
               <button
                 key={n.data.id}
@@ -304,10 +463,12 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                     ? "bg-teal-500/20 border-teal-400 text-teal-300"
                     : isTop
                       ? "bg-gold-500/15 border-gold-500/50 text-gold-400"
-                      : "bg-navy-950 border-navy-700 text-slate-300 hover:bg-navy-800"
+                      : "bg-[#131822] border-slate-800 text-slate-300 hover:bg-slate-800"
                 }`}
               >
-                {isTop ? `★ ${maskAccountId(n.data.id, role)}` : maskAccountId(n.data.id, role)}
+                {isTop
+                  ? `★ ${maskAccountId(n.data.id, role)}`
+                  : maskAccountId(n.data.id, role)}
               </button>
             );
           })}

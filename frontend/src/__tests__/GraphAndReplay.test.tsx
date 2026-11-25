@@ -1,7 +1,11 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { AccountDetailResponse, ReplayResponse } from "../api/types";
+import type { AccountDetailResponse, GraphNodeData, ReplayResponse } from "../api/types";
+import {
+  buildNodeCardDataUri,
+  computeLayeredPositions,
+} from "../components/graph/graphCardBuilder";
 import { NodeInspector } from "../components/graph/NodeInspector";
 import { FundTrailReplay } from "../components/replay/FundTrailReplay";
 
@@ -126,5 +130,56 @@ describe("Screen 4 — FundTrailReplay", () => {
     const speed2x = screen.getByRole("button", { name: "2x" });
     await user.click(speed2x);
     expect(speed2x).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+describe("Screen 3 — Forensic Graph Card & Layered Positions", () => {
+  it("builds SVG card URI with Indian rupee formatting and viewer masking", () => {
+    const collectorNode: GraphNodeData = {
+      id: "COLLECTOR_998877",
+      type: "control",
+      risk_score: 48.41,
+      inflow: 2_250_000,
+      outflow: 1_800_000,
+      balance: 450_000,
+      ptr: 0.8,
+      is_top_collector: true,
+    };
+
+    const supervisorUri = buildNodeCardDataUri(
+      collectorNode,
+      "supervisor",
+      true,
+      false
+    );
+    const decodedSup = decodeURIComponent(supervisorUri);
+    expect(decodedSup).toContain("TOP COLLECTOR");
+    expect(decodedSup).toContain("COLLECTOR_998877");
+    expect(decodedSup).toContain("₹4,50,000");
+
+    const viewerUri = buildNodeCardDataUri(
+      collectorNode,
+      "viewer",
+      true,
+      false
+    );
+    const decodedViewer = decodeURIComponent(viewerUri);
+    expect(decodedViewer).not.toContain("COLLECTOR_998877");
+    expect(decodedViewer).toContain("************8877");
+  });
+
+  it("places victims -> mules -> companies -> collector -> offramp left to right", () => {
+    const nodes: { data: GraphNodeData }[] = [
+      { data: { id: "V1", type: "victim", risk_score: 0, inflow: 0, outflow: 800_000 } },
+      { data: { id: "A1", type: "mule", risk_score: 96.1, inflow: 1_550_000, outflow: 1_500_000 } },
+      { data: { id: "CO_X", type: "company", risk_score: 80.7, inflow: 1_500_000, outflow: 1_200_000 } },
+      { data: { id: "Z", type: "control", risk_score: 48.4, inflow: 2_250_000, outflow: 1_800_000, is_top_collector: true } },
+      { data: { id: "OFFRAMP", type: "offramp", risk_score: 0, inflow: 1_800_000, outflow: 0 } },
+    ];
+    const pos = computeLayeredPositions(nodes, [], "Z");
+    expect(pos.V1.x).toBeLessThan(pos.A1.x);
+    expect(pos.A1.x).toBeLessThan(pos.CO_X.x);
+    expect(pos.CO_X.x).toBeLessThan(pos.Z.x);
+    expect(pos.Z.x).toBeLessThan(pos.OFFRAMP.x);
   });
 });
