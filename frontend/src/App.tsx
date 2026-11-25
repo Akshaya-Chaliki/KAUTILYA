@@ -10,11 +10,11 @@ import {
 } from "lucide-react";
 import { AgentPipelinePanel } from "./components/agents/AgentPipelinePanel";
 import { AlertQueue } from "./components/alerts/AlertQueue";
+import { HeroPage, shouldSkipHero } from "./components/auth/HeroPage";
 import { LoginPage, type OperatorSession } from "./components/auth/LoginPage";
 import { GuidedDemoOverlay } from "./components/common/GuidedDemoOverlay";
 import { Logo } from "./components/common/Logo";
 import { SkeletonLoader } from "./components/common/SkeletonLoader";
-import { shouldSkipSplash, SplashScreen } from "./components/common/SplashScreen";
 import { CopilotPanel } from "./components/copilot/CopilotPanel";
 import { CryptoWatchlistPanel } from "./components/crypto/CryptoWatchlistPanel";
 import { EvidenceAuditPanel } from "./components/evidence/EvidenceAuditPanel";
@@ -34,7 +34,7 @@ import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel
 import { useCaseData, type ScreenTab } from "./hooks/useCaseData";
 
 export function App(): React.ReactElement {
-  const [showSplash, setShowSplash] = useState<boolean>(() => !shouldSkipSplash());
+  const [showHero, setShowHero] = useState<boolean>(() => !shouldSkipHero());
   const [session, setSession] = useState<OperatorSession | null>(null);
   const [guidedOpen, setGuidedOpen] = useState(false);
 
@@ -129,12 +129,25 @@ export function App(): React.ReactElement {
     setActiveTab("graph");
   };
 
-  if (showSplash) {
-    return <SplashScreen onComplete={() => setShowSplash(false)} />;
+  if (showHero && !session) {
+    return (
+      <HeroPage
+        onEnterLogin={() => setShowHero(false)}
+        onQuickDemo={(demoSession) => {
+          setShowHero(false);
+          handleLogin(demoSession);
+        }}
+      />
+    );
   }
 
   if (!session) {
-    return <LoginPage onLogin={handleLogin} />;
+    return (
+      <LoginPage
+        onLogin={handleLogin}
+        onBackToHero={() => setShowHero(true)}
+      />
+    );
   }
 
   const showFullKpi =

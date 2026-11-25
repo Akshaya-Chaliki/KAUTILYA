@@ -4,9 +4,14 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/?nosplash=1");
+  await page.goto("/");
 
-  // 0. Quick demo sign in via minimal Operator Login Gate
+  // 0a. Landing Hero Page with /hero-kautilya.mp4 centerpiece -> Enter War Room
+  await expect(page.getByTestId("hero-page")).toBeVisible();
+  await expect(page.getByTestId("hero-video")).toBeVisible();
+  await page.getByTestId("hero-enter-btn").click();
+
+  // 0b. Quick demo sign in via minimal Operator Login Gate
   await expect(page.getByTestId("login-page")).toBeVisible();
   await expect(page.getByTestId("login-card")).toBeVisible();
   await expect(page.getByTestId("role-segmented-control")).toBeVisible();

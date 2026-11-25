@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { Logo } from "./Logo";
 
 export const SPLASH_SESSION_KEY = "kautilya_splash_seen";
@@ -23,16 +23,20 @@ interface SplashScreenProps {
 }
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
-  useEffect(() => {
-    const dismiss = () => {
-      try {
-        window.sessionStorage?.setItem(SPLASH_SESSION_KEY, "1");
-      } catch {
-        // Ignore storage errors in locked-down privacy contexts
-      }
-      onComplete();
-    };
+  const dismissedRef = useRef(false);
 
+  const dismiss = React.useCallback(() => {
+    if (dismissedRef.current) return;
+    dismissedRef.current = true;
+    try {
+      window.sessionStorage?.setItem(SPLASH_SESSION_KEY, "1");
+    } catch {
+      // Ignore storage errors in locked-down privacy contexts
+    }
+    onComplete();
+  }, [onComplete]);
+
+  useEffect(() => {
     const timer = window.setTimeout(dismiss, 1700);
     const onKey = () => dismiss();
     window.addEventListener("keydown", onKey, { once: true });
@@ -41,19 +45,12 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [onComplete]);
+  }, [dismiss]);
 
   return (
     <div
       data-testid="splash-screen"
-      onClick={() => {
-        try {
-          window.sessionStorage?.setItem(SPLASH_SESSION_KEY, "1");
-        } catch {
-          // Ignore
-        }
-        onComplete();
-      }}
+      onClick={dismiss}
       role="button"
       tabIndex={0}
       aria-label="Kautilya War Room loading splash screen, click or press any key to skip"

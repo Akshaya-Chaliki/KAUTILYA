@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { HeroPage, shouldSkipHero } from "../components/auth/HeroPage";
 import { Logo } from "../components/common/Logo";
 import {
   SPLASH_SESSION_KEY,
@@ -63,5 +64,30 @@ describe("SplashScreen entrance animation and skip flags", () => {
     await user.click(screen.getByTestId("splash-screen"));
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(window.sessionStorage.getItem(SPLASH_SESSION_KEY)).toBe("1");
+  });
+});
+
+describe("HeroPage landing showcase", () => {
+  it("renders hero video and handles Enter War Room and Quick Demo actions", async () => {
+    const onEnterLogin = vi.fn();
+    const onQuickDemo = vi.fn();
+    render(<HeroPage onEnterLogin={onEnterLogin} onQuickDemo={onQuickDemo} />);
+
+    expect(screen.getByTestId("hero-page")).toBeInTheDocument();
+    const video = screen.getByTestId("hero-video") as HTMLVideoElement;
+    expect(video.getAttribute("src")).toBe("/hero-kautilya.mp4");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("hero-enter-btn"));
+    expect(onEnterLogin).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByTestId("hero-quick-demo-btn"));
+    expect(onQuickDemo).toHaveBeenCalledWith(
+      expect.objectContaining({
+        role: "supervisor",
+        badgeId: "SUP-IN-01",
+      })
+    );
+    expect(shouldSkipHero()).toBe(false);
   });
 });

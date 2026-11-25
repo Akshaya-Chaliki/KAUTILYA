@@ -12,6 +12,7 @@ export interface OperatorSession {
 
 interface LoginPageProps {
   onLogin: (session: OperatorSession) => void;
+  onBackToHero?: () => void;
 }
 
 const ROLE_OPTIONS: {
@@ -44,7 +45,10 @@ const ROLE_OPTIONS: {
   },
 ];
 
-export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
+export const LoginPage: React.FC<LoginPageProps> = ({
+  onLogin,
+  onBackToHero,
+}) => {
   const [selectedRole, setSelectedRole] = useState<Role>("supervisor");
   const [operatorName, setOperatorName] = useState<string>("SP. Arjun Verma");
   const [badgeId, setBadgeId] = useState<string>("SUP-IN-01");
@@ -174,9 +178,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
           shaking ? "k-shake" : ""
         }`}
       >
-        <div className="space-y-2">
-          <Logo variant="lockup" size="md" />
-          <p className="text-sm text-[#94A3B8]">Sign in to the war room</p>
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-2">
+            <Logo variant="lockup" size="md" />
+            <p className="text-sm text-[#94A3B8]">Sign in to the war room</p>
+          </div>
+          {onBackToHero && (
+            <button
+              type="button"
+              onClick={onBackToHero}
+              className="text-xs text-[#94A3B8] hover:text-[#22D3EE] transition-colors pt-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] rounded"
+            >
+              Overview
+            </button>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
