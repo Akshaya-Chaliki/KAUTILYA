@@ -126,8 +126,8 @@ st.markdown("---")
 
 # ── Tab Navigation ────────────────────────────────────────────────────
 
-tab_trace, tab_replay, tab_freeze, tab_crypto, tab_audit = st.tabs(
-    ["🤖 Multi-Agent Trace", "⏱️ Fund-Trail Replay", "❄️ Freeze Prioritization", "🪙 Crypto Watchlist", "📜 Audit Hash Chain"]
+tab_trace, tab_replay, tab_timeline, tab_freeze, tab_crypto, tab_audit = st.tabs(
+    ["🤖 Multi-Agent Trace", "⏱️ Fund-Trail Replay", "📊 Network Timeline", "❄️ Freeze Prioritization", "🪙 Crypto Watchlist", "📜 Audit Hash Chain"]
 )
 
 
@@ -199,7 +199,70 @@ with tab_replay:
     st.dataframe(pd.DataFrame(bal_rows), use_container_width=True)
 
 
-# ── Tab 3: Freeze Prioritization & What-If ────────────────────────────
+# ── Tab 3: Network Timeline (time slider) ─────────────────────────────
+
+with tab_timeline:
+    st.subheader("Network Timeline — Accounts & Edges by Time")
+    st.markdown(
+        "Use the time slider to see which accounts became active and which "
+        "transactions occurred up to a chosen point in time."
+    )
+
+    sorted_txns_tl = sorted(state.transactions, key=lambda t: t.timestamp)
+    if sorted_txns_tl:
+        all_timestamps = [t.timestamp for t in sorted_txns_tl]
+
+        time_step = st.slider(
+            "Show network up to transaction #",
+            min_value=1,
+            max_value=len(sorted_txns_tl),
+            value=len(sorted_txns_tl),
+            key="timeline_slider",
+        )
+
+        visible_txns = sorted_txns_tl[:time_step]
+        active_nodes: set = set()
+        for t in visible_txns:
+            active_nodes.add(t.from_account)
+            active_nodes.add(t.to_account)
+
+        col_tl1, col_tl2, col_tl3 = st.columns(3)
+        with col_tl1:
+            st.metric("Active Accounts", len(active_nodes))
+        with col_tl2:
+            st.metric("Visible Transactions", len(visible_txns))
+        with col_tl3:
+            st.metric("Time Window", f"{visible_txns[0].timestamp[:10]} → {visible_txns[-1].timestamp[:10]}")
+
+        # Active nodes table
+        node_rows = []
+        for aid in sorted(active_nodes):
+            atype = state.account_types.get(aid, "unknown")
+            node_rows.append({"Account": aid, "Type": atype})
+        st.dataframe(pd.DataFrame(node_rows), use_container_width=True)
+
+        # Visible edges table
+        edge_rows = []
+        for t in visible_txns:
+            edge_rows.append({
+                "Txn ID": t.txn_id,
+                "From": t.from_account,
+                "To": t.to_account,
+                "Amount (INR)": f"₹ {t.amount:,}",
+                "Timestamp": t.timestamp,
+                "Channel": t.channel,
+            })
+        st.dataframe(pd.DataFrame(edge_rows), use_container_width=True)
+
+        st.caption(
+            "💡 **Note:** Geographic view is not available as the synthetic dataset "
+            "does not include GPS coordinates. Future releases may add geolocation fields."
+        )
+    else:
+        st.warning("No transactions loaded.")
+
+
+# ── Tab 4: Freeze Prioritization & What-If ────────────────────────────
 
 with tab_freeze:
     st.subheader("Freeze List Prioritization")

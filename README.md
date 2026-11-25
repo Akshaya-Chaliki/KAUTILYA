@@ -4,7 +4,7 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-009688.svg)](https://fastapi.tiangolo.com)
-[![Pytest Tests Passing](https://img.shields.io/badge/tests-116%20passing-brightgreen.svg)](backend/tests/)
+[![Pytest Tests Passing](https://img.shields.io/badge/tests-222%20passing-brightgreen.svg)](backend/tests/)
 [![Architecture](https://img.shields.io/badge/Architecture-CPU%20Only%20%7C%20Air--Gapped-orange.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -110,7 +110,7 @@ chmod +x scripts/demo.sh
 make demo
 ```
 
-The script runs the complete test suite (116 passing unit and integration tests) and launches the interactive dashboard at `http://localhost:8501`.
+The script runs the complete test suite (222 passing unit and integration tests) and launches the interactive dashboard at `http://localhost:8501`.
 
 ---
 
@@ -202,10 +202,15 @@ Kautilya/
 │   ├── kautilya/
 │   │   ├── agents/          # 7 Logged Autonomous Agents + Supervisor Controller
 │   │   ├── api/             # FastAPI REST endpoints (/cases, /alerts, /freeze, /graph)
+│   │   ├── copilot/         # Natural-language copilot (keyword/intent graph queries)
 │   │   ├── crypto/          # Synthetic VASP watchlist & crypto off-ramp tracing
-│   │   ├── datagen/         # Synthetic data generator (layering, circular, fan-in/out)
+│   │   ├── datagen/         # Synthetic data generator (layering, circular, fan-in/out, UPI)
+│   │   ├── entities/        # Entity resolution (PAN, phone, device, SIM bipartite)
 │   │   ├── evaluation/      # Multi-seed evaluation, bootstrap CIs, validation tuning
+│   │   ├── evidence/        # Merkle tree evidence bundles & SHA-256 hash chain
 │   │   ├── features/        # Graph & behavioural feature extractors (PTR, velocity)
+│   │   ├── federated/       # Federated learning simulation (FedAvg) & GNN comparison
+│   │   ├── feedback/        # Active learning feedback store
 │   │   ├── graph/           # NetworkX multigraph, cycle detection, Louvain clustering
 │   │   ├── ingestion/       # CSV & PDF statement parsers + Indian complaint NLP
 │   │   ├── network/         # Entity resolution (PAN, phone, device hash) & memory
@@ -215,7 +220,7 @@ Kautilya/
 │   │   ├── config.py        # Central configuration & tunable hyperparameters
 │   │   └── formulas.py      # Mathematical implementations verified against project spec
 │   ├── scripts/             # Training, PDF generation, and retraining utilities
-│   ├── tests/               # 116 comprehensive unit, regression, and gate tests
+│   ├── tests/               # 222 comprehensive unit, regression, and gate tests
 │   └── requirements.txt     # Pinned Python package dependencies
 ├── data/
 │   ├── sample/              # Ground-truth demo case CSVs and sample statement PDFs
