@@ -1,0 +1,9 @@
+account_id,account_type
+STRUCT_SRC_104,victim
+STRUCT_COL_104,control
+STRUCT_OFF_104,offramp
+STRUCT_M_104_1,mule
+STRUCT_M_104_2,mule
+STRUCT_M_104_3,mule
+STRUCT_M_104_4,mule
+STRUCT_M_104_5,mule

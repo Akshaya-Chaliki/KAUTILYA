@@ -1,0 +1,13 @@
+{
+  "preset_id": "fan_in_aggregator",
+  "title": "Fan-In Collector Burst",
+  "description": "Rapid multi-victim UPI inflows converging on an aggregator node and dispersing downstream.",
+  "typology": "fan_in_out",
+  "num_accounts": 11,
+  "num_transactions": 13,
+  "total_volume": 1978392,
+  "top_collector": "FAN_AGG_103",
+  "recoverable_amount": 102276,
+  "has_complaint": false,
+  "share_pct": 14.5
+}

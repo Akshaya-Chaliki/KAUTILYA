@@ -1,0 +1,13 @@
+{
+  "preset_id": "smurfing_structuring",
+  "title": "Sub-Threshold Structuring",
+  "description": "Split transactions kept below statutory threshold limits prior to consolidation.",
+  "typology": "structuring",
+  "num_accounts": 8,
+  "num_transactions": 27,
+  "total_volume": 2769980,
+  "top_collector": "STRUCT_COL_104",
+  "recoverable_amount": 193373,
+  "has_complaint": false,
+  "share_pct": 19.3
+}

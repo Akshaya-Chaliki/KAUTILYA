@@ -1,0 +1,13 @@
+account_id,account_type
+UPI_CHR_V_108_1,victim
+UPI_CHR_V_108_2,victim
+UPI_CHR_V_108_3,victim
+UPI_CHR_V_108_4,victim
+UPI_CHR_V_108_5,victim
+UPI_CHR_V_108_6,victim
+UPI_CHR_M_108_1,mule
+UPI_CHR_M_108_2,mule
+UPI_CHR_M_108_3,mule
+UPI_CHR_M_108_4,mule
+UPI_CHR_COL_108,control
+UPI_CHR_OFF_108,offramp

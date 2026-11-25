@@ -365,3 +365,113 @@ class LegalRagResponse(BaseModel):
     total_chunks_indexed: int
     citations: List[LegalCitation]
 
+
+class IngestionErrorOut(BaseModel):
+    """Row-level parsing or validation diagnostic from CSV/PDF ingestion."""
+
+    file: str
+    line_number: int
+    raw_line: str
+    reason: str
+
+
+class ExtractedTransactionOut(BaseModel):
+    """Structured transaction extracted from free-text complaint."""
+
+    from_account: str
+    to_account: str
+    amount: int
+    timestamp: str
+    channel: str
+    confidence: float
+
+
+class ExtractedComplaintOut(BaseModel):
+    """Structured extraction summary from English complaint narrative."""
+
+    complaint_id: str
+    victim_accounts: List[str]
+    suspect_accounts: List[str]
+    phone_numbers: List[str]
+    amounts: List[int]
+    channels: List[str]
+    flagged_for_human: bool
+    ambiguity_reasons: List[str]
+    extracted_transactions: List[ExtractedTransactionOut]
+
+
+class CasePresetSummary(BaseModel):
+    """Metadata for a built-in or generated investigation test case."""
+
+    preset_id: str
+    title: str
+    description: str
+    typology: str
+    source_kind: str
+    num_accounts: int
+    num_transactions: int
+    total_volume: int
+    recoverable_amount: int
+    share_pct: float
+    top_collector: Optional[str] = None
+    has_complaint: bool = False
+    has_pdf: bool = False
+
+
+class PresetsListResponse(BaseModel):
+    """GET /cases/presets."""
+
+    presets: List[CasePresetSummary]
+
+
+class CustomUploadResponse(BaseModel):
+    """Unified response for custom ingestion uploads and preset loads."""
+
+    case_id: str
+    case_name: str
+    source_summary: str
+    num_transactions: int
+    num_accounts: int
+    recoverable_amount: int
+    share_pct: float
+    top_collector: Optional[str] = None
+    account_types_inferred: bool = False
+    parse_errors: List[IngestionErrorOut]
+    extracted_complaint: Optional[ExtractedComplaintOut] = None
+
+
+class PresetFilesResponse(BaseModel):
+    """GET /cases/presets/{preset_id}/files or POST /cases/generate."""
+
+    preset_id: str
+    title: str
+    typology: str
+    accounts_csv: str
+    transactions_csv: str
+    complaint_text: Optional[str] = None
+    statement_pdf_base64: Optional[str] = None
+    loaded_case: Optional[CustomUploadResponse] = None
+
+
+class CustomUploadRequest(BaseModel):
+    """POST /cases/upload payload (supports CSV, PDF base64, and complaint text)."""
+
+    case_name: Optional[str] = None
+    accounts_csv_text: Optional[str] = None
+    transactions_csv_text: Optional[str] = None
+    statement_pdf_base64: Optional[str] = None
+    complaint_text: Optional[str] = None
+    use_ocr: bool = False
+    auto_generate_accounts: bool = True
+
+
+class GenerateCaseRequest(BaseModel):
+    """POST /cases/generate payload to synthesize an investigation case."""
+
+    typology: str = "layering"
+    seed: int = 2026
+    noise_level: str = "medium"
+    load_immediately: bool = False
+    include_complaint: bool = True
+
+

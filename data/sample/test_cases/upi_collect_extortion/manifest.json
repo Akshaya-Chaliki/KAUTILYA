@@ -1,0 +1,13 @@
+{
+  "preset_id": "upi_collect_extortion",
+  "title": "UPI Collect-Request Ring",
+  "description": "Multiple victims tricked via malicious UPI collect handles feeding a central mule VPA.",
+  "typology": "upi_collect_scam",
+  "num_accounts": 10,
+  "num_transactions": 9,
+  "total_volume": 487444,
+  "top_collector": "UPI_COL_M_106",
+  "recoverable_amount": 43062,
+  "has_complaint": true,
+  "share_pct": 23.9
+}

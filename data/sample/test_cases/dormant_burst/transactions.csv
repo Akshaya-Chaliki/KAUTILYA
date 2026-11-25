@@ -1,0 +1,4 @@
+txn_id,from_account,to_account,amount,timestamp,channel
+TX_case_dormant_105_001,DORM_M_105,UTILITY_105,150,2024-12-12T09:15:00,UPI
+TX_case_dormant_105_002,DORM_V_105,DORM_M_105,912453,2025-02-10T09:15:00,IMPS
+TX_case_dormant_105_003,DORM_M_105,DORM_OFF_105,866830,2025-02-10T09:39:00,NEFT

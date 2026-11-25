@@ -1,0 +1,11 @@
+account_id,account_type
+UPI_COL_V_106_1,victim
+UPI_COL_V_106_2,victim
+UPI_COL_V_106_3,victim
+UPI_COL_V_106_4,victim
+UPI_COL_V_106_5,victim
+UPI_COL_V_106_6,victim
+UPI_COL_V_106_7,victim
+UPI_COL_M_106,mule
+UPI_COL_C_106,control
+UPI_COL_OFF_106,offramp

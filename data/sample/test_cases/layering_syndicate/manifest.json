@@ -1,0 +1,13 @@
+{
+  "preset_id": "layering_syndicate",
+  "title": "Shell-Company Layering Syndicate",
+  "description": "Multi-hop layering from victims through mules and shell firms into a collector and off-ramp.",
+  "typology": "layering",
+  "num_accounts": 10,
+  "num_transactions": 9,
+  "total_volume": 13708471,
+  "top_collector": "LAY_CO_101_1",
+  "recoverable_amount": 1007783,
+  "has_complaint": false,
+  "share_pct": 26.3
+}

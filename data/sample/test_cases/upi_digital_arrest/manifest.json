@@ -1,0 +1,13 @@
+{
+  "preset_id": "upi_digital_arrest",
+  "title": "Digital Arrest Extortion",
+  "description": "Single-victim coerced sequence into layered mule accounts paired with FIR narrative.",
+  "typology": "upi_digital_arrest",
+  "num_accounts": 3,
+  "num_transactions": 4,
+  "total_volume": 467865,
+  "top_collector": "UPI_ARR_M_107",
+  "recoverable_amount": 13349,
+  "has_complaint": true,
+  "share_pct": 5.5
+}

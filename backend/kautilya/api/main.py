@@ -254,10 +254,14 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok", version="0.1.0")
 
 
-@app.post("/cases/demo/load", response_model=CaseLoadResponse)
-def load_demo() -> CaseLoadResponse:
-    """Load the sample case, run the pipeline, return a case_id."""
-    accounts, txns, acct_types, victims, offramps = _load_sample_data()
+def _register_loaded_case(
+    accounts: List[Account],
+    txns: List[Transaction],
+    acct_types: Dict[str, str],
+    victims: Set[str],
+    offramps: Set[str],
+) -> Tuple[str, Dict[str, Any]]:
+    """Run scoring, graph, and agent pipeline and store the case in memory."""
     result = run_case(txns, acct_types, victims, offramps)
     case_id = str(uuid.uuid4())
     shap_map = _compute_shap_for_case(txns, acct_types, result["features"])
@@ -272,7 +276,7 @@ def load_demo() -> CaseLoadResponse:
     supervisor = Supervisor.create_case(case_id, accounts, txns)
     pre_gate_results = supervisor.run_until_gate()
 
-    _cases[case_id] = {
+    entry: Dict[str, Any] = {
         "result": result,
         "accounts": accounts,
         "account_types": acct_types,
@@ -286,6 +290,20 @@ def load_demo() -> CaseLoadResponse:
         "supervisor": supervisor,
         "pre_gate_results": {r.agent_name: r for r in pre_gate_results},
     }
+    _cases[case_id] = entry
+    return case_id, entry
+
+
+from kautilya.api.ingestion_routes import create_ingestion_router  # noqa: E402
+
+app.include_router(create_ingestion_router(_register_loaded_case))
+
+
+@app.post("/cases/demo/load", response_model=CaseLoadResponse)
+def load_demo() -> CaseLoadResponse:
+    """Load the sample case, run the pipeline, return a case_id."""
+    accounts, txns, acct_types, victims, offramps = _load_sample_data()
+    case_id, _ = _register_loaded_case(accounts, txns, acct_types, victims, offramps)
     return CaseLoadResponse(
         case_id=case_id,
         num_transactions=len(txns),

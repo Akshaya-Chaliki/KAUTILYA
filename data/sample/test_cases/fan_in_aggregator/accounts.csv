@@ -1,0 +1,12 @@
+account_id,account_type
+FAN_SRC_103_1,victim
+FAN_SRC_103_2,victim
+FAN_SRC_103_3,victim
+FAN_SRC_103_4,victim
+FAN_SRC_103_5,victim
+FAN_AGG_103,mule
+FAN_OUT_103_1,mule
+FAN_OUT_103_2,mule
+FAN_OUT_103_3,mule
+FAN_OUT_103_4,mule
+FAN_OFF_103,offramp

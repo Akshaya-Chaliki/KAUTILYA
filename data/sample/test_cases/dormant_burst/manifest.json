@@ -1,0 +1,13 @@
+{
+  "preset_id": "dormant_burst",
+  "title": "Dormant Account Reactivation",
+  "description": "Previously idle mule account suddenly receives and forwards rapid high-value transfers.",
+  "typology": "dormant_activation",
+  "num_accounts": 3,
+  "num_transactions": 3,
+  "total_volume": 1779433,
+  "top_collector": "DORM_M_105",
+  "recoverable_amount": 45623,
+  "has_complaint": false,
+  "share_pct": 5.0
+}
