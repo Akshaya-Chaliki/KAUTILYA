@@ -17,7 +17,20 @@ services:
       - ./backend/models:/app/models
     restart: unless-stopped
 
-  # 2. Forensic Dashboard (Streamlit)
+  # 2. Production React 18 Frontend (nginx serving built bundle on :8080, proxies /api -> backend:8000;
+  #    for local Vite dev hot-reload run `npm run dev` on port 5173)
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.frontend
+    container_name: kautilya_frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # 3. Forensic Fallback Dashboard (Streamlit)
   streamlit:
     build:
       context: .

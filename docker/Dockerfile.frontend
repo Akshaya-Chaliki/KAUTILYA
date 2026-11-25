@@ -1,11 +1,14 @@
-# Dockerfile for Kautilya frontend — Node 20 build stage, then nginx
+# Multi-stage CPU-only air-gapped Dockerfile for Kautilya React Frontend
 FROM node:20-alpine AS build
 WORKDIR /app
+
 COPY frontend/package.json frontend/package-lock.json* ./
-RUN npm install
+RUN npm ci
+
 COPY frontend/ .
 RUN npm run build
 
 FROM nginx:alpine
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
