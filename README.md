@@ -4,8 +4,8 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-009688.svg)](https://fastapi.tiangolo.com)
-[![Pytest Tests Passing](https://img.shields.io/badge/backend%20tests-234%20passing-brightgreen.svg)](backend/tests/)
-[![Frontend Tests Passing](https://img.shields.io/badge/frontend%20tests-29%20vitest%20%2B%20e2e-brightgreen.svg)](frontend/src/__tests__/)
+[![Pytest Tests Passing](https://img.shields.io/badge/backend%20tests-243%20passing-brightgreen.svg)](backend/tests/)
+[![Frontend Tests Passing](https://img.shields.io/badge/frontend%20tests-31%20vitest%20%2B%20e2e-brightgreen.svg)](frontend/src/__tests__/)
 [![Architecture](https://img.shields.io/badge/Architecture-CPU%20Only%20%7C%20Air--Gapped-orange.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 

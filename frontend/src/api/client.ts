@@ -7,13 +7,18 @@ import type {
   CaseLoadResponse,
   CopilotQueryResponse,
   CryptoWatchlistResponse,
+  CustomUploadRequest,
+  CustomUploadResponse,
   EvidenceAuditResponse,
   FreezeApprovalRequest,
   FreezeApprovalResponse,
   FreezeListResponse,
+  GenerateCaseRequest,
   GraphResponse,
   HealthResponse,
   LegalRagResponse,
+  PresetFilesResponse,
+  PresetsListResponse,
   ReplayResponse,
   Role,
   WhatIfResponse,
@@ -217,6 +222,60 @@ export async function getLegalRag(
   const { data } = await apiHttp.get<LegalRagResponse>(
     `/cases/${encodeURIComponent(caseId)}/legal`,
     { params, headers: roleHeaders(role) }
+  );
+  return data;
+}
+
+export async function listPresets(role: Role): Promise<PresetsListResponse> {
+  const { data } = await apiHttp.get<PresetsListResponse>("/cases/presets", {
+    headers: roleHeaders(role),
+  });
+  return data;
+}
+
+export async function getPresetFiles(
+  presetId: string,
+  role: Role
+): Promise<PresetFilesResponse> {
+  const { data } = await apiHttp.get<PresetFilesResponse>(
+    `/cases/presets/${encodeURIComponent(presetId)}/files`,
+    { headers: roleHeaders(role) }
+  );
+  return data;
+}
+
+export async function loadPresetCase(
+  presetId: string,
+  role: Role
+): Promise<CustomUploadResponse> {
+  const { data } = await apiHttp.post<CustomUploadResponse>(
+    `/cases/presets/${encodeURIComponent(presetId)}/load`,
+    {},
+    { headers: roleHeaders(role) }
+  );
+  return data;
+}
+
+export async function uploadCustomCase(
+  payload: CustomUploadRequest,
+  role: Role
+): Promise<CustomUploadResponse> {
+  const { data } = await apiHttp.post<CustomUploadResponse>(
+    "/cases/upload",
+    payload,
+    { headers: roleHeaders(role), timeout: 30000 }
+  );
+  return data;
+}
+
+export async function generateSyntheticCase(
+  payload: GenerateCaseRequest,
+  role: Role
+): Promise<PresetFilesResponse> {
+  const { data } = await apiHttp.post<PresetFilesResponse>(
+    "/cases/generate",
+    payload,
+    { headers: roleHeaders(role), timeout: 30000 }
   );
   return data;
 }

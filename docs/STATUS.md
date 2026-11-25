@@ -2,7 +2,7 @@
 
 **Status Date:** November 2026  
 **Repository Branch:** `master`  
-**Current Test Suite:** **234 / 234 backend pytest + 29 / 29 Vitest + Playwright E2E smoke test passing (100%)**  
+**Current Test Suite:** **243 / 243 backend pytest + 31 / 31 Vitest + Playwright E2E smoke test passing (100%)**  
 **Deployment Profile:** On-Premise, Air-Gapped, CPU-Only (Zero GPU / Zero Cloud API dependencies)  
 
 ---
@@ -49,15 +49,16 @@ All hard invariants have been strictly preserved:
 | `test_block_c.py` | 27 | 27 | UPI typologies, device/SIM bipartite graph, camouflage testing. |
 | `test_block_d.py` | 18 | 18 | Federated learning simulation, GNN structural features, XGBoost comparison. |
 | `test_frontend_api.py` | 12 | 12 | Read-only REST endpoints powering React Screens 1–11 (`/accounts/{id}`, `/replay`, `/what-if`, `/agents`, `/evidence`, `/crypto`, `/copilot`, `/legal`, `/audit/verify`). |
-| **Total Backend Suite** | **234** | **234** | **100% Pass Rate across all 22 test modules** |
+| `test_custom_upload_and_cases.py` | 9 | 9 | Multi-modal custom CSV/PDF/FIR upload, role inference, malformed row reporting, 11 pre-generated presets, and 10-typology generator APIs. |
+| **Total Backend Suite** | **243** | **243** | **100% Pass Rate across all 23 test modules** |
 
 ### Frontend Test Suite (`frontend/`)
 
 | Suite | Tests | Passing | Focus Area |
 | :--- | :---: | :---: | :--- |
 | Vitest (`format.test.ts`, `rbac.test.ts`, `replay.test.ts`) | 14 | 14 | Integer Indian rupee grouping (`₹13,00,000`), viewer masking, supervisor-only approval, replay state machine. |
-| React Testing Library (`AppShell`, `GraphAndReplay`, `FreezeAndAlerts`, `Screens6To11`) | 15 | 15 | All 11 UI screens, RBAC gating, Cytoscape card builder + barycenter stage layout, what-if, copilot, Legal RAG. |
-| Playwright E2E (`e2e/smoke.spec.ts`) | 1 | 1 | End-to-end live browser flow: demo load → 13 nodes → copilot query → freeze list `₹13,00,000` → supervisor approve → hash chain intact. |
+| React Testing Library (`AppShell`, `LoginAndUpload`, `GraphAndReplay`, `FreezeAndAlerts`, `Screens6To11`) | 17 | 17 | RBAC Login Gate, Ingestion & Test-Case Lab, redesigned CommandShell, and all 11 UI screens. |
+| Playwright E2E (`e2e/smoke.spec.ts`) | 1 | 1 | End-to-end Chrome flow: Operator Login → Custom CSV Upload (`COL_APEX`) → Demo load → 13 nodes → copilot → freeze `₹13,00,000` → approve → hash chain verified. |
 
 ---
 

@@ -290,3 +290,96 @@ export interface LegalRagResponse {
   total_chunks_indexed: number;
   citations: LegalCitation[];
 }
+
+// ── Custom Ingestion, Presets & Synthetic Generator ───────────────────
+
+export interface IngestionErrorOut {
+  file: string;
+  line_number: number;
+  raw_line: string;
+  reason: string;
+}
+
+export interface ExtractedTransactionOut {
+  from_account: string;
+  to_account: string;
+  amount: number;
+  timestamp: string;
+  channel: string;
+  confidence: number;
+}
+
+export interface ExtractedComplaintOut {
+  complaint_id: string;
+  victim_accounts: string[];
+  suspect_accounts: string[];
+  phone_numbers: string[];
+  amounts: number[];
+  channels: string[];
+  flagged_for_human: boolean;
+  ambiguity_reasons: string[];
+  extracted_transactions: ExtractedTransactionOut[];
+}
+
+export interface CasePresetSummary {
+  preset_id: string;
+  title: string;
+  description: string;
+  typology: string;
+  source_kind: string;
+  num_accounts: number;
+  num_transactions: number;
+  total_volume: number;
+  recoverable_amount: number;
+  share_pct: number;
+  top_collector: string | null;
+  has_complaint: boolean;
+  has_pdf: boolean;
+}
+
+export interface PresetsListResponse {
+  presets: CasePresetSummary[];
+}
+
+export interface CustomUploadResponse {
+  case_id: string;
+  case_name: string;
+  source_summary: string;
+  num_transactions: number;
+  num_accounts: number;
+  recoverable_amount: number;
+  share_pct: number;
+  top_collector: string | null;
+  account_types_inferred: boolean;
+  parse_errors: IngestionErrorOut[];
+  extracted_complaint: ExtractedComplaintOut | null;
+}
+
+export interface PresetFilesResponse {
+  preset_id: string;
+  title: string;
+  typology: string;
+  accounts_csv: string;
+  transactions_csv: string;
+  complaint_text: string | null;
+  statement_pdf_base64: string | null;
+  loaded_case: CustomUploadResponse | null;
+}
+
+export interface CustomUploadRequest {
+  case_name?: string;
+  accounts_csv_text?: string;
+  transactions_csv_text?: string;
+  statement_pdf_base64?: string;
+  complaint_text?: string;
+  use_ocr?: boolean;
+  auto_generate_accounts?: boolean;
+}
+
+export interface GenerateCaseRequest {
+  typology: string;
+  seed: number;
+  noise_level?: string;
+  load_immediately?: boolean;
+  include_complaint?: boolean;
+}

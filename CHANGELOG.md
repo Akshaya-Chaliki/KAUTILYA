@@ -4,6 +4,12 @@ All notable changes to Kautilya are documented in this file.
 
 ## [Unreleased]
 
+### UI Redesign, Operator Login Gate, Custom Ingestion & Synthetic Test-Case Lab (2026-11-25)
+- **RBAC Operator Login Gate (`LoginPage.tsx`)**: Added an offline clearance gate supporting `supervisor`, `investigator`, and `viewer` roles (plus 1-click demo operator presets and badge IDs) wired to `X-Kautilya-Role` with clean sign-out and live role-switch in `CommandShell`.
+- **Redesigned Command Shell (`CommandShell.tsx`)**: Replaced the heavy sidebar layout with a compact 3-band obsidian/chrome/crimson command bar: Top Command Dock + Inline Single-Row Telemetry Ribbon + 4-Stage Investigation Phase Navigation.
+- **Custom Case Ingestion & Test-Case Vault (`IngestionStudio.tsx`, `ingestion_routes.py`)**: Added `GET /cases/presets`, `GET /cases/presets/{id}/files`, `POST /cases/presets/{id}/load`, `POST /cases/upload` (CSV accounts/txns with auto role inference, `pdfplumber` PDF statement base64 + optional OCR, and English FIR complaint extraction with row-level diagnostic errors), and `POST /cases/generate` spanning all 10 fraud typologies, plus 8 generated multi-typology bundles in `data/sample/test_cases/`.
+- **Verification**: Backend expanded to **243 / 243 pytest**, frontend to **31 / 31 Vitest**, plus Playwright E2E verifying login → custom CSV upload → demo flow → freeze approval.
+
 ### Production Frontend — React 18 + TypeScript + Cytoscape.js (2026-11-25)
 - **Screens 1–11 Built**: Obsidian Black / Chrome Silver / Laser Crimson UI covering App Shell & RBAC Sidebar, Alert Queue + XAI Spotlight, Interactive Cytoscape Entity-Card Flow Graph (with animated dashed movement lines, stage lane strip, minimap, and Node Inspector), Live SVG Fund-Trail Replay, Golden-Hour Freeze List + What-If Simulator, 7-Agent Pipeline Trace & Gate, Evidence Integrity (SHA-256 Chain + Merkle Root/QR), Crypto Off-Ramp Watchlist & STR Preview, Allow-Listed Copilot Box, Legal RAG Statute Retrieval, and Network Timeline.
 - **Read-Only Backend Routes**: Added `/cases/{id}/accounts/{aid}`, `/replay`, `/what-if`, `/agents`, `/evidence`, `/crypto`, `/copilot`, `/legal`, and `/audit/verify`; updated `copilot/query_engine.py` to parse single-letter IDs (`Z`) and `24 hours` windows.

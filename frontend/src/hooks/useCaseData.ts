@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  approveFreeze,
   extractApiError,
+  generateSyntheticCase,
   getAccountDetail,
   getAgentsTrace,
   getAlerts,
@@ -9,12 +11,15 @@ import {
   getFreezeList,
   getGraph,
   getLegalRag,
+  getPresetFiles,
   getReplay,
   getWhatIf,
+  listPresets,
   loadDemoCase,
+  loadPresetCase,
   runCopilotQuery,
+  uploadCustomCase,
   verifyAudit,
-  approveFreeze,
 } from "../api/client";
 import type {
   AccountDetailResponse,
@@ -22,13 +27,18 @@ import type {
   AlertsResponse,
   AuditVerifyResponse,
   CaseLoadResponse,
+  CasePresetSummary,
   CopilotQueryResponse,
   CryptoWatchlistResponse,
+  CustomUploadRequest,
+  CustomUploadResponse,
   EvidenceAuditResponse,
   FreezeApprovalResponse,
   FreezeListResponse,
+  GenerateCaseRequest,
   GraphResponse,
   LegalRagResponse,
+  PresetFilesResponse,
   ReplayResponse,
   Role,
   WhatIfResponse,
@@ -36,6 +46,7 @@ import type {
 import { normalizeRole } from "../utils/rbac";
 
 export type ScreenTab =
+  | "ingest"
   | "alerts"
   | "graph"
   | "replay"
@@ -53,6 +64,15 @@ export interface UseCaseDataResult {
   activeTab: ScreenTab;
   setActiveTab: (tab: ScreenTab) => void;
   caseMeta: CaseLoadResponse | null;
+  caseTitle: string;
+  caseSourceSummary: string;
+  ingestionReport: CustomUploadResponse | null;
+  presets: CasePresetSummary[];
+  presetsLoading: boolean;
+  refreshPresets: () => Promise<void>;
+  fetchPresetFiles: (presetId: string) => Promise<PresetFilesResponse | null>;
+  generatedBundle: PresetFilesResponse | null;
+  generating: boolean;
   alerts: AlertsResponse | null;
   graph: GraphResponse | null;
   freezeList: FreezeListResponse | null;
@@ -80,7 +100,18 @@ export interface UseCaseDataResult {
   error: string | null;
   clearError: () => void;
   lastApproval: FreezeApprovalResponse | null;
-  loadDemo: () => Promise<void>;
+  loadDemo: (navigateToTab?: ScreenTab) => Promise<void>;
+  loadPreset: (
+    presetId: string,
+    navigateToTab?: ScreenTab
+  ) => Promise<CustomUploadResponse | null>;
+  uploadCase: (
+    payload: CustomUploadRequest,
+    navigateToTab?: ScreenTab
+  ) => Promise<CustomUploadResponse | null>;
+  generateCase: (
+    payload: GenerateCaseRequest
+  ) => Promise<PresetFilesResponse | null>;
   resetCase: () => Promise<void>;
   refreshAudit: () => Promise<void>;
   submitFreezeApproval: (
@@ -94,6 +125,17 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
   const [activeTab, setActiveTab] = useState<ScreenTab>("alerts");
 
   const [caseMeta, setCaseMeta] = useState<CaseLoadResponse | null>(null);
+  const [caseTitle, setCaseTitle] = useState<string>("No Case Loaded");
+  const [caseSourceSummary, setCaseSourceSummary] = useState<string>("Standby");
+  const [ingestionReport, setIngestionReport] =
+    useState<CustomUploadResponse | null>(null);
+
+  const [presets, setPresets] = useState<CasePresetSummary[]>([]);
+  const [presetsLoading, setPresetsLoading] = useState(false);
+  const [generatedBundle, setGeneratedBundle] =
+    useState<PresetFilesResponse | null>(null);
+  const [generating, setGenerating] = useState(false);
+
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const [graph, setGraph] = useState<GraphResponse | null>(null);
   const [freezeList, setFreezeList] = useState<FreezeListResponse | null>(null);
@@ -125,6 +167,8 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
   const [lastApproval, setLastApproval] =
     useState<FreezeApprovalResponse | null>(null);
 
+  const lastRoleRef = useRef<Role>(role);
+
   const setRole = useCallback((nextRole: Role) => {
     setRoleState(normalizeRole(nextRole));
   }, []);
@@ -140,20 +184,35 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     }
   }, [role]);
 
+  const refreshPresets = useCallback(async () => {
+    setPresetsLoading(true);
+    try {
+      const res = await listPresets(role);
+      setPresets(res.presets);
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setPresetsLoading(false);
+    }
+  }, [role]);
+
   useEffect(() => {
     void refreshAudit();
-  }, [refreshAudit]);
+    void refreshPresets();
+  }, [refreshAudit, refreshPresets]);
 
-  const loadDemo = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setLastApproval(null);
-    setSelectedAccountId(null);
-    setSelectedAccountDetail(null);
-    setCopilotResult(null);
-    try {
-      const loaded = await loadDemoCase(role);
-      setCaseMeta(loaded);
+  const hydrateCase = useCallback(
+    async (
+      meta: CaseLoadResponse,
+      title: string,
+      sourceSummary: string,
+      targetRole: Role,
+      report: CustomUploadResponse | null
+    ) => {
+      setCaseMeta(meta);
+      setCaseTitle(title);
+      setCaseSourceSummary(sourceSummary);
+      setIngestionReport(report);
 
       const [
         alertsRes,
@@ -165,19 +224,24 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         agentsRes,
         evidenceRes,
         cryptoRes,
-        legalRes,
       ] = await Promise.all([
-        getAlerts(loaded.case_id, role),
-        getGraph(loaded.case_id, role),
-        getFreezeList(loaded.case_id, role),
-        getReplay(loaded.case_id, role),
-        getWhatIf(loaded.case_id, 0, role),
-        verifyAudit(role),
-        getAgentsTrace(loaded.case_id, role),
-        getEvidenceAudit(loaded.case_id, role),
-        getCryptoWatchlist(loaded.case_id, role),
-        getLegalRag(loaded.case_id, role, { accountId: "A1" }),
+        getAlerts(meta.case_id, targetRole),
+        getGraph(meta.case_id, targetRole),
+        getFreezeList(meta.case_id, targetRole),
+        getReplay(meta.case_id, targetRole),
+        getWhatIf(meta.case_id, 0, targetRole),
+        verifyAudit(targetRole),
+        getAgentsTrace(meta.case_id, targetRole),
+        getEvidenceAudit(meta.case_id, targetRole),
+        getCryptoWatchlist(meta.case_id, targetRole),
       ]);
+
+      const topAlertAccount = alertsRes.alerts[0]?.account_id;
+      const legalRes = await getLegalRag(
+        meta.case_id,
+        targetRole,
+        topAlertAccount ? { accountId: topAlertAccount } : undefined
+      );
 
       setAlerts(alertsRes);
       setGraph(graphRes);
@@ -190,12 +254,187 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setEvidenceAudit(evidenceRes);
       setCryptoWatchlist(cryptoRes);
       setLegalRag(legalRes);
-    } catch (err) {
-      setError(extractApiError(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [role]);
+    },
+    []
+  );
+
+  // Re-hydrate masked/unmasked API views whenever operator switches role
+  useEffect(() => {
+    if (lastRoleRef.current === role) return;
+    lastRoleRef.current = role;
+    if (!caseMeta) return;
+    void (async () => {
+      try {
+        await hydrateCase(
+          caseMeta,
+          caseTitle,
+          caseSourceSummary,
+          role,
+          ingestionReport
+        );
+        if (selectedAccountId) {
+          const detail = await getAccountDetail(
+            caseMeta.case_id,
+            selectedAccountId,
+            role
+          );
+          setSelectedAccountDetail(detail);
+        }
+      } catch (err) {
+        setError(extractApiError(err));
+      }
+    })();
+  }, [
+    role,
+    caseMeta,
+    caseTitle,
+    caseSourceSummary,
+    ingestionReport,
+    selectedAccountId,
+    hydrateCase,
+  ]);
+
+  const resetSelectionState = () => {
+    setLastApproval(null);
+    setSelectedAccountId(null);
+    setSelectedAccountDetail(null);
+    setCopilotResult(null);
+  };
+
+  const loadDemo = useCallback(
+    async (navigateToTab?: ScreenTab) => {
+      setLoading(true);
+      setError(null);
+      resetSelectionState();
+      try {
+        const loaded = await loadDemoCase(role);
+        await hydrateCase(
+          loaded,
+          "Operation Golden Hour (Canonical Demo)",
+          "Canonical Sample Ledger",
+          role,
+          null
+        );
+        if (navigateToTab) setActiveTab(navigateToTab);
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [role, hydrateCase]
+  );
+
+  const loadPreset = useCallback(
+    async (
+      presetId: string,
+      navigateToTab?: ScreenTab
+    ): Promise<CustomUploadResponse | null> => {
+      setLoading(true);
+      setError(null);
+      resetSelectionState();
+      try {
+        const res = await loadPresetCase(presetId, role);
+        await hydrateCase(
+          {
+            case_id: res.case_id,
+            num_transactions: res.num_transactions,
+            num_accounts: res.num_accounts,
+          },
+          res.case_name,
+          res.source_summary,
+          role,
+          res
+        );
+        if (navigateToTab) setActiveTab(navigateToTab);
+        return res;
+      } catch (err) {
+        setError(extractApiError(err));
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [role, hydrateCase]
+  );
+
+  const uploadCase = useCallback(
+    async (
+      payload: CustomUploadRequest,
+      navigateToTab?: ScreenTab
+    ): Promise<CustomUploadResponse | null> => {
+      setLoading(true);
+      setError(null);
+      resetSelectionState();
+      try {
+        const res = await uploadCustomCase(payload, role);
+        await hydrateCase(
+          {
+            case_id: res.case_id,
+            num_transactions: res.num_transactions,
+            num_accounts: res.num_accounts,
+          },
+          res.case_name,
+          res.source_summary,
+          role,
+          res
+        );
+        if (navigateToTab) setActiveTab(navigateToTab);
+        return res;
+      } catch (err) {
+        setError(extractApiError(err));
+        return null;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [role, hydrateCase]
+  );
+
+  const generateCase = useCallback(
+    async (payload: GenerateCaseRequest): Promise<PresetFilesResponse | null> => {
+      setGenerating(true);
+      setError(null);
+      try {
+        const bundle = await generateSyntheticCase(payload, role);
+        setGeneratedBundle(bundle);
+        if (payload.load_immediately && bundle.loaded_case) {
+          resetSelectionState();
+          await hydrateCase(
+            {
+              case_id: bundle.loaded_case.case_id,
+              num_transactions: bundle.loaded_case.num_transactions,
+              num_accounts: bundle.loaded_case.num_accounts,
+            },
+            bundle.loaded_case.case_name,
+            bundle.loaded_case.source_summary,
+            role,
+            bundle.loaded_case
+          );
+        }
+        return bundle;
+      } catch (err) {
+        setError(extractApiError(err));
+        return null;
+      } finally {
+        setGenerating(false);
+      }
+    },
+    [role, hydrateCase]
+  );
+
+  const fetchPresetFiles = useCallback(
+    async (presetId: string): Promise<PresetFilesResponse | null> => {
+      setError(null);
+      try {
+        return await getPresetFiles(presetId, role);
+      } catch (err) {
+        setError(extractApiError(err));
+        return null;
+      }
+    },
+    [role]
+  );
 
   const resetCase = useCallback(async () => {
     await loadDemo();
@@ -336,6 +575,15 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     activeTab,
     setActiveTab,
     caseMeta,
+    caseTitle,
+    caseSourceSummary,
+    ingestionReport,
+    presets,
+    presetsLoading,
+    refreshPresets,
+    fetchPresetFiles,
+    generatedBundle,
+    generating,
     alerts,
     graph,
     freezeList,
@@ -364,6 +612,9 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     clearError,
     lastApproval,
     loadDemo,
+    loadPreset,
+    uploadCase,
+    generateCase,
     resetCase,
     refreshAudit,
     submitFreezeApproval,
