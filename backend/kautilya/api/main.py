@@ -14,15 +14,26 @@ from typing import Any, Dict, List, Optional
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
+from kautilya.agents.base import CaseStatus
+from kautilya.agents.supervisor import Supervisor
 from kautilya.api.roles import Role, require_supervisor
 from kautilya.api.schemas import (
     AccountDetailResponse,
+    AgentPipelineItem,
+    AgentStepLog,
+    AgentsTraceResponse,
     AlertItem,
     AlertsResponse,
+    AuditBlockItem,
     AuditVerifyResponse,
     CaseLoadResponse,
+    CopilotQueryRequest,
+    CopilotQueryResponse,
+    CryptoWatchlistItem,
+    CryptoWatchlistResponse,
     CytoscapeEdge,
     CytoscapeNode,
+    EvidenceAuditResponse,
     FreezeApprovalRequest,
     FreezeApprovalResponse,
     FreezeItem,
@@ -30,6 +41,8 @@ from kautilya.api.schemas import (
     GraphResponse,
     HealthResponse,
     LegalCitation,
+    LegalRagResponse,
+    MerkleLeafItem,
     ReplayResponse,
     ReplayStep,
     ShapReason,
@@ -44,10 +57,16 @@ from kautilya.config import (
     LOGISTIC_W_SPEED,
     SAMPLE_DIR,
 )
+from kautilya.copilot.query_engine import build_query_plan, execute_query
 from kautilya.crypto.matcher import crypto_watchlist
+from kautilya.evidence.merkle import (
+    build_merkle_tree,
+    generate_qr_data,
+    verify_bundle,
+)
 from kautilya.graph.analysis import trace_paths
 from kautilya.graph.builder import build_graph
-from kautilya.ingestion.validator import Transaction
+from kautilya.ingestion.validator import Account, Transaction
 from kautilya.legal_rag.rag import get_legal_rag
 from kautilya.pipeline import run_case
 from kautilya.recovery.freeze_list import what_if
@@ -89,16 +108,20 @@ def _get_cached_xgb_model() -> Optional[Any]:
 
 
 def _load_sample_data() -> tuple[
-    list[Transaction], dict[str, str], set[str], set[str]
+    list[Account], list[Transaction], dict[str, str], set[str], set[str]
 ]:
     """Read accounts + transactions from the sample CSVs."""
     acct_path = SAMPLE_DIR / "accounts.csv"
     txn_path = SAMPLE_DIR / "transactions.csv"
 
+    accounts: list[Account] = []
     account_types: dict[str, str] = {}
     with open(acct_path, newline="") as fh:
         for row in csv.DictReader(fh):
-            account_types[row["account_id"]] = row["account_type"]
+            aid = row["account_id"]
+            atype = row["account_type"]
+            account_types[aid] = atype
+            accounts.append(Account(account_id=aid, account_type=atype))
 
     transactions: list[Transaction] = []
     with open(txn_path, newline="") as fh:
@@ -116,7 +139,7 @@ def _load_sample_data() -> tuple[
 
     victims = {a for a, t in account_types.items() if t == "victim"}
     offramps = {a for a, t in account_types.items() if t == "offramp"}
-    return transactions, account_types, victims, offramps
+    return accounts, transactions, account_types, victims, offramps
 
 
 def _risk_level(score: float) -> str:
@@ -140,13 +163,14 @@ def _compute_shap_for_case(
         try:
             _, aids, feat_by_acct = extract_features(txns, acct_types)
             for aid in aids:
-                raw = explain_account(xgb_model, feat_by_acct[aid], account_id=aid, top_k=5)
+                raw = explain_account(
+                    xgb_model, feat_by_acct[aid], account_id=aid, top_k=5
+                )
                 out[aid] = [ShapReason(**item) for item in raw]
             return out
         except Exception:
             pass
 
-    # Deterministic fallback: normalized logistic linear terms
     for aid, feat in features.items():
         terms = [
             ("ptr", float(feat.ptr), LOGISTIC_W_PTR * float(feat.ptr)),
@@ -181,7 +205,11 @@ def _build_alert_text(
     """Deterministic alert summary formatted exclusively from backend numbers."""
     level = _risk_level(score)
     if level == "HIGH":
-        reasons = "; ".join(r["reason"] for r in rules) if rules else "elevated behavioural risk"
+        reasons = (
+            "; ".join(r["reason"] for r in rules)
+            if rules
+            else "elevated behavioural risk"
+        )
         return f"HIGH RISK — Account {aid} ({role}) scored {score:.2f}/100: {reasons}."
     if level == "MEDIUM":
         return f"MEDIUM RISK — Account {aid} ({role}) scored {score:.2f}/100 under observation."
@@ -192,23 +220,29 @@ def _get_legal_citations_for_account(
     role: str,
     rules: List[Dict[str, str]],
     crypto_matched: bool,
-) -> List[LegalCitation]:
+    top_k: int = 3,
+) -> tuple[str, List[LegalCitation]]:
     """Retrieve supporting statute citations via LegalRAG (read-only)."""
     rag = get_legal_rag()
     if not rag.chunks:
-        return []
+        return "", []
 
     query_parts: List[str] = []
     if crypto_matched:
         query_parts.append("virtual digital asset VASP suspicious transaction FIU")
     if role in ("mule", "company", "control"):
-        query_parts.append("money laundering layering proceeds of crime attachment freeze")
+        query_parts.append(
+            "money laundering layering proceeds of crime attachment freeze"
+        )
     for r in rules:
         query_parts.append(r.get("name", "").replace("_", " "))
 
-    query_text = " ".join(query_parts).strip() or "money laundering reporting obligation"
-    hits = rag.query_with_citations(query_text, top_k=3, threshold=0.05)
-    return [LegalCitation(**hit) for hit in hits]
+    query_text = (
+        " ".join(query_parts).strip()
+        or "money laundering reporting obligation PMLA freeze"
+    )
+    hits = rag.query_with_citations(query_text, top_k=top_k, threshold=0.05)
+    return query_text, [LegalCitation(**hit) for hit in hits]
 
 
 # ── Endpoints ────────────────────────────────────────────────────────
@@ -223,7 +257,7 @@ def health() -> HealthResponse:
 @app.post("/cases/demo/load", response_model=CaseLoadResponse)
 def load_demo() -> CaseLoadResponse:
     """Load the sample case, run the pipeline, return a case_id."""
-    txns, acct_types, victims, offramps = _load_sample_data()
+    accounts, txns, acct_types, victims, offramps = _load_sample_data()
     result = run_case(txns, acct_types, victims, offramps)
     case_id = str(uuid.uuid4())
     shap_map = _compute_shap_for_case(txns, acct_types, result["features"])
@@ -235,15 +269,22 @@ def load_demo() -> CaseLoadResponse:
             if v in nx_graph and off in nx_graph:
                 paths.extend(trace_paths(nx_graph, v, off))
 
+    supervisor = Supervisor.create_case(case_id, accounts, txns)
+    pre_gate_results = supervisor.run_until_gate()
+
     _cases[case_id] = {
         "result": result,
+        "accounts": accounts,
         "account_types": acct_types,
         "transactions": txns,
         "victims": victims,
         "offramps": offramps,
+        "nx_graph": nx_graph,
         "shap_map": shap_map,
         "victim_offramp_paths": paths,
         "approved_accounts": [],
+        "supervisor": supervisor,
+        "pre_gate_results": {r.agent_name: r for r in pre_gate_results},
     }
     return CaseLoadResponse(
         case_id=case_id,
@@ -380,7 +421,7 @@ def get_account_detail(case_id: str, account_id: str) -> AccountDetailResponse:
     rules_dicts = [{"name": f.name, "reason": f.reason} for f in flags]
     cm = res.get("crypto_matches", {}).get(account_id)
     cm_dict = cm.model_dump() if cm and cm.matched else None
-    citations = _get_legal_citations_for_account(role, rules_dicts, bool(cm_dict))
+    _, citations = _get_legal_citations_for_account(role, rules_dicts, bool(cm_dict))
 
     return AccountDetailResponse(
         case_id=case_id,
@@ -527,7 +568,8 @@ def approve_freeze(
         approved_at=datetime.now(timezone.utc).isoformat(),
     )
     _approvals.append(approval)
-    approved_list = _cases[req.case_id].setdefault("approved_accounts", [])
+    case = _cases[req.case_id]
+    approved_list = case.setdefault("approved_accounts", [])
     if req.account_id not in approved_list:
         approved_list.append(req.account_id)
 
@@ -540,6 +582,91 @@ def approve_freeze(
         details={"approved_at": approval.approved_at},
         timestamp=approval.approved_at,
     )
+
+    # Sync Supervisor state in memory without duplicating audit_log rows
+    sup: Optional[Supervisor] = case.get("supervisor")
+    if sup is not None:
+        sup.state.approval_granted = True
+        sup.state.approved_by = req.investigator
+        sup.state.approval_timestamp = approval.approved_at
+        sup.state.approved_accounts = list(approved_list)
+        sup.state.status = CaseStatus.CLOSED
+
+        notices: List[str] = []
+        for aid in sup.state.approved_accounts:
+            match = sup.state.crypto_matches.get(aid)
+            if match and match.matched:
+                amt = case["result"]["features"].get(aid)
+                inflow_amt = amt.inflow if amt else 0
+                snippet = crypto_watchlist.generate_str_snippet(aid, inflow_amt)
+                if snippet:
+                    notices.append(snippet)
+            else:
+                notices.append(
+                    f"Notice under Section 91 CrPC: Account '{aid}' identified as layering mule with high risk score. Direct debit freeze requested to prevent fund dissipation."
+                )
+
+        sup.state.legal_packet = {
+            "case_id": req.case_id,
+            "approved_by": req.investigator,
+            "approval_timestamp": approval.approved_at,
+            "statutory_notices": notices,
+        }
+        sup.state.final_report = {
+            "case_id": req.case_id,
+            "generated_at": approval.approved_at,
+            "investigator": req.investigator,
+            "total_victim_loss": sup.state.validation_result.victim_outflow
+            if sup.state.validation_result
+            else 0,
+            "total_recovered": sum(
+                e.balance
+                for e in sup.state.freeze_recommendations
+                if e.account_id in sup.state.approved_accounts
+            ),
+            "top_collector": sup.state.graph_data.get("top_collector"),
+            "approved_freezes": sup.state.approved_accounts,
+            "crypto_offramps": [
+                aid
+                for aid, m in sup.state.crypto_matches.items()
+                if getattr(m, "matched", False)
+            ],
+            "audit_trail_events": len(sup.state.agent_trace) + 1,
+        }
+        sup.state.agent_trace.append(
+            {
+                "agent": "HumanInvestigator",
+                "role": "Authorized Enforcement Officer",
+                "action": "approve_freeze",
+                "status": CaseStatus.APPROVED.value,
+                "timestamp": approval.approved_at,
+                "details": {
+                    "approved_accounts": list(approved_list),
+                    "approver": req.investigator,
+                },
+            }
+        )
+        sup.state.agent_trace.append(
+            {
+                "agent": "LegalAgent",
+                "role": "Section 91 CrPC freeze orders and FIU STR legal drafting",
+                "action": "legal_drafting_complete",
+                "status": CaseStatus.LEGAL_DRAFTED.value,
+                "timestamp": approval.approved_at,
+                "details": {"clauses_generated": len(notices)},
+            }
+        )
+        sup.state.agent_trace.append(
+            {
+                "agent": "ReportAgent",
+                "role": "Forensic case dossier compilation and cryptographic sealing",
+                "action": "case_closed",
+                "status": CaseStatus.CLOSED.value,
+                "timestamp": approval.approved_at,
+                "details": {"approved_freezes": list(approved_list)},
+            }
+        )
+
     return approval
 
 
@@ -554,4 +681,380 @@ def verify_audit() -> AuditVerifyResponse:
         tampered_index=tampered,
         total_records=len(audit_log.records),
         latest_hash=latest_hash,
+    )
+
+
+# ── Screen 6: Multi-Agent Trace ─────────────────────────────────────
+
+
+@app.get("/cases/{case_id}/agents", response_model=AgentsTraceResponse)
+def get_agents_trace(case_id: str) -> AgentsTraceResponse:
+    """Return all 7 forensic agents in order, step logs, and human gate state."""
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    case = _cases[case_id]
+    sup: Supervisor = case["supervisor"]
+    state = sup.state
+    pre_res = case.get("pre_gate_results", {})
+
+    ordered_specs = [
+        (1, sup.triage_agent),
+        (2, sup.tracer_agent),
+        (3, sup.analyst_agent),
+        (4, sup.entity_resolver_agent),
+        (5, sup.recovery_agent),
+        (6, sup.legal_agent),
+        (7, sup.report_agent),
+    ]
+
+    agents_out: List[AgentPipelineItem] = []
+    for order, ag in ordered_specs:
+        if order <= 5:
+            res = pre_res.get(ag.name)
+            st = (
+                "AWAITING_APPROVAL"
+                if order == 5 and not state.approval_granted
+                else "COMPLETED"
+            )
+            agents_out.append(
+                AgentPipelineItem(
+                    order=order,
+                    name=ag.name,
+                    role=ag.role,
+                    status=st,
+                    summary=res.summary if res else f"{ag.name} executed",
+                    output_data=res.output_data if res else {},
+                )
+            )
+        elif order == 6:
+            if state.approval_granted:
+                clauses = state.legal_packet.get("statutory_notices", [])
+                agents_out.append(
+                    AgentPipelineItem(
+                        order=6,
+                        name=ag.name,
+                        role=ag.role,
+                        status="COMPLETED",
+                        summary=f"Generated {len(clauses)} statutory freeze requisitions under Section 91 CrPC",
+                        output_data={"notices_count": len(clauses)},
+                    )
+                )
+            else:
+                agents_out.append(
+                    AgentPipelineItem(
+                        order=6,
+                        name=ag.name,
+                        role=ag.role,
+                        status="BLOCKED_AT_GATE",
+                        summary="Locked behind mandatory Human Approval Gate — awaiting supervisor approval.",
+                        output_data={},
+                    )
+                )
+        else:
+            if state.approval_granted:
+                agents_out.append(
+                    AgentPipelineItem(
+                        order=7,
+                        name=ag.name,
+                        role=ag.role,
+                        status="COMPLETED",
+                        summary="Forensic case dossier compiled and sealed with SHA-256 hash chain.",
+                        output_data=state.final_report,
+                    )
+                )
+            else:
+                agents_out.append(
+                    AgentPipelineItem(
+                        order=7,
+                        name=ag.name,
+                        role=ag.role,
+                        status="BLOCKED_AT_GATE",
+                        summary="Waiting for LegalAgent completion after supervisor sign-off.",
+                        output_data={},
+                    )
+                )
+
+    logs = [
+        AgentStepLog(
+            agent=e.get("agent", "Unknown"),
+            role=e.get("role", ""),
+            action=e.get("action", ""),
+            status=e.get("status", ""),
+            timestamp=e.get("timestamp", ""),
+            details=e.get("details", {}),
+        )
+        for e in state.agent_trace
+    ]
+
+    return AgentsTraceResponse(
+        case_id=case_id,
+        case_status=state.status.value,
+        approval_granted=state.approval_granted,
+        approved_by=state.approved_by,
+        approval_timestamp=state.approval_timestamp,
+        approved_accounts=list(state.approved_accounts),
+        agents=agents_out,
+        step_logs=logs,
+        legal_notices=list(state.legal_packet.get("statutory_notices", [])),
+        final_report=state.final_report if state.final_report else None,
+    )
+
+
+# ── Screen 7: Evidence & Audit ──────────────────────────────────────
+
+
+@app.get("/cases/{case_id}/evidence", response_model=EvidenceAuditResponse)
+def get_case_evidence(case_id: str) -> EvidenceAuditResponse:
+    """Return SHA-256 audit hash chain, Merkle tree evidence bundle, QR data, and tamper verification."""
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    case = _cases[case_id]
+    res = case["result"]
+
+    evidence_items: List[Dict[str, Any]] = [
+        {
+            "item_id": "conservation_summary",
+            "conserved": res["validation"].conserved,
+            "victim_outflow": res["validation"].victim_outflow,
+            "offramp_inflow": res["validation"].offramp_inflow,
+            "held_balances": res["validation"].intermediary_balances,
+        },
+        {
+            "item_id": "graph_topology",
+            "num_nodes": res["graph"]["num_nodes"],
+            "num_edges": res["graph"]["num_edges"],
+            "top_collector": res["graph"]["top_collector"],
+        },
+        {
+            "item_id": "recovery_plan",
+            "total_recoverable": res["recovery"].total_recoverable,
+            "recovery_share": round(res["recovery"].recovery_share, 4),
+            "freeze_accounts": [e.account_id for e in res["freeze_list"]],
+        },
+        {
+            "item_id": "crypto_offramp_matches",
+            "matched": [
+                aid
+                for aid, m in res["crypto_matches"].items()
+                if getattr(m, "matched", False)
+            ],
+        },
+        {
+            "item_id": "human_approvals",
+            "approved_accounts": list(case.get("approved_accounts", [])),
+        },
+    ]
+
+    tree = build_merkle_tree(case_id, evidence_items)
+    bundle_valid = verify_bundle(tree, evidence_items) is None
+    qr_data = generate_qr_data(tree)
+
+    # Non-destructive self-check verifying Merkle tamper detection on an in-memory copy
+    tampered_copy = [dict(it) for it in evidence_items]
+    tampered_copy[0]["victim_outflow"] = -1
+    tamper_detected_idx = verify_bundle(tree, tampered_copy)
+    tamper_summary = (
+        f"Live bundle intact ({len(evidence_items)} leaves); tamper self-check caught mutation at leaf #{tamper_detected_idx}."
+        if bundle_valid and tamper_detected_idx == 0
+        else "Bundle verification failed or tamper self-check anomalous."
+    )
+
+    tampered = audit_log.verify_integrity()
+    raw_blocks = audit_log.chain.to_list()
+    blocks = [AuditBlockItem(**b) for b in raw_blocks]
+
+    tree_dict = tree.to_dict()
+    leaves = [MerkleLeafItem(**lf) for lf in tree_dict["leaves"]]
+
+    return EvidenceAuditResponse(
+        case_id=case_id,
+        chain_valid=tampered is None,
+        tampered_index=tampered,
+        total_blocks=len(blocks),
+        blocks=blocks,
+        merkle_root=tree.root_hash,
+        merkle_leaf_count=tree_dict["leaf_count"],
+        merkle_leaves=leaves,
+        qr_data=qr_data,
+        bundle_valid=bundle_valid,
+        tamper_check_summary=tamper_summary,
+    )
+
+
+# ── Screen 8: Crypto Watchlist ──────────────────────────────────────
+
+
+@app.get("/cases/{case_id}/crypto", response_model=CryptoWatchlistResponse)
+def get_case_crypto(case_id: str) -> CryptoWatchlistResponse:
+    """Return synthetic crypto off-ramp watchlist matches and STR narrative snippets."""
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    case = _cases[case_id]
+    res = case["result"]
+    features = res["features"]
+    crypto_matches = res.get("crypto_matches", {})
+
+    items: List[CryptoWatchlistItem] = []
+    seen_ids: set[str] = set()
+
+    for aid, match in sorted(crypto_matches.items()):
+        if not getattr(match, "matched", False):
+            continue
+        seen_ids.add(aid)
+        feat = features.get(aid)
+        inflow_amt = feat.inflow if feat else 0
+        items.append(
+            CryptoWatchlistItem(
+                account_id=aid,
+                matched=True,
+                in_case=True,
+                inflow_amount=inflow_amt,
+                exchange_name=match.exchange_name,
+                wallet_address=match.wallet_address,
+                asset=match.asset,
+                category=match.category,
+                risk_level=match.risk_level,
+                notes=match.notes,
+                str_snippet=crypto_watchlist.generate_str_snippet(aid, inflow_amt),
+            )
+        )
+
+    matched_count = len(items)
+
+    # Also list remaining monitored synthetic watchlist entries for visibility
+    for aid, entry in sorted(crypto_watchlist.entries.items()):
+        if aid in seen_ids:
+            continue
+        items.append(
+            CryptoWatchlistItem(
+                account_id=aid,
+                matched=False,
+                in_case=False,
+                inflow_amount=0,
+                exchange_name=entry.get("exchange_name"),
+                wallet_address=entry.get("wallet_address"),
+                asset=entry.get("asset"),
+                category=entry.get("category"),
+                risk_level=entry.get("risk_level"),
+                notes=entry.get("notes"),
+                str_snippet=None,
+            )
+        )
+
+    return CryptoWatchlistResponse(
+        case_id=case_id,
+        is_synthetic=crypto_watchlist.is_synthetic,
+        matched_count=matched_count,
+        matches=items,
+    )
+
+
+# ── Screen 9: Natural-Language Copilot (Read-Only) ──────────────────
+
+
+@app.post("/cases/{case_id}/copilot", response_model=CopilotQueryResponse)
+def run_copilot_query(
+    case_id: str,
+    req: CopilotQueryRequest,
+) -> CopilotQueryResponse:
+    """Execute an allow-listed read-only NL query over the case graph."""
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    case = _cases[case_id]
+    plan = build_query_plan(req.query)
+
+    if not plan.accepted:
+        return CopilotQueryResponse(
+            case_id=case_id,
+            query=req.query,
+            accepted=False,
+            intent=plan.intent,
+            description=plan.description,
+            parameters=plan.parameters,
+            rejection_reason=f"Unrecognised or write request rejected: {plan.rejection_reason}",
+            data=None,
+            highlight_nodes=[],
+            error=plan.rejection_reason,
+        )
+
+    res = execute_query(plan, case["nx_graph"], case.get("accounts"))
+
+    highlight: List[str] = []
+    if "node" in plan.parameters:
+        highlight.append(str(plan.parameters["node"]))
+    if isinstance(res.data, list):
+        for item in res.data:
+            if isinstance(item, dict):
+                for key in ("sender", "account"):
+                    if key in item and isinstance(item[key], str):
+                        highlight.append(item[key])
+            elif isinstance(item, str):
+                highlight.append(item)
+    elif isinstance(res.data, dict):
+        for accts in res.data.values():
+            if isinstance(accts, list):
+                highlight.extend(str(x) for x in accts)
+
+    # Deduplicate preserving order
+    highlight_unique = list(dict.fromkeys(highlight))
+
+    return CopilotQueryResponse(
+        case_id=case_id,
+        query=req.query,
+        accepted=True,
+        intent=plan.intent,
+        description=plan.description,
+        parameters=plan.parameters,
+        rejection_reason=None,
+        data=res.data,
+        highlight_nodes=highlight_unique,
+        error=res.error,
+    )
+
+
+# ── Screen 10: Legal RAG Panel (Read-Only) ──────────────────────────
+
+
+@app.get("/cases/{case_id}/legal", response_model=LegalRagResponse)
+def get_case_legal(
+    case_id: str,
+    account_id: Optional[str] = Query(default=None),
+    query: Optional[str] = Query(default=None),
+    top_k: int = Query(default=5, ge=1, le=10),
+) -> LegalRagResponse:
+    """Retrieve statute sections from data/legal/ via TF-IDF LegalRAG."""
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    case = _cases[case_id]
+    res = case["result"]
+    rag = get_legal_rag()
+
+    if query and query.strip():
+        q_used = query.strip()
+        hits = rag.query_with_citations(q_used, top_k=top_k, threshold=0.05)
+        citations = [LegalCitation(**h) for h in hits]
+    elif account_id:
+        if account_id not in res["features"]:
+            raise HTTPException(404, "Account not found in case")
+        role = case["account_types"].get(account_id, "unknown")
+        flags = res["rule_flags"].get(account_id, [])
+        rules_dicts = [{"name": f.name, "reason": f.reason} for f in flags]
+        cm = res.get("crypto_matches", {}).get(account_id)
+        q_used, citations = _get_legal_citations_for_account(
+            role,
+            rules_dicts,
+            bool(cm and cm.matched),
+            top_k=top_k,
+        )
+    else:
+        q_used = "money laundering layering attachment suspicious transaction STR freeze"
+        hits = rag.query_with_citations(q_used, top_k=top_k, threshold=0.05)
+        citations = [LegalCitation(**h) for h in hits]
+
+    return LegalRagResponse(
+        case_id=case_id,
+        account_id=account_id,
+        query_used=q_used,
+        total_chunks_indexed=len(rag.chunks),
+        citations=citations,
     )

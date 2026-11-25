@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Set
 
 import networkx as nx
@@ -76,17 +77,27 @@ def _extract_node_param(query: str) -> Optional[str]:
     if quoted:
         return quoted[0]
 
-    # Look for identifiers that look like account IDs (uppercase, underscores, digits)
+    # Look for multi-char identifiers that look like account IDs (uppercase, underscores, digits)
     ids = re.findall(r'\b([A-Z][A-Z0-9_]{1,30})\b', query)
     if ids:
         return ids[0]
 
+    # Look for explicit single-letter node references (e.g. "sent money to Z", "node Z")
+    targeted = re.findall(r'\b(?:to|of|from|for|node|account)\s+([A-Z])\b', query)
+    if targeted:
+        return targeted[0]
+
+    # Fallback: standalone single uppercase letter (excluding English pronoun "I" and article "A")
+    single = re.findall(r'\b([B-HJ-Z])\b', query)
+    if single:
+        return single[0]
+
     return None
 
 
-def _extract_time_params(query: str) -> Dict[str, Optional[str]]:
+def _extract_time_params(query: str) -> Dict[str, Any]:
     """Extract optional time window parameters."""
-    params: Dict[str, Optional[str]] = {"start_time": None, "end_time": None}
+    params: Dict[str, Any] = {"start_time": None, "end_time": None}
     # ISO date patterns
     dates = re.findall(r'\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2})?', query)
     if len(dates) >= 2:
@@ -94,6 +105,10 @@ def _extract_time_params(query: str) -> Dict[str, Optional[str]]:
         params["end_time"] = dates[1]
     elif len(dates) == 1:
         params["start_time"] = dates[0]
+
+    hours_match = re.search(r'\b(?:in|last|past)\s+(\d+)\s+hours?\b', query.lower())
+    if hours_match:
+        params["window_hours"] = int(hours_match.group(1))
     return params
 
 
@@ -215,11 +230,25 @@ def _query_senders_to_node(plan: QueryPlan, G: nx.DiGraph) -> CopilotResult:
     if node not in G:
         return CopilotResult(plan=plan, data=[], error=f"Node '{node}' not in graph.")
 
+    start = plan.parameters.get("start_time")
+    end = plan.parameters.get("end_time")
+    window_hours = plan.parameters.get("window_hours")
+    if window_hours and not start:
+        all_ts = [
+            d.get("timestamp", "")
+            for _, _, d in G.edges(data=True)
+            if d.get("timestamp")
+        ]
+        if all_ts:
+            try:
+                latest_dt = datetime.fromisoformat(max(all_ts))
+                start = (latest_dt - timedelta(hours=int(window_hours))).isoformat()
+            except ValueError:
+                pass
+
     senders = []
     for pred, _, data in G.in_edges(node, data=True):
         ts = data.get("timestamp", "")
-        start = plan.parameters.get("start_time")
-        end = plan.parameters.get("end_time")
         if start and ts < start:
             continue
         if end and ts > end:

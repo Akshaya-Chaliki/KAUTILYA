@@ -221,3 +221,147 @@ class AuditVerifyResponse(BaseModel):
     tampered_index: Optional[int] = None
     total_records: int
     latest_hash: Optional[str] = None
+
+
+# ── Screen 6: Multi-Agent Trace ──────────────────────────────────────
+
+
+class AgentPipelineItem(BaseModel):
+    """One agent stage in the 7-agent forensic execution order."""
+
+    order: int
+    name: str
+    role: str
+    status: str  # COMPLETED | AWAITING_APPROVAL | BLOCKED_AT_GATE
+    summary: str
+    output_data: Dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentStepLog(BaseModel):
+    """One step log entry recorded during pipeline execution."""
+
+    agent: str
+    role: str
+    action: str
+    status: str
+    timestamp: str
+    details: Dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentsTraceResponse(BaseModel):
+    """GET /cases/{id}/agents."""
+
+    case_id: str
+    case_status: str
+    approval_granted: bool
+    approved_by: Optional[str] = None
+    approval_timestamp: Optional[str] = None
+    approved_accounts: List[str] = Field(default_factory=list)
+    agents: List[AgentPipelineItem]
+    step_logs: List[AgentStepLog]
+    legal_notices: List[str] = Field(default_factory=list)
+    final_report: Optional[Dict[str, Any]] = None
+
+
+# ── Screen 7: Evidence & Audit ───────────────────────────────────────
+
+
+class AuditBlockItem(BaseModel):
+    """Single SHA-256 hash chain block."""
+
+    index: int
+    prev_hash: str
+    data_digest: str
+    timestamp: str
+    block_hash: str
+    payload: Any
+
+
+class MerkleLeafItem(BaseModel):
+    """Leaf entry in a case Merkle tree."""
+
+    index: int
+    item_id: str
+    data_hash: str
+
+
+class EvidenceAuditResponse(BaseModel):
+    """GET /cases/{id}/evidence."""
+
+    case_id: str
+    chain_valid: bool
+    tampered_index: Optional[int] = None
+    total_blocks: int
+    blocks: List[AuditBlockItem]
+    merkle_root: str
+    merkle_leaf_count: int
+    merkle_leaves: List[MerkleLeafItem]
+    qr_data: str
+    bundle_valid: bool
+    tamper_check_summary: str
+
+
+# ── Screen 8: Crypto Watchlist ───────────────────────────────────────
+
+
+class CryptoWatchlistItem(BaseModel):
+    """One watchlist off-ramp match or monitored VASP entry."""
+
+    account_id: str
+    matched: bool
+    in_case: bool
+    inflow_amount: int = 0
+    exchange_name: Optional[str] = None
+    wallet_address: Optional[str] = None
+    asset: Optional[str] = None
+    category: Optional[str] = None
+    risk_level: Optional[str] = None
+    notes: Optional[str] = None
+    str_snippet: Optional[str] = None
+
+
+class CryptoWatchlistResponse(BaseModel):
+    """GET /cases/{id}/crypto."""
+
+    case_id: str
+    is_synthetic: bool
+    matched_count: int
+    matches: List[CryptoWatchlistItem]
+
+
+# ── Screen 9: Copilot Query (Read-Only) ──────────────────────────────
+
+
+class CopilotQueryRequest(BaseModel):
+    """POST /cases/{id}/copilot — body."""
+
+    query: str
+
+
+class CopilotQueryResponse(BaseModel):
+    """POST /cases/{id}/copilot — response."""
+
+    case_id: str
+    query: str
+    accepted: bool
+    intent: str
+    description: str
+    parameters: Dict[str, Any] = Field(default_factory=dict)
+    rejection_reason: Optional[str] = None
+    data: Any = None
+    highlight_nodes: List[str] = Field(default_factory=list)
+    error: Optional[str] = None
+
+
+# ── Screen 10: Legal RAG ─────────────────────────────────────────────
+
+
+class LegalRagResponse(BaseModel):
+    """GET /cases/{id}/legal."""
+
+    case_id: str
+    account_id: Optional[str] = None
+    query_used: str
+    total_chunks_indexed: int
+    citations: List[LegalCitation]
+
