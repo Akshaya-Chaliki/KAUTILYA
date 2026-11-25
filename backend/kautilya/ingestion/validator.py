@@ -25,6 +25,8 @@ class Account(BaseModel):
     director: Optional[str] = None
     incorporation_date: Optional[str] = None
     declared_turnover: Optional[int] = None
+    vpa: Optional[str] = None           # UPI Virtual Payment Address
+    sim_id: Optional[str] = None        # SIM card identifier
 
 
 class Transaction(BaseModel):
