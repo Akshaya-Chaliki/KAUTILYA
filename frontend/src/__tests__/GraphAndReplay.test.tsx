@@ -5,6 +5,7 @@ import type { AccountDetailResponse, GraphNodeData, ReplayResponse } from "../ap
 import {
   buildNodeCardDataUri,
   computeLayeredPositions,
+  getStageSummary,
 } from "../components/graph/graphCardBuilder";
 import { NodeInspector } from "../components/graph/NodeInspector";
 import { FundTrailReplay } from "../components/replay/FundTrailReplay";
@@ -181,5 +182,14 @@ describe("Screen 3 — Forensic Graph Card & Layered Positions", () => {
     expect(pos.A1.x).toBeLessThan(pos.CO_X.x);
     expect(pos.CO_X.x).toBeLessThan(pos.Z.x);
     expect(pos.Z.x).toBeLessThan(pos.OFFRAMP.x);
+
+    const stages = getStageSummary(nodes, "Z");
+    expect(stages.map((s) => s.label)).toEqual([
+      "Stage 1 · Victims",
+      "Stage 2 · Layer-1 Mules",
+      "Stage 3 · Shell Entities",
+      "Stage 4 · Collector",
+      "Stage 5 · Off-Ramp",
+    ]);
   });
 });

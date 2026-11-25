@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import {
+  ArrowRight,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+} from "lucide-react";
 import type { ReplayResponse, Role } from "../../api/types";
 import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
@@ -65,18 +72,23 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
       }));
   }, [currentStepData, accountTypes]);
 
+  const progressPct =
+    replay.total_steps > 0
+      ? Math.round((state.currentStep / replay.total_steps) * 100)
+      : 0;
+
   return (
     <section aria-label="Fund trail replay" className="space-y-5">
       {/* Controls */}
-      <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-5 space-y-4 shadow-chrome">
+      <div className="rounded-xl obsidian-glass border border-chrome-600/45 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-bold text-chrome-100">
               Chronological Fund-Trail Replay
             </h2>
             <p className="text-xs text-chrome-400">
-              Step through transactions in time order; cumulative balances are
-              precomputed in integer rupees by the backend API.
+              Step through transactions in exact timestamp order; cumulative
+              balances come directly from integer-rupee server calculations.
             </p>
           </div>
 
@@ -103,6 +115,14 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="h-1.5 w-full rounded-full bg-obsidian-950 border border-chrome-600/30 overflow-hidden">
+          <div
+            className="h-full bg-gradient-to-r from-crimson-600 to-crimson-400 transition-all duration-200"
+            style={{ width: `${progressPct}%` }}
+          />
         </div>
 
         {/* Transport & Step Slider */}
@@ -192,30 +212,34 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
           </div>
         </div>
 
-        {/* Current Active Transaction Callout */}
+        {/* Visual Active Hop Diagram */}
         {currentStepData && (
           <div
             data-testid="replay-active-txn"
-            className="rounded-lg bg-crimson-500/10 border border-crimson-500/45 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+            className="rounded-xl bg-obsidian-950 border border-crimson-500/50 px-4 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-laser"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono font-bold text-crimson-400">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs font-mono font-bold px-2 py-1 rounded bg-crimson-500/20 text-crimson-300 border border-crimson-500/50">
                 {currentStepData.txn_id}
               </span>
-              <span className="font-mono text-chrome-100 font-semibold">
+
+              <div className="px-3 py-1 rounded-lg bg-obsidian-900 border border-chrome-600/50 font-mono text-sm font-bold text-chrome-100">
                 {maskAccountId(currentStepData.from_account, role)}
-              </span>
-              <span className="text-chrome-400">→</span>
-              <span className="font-mono text-chrome-100 font-semibold">
+              </div>
+
+              <div className="flex items-center gap-2 text-xs font-mono">
+                <span className="w-8 border-t-2 border-dashed border-crimson-500" />
+                <span className="px-2 py-0.5 rounded bg-crimson-500/15 border border-crimson-500/45 text-white font-bold">
+                  {formatINR(currentStepData.amount)} · {currentStepData.channel}
+                </span>
+                <ArrowRight className="w-4 h-4 text-crimson-400" />
+              </div>
+
+              <div className="px-3 py-1 rounded-lg bg-obsidian-900 border border-crimson-500/60 font-mono text-sm font-bold text-white">
                 {maskAccountId(currentStepData.to_account, role)}
-              </span>
-              <span className="font-mono font-bold text-white ml-2">
-                {formatINR(currentStepData.amount)}
-              </span>
-              <span className="text-xs px-2 py-0.5 rounded bg-obsidian-950 border border-chrome-600/50 text-chrome-200 font-mono">
-                {currentStepData.channel}
-              </span>
+              </div>
             </div>
+
             <span className="font-mono text-xs text-chrome-300">
               {currentStepData.timestamp}
             </span>
@@ -226,7 +250,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
       {/* Split View: Appearing Edges vs Cumulative Balances */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Appearing Edges */}
-        <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-5 shadow-chrome">
+        <div className="rounded-xl obsidian-glass border border-chrome-600/45 p-5">
           <h3 className="text-sm font-bold text-chrome-100 mb-3">
             Visible Transaction Edges ({visibleSteps.length} / {replay.total_steps})
           </h3>
@@ -274,7 +298,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
         </div>
 
         {/* Cumulative Balances */}
-        <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-5 shadow-chrome">
+        <div className="rounded-xl obsidian-glass border border-chrome-600/45 p-5">
           <h3 className="text-sm font-bold text-chrome-100 mb-3">
             Cumulative Account Balances at Step {state.currentStep}
           </h3>
@@ -319,7 +343,9 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                     </td>
                     <td className="py-2 text-right font-mono text-[11px]">
                       {row.isReceiver ? (
-                        <span className="text-crimson-400">CREDITED</span>
+                        <span className="text-crimson-400 font-semibold">
+                          CREDITED
+                        </span>
                       ) : row.isSender ? (
                         <span className="text-chrome-200">DEBITED</span>
                       ) : (

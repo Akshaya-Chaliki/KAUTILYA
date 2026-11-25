@@ -2,8 +2,8 @@ import type { GraphEdgeData, GraphNodeData, Role } from "../../api/types";
 import { formatINR, formatPtr, formatScore } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
 
-export const CARD_WIDTH = 236;
-export const CARD_HEIGHT = 108;
+export const CARD_WIDTH = 240;
+export const CARD_HEIGHT = 110;
 
 export interface RoleVisualStyle {
   tag: string;
@@ -11,6 +11,20 @@ export interface RoleVisualStyle {
   border: string;
   badgeBg: string;
 }
+
+export interface StageColumnInfo {
+  tier: number;
+  label: string;
+  count: number;
+}
+
+const STAGE_TITLES: Record<number, string> = {
+  0: "Stage 1 · Victims",
+  1: "Stage 2 · Layer-1 Mules",
+  2: "Stage 3 · Shell Entities",
+  3: "Stage 4 · Collector",
+  4: "Stage 5 · Off-Ramp",
+};
 
 export function getRoleVisualStyle(
   data: GraphNodeData,
@@ -29,28 +43,28 @@ export function getRoleVisualStyle(
       return {
         tag: "VICTIM",
         accent: "#CBD5E1",
-        border: "#3B4454",
+        border: "#475569",
         badgeBg: "#141820",
       };
     case "mule":
       return {
         tag: "RECIPIENT (MULE)",
         accent: "#FF4D6D",
-        border: "#7F1D2E",
+        border: "#991B35",
         badgeBg: "#260B12",
       };
     case "company":
       return {
         tag: "SHELL ENTITY",
         accent: "#E2E8F0",
-        border: "#525D70",
+        border: "#64748B",
         badgeBg: "#1A1E28",
       };
     case "offramp":
       return {
         tag: data.crypto_offramp?.matched ? "CRYPTO OFF-RAMP" : "OFF-RAMP",
         accent: "#FF6B81",
-        border: "#9B132C",
+        border: "#B91C3C",
         badgeBg: "#280B13",
       };
     default:
@@ -97,7 +111,7 @@ export function buildNodeCardDataUri(
   } else if (data.crypto_offramp?.matched) {
     badgeText = data.crypto_offramp.risk_level || "VASP MATCH";
   } else if (data.type === "victim") {
-    badgeText = "SOURCE";
+    badgeText = "ORIGIN";
   }
 
   let subtitleText = `In ${formatINR(data.inflow)} · Out ${formatINR(data.outflow)}`;
@@ -112,7 +126,7 @@ export function buildNodeCardDataUri(
   const footerLeft =
     data.type === "victim"
       ? `Net: ${balanceVal}`
-      : `Balance: ${balanceVal}`;
+      : `Held: ${balanceVal}`;
 
   let footerRight = `PTR ${formatPtr(data.ptr ?? 0)}`;
   let footerRightColor = "#CBD5E1";
@@ -124,7 +138,7 @@ export function buildNodeCardDataUri(
     );
     footerRightColor = "#FF4D6D";
   } else if (data.type === "victim") {
-    footerRight = "Alert Origin";
+    footerRight = "Complaint Source";
     footerRightColor = "#94A3B8";
   } else if (typeof data.dwell_minutes === "number" && data.dwell_minutes <= 60) {
     footerRight = `PTR ${formatPtr(data.ptr ?? 0)} · ${data.dwell_minutes}m`;
@@ -135,8 +149,8 @@ export function buildNodeCardDataUri(
   }
 
   const borderColor = isSelected ? "#F8FAFC" : style.border;
-  const strokeWidth = isSelected || isTopCollector ? 2 : 1.25;
-  const badgeWidth = Math.max(66, Math.min(108, badgeText.length * 6.4 + 16));
+  const strokeWidth = isSelected || isTopCollector ? 2.1 : 1.25;
+  const badgeWidth = Math.max(66, Math.min(110, badgeText.length * 6.4 + 16));
   const badgeX = CARD_WIDTH - badgeWidth - 12;
 
   const hasLeftPort = data.type !== "victim";
@@ -144,16 +158,17 @@ export function buildNodeCardDataUri(
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
   <rect x="1" y="1" width="${CARD_WIDTH - 2}" height="${CARD_HEIGHT - 2}" rx="8" fill="#0B0D12" stroke="${borderColor}" stroke-width="${strokeWidth}"/>
-  <text x="14" y="21" fill="${style.accent}" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.7">${escapeXml(style.tag)}</text>
-  <rect x="${badgeX}" y="10" width="${badgeWidth}" height="16" rx="4" fill="${style.badgeBg}" stroke="${style.border}" stroke-width="0.7"/>
-  <text x="${badgeX + badgeWidth / 2}" y="21" text-anchor="middle" fill="${isTopCollector ? "#FF4D6D" : style.accent}" font-family="ui-monospace, monospace" font-size="8.8" font-weight="700">${escapeXml(badgeText)}</text>
-  <text x="14" y="45" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="14.5" font-weight="700">${escapeXml(truncateText(titleText, 20))}</text>
-  <text x="14" y="62" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="10.5">${escapeXml(truncateText(subtitleText, 33))}</text>
-  <line x1="12" y1="74" x2="${CARD_WIDTH - 12}" y2="74" stroke="#1E2430" stroke-width="1"/>
-  <text x="14" y="93" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="10.5">${escapeXml(truncateText(footerLeft, 20))}</text>
-  <text x="${CARD_WIDTH - 14}" y="93" text-anchor="end" fill="${footerRightColor}" font-family="ui-monospace, monospace" font-size="10" font-weight="600">${escapeXml(truncateText(footerRight, 20))}</text>
-  ${hasLeftPort ? `<circle cx="3" cy="${CARD_HEIGHT / 2}" r="3.5" fill="#CBD5E1" stroke="#050608" stroke-width="1.5"/>` : ""}
-  ${hasRightPort ? `<circle cx="${CARD_WIDTH - 3}" cy="${CARD_HEIGHT / 2}" r="3.5" fill="#FF3B5C" stroke="#050608" stroke-width="1.5"/>` : ""}
+  <rect x="2" y="2" width="${CARD_WIDTH - 4}" height="3" rx="1.5" fill="${isTopCollector ? "#FF1E42" : style.border}" opacity="0.85"/>
+  <text x="14" y="23" fill="${style.accent}" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.7">${escapeXml(style.tag)}</text>
+  <rect x="${badgeX}" y="11" width="${badgeWidth}" height="16" rx="4" fill="${style.badgeBg}" stroke="${style.border}" stroke-width="0.7"/>
+  <text x="${badgeX + badgeWidth / 2}" y="22" text-anchor="middle" fill="${isTopCollector ? "#FF4D6D" : style.accent}" font-family="ui-monospace, monospace" font-size="8.8" font-weight="700">${escapeXml(badgeText)}</text>
+  <text x="14" y="47" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="14.5" font-weight="700">${escapeXml(truncateText(titleText, 20))}</text>
+  <text x="14" y="64" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="10.5">${escapeXml(truncateText(subtitleText, 33))}</text>
+  <line x1="12" y1="76" x2="${CARD_WIDTH - 12}" y2="76" stroke="#1E2430" stroke-width="1"/>
+  <text x="14" y="95" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="10.5">${escapeXml(truncateText(footerLeft, 20))}</text>
+  <text x="${CARD_WIDTH - 14}" y="95" text-anchor="end" fill="${footerRightColor}" font-family="ui-monospace, monospace" font-size="10" font-weight="600">${escapeXml(truncateText(footerRight, 20))}</text>
+  ${hasLeftPort ? `<circle cx="3" cy="${CARD_HEIGHT / 2}" r="4" fill="#CBD5E1" stroke="#050608" stroke-width="1.5"/>` : ""}
+  ${hasRightPort ? `<circle cx="${CARD_WIDTH - 3}" cy="${CARD_HEIGHT / 2}" r="4" fill="#FF1E42" stroke="#050608" stroke-width="1.5"/>` : ""}
 </svg>`;
 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
@@ -166,6 +181,27 @@ const TIER_ORDER: Record<string, number> = {
   control: 3,
   offramp: 4,
 };
+
+export function getStageSummary(
+  nodes: { data: GraphNodeData }[],
+  topCollector: string
+): StageColumnInfo[] {
+  const counts = new Map<number, number>();
+  for (const n of nodes) {
+    let tier = TIER_ORDER[n.data.type] ?? 2;
+    if (n.data.id === topCollector || n.data.is_top_collector) {
+      tier = 3;
+    }
+    counts.set(tier, (counts.get(tier) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([tier, count]) => ({
+      tier,
+      label: STAGE_TITLES[tier] ?? `Stage ${tier + 1}`,
+      count,
+    }));
+}
 
 export function computeLayeredPositions(
   nodes: { data: GraphNodeData }[],
@@ -184,8 +220,8 @@ export function computeLayeredPositions(
     tierBuckets.set(tier, list);
   }
 
-  const xStep = 315;
-  const yStep = 142;
+  const xStep = 345;
+  const yStep = 152;
   const maxTierCount = Math.max(
     1,
     ...Array.from(tierBuckets.values()).map((b) => b.length)
@@ -201,8 +237,8 @@ export function computeLayeredPositions(
     const startY = centerY - totalHeight / 2;
     bucket.forEach((node, idx) => {
       positions[node.id] = {
-        x: tier * xStep + 140,
-        y: startY + idx * yStep + 80,
+        x: tier * xStep + 150,
+        y: startY + idx * yStep + 90,
       };
     });
   }

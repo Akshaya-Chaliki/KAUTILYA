@@ -1,5 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, ArrowUpRight, Filter, ShieldAlert } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Filter,
+  Info,
+  ShieldAlert,
+} from "lucide-react";
 import type { AlertItem, Role } from "../../api/types";
 import { formatINR, formatPtr, formatScore } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
@@ -88,53 +94,73 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
   return (
     <section aria-label="Alert queue and case overview" className="space-y-5">
       {/* Case Overview Banner */}
-      <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-5 flex flex-wrap items-center justify-between gap-4 shadow-chrome">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-crimson-400">
-            <ShieldAlert className="w-4 h-4" />
-            <span>Ranked Suspicious Account Queue</span>
+      <div className="rounded-xl obsidian-glass border border-chrome-600/45 p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-crimson-400">
+              <ShieldAlert className="w-4 h-4" />
+              <span>Ranked Suspicious Account Queue</span>
+            </div>
+            <h2 className="text-lg font-bold text-chrome-100">
+              {highRiskAlerts.length} High-Risk Accounts Flagged across{" "}
+              {alerts.length} Entities
+            </h2>
+            <p className="text-xs text-chrome-400">
+              Sorted descending by risk score. Click{" "}
+              <strong className="text-chrome-200">Inspect in Graph</strong> on
+              any account to jump directly to its node and legal citations.
+            </p>
           </div>
-          <h2 className="text-lg font-bold text-chrome-100">
-            {highRiskAlerts.length} High-Risk Accounts Flagged across{" "}
-            {alerts.length} Entities
-          </h2>
-          <p className="text-xs text-chrome-400">
-            Accounts ranked descending by risk score. Every score and SHAP
-            feature contribution is computed by the backend ML/logistic core.
-          </p>
+
+          {/* Role / Severity Filters */}
+          <div
+            className="flex items-center gap-1.5 flex-wrap"
+            role="group"
+            aria-label="Filter alerts"
+          >
+            <Filter className="w-4 h-4 text-chrome-400 mr-1" />
+            {(
+              [
+                ["all", `All (${alerts.length})`],
+                ["high", `High Risk (${highRiskAlerts.length})`],
+                ["mule", "Mule"],
+                ["company", "Shell / Mixer"],
+                ["control", "Collector"],
+                ["offramp", "Off-Ramp"],
+              ] as [FilterKind, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFilter(key)}
+                aria-pressed={filter === key}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
+                  filter === key
+                    ? "bg-crimson-500/20 border-crimson-500 text-crimson-300"
+                    : "bg-obsidian-950 border-chrome-600/45 text-chrome-300 hover:bg-obsidian-800"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Role / Severity Filters */}
-        <div
-          className="flex items-center gap-1.5 flex-wrap"
-          role="group"
-          aria-label="Filter alerts"
-        >
-          <Filter className="w-4 h-4 text-chrome-400 mr-1" />
-          {(
-            [
-              ["all", `All (${alerts.length})`],
-              ["high", `High Risk (${highRiskAlerts.length})`],
-              ["mule", "Mule"],
-              ["company", "Shell / Mixer"],
-              ["control", "Collector"],
-              ["offramp", "Off-Ramp"],
-            ] as [FilterKind, string][]
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setFilter(key)}
-              aria-pressed={filter === key}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
-                filter === key
-                  ? "bg-crimson-500/20 border-crimson-500 text-crimson-300"
-                  : "bg-obsidian-950 border-chrome-600/45 text-chrome-300 hover:bg-obsidian-800"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        {/* Plain-English Score Guide */}
+        <div className="pt-3 border-t border-chrome-600/30 flex flex-wrap items-center justify-between gap-3 text-[11px] text-chrome-400">
+          <div className="flex items-center gap-2">
+            <Info className="w-3.5 h-3.5 text-chrome-300 shrink-0" />
+            <span>
+              Score bands: <strong className="text-emerald-300">0–30 Low</strong>{" "}
+              · <strong className="text-amber-300">30–50 Watch</strong> ·{" "}
+              <strong className="text-crimson-300">50+ High Risk Flagged</strong>
+            </span>
+          </div>
+          <span>
+            SHAP bars: <strong className="text-crimson-400">Red</strong>{" "}
+            increases fraud risk · <strong className="text-chrome-200">Silver</strong>{" "}
+            reduces risk
+          </span>
         </div>
       </div>
 
@@ -149,16 +175,16 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
             <article
               key={item.account_id}
               data-testid={`alert-card-${item.account_id}`}
-              className={`rounded-xl border p-5 transition-colors shadow-chrome ${
+              className={`rounded-xl border p-5 transition-all obsidian-glass ${
                 isSelected
-                  ? "bg-obsidian-800 border-crimson-500 shadow-laser"
-                  : "bg-obsidian-900 border-chrome-600/40 hover:border-chrome-400/50"
+                  ? "border-crimson-500 shadow-laser"
+                  : "border-chrome-600/40 hover:border-chrome-400/55"
               }`}
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-2 max-w-2xl">
+                <div className="space-y-2.5 max-w-2xl">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="text-xs font-mono text-chrome-400">
+                    <span className="text-xs font-mono text-chrome-500">
                       #{idx + 1}
                     </span>
                     <h3 className="text-base font-bold font-mono text-chrome-100">
@@ -176,6 +202,14 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                     >
                       {item.risk_level}
                     </span>
+                    {item.rules.map((r) => (
+                      <span
+                        key={r.name}
+                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-obsidian-950 border border-chrome-600/45 text-chrome-300"
+                      >
+                        {r.name}
+                      </span>
+                    ))}
                   </div>
 
                   {/* HIGH RISK Alert Text from backend */}
@@ -232,7 +266,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                     </div>
                     <div
                       data-testid={`alert-score-${item.account_id}`}
-                      className={`text-2xl font-bold font-mono ${
+                      className={`text-2xl font-extrabold font-mono ${
                         item.risk_level === "HIGH"
                           ? "text-crimson-400"
                           : item.risk_level === "MEDIUM"
@@ -247,7 +281,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                   <button
                     type="button"
                     onClick={() => onInspectAccount(item.account_id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-obsidian-950 hover:bg-crimson-500/15 border border-chrome-600/60 hover:border-crimson-500 text-xs font-medium text-chrome-200 hover:text-crimson-300 px-3 py-1.5 transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-obsidian-950 hover:bg-crimson-500/20 border border-chrome-600/60 hover:border-crimson-500 text-xs font-medium text-chrome-200 hover:text-crimson-300 px-3 py-1.5 transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500"
                   >
                     <span>Inspect in Graph</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
@@ -287,7 +321,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                           </div>
                           <div className="h-1.5 w-full rounded-full bg-obsidian-800 overflow-hidden">
                             <div
-                              className={`h-full rounded-full ${
+                              className={`h-full rounded-full transition-all duration-300 ${
                                 isPositive ? "bg-crimson-500" : "bg-chrome-300"
                               }`}
                               style={{ width: `${widthPct}%` }}

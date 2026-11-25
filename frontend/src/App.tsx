@@ -1,5 +1,13 @@
 import React, { useMemo } from "react";
-import { AlertCircle, Database, X } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Database,
+  GitFork,
+  PlayCircle,
+  ShieldBan,
+  X,
+} from "lucide-react";
 import { AlertQueue } from "./components/alerts/AlertQueue";
 import { FreezeListPanel } from "./components/freeze/FreezeListPanel";
 import { MoneyFlowGraph } from "./components/graph/MoneyFlowGraph";
@@ -101,7 +109,7 @@ export function App(): React.ReactElement {
           {loading ? (
             <div
               data-testid="loading-state"
-              className="rounded-xl bg-obsidian-900 border border-chrome-600/40 p-12 text-center space-y-3"
+              className="rounded-xl obsidian-glass border border-chrome-600/40 p-12 text-center space-y-3"
             >
               <div className="w-8 h-8 border-2 border-crimson-500 border-t-transparent rounded-full animate-spin mx-auto" />
               <p className="text-sm text-chrome-300">
@@ -109,26 +117,84 @@ export function App(): React.ReactElement {
               </p>
             </div>
           ) : !caseMeta ? (
-            <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-12 text-center max-w-xl mx-auto mt-10 space-y-4 shadow-chrome">
-              <div className="w-12 h-12 rounded-xl bg-crimson-500/15 border border-crimson-500/45 flex items-center justify-center mx-auto text-crimson-400 shadow-laser">
-                <Database className="w-6 h-6" />
+            <div className="rounded-2xl obsidian-glass border border-chrome-600/45 p-10 max-w-4xl mx-auto mt-6 space-y-8">
+              <div className="flex flex-wrap items-center justify-between gap-6">
+                <div className="space-y-3 max-w-xl">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-crimson-500/15 border border-crimson-500/40 text-xs font-semibold text-crimson-300">
+                    <span>Follow the money · Explain every step · Human sign-off</span>
+                  </div>
+                  <h2 className="text-2xl font-extrabold text-chrome-100 tracking-tight">
+                    Ready to Trace a Fraud Layering Network
+                  </h2>
+                  <p className="text-sm text-chrome-400 leading-relaxed">
+                    Load the verified demo fraud case from the FastAPI backend to
+                    inspect SHAP-explained alerts, explore animated money-flow
+                    movement lines, replay transactions chronologically, and test
+                    golden-hour freeze interventions.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void loadDemo()}
+                  className="inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-crimson-600 to-crimson-500 hover:from-crimson-500 hover:to-crimson-400 text-white font-bold text-sm px-6 py-3.5 shadow-laser transition-all focus:outline-none focus:ring-2 focus:ring-crimson-400 shrink-0"
+                >
+                  <Database className="w-4 h-4" />
+                  <span>Load Demo Case</span>
+                </button>
               </div>
-              <h2 className="text-xl font-bold text-chrome-100">
-                No Investigation Case Loaded
-              </h2>
-              <p className="text-sm text-chrome-400">
-                Load the synthetic 13-account, 14-transaction layering demo case
-                from the backend API to inspect risk alerts, trace money flows,
-                replay transactions, and review golden-hour freeze orders.
-              </p>
-              <button
-                type="button"
-                onClick={() => void loadDemo()}
-                className="inline-flex items-center gap-2 rounded-lg bg-crimson-500 hover:bg-crimson-400 text-white font-semibold text-sm px-5 py-2.5 shadow-laser transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-400"
-              >
-                <Database className="w-4 h-4" />
-                <span>Load Demo Case</span>
-              </button>
+
+              <div className="chrome-divider" />
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+                {[
+                  {
+                    icon: AlertTriangle,
+                    step: "Step 01",
+                    title: "Alert Queue",
+                    desc: "Review risk scores, fired AML rules, and SHAP feature bars.",
+                  },
+                  {
+                    icon: GitFork,
+                    step: "Step 02",
+                    title: "Money-Flow Graph",
+                    desc: "Follow animated transfer paths to collector Z and inspect legal citations.",
+                  },
+                  {
+                    icon: PlayCircle,
+                    step: "Step 03",
+                    title: "Fund-Trail Replay",
+                    desc: "Step through hops in time order with exact rupee balances.",
+                  },
+                  {
+                    icon: ShieldBan,
+                    step: "Step 04",
+                    title: "Freeze Approval",
+                    desc: "Simulate delay loss and record supervisor-signed freeze orders.",
+                  },
+                ].map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <div
+                      key={card.step}
+                      className="rounded-xl bg-obsidian-950 border border-chrome-600/35 p-4 space-y-2"
+                    >
+                      <div className="flex items-center justify-between text-crimson-400">
+                        <Icon className="w-4 h-4" />
+                        <span className="font-mono text-[10px] text-chrome-500">
+                          {card.step}
+                        </span>
+                      </div>
+                      <div className="font-semibold text-chrome-100">
+                        {card.title}
+                      </div>
+                      <p className="text-chrome-400 leading-relaxed">
+                        {card.desc}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <>
