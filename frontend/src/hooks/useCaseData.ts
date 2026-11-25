@@ -43,6 +43,7 @@ import type {
   Role,
   WhatIfResponse,
 } from "../api/types";
+import { normalizeWhatIfPoint } from "../components/freeze/WhatIfPanel";
 import { normalizeRole } from "../utils/rbac";
 
 export type ScreenTab =
@@ -66,6 +67,8 @@ export interface UseCaseDataResult {
   caseMeta: CaseLoadResponse | null;
   caseTitle: string;
   caseSourceSummary: string;
+  caseLoadedAtMs: number | null;
+  leakagePerMin: number;
   ingestionReport: CustomUploadResponse | null;
   presets: CasePresetSummary[];
   presetsLoading: boolean;
@@ -128,6 +131,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
   const [caseMeta, setCaseMeta] = useState<CaseLoadResponse | null>(null);
   const [caseTitle, setCaseTitle] = useState<string>("No Case Loaded");
   const [caseSourceSummary, setCaseSourceSummary] = useState<string>("Standby");
+  const [caseLoadedAtMs, setCaseLoadedAtMs] = useState<number | null>(null);
   const [ingestionReport, setIngestionReport] =
     useState<CustomUploadResponse | null>(null);
 
@@ -214,6 +218,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setCaseMeta(meta);
       setCaseTitle(title);
       setCaseSourceSummary(sourceSummary);
+      setCaseLoadedAtMs((prev) => prev ?? Date.now());
       setIngestionReport(report);
 
       const [
@@ -306,6 +311,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
   ]);
 
   const resetSelectionState = () => {
+    setCaseLoadedAtMs(Date.now());
     setLastApproval(null);
     setSelectedAccountId(null);
     setSelectedAccountDetail(null);
@@ -580,6 +586,18 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     [caseMeta, role]
   );
 
+  const leakagePerMin = (() => {
+    if (!freezeList || whatIfCurve.length === 0) return 0;
+    const positivePoints = whatIfCurve.filter((pt) => pt.delay_hours > 0);
+    if (positivePoints.length === 0) return 0;
+    const horizon = positivePoints[positivePoints.length - 1];
+    const normalized = normalizeWhatIfPoint(horizon, freezeList.total_recoverable);
+    const totalMinutes = horizon.delay_hours * 60;
+    return totalMinutes > 0
+      ? Math.round(normalized.leakageLoss / totalMinutes)
+      : 0;
+  })();
+
   return {
     role,
     setRole,
@@ -588,6 +606,8 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     caseMeta,
     caseTitle,
     caseSourceSummary,
+    caseLoadedAtMs,
+    leakagePerMin,
     ingestionReport,
     presets,
     presetsLoading,

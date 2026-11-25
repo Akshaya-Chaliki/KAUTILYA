@@ -107,10 +107,11 @@ describe("Screens 6–11 Components", () => {
     );
   });
 
-  it("renders Screen 7 — hash chain, truncated Merkle root with copy, QR seal, and tamper summary", () => {
+  it("renders Screen 7 — hash chain, truncated Merkle root with copy, tamper simulation, and restore", async () => {
+    const user = userEvent.setup();
     render(<EvidenceAuditPanel evidence={MOCK_EVIDENCE} />);
     expect(screen.getByTestId("evidence-chain-status")).toHaveTextContent(
-      "INTACT (3 blocks)"
+      "INTACT (1 blocks)"
     );
     expect(screen.getByTestId("evidence-bundle-status")).toHaveTextContent(
       "VALID (5 leaves)"
@@ -119,6 +120,20 @@ describe("Screens 6–11 Components", () => {
     expect(rootEl).toHaveTextContent("cccccccc...cccccc");
     expect(rootEl).toHaveAttribute("title", "c".repeat(64));
     expect(screen.getByRole("button", { name: /Verify chain/i })).toBeInTheDocument();
+
+    // Simulate client-side tampering without mutating original evidence prop
+    await user.click(screen.getByTestId("simulate-tampering-btn"));
+    expect(screen.getByTestId("evidence-chain-status")).toHaveTextContent(
+      "TAMPERED at #0"
+    );
+    expect(screen.getByTestId("tampered-block-row")).toHaveTextContent("BROKEN");
+    expect(MOCK_EVIDENCE.chain_valid).toBe(true);
+
+    // Restore cleans simulated tamper state
+    await user.click(screen.getByTestId("restore-chain-btn"));
+    expect(screen.getByTestId("evidence-chain-status")).toHaveTextContent(
+      "INTACT (1 blocks)"
+    );
   });
 
   it("renders Screen 8 — crypto watchlist matches in INR and STR preview", () => {

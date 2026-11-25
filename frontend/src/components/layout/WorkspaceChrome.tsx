@@ -13,26 +13,26 @@ const STEPPER_STEPS: {
   targetTab: ScreenTab;
   tabs: ScreenTab[];
 }[] = [
-  { num: 1, label: "Ingest", targetTab: "ingest", tabs: ["ingest"] },
-  {
-    num: 2,
-    label: "Trace",
-    targetTab: "graph",
-    tabs: ["alerts", "graph", "replay", "timeline"],
-  },
-  {
-    num: 3,
-    label: "Freeze",
-    targetTab: "freeze",
-    tabs: ["freeze", "crypto", "copilot"],
-  },
-  {
-    num: 4,
-    label: "Audit",
-    targetTab: "evidence",
-    tabs: ["agents", "legal", "evidence"],
-  },
-];
+    { num: 1, label: "Ingest", targetTab: "ingest", tabs: ["ingest"] },
+    {
+      num: 2,
+      label: "Trace",
+      targetTab: "graph",
+      tabs: ["alerts", "graph", "replay", "timeline"],
+    },
+    {
+      num: 3,
+      label: "Freeze",
+      targetTab: "freeze",
+      tabs: ["freeze", "crypto", "copilot"],
+    },
+    {
+      num: 4,
+      label: "Audit",
+      targetTab: "evidence",
+      tabs: ["agents", "legal", "evidence"],
+    },
+  ];
 
 interface WorkflowStepperProps {
   activeTab: ScreenTab;
@@ -60,22 +60,20 @@ export const WorkflowStepper: React.FC<WorkflowStepperProps> = ({
               <button
                 type="button"
                 onClick={() => onTabChange(step.targetTab)}
-                className={`flex items-center gap-2 px-3 py-1 rounded-xl text-sm font-medium transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
-                  isCurrent
-                    ? "bg-[#22D3EE]/15 text-[#22D3EE]"
-                    : isDone
-                      ? "text-[#10B981] hover:bg-[#1A2233]"
-                      : "text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1A2233]"
-                }`}
+                className={`flex items-center gap-2 px-3 py-1 rounded-xl text-sm font-medium transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${isCurrent
+                  ? "bg-[#22D3EE]/15 text-[#22D3EE]"
+                  : isDone
+                    ? "text-[#10B981] hover:bg-[#1A2233]"
+                    : "text-[#94A3B8] hover:text-[#F1F5F9] hover:bg-[#1A2233]"
+                  }`}
               >
                 <span
-                  className={`h-6 w-6 rounded-full text-xs font-mono font-bold flex items-center justify-center ${
-                    isCurrent
-                      ? "bg-[#22D3EE] text-[#0B0F17]"
-                      : isDone
-                        ? "bg-[#10B981]/20 text-[#10B981]"
-                        : "bg-[#1A2233] text-[#94A3B8]"
-                  }`}
+                  className={`h-6 w-6 rounded-full text-xs font-mono font-bold flex items-center justify-center ${isCurrent
+                    ? "bg-[#22D3EE] text-[#0B0F17]"
+                    : isDone
+                      ? "bg-[#10B981]/20 text-[#10B981]"
+                      : "bg-[#1A2233] text-[#94A3B8]"
+                    }`}
                 >
                   {isDone ? <Check className="w-3.5 h-3.5" /> : step.num}
                 </span>
@@ -107,6 +105,7 @@ export const KpiRow: React.FC<KpiRowProps> = ({
   highRiskCount,
   role,
 }) => {
+  const topCollector = graph?.top_collector
   const collectorInfo = graph?.top_collector
     ? getEntityDisplay(graph.top_collector, role)
     : null;
@@ -130,6 +129,7 @@ export const KpiRow: React.FC<KpiRowProps> = ({
           {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
         </div>
         <p className="text-xs text-[#94A3B8]">
+          Held balance across mule and shell accounts
           Funds currently remaining in intermediary accounts
         </p>
       </div>
@@ -191,93 +191,93 @@ export const KpiRow: React.FC<KpiRowProps> = ({
         </p>
       </div>
 
-      <div className="k-card !p-5 space-y-1.5">
-        <div className="text-[13px] font-medium text-[#94A3B8]">
-          High-Risk Accounts
+        <div className="k-card !p-5 space-y-1.5">
+          <div className="text-[13px] font-medium text-[#94A3B8]">
+            High-Risk Accounts
+          </div>
+          <div
+            data-testid="kpi-high-risk"
+            className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9]"
+          >
+            {graph ? highRiskCount : "—"}
+          </div>
+          <p className="text-xs text-[#94A3B8]">
+            Accounts exceeding high-risk threshold
+          </p>
         </div>
-        <div
-          data-testid="kpi-high-risk"
-          className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9]"
-        >
-          {graph ? highRiskCount : "—"}
-        </div>
-        <p className="text-xs text-[#94A3B8]">
-          Accounts exceeding high-risk threshold
-        </p>
       </div>
-    </div>
-  );
+      );
 };
 
-interface SlimSummaryBarProps {
-  freezeList: FreezeListResponse | null;
-  graph: GraphResponse | null;
-  highRiskCount: number;
-  role: Role;
+      interface SlimSummaryBarProps {
+        freezeList: FreezeListResponse | null;
+      graph: GraphResponse | null;
+      highRiskCount: number;
+      role: Role;
 }
 
-export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
-  freezeList,
-  graph,
-  highRiskCount,
-  role,
+      export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
+        freezeList,
+        graph,
+        highRiskCount,
+        role,
 }) => {
   if (!freezeList && !graph) return null;
-  const collectorInfo = graph?.top_collector
-    ? getEntityDisplay(graph.top_collector, role)
-    : null;
-  const topCollector = graph?.top_collector
-    ? maskAccountId(graph.top_collector, role)
-    : "—";
+        const collectorInfo = graph?.top_collector
+        ? getEntityDisplay(graph.top_collector, role)
+        : null;
+        const topCollector = graph?.top_collector
+        ? maskAccountId(graph.top_collector, role)
+        : "—";
 
-  return (
-    <div
-      data-testid="slim-summary-bar"
-      className="h-10 rounded-xl bg-[#121826] border border-white/[0.06] px-4 flex flex-wrap items-center gap-4 text-[13px] text-[#CBD5E1] tabular-nums"
-    >
-      <span>
-        Recoverable{" "}
-        <strong data-testid="kpi-recoverable" className="font-mono text-[#F1F5F9]">
-          {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
-        </strong>
-      </span>
-      <span className="text-[#64748B]">·</span>
-      <span>
-        <strong data-testid="kpi-share" className="font-mono text-[#22D3EE]">
-          {freezeList ? formatSharePercent(freezeList.recovery_share) : "—"}
-        </strong>{" "}
-        Golden-Hour Share (if frozen now)
-      </span>
-      <span className="text-[#64748B]">·</span>
-      <span>
-        <strong data-testid="kpi-high-risk" className="font-mono text-[#F1F5F9]">
-          {highRiskCount}
-        </strong>{" "}
-        high-risk
-      </span>
-      <span className="text-[#64748B]">·</span>
-      <span className="inline-flex items-center gap-1.5">
-        <span>Top collector</span>
-        {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag && (
-          <span className="font-medium text-[#F1F5F9]">
-            {collectorInfo.displayName}
+        return (
+        <div
+          data-testid="slim-summary-bar"
+          className="h-10 rounded-xl bg-[#121826] border border-white/[0.06] px-4 flex flex-wrap items-center gap-4 text-[13px] text-[#CBD5E1] tabular-nums"
+        >
+          <span>
+            Recoverable{" "}
+            <strong data-testid="kpi-recoverable" className="font-mono text-[#F1F5F9]">
+              {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
+            </strong>
           </span>
-        )}
-        <span
-          data-testid="kpi-top-collector"
-          className="font-mono font-semibold text-[#F1F5F9] px-2 py-0.5 rounded-md bg-[#1A2233]"
-        >
-          {topCollector}
-        </span>
-      </span>
-      {graph && (
-        <span
-          data-testid="kpi-topology"
-          className="ml-auto text-xs font-mono text-[#94A3B8]"
-        >
-          {graph.nodes.length} nodes · {graph.edges.length} edges
-        </span>
-      )}
-    </div>
-  );
+          <span className="text-[#64748B]">·</span>
+          <span>
+            <strong data-testid="kpi-share" className="font-mono text-[#22D3EE]">
+              {freezeList ? formatSharePercent(freezeList.recovery_share) : "—"}
+            </strong>{" "}
+            Golden-Hour Share (if frozen now)
+          </span>
+          <span className="text-[#64748B]">·</span>
+          <span>
+            <strong data-testid="kpi-high-risk" className="font-mono text-[#F1F5F9]">
+              {highRiskCount}
+            </strong>{" "}
+            high-risk
+          </span>
+          <span className="text-[#64748B]">·</span>
+          <span className="inline-flex items-center gap-1.5">
+            <span>Top collector</span>
+            {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag && (
+              <span className="font-medium text-[#F1F5F9]">
+                {collectorInfo.displayName}
+              </span>
+            )}
+            <span
+              data-testid="kpi-top-collector"
+              className="font-mono font-semibold text-[#F1F5F9] px-2 py-0.5 rounded-md bg-[#1A2233]"
+            >
+              {topCollector}
+            </span>
+          </span>
+          {graph && (
+            <span
+              data-testid="kpi-topology"
+              className="ml-auto text-xs font-mono text-[#94A3B8]"
+            >
+              {graph.nodes.length} nodes · {graph.edges.length} edges
+            </span>
+          )}
+        </div>
+        );
 };

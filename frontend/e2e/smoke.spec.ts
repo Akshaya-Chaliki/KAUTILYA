@@ -75,13 +75,30 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
     "Sri Venkata Traders"
   );
 
-  // 5. Freeze Prioritization at 1920px: 4 KPI cards, 240px What-If chart capped at ₹13,00,000, Approve All Freezes
+  // 5. Freeze Prioritization at 1920px: Manual vs Kautilya hero, Group by bank + letter, What-If capped at ₹13,00,000, Approve All Freezes
   await page.setViewportSize({ width: 1920, height: 1080 });
+  await expect(page.getByTestId("golden-hour-clock")).toContainText(
+    "Estimated leakage if unfrozen:"
+  );
   await page.getByRole("tab", { name: /Freeze & What-If/i }).click();
   await expect(page.getByTestId("kpi-row")).toBeVisible();
   await expect(page.getByTestId("kpi-recoverable")).toHaveText("₹13,00,000");
+  await expect(page.getByTestId("manual-vs-kautilya-card")).toBeVisible();
   await expect(page.getByTestId("whatif-immediate")).toHaveText("₹13,00,000");
   await expect(page.getByTestId("whatif-decay-chart")).toBeVisible();
+
+  await page.getByRole("switch", { name: /Group by bank/i }).click();
+  await expect(page.getByTestId("freeze-bank-table")).toContainText(
+    "Bharat Nagarik Bank"
+  );
+  await page
+    .getByRole("button", { name: /Generate freeze request letter/i })
+    .first()
+    .click();
+  await expect(page.getByTestId("freeze-letter-modal")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("freeze-letter-modal")).toBeHidden();
+  await page.getByRole("switch", { name: /Group by bank/i }).click();
 
   await page.getByRole("button", { name: /Approve All Freezes/i }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -94,10 +111,14 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
     "Hash Chain Verified"
   );
 
-  // 6. Evidence & Audit: KPI cards hidden, 3 status cards + Verify chain
+  // 6. Evidence & Audit: KPI cards hidden, Simulate tampering -> Restore -> Verify chain
   await page.getByRole("tab", { name: /Evidence & Audit/i }).click();
   await expect(page.getByTestId("kpi-row")).toBeHidden();
   await expect(page.getByTestId("slim-summary-bar")).toBeHidden();
+  await expect(page.getByTestId("evidence-chain-status")).toContainText("INTACT");
+  await page.getByTestId("simulate-tampering-btn").click();
+  await expect(page.getByTestId("evidence-chain-status")).toContainText("TAMPERED");
+  await page.getByTestId("restore-chain-btn").click();
   await expect(page.getByTestId("evidence-chain-status")).toContainText("INTACT");
   await page.getByRole("button", { name: /Verify chain/i }).click();
 

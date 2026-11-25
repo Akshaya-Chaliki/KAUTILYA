@@ -150,6 +150,47 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
     );
     expect(screen.getByTestId("whatif-retained-pct")).toHaveTextContent("42%");
     expect(screen.getByTestId("whatif-decay-chart")).toBeInTheDocument();
+
+    // Hero comparison card: Manual response vs Kautilya
+    const hero = screen.getByTestId("manual-vs-kautilya-card");
+    expect(hero).toHaveTextContent("Manual response (6.0h delay)");
+    expect(hero).toHaveTextContent("₹5,45,161");
+    expect(hero).toHaveTextContent("Kautilya (0h immediate freeze)");
+    expect(hero).toHaveTextContent("₹13,00,000");
+  });
+
+  it("groups freeze table by bank and opens printable freeze request letter modal", async () => {
+    const user = userEvent.setup();
+    render(
+      <FreezeListPanel
+        freezeList={MOCK_FREEZE}
+        whatIf={MOCK_WHATIF}
+        whatIfCurve={MOCK_CURVE}
+        delayHours={6}
+        onDelayChange={vi.fn()}
+        role="supervisor"
+        approving={false}
+        lastApproval={null}
+        onApproveFreeze={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole("switch", { name: /Group by bank/i }));
+    const bankRow = screen.getByTestId("bank-row-Kaveri Co-operative Bank");
+    expect(bankRow).toHaveTextContent("1 account");
+    expect(bankRow).toHaveTextContent("₹4,00,000");
+
+    const letterButtons = screen.getAllByRole("button", {
+      name: /Generate freeze request letter/i,
+    });
+    // Click Kaveri Co-operative Bank's letter button
+    await user.click(letterButtons[1]);
+    const modal = screen.getByTestId("freeze-letter-modal");
+    expect(modal).toHaveTextContent("Kaveri Co-operative Bank");
+    expect(modal).toHaveTextContent("case-123");
+    expect(modal).toHaveTextContent("Nexora Global Solutions Pvt Ltd");
+    expect(modal).toHaveTextContent("₹4,00,000");
+    expect(modal).toHaveTextContent("Section 106");
   });
 
   it("allows supervisor to open confirmation dialog and call onApproveFreeze", async () => {

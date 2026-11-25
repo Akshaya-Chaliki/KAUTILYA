@@ -12,7 +12,7 @@ interface WhatIfPanelProps {
   onDelayChange: (hours: number) => void;
 }
 
-function normalizeWhatIfPoint(
+export function normalizeWhatIfPoint(
   point: WhatIfResponse,
   totalRecoverable?: number
 ): {

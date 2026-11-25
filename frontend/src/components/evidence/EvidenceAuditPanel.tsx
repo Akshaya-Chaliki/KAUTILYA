@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   QrCode,
   RefreshCw,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
-import type { EvidenceAuditResponse } from "../../api/types";
+import type { AuditBlockItem, EvidenceAuditResponse } from "../../api/types";
 import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
 import { CopyHash } from "../common/CopyHash";
 import { PageHeader } from "../common/SkeletonLoader";
@@ -18,9 +20,25 @@ interface EvidenceAuditPanelProps {
 }
 
 /**
- * Render an air-gapped deterministic SVG verification matrix directly
- * from the 64-character SHA-256 Merkle root hex string (zero network calls).
+ * Deterministic SHA-256 hash using Web Crypto when available, with pure-JS
+ * deterministic hex fallback for headless/JSDOM test environments.
  */
+async function sha256Hex(input: string): Promise<string> {
+  if (typeof window !== "undefined" && window.crypto?.subtle) {
+    const encoded = new TextEncoder().encode(input);
+    const buf = await window.crypto.subtle.digest("SHA-256", encoded);
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(64, "f");
+}
+
 function buildDeterministicQrCells(hexRoot: string, size = 15): boolean[][] {
   const bytes: number[] = [];
   for (let i = 0; i < hexRoot.length; i += 2) {
@@ -59,6 +77,15 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   onVerifyChain,
 }) => {
   const [verifying, setVerifying] = useState(false);
+  const [tamperedCopy, setTamperedCopy] = useState<AuditBlockItem[] | null>(
+    null
+  );
+  const [tamperedIndex, setTamperedIndex] = useState<number | null>(null);
+  const [tamperDetail, setTamperDetail] = useState<string | null>(null);
+
+  const displayedBlocks = tamperedCopy ?? evidence.blocks;
+  const effectiveValid = tamperedIndex === null && evidence.chain_valid;
+  const effectiveBrokenIndex = tamperedIndex ?? evidence.tampered_index;
 
   const qrGrid = useMemo(
     () => buildDeterministicQrCells(evidence.merkle_root),
@@ -75,6 +102,56 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
     }
   };
 
+  /**
+   * Flip one ledger entry on a client-side copy (never mutates server data),
+   * re-compute its payload hash, verify chain linkage, and flag the first broken block.
+   */
+  const handleSimulateTampering = async () => {
+    if (evidence.blocks.length === 0) return;
+    const copy: AuditBlockItem[] = evidence.blocks.map((b) => ({
+      ...b,
+      payload: { ...b.payload },
+    }));
+    const targetIdx = copy.length > 1 ? 1 : 0;
+    const target = copy[targetIdx];
+    const tamperedPayload = {
+      ...target.payload,
+      action: `${String(target.payload?.action ?? "event")} [TAMPERED]`,
+    };
+    const mutatedDigest = await sha256Hex(JSON.stringify(tamperedPayload));
+    copy[targetIdx] = {
+      ...target,
+      payload: tamperedPayload,
+      data_digest: mutatedDigest,
+    };
+
+    // Re-verify copied chain against original server hashes & linkage
+    let brokenAt: number | null = null;
+    for (let i = 0; i < copy.length; i += 1) {
+      const orig = evidence.blocks[i];
+      if (copy[i].data_digest !== orig.data_digest) {
+        brokenAt = i;
+        break;
+      }
+      if (i > 0 && copy[i].prev_hash !== copy[i - 1].block_hash) {
+        brokenAt = i;
+        break;
+      }
+    }
+
+    setTamperedCopy(copy);
+    setTamperedIndex(brokenAt ?? targetIdx);
+    setTamperDetail(
+      `Client-side verification detected digest mismatch at block #${brokenAt ?? targetIdx} (server chain untouched).`
+    );
+  };
+
+  const handleRestore = () => {
+    setTamperedCopy(null);
+    setTamperedIndex(null);
+    setTamperDetail(null);
+  };
+
   return (
     <section
       aria-label="Evidence integrity and audit hash chain"
@@ -82,42 +159,91 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
     >
       <PageHeader
         title="Evidence & Audit Integrity"
-        description="Inspect immutable SHA-256 custody blocks, verify the binary Merkle evidence seal, and confirm tamper self-checks."
+        description="Inspect immutable SHA-256 custody blocks, test tamper detection safely on a local copy, and verify Merkle evidence seals."
         badge={<Tooltip term="Hash Chain" />}
         actions={
-          <button
-            type="button"
-            disabled={verifying}
-            onClick={() => void handleVerify()}
-            className="k-btn-primary px-4"
-          >
-            <RefreshCw
-              className={`w-4 h-4 ${verifying ? "animate-spin" : ""}`}
-            />
-            <span>{verifying ? "Verifying..." : "Verify chain"}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {tamperedCopy ? (
+              <button
+                type="button"
+                data-testid="restore-chain-btn"
+                onClick={handleRestore}
+                className="k-btn-primary px-4"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Restore</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="simulate-tampering-btn"
+                disabled={evidence.blocks.length === 0}
+                onClick={() => void handleSimulateTampering()}
+                className="k-btn-secondary px-4"
+              >
+                <AlertTriangle className="w-4 h-4 text-[#F59E0B]" />
+                <span>Simulate tampering</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={verifying}
+              onClick={() => void handleVerify()}
+              className="k-btn-primary px-4"
+            >
+              <RefreshCw
+                className={`w-4 h-4 ${verifying ? "animate-spin" : ""}`}
+              />
+              <span>{verifying ? "Verifying..." : "Verify chain"}</span>
+            </button>
+          </div>
         }
       />
 
-      {/* 3 Status Cards with Large Green Check Icons */}
+      {tamperDetail && (
+        <div
+          data-testid="tamper-alert-banner"
+          role="alert"
+          className="rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-[#FCA5A5]"
+        >
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="w-5 h-5 text-[#EF4444] shrink-0" />
+            <span>{tamperDetail}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRestore}
+            className="k-btn-secondary !h-9 px-3 text-xs"
+          >
+            Restore intact chain
+          </button>
+        </div>
+      )}
+
+      {/* 3 Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="k-card flex items-start gap-4">
-          {evidence.chain_valid ? (
+        <div
+          className={`k-card flex items-start gap-4 ${
+            effectiveValid ? "" : "border-[#EF4444]/60"
+          }`}
+        >
+          {effectiveValid ? (
             <CheckCircle2 className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
           ) : (
             <ShieldAlert className="w-8 h-8 text-[#EF4444] shrink-0 mt-0.5" />
           )}
           <div className="space-y-1">
-            <div className="text-xs font-medium text-[#94A3B8]">
-              Hash Chain
-            </div>
+            <div className="text-xs font-medium text-[#94A3B8]">Hash Chain</div>
             <div
               data-testid="evidence-chain-status"
-              className="text-lg font-bold text-[#F1F5F9]"
+              className={`text-lg font-bold ${
+                effectiveValid ? "text-[#F1F5F9]" : "text-[#EF4444]"
+              }`}
             >
-              {evidence.chain_valid
-                ? `INTACT (${evidence.total_blocks} blocks)`
-                : `TAMPERED at #${evidence.tampered_index}`}
+              {effectiveValid
+                ? `INTACT (${displayedBlocks.length} blocks)`
+                : `TAMPERED at #${effectiveBrokenIndex}`}
             </div>
           </div>
         </div>
@@ -153,7 +279,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
               data-testid="evidence-tamper-summary"
               className="text-sm text-[#CBD5E1] leading-snug"
             >
-              {evidence.tamper_check_summary}
+              {tamperDetail ?? evidence.tamper_check_summary}
             </p>
           </div>
         </div>
@@ -237,55 +363,83 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         {/* Ledger Table at 13px with Sticky Header & Zebra Rows */}
         <div className="xl:col-span-7 k-card space-y-4">
           <h2 className="text-base font-bold text-[#F1F5F9]">
-            Immutable SHA-256 Custody Ledger ({evidence.total_blocks})
+            Immutable SHA-256 Custody Ledger ({displayedBlocks.length})
           </h2>
           <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/[0.06]">
             <table className="w-full text-[13px] text-left tabular-nums">
               <thead className="text-xs font-semibold text-[#94A3B8] border-b border-white/[0.06] sticky top-0 bg-[#1A2233] z-10">
                 <tr>
                   <th className="py-3 px-3">#</th>
-                  <th className="py-3 px-3">Timestamp</th>
+                  <th className="py-3 px-3">Timestamp (IST)</th>
                   <th className="py-3 px-3">Action / Actor</th>
                   <th className="py-3 px-3">Data Digest</th>
                   <th className="py-3 px-3">Block Hash</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
-                {evidence.blocks.map((blk) => (
-                  <tr
-                    key={blk.index}
-                    className="text-[#CBD5E1] even:bg-[#1A2233]/40 hover:bg-[#1A2233]/75 transition-colors"
-                  >
-                    <td className="py-2.5 px-3 font-mono text-[#94A3B8]">
-                      {blk.index}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono text-[#94A3B8] whitespace-nowrap">
-                      {formatIstTimestamp(blk.timestamp)}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span className="font-mono text-[#F1F5F9] font-semibold">
-                        {String(blk.payload?.action ?? "event")}
-                      </span>{" "}
-                      <span className="text-xs text-[#94A3B8]">
-                        ({String(blk.payload?.actor ?? "system")})
-                      </span>
-                      {typeof blk.payload?.account_id === "string" && (
-                        <div className="text-xs text-[#22D3EE] mt-0.5">
-                          {getEntityDisplay(blk.payload.account_id, "supervisor").displayName}{" "}
-                          <code className="font-mono text-[#94A3B8]">
-                            {blk.payload.account_id}
-                          </code>
+                {displayedBlocks.map((blk) => {
+                  const isBroken = effectiveBrokenIndex === blk.index;
+                  return (
+                    <tr
+                      key={blk.index}
+                      data-testid={
+                        isBroken
+                          ? "tampered-block-row"
+                          : `evidence-block-${blk.index}`
+                      }
+                      className={`transition-colors ${
+                        isBroken
+                          ? "bg-[#EF4444]/15 border-l-4 border-l-[#EF4444] text-[#FCA5A5]"
+                          : "text-[#CBD5E1] even:bg-[#1A2233]/40 hover:bg-[#1A2233]/75"
+                      }`}
+                    >
+                      <td className="py-2.5 px-3 font-mono">
+                        <div className="flex items-center gap-1.5">
+                          <span>{blk.index}</span>
+                          {isBroken && (
+                            <span className="text-xs font-sans font-semibold px-1.5 py-0.5 rounded bg-[#EF4444]/25 text-[#FCA5A5]">
+                              BROKEN
+                            </span>
+                          )}
                         </div>
-                      )}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <CopyHash value={blk.data_digest} />
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <CopyHash value={blk.block_hash} />
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[#94A3B8] whitespace-nowrap">
+                        {formatIstTimestamp(blk.timestamp)}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span
+                          className={`font-mono font-semibold ${
+                            isBroken ? "text-[#EF4444]" : "text-[#F1F5F9]"
+                          }`}
+                        >
+                          {String(blk.payload?.action ?? "event")}
+                        </span>{" "}
+                        <span className="text-xs text-[#94A3B8]">
+                          ({String(blk.payload?.actor ?? "system")})
+                        </span>
+                        {typeof blk.payload?.account_id === "string" && (
+                          <div className="text-xs text-[#22D3EE] mt-0.5">
+                            {
+                              getEntityDisplay(
+                                blk.payload.account_id,
+                                "supervisor"
+                              ).displayName
+                            }{" "}
+                            <code className="font-mono text-[#94A3B8]">
+                              {blk.payload.account_id}
+                            </code>
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <CopyHash value={blk.data_digest} />
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <CopyHash value={blk.block_hash} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

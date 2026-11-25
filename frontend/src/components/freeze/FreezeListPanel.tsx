@@ -1,6 +1,8 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
+  Building2,
   CheckCircle2,
+  FileText,
   Lock,
   MoreHorizontal,
   ShieldCheck,
@@ -12,12 +14,14 @@ import type {
   Role,
   WhatIfResponse,
 } from "../../api/types";
+import { getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR, formatScore } from "../../utils/format";
 import { canApproveFreezes, maskAccountId } from "../../utils/rbac";
 import { EntityLabel } from "../common/EntityLabel";
 import { PageHeader } from "../common/SkeletonLoader";
 import { Tooltip } from "../common/Tooltip";
-import { WhatIfPanel } from "./WhatIfPanel";
+import { FreezeLetterModal } from "./FreezeLetterModal";
+import { normalizeWhatIfPoint, WhatIfPanel } from "./WhatIfPanel";
 
 interface FreezeListPanelProps {
   freezeList: FreezeListResponse;
@@ -40,6 +44,13 @@ function getRiskBarColor(risk: number): string {
   return "bg-[#10B981]";
 }
 
+interface BankGroup {
+  bankName: string;
+  items: FreezeItem[];
+  totalHeld: number;
+  approvedCount: number;
+}
+
 export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
   freezeList,
   whatIf,
@@ -59,10 +70,39 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
   const [openMenuAccountId, setOpenMenuAccountId] = useState<string | null>(
     null
   );
+  const [groupByBank, setGroupByBank] = useState(false);
+  const [letterTarget, setLetterTarget] = useState<BankGroup | null>(null);
 
   const pendingItems = freezeList.freeze_list.filter(
     (item) => !freezeList.approved_accounts.includes(item.account_id)
   );
+
+  const comparison = whatIf
+    ? normalizeWhatIfPoint(whatIf, freezeList.total_recoverable)
+    : null;
+
+  const bankGroups = useMemo<BankGroup[]>(() => {
+    const map = new Map<string, BankGroup>();
+    for (const item of freezeList.freeze_list) {
+      const info = getEntityDisplay(item.account_id, role);
+      const bank = info.bankName ?? "Other Financial Institution";
+      const existing = map.get(bank);
+      const isApp = freezeList.approved_accounts.includes(item.account_id);
+      if (existing) {
+        existing.items.push(item);
+        existing.totalHeld += item.balance;
+        if (isApp) existing.approvedCount += 1;
+      } else {
+        map.set(bank, {
+          bankName: bank,
+          items: [item],
+          totalHeld: item.balance,
+          approvedCount: isApp ? 1 : 0,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.totalHeld - a.totalHeld);
+  }, [freezeList.freeze_list, freezeList.approved_accounts, role]);
 
   const handleConfirmApprove = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -83,7 +123,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
       aria-label="Golden hour freeze list and what-if"
       className="space-y-6"
     >
-      {/* Page Header Row with Primary Approve All Freezes CTA (No duplicate summary card) */}
+      {/* Page Header Row with Primary Approve All Freezes CTA */}
       <PageHeader
         title="Freeze Prioritization"
         description="Execute supervisor-gated debit freezes on prioritized accounts and model Golden-Hour recovery decay."
@@ -123,6 +163,64 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         }
       />
 
+      {/* Hero Comparison Card: Manual response vs Kautilya */}
+      {comparison && (
+        <div
+          data-testid="manual-vs-kautilya-card"
+          className="k-card space-y-4 tabular-nums"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#F1F5F9]">
+              Manual response vs Kautilya
+            </h2>
+            <span className="text-xs text-[#94A3B8]">
+              Comparing selected {delayHours.toFixed(1)}h response delay against
+              0h freeze
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="k-tile p-4 space-y-1.5">
+              <div className="text-xs font-medium text-[#94A3B8]">
+                Manual response ({delayHours.toFixed(1)}h delay)
+              </div>
+              <div className="text-2xl font-bold font-mono text-[#F1F5F9]">
+                {formatINR(comparison.recoverableAfterDelay)}
+              </div>
+              <div
+                data-testid="manual-delta"
+                className={`text-xs font-semibold ${
+                  comparison.leakageLoss > 0
+                    ? "text-[#EF4444]"
+                    : "text-[#94A3B8]"
+                }`}
+              >
+                {comparison.leakageLoss > 0
+                  ? `-${formatINR(comparison.leakageLoss)} (-${comparison.leakagePct.toFixed(1)}% leaked vs 0h)`
+                  : "₹0 lost at 0.0h delay — slide What-If below to test delay"}
+              </div>
+            </div>
+
+            <div className="k-tile p-4 space-y-1.5 border border-[#22D3EE]/30">
+              <div className="text-xs font-medium text-[#22D3EE]">
+                Kautilya (0h immediate freeze)
+              </div>
+              <div className="text-2xl font-bold font-mono text-[#F1F5F9]">
+                {formatINR(comparison.recoverableNow)}
+              </div>
+              <div
+                data-testid="kautilya-delta"
+                className="text-xs font-semibold text-[#10B981]"
+              >
+                {comparison.leakageLoss > 0
+                  ? `+${formatINR(comparison.leakageLoss)} (+${comparison.leakagePct.toFixed(1)}% preserved over manual)`
+                  : "100% of current held pool preserved"}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Confirmation Notice after real API response */}
       {lastApproval && (
         <div
@@ -144,20 +242,117 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         </div>
       )}
 
-      {/* Priority-Ranked Table */}
+      {/* Priority-Ranked Table OR Grouped By Bank View */}
       <div className="k-card space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[#F1F5F9]">
-            Priority-Ranked Accounts ({freezeList.freeze_list.length})
-          </h2>
-          <span className="text-xs font-medium text-[#94A3B8]">
-            Ordered by freeze priority score
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[#F1F5F9]">
+              {groupByBank
+                ? `Grouped by Bank (${bankGroups.length} institutions)`
+                : `Priority-Ranked Accounts (${freezeList.freeze_list.length})`}
+            </h2>
+            <p className="text-xs text-[#94A3B8]">
+              {groupByBank
+                ? "Consolidated freeze volume by bank for single-letter Nodal Officer dispatch."
+                : "Ordered by freeze priority score (Held Balance × Risk / 100)."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={groupByBank}
+            onClick={() => setGroupByBank((v) => !v)}
+            className={`h-9 px-3.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-2 transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
+              groupByBank
+                ? "bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]"
+                : "bg-[#1A2233] border-white/[0.06] text-[#CBD5E1] hover:border-[#22D3EE]/50"
+            }`}
+          >
+            <Building2 className="w-4 h-4" />
+            <span>Group by bank</span>
+          </button>
         </div>
 
         {freezeList.freeze_list.length === 0 ? (
           <div className="py-10 text-center text-sm text-[#94A3B8]">
             No intermediary balances require freeze approval for this case.
+          </div>
+        ) : groupByBank ? (
+          <div className="overflow-x-auto">
+            <table
+              className="w-full text-sm text-left tabular-nums"
+              data-testid="freeze-bank-table"
+            >
+              <thead className="text-xs font-semibold text-[#94A3B8] border-b border-white/[0.06]">
+                <tr>
+                  <th className="py-3 pr-3">Bank / Institution</th>
+                  <th className="py-3 pr-3">Accounts</th>
+                  <th className="py-3 pr-3 text-right">Total Held</th>
+                  <th className="py-3 pr-3">Status</th>
+                  <th className="py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {bankGroups.map((grp) => {
+                  const allApproved = grp.approvedCount === grp.items.length;
+                  return (
+                    <tr
+                      key={grp.bankName}
+                      data-testid={`bank-row-${grp.bankName}`}
+                      className="hover:bg-[#1A2233]/70 transition-colors"
+                    >
+                      <td className="py-3.5 pr-3 font-semibold text-[#F1F5F9]">
+                        {grp.bankName}
+                      </td>
+                      <td className="py-3.5 pr-3">
+                        <div className="text-xs font-medium text-[#CBD5E1]">
+                          {grp.items.length}{" "}
+                          {grp.items.length === 1 ? "account" : "accounts"}
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 mt-1">
+                          {grp.items.map((it) => {
+                            const info = getEntityDisplay(it.account_id, role);
+                            return (
+                              <span
+                                key={it.account_id}
+                                className="text-xs px-2 py-0.5 rounded bg-[#1A2233] text-[#94A3B8]"
+                              >
+                                {info.displayName} ({info.idTag})
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </td>
+                      <td className="py-3.5 pr-3 font-mono text-right font-bold text-[#F1F5F9]">
+                        {formatINR(grp.totalHeld)}
+                      </td>
+                      <td className="py-3.5 pr-3">
+                        {allApproved ? (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#10B981]/15 text-[#10B981]">
+                            Approved
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#F59E0B]/15 text-[#F59E0B]">
+                            Pending
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setLetterTarget(grp)}
+                          className="k-btn-secondary !h-9 !px-3 text-xs"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-[#22D3EE]" />
+                          <span>Generate freeze request letter</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -192,10 +387,11 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                     <tr
                       key={item.account_id}
                       data-testid={`freeze-row-${item.account_id}`}
-                      className={`transition-colors duration-150 ${isNextToFreeze
-                        ? "bg-[#22D3EE]/[0.07]"
-                        : "hover:bg-[#1A2233]/70"
-                        }`}
+                      className={`transition-colors duration-150 ${
+                        isNextToFreeze
+                          ? "bg-[#22D3EE]/[0.07]"
+                          : "hover:bg-[#1A2233]/70"
+                      }`}
                     >
                       <td className="py-3.5 pr-3 font-mono text-[#94A3B8]">
                         <div className="flex items-center gap-2">
@@ -316,6 +512,18 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         totalRecoverable={freezeList.total_recoverable}
         onDelayChange={onDelayChange}
       />
+
+      {/* Printable Freeze Request Letter Modal */}
+      {letterTarget && (
+        <FreezeLetterModal
+          bankName={letterTarget.bankName}
+          caseId={freezeList.case_id}
+          items={letterTarget.items}
+          totalHeld={letterTarget.totalHeld}
+          role={role}
+          onClose={() => setLetterTarget(null)}
+        />
+      )}
 
       {/* Human Approval Confirmation Dialog */}
       {confirmTargets && confirmTargets.length > 0 && (

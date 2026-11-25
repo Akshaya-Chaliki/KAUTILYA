@@ -76,13 +76,12 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                   {info.secondaryLine ? `${info.secondaryLine} · ` : ""}
                   Risk:{" "}
                   <span
-                    className={`font-semibold ${
-                      detail.risk_level === "HIGH"
-                        ? "text-[#EF4444]"
-                        : detail.risk_level === "MEDIUM"
-                          ? "text-[#F59E0B]"
-                          : "text-[#10B981]"
-                    }`}
+                    className={`font-semibold ${detail.risk_level === "HIGH"
+                      ? "text-[#EF4444]"
+                      : detail.risk_level === "MEDIUM"
+                        ? "text-[#F59E0B]"
+                        : "text-[#10B981]"
+                      }`}
                   >
                     {detail.risk_level}
                   </span>
@@ -129,8 +128,8 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                 </div>
                 <div
                   className={`font-mono font-bold mt-0.5 ${detail.risk_level === "HIGH"
-                      ? "text-[#EF4444]"
-                      : "text-[#F1F5F9]"
+                    ? "text-[#EF4444]"
+                    : "text-[#F1F5F9]"
                     }`}
                 >
                   {formatScore(detail.risk_score)}

@@ -33,6 +33,8 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
             num_transactions: 14,
           }}
           caseTitle="Operation Golden Hour"
+          caseLoadedAtMs={Date.now() - 65_000}
+          leakagePerMin={1573}
           auditStatus={{
             valid: true,
             tampered_index: null,
@@ -90,6 +92,9 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
 
     expect(screen.getByTestId("hash-chain-badge")).toHaveTextContent(
       "Hash Chain Verified"
+    );
+    expect(screen.getByTestId("golden-hour-clock")).toHaveTextContent(
+      "Estimated leakage if unfrozen: ₹1,573/min"
     );
     expect(screen.getByTestId("kpi-recoverable")).toHaveTextContent(
       "₹13,00,000"

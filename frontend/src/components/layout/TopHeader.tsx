@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
+  Clock,
   Compass,
   Database,
   FolderUp,
@@ -15,6 +16,7 @@ import type {
   Role,
 } from "../../api/types";
 import type { ScreenTab } from "../../hooks/useCaseData";
+import { formatINR } from "../../utils/format";
 import type { OperatorSession } from "../auth/LoginPage";
 import { Tooltip } from "../common/Tooltip";
 
@@ -26,12 +28,21 @@ interface TopHeaderProps {
   onTabChange: (tab: ScreenTab) => void;
   caseMeta: CaseLoadResponse | null;
   caseTitle: string;
+  caseLoadedAtMs?: number | null;
+  leakagePerMin?: number;
   auditStatus: AuditVerifyResponse | null;
   loading: boolean;
   onLoadDemo: () => void;
   onResetCase: () => void;
   presetsCount: number;
   onOpenGuidedDemo: () => void;
+}
+
+function formatElapsed(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
@@ -42,6 +53,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onTabChange,
   caseMeta,
   caseTitle,
+  caseLoadedAtMs = null,
+  leakagePerMin = 0,
   auditStatus,
   loading,
   onLoadDemo,
@@ -50,7 +63,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onOpenGuidedDemo,
 }) => {
   const [caseMenuOpen, setCaseMenuOpen] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!caseMeta || !caseLoadedAtMs) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [caseMeta, caseLoadedAtMs]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -146,14 +167,33 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </div>
       </div>
 
-      {/* Center: Truncated Active Case Name with Tooltip */}
-      <div className="min-w-0 flex-1 flex justify-center">
+      {/* Center: Active Case Name + Live Golden-Hour Clock */}
+      <div className="min-w-0 flex-1 flex items-center justify-center gap-3">
         <span
           title={caseMeta ? caseTitle : "No active case loaded"}
-          className="text-sm font-medium text-[#CBD5E1] truncate max-w-md px-3 py-1 rounded-lg bg-[#0B0F17] border border-white/[0.06]"
+          className="text-sm font-medium text-[#CBD5E1] truncate max-w-[240px] px-3 py-1 rounded-lg bg-[#0B0F17] border border-white/[0.06]"
         >
           {caseMeta ? caseTitle : "No case loaded — open Case or Guided Demo"}
         </span>
+
+        {caseMeta && caseLoadedAtMs && (
+          <div
+            data-testid="golden-hour-clock"
+            className="hidden lg:inline-flex items-center gap-2 rounded-xl bg-[#1A2233] border border-white/[0.06] px-3 py-1.5 text-xs tabular-nums shrink-0"
+          >
+            <Clock className="w-3.5 h-3.5 text-[#22D3EE]" />
+            <span className="font-mono font-semibold text-[#F1F5F9]">
+              {formatElapsed(nowMs - caseLoadedAtMs)}
+            </span>
+            <span className="text-[#64748B]">·</span>
+            <span className="text-[#CBD5E1]">
+              Estimated leakage if unfrozen:{" "}
+              <strong className="font-mono text-[#F59E0B]">
+                {formatINR(leakagePerMin)}/min
+              </strong>
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Right: Guided Demo, Hash Chain Verified, User Avatar + Role Badge, Logout */}
@@ -170,11 +210,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         <Tooltip term="Hash Chain">
           <div
             data-testid="hash-chain-badge"
-            className={`h-10 inline-flex items-center gap-2 rounded-xl border px-3 text-xs font-semibold ${
-              auditStatus?.valid
-                ? "bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]"
-                : "bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]"
-            }`}
+            className={`h-10 inline-flex items-center gap-2 rounded-xl border px-3 text-xs font-semibold ${auditStatus?.valid
+              ? "bg-[#10B981]/15 border-[#10B981]/40 text-[#10B981]"
+              : "bg-[#F59E0B]/15 border-[#F59E0B]/40 text-[#F59E0B]"
+              }`}
           >
             {auditStatus?.valid ? (
               <ShieldCheck className="w-4 h-4 shrink-0" />

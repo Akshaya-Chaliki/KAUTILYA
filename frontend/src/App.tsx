@@ -42,6 +42,8 @@ export function App(): React.ReactElement {
     setActiveTab,
     caseMeta,
     caseTitle,
+    caseLoadedAtMs,
+    leakagePerMin,
     ingestionReport,
     presets,
     presetsLoading,
@@ -146,6 +148,8 @@ export function App(): React.ReactElement {
         onTabChange={setActiveTab}
         caseMeta={caseMeta}
         caseTitle={caseTitle}
+        caseLoadedAtMs={caseLoadedAtMs}
+        leakagePerMin={leakagePerMin}
         auditStatus={auditStatus}
         loading={loading}
         onLoadDemo={() => void loadDemo("alerts")}
