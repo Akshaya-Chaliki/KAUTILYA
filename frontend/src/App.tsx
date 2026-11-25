@@ -12,12 +12,18 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { AgentPipelinePanel } from "./components/agents/AgentPipelinePanel";
 import { AlertQueue } from "./components/alerts/AlertQueue";
+import { CopilotPanel } from "./components/copilot/CopilotPanel";
+import { CryptoWatchlistPanel } from "./components/crypto/CryptoWatchlistPanel";
+import { EvidenceAuditPanel } from "./components/evidence/EvidenceAuditPanel";
 import { FreezeListPanel } from "./components/freeze/FreezeListPanel";
 import { MoneyFlowGraph } from "./components/graph/MoneyFlowGraph";
 import { Header } from "./components/layout/Header";
 import { Sidebar } from "./components/layout/Sidebar";
+import { LegalRagPanel } from "./components/legal/LegalRagPanel";
 import { FundTrailReplay } from "./components/replay/FundTrailReplay";
+import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel";
 import { useCaseData } from "./hooks/useCaseData";
 
 export function App(): React.ReactElement {
@@ -35,6 +41,16 @@ export function App(): React.ReactElement {
     delayHours,
     updateDelayHours,
     auditStatus,
+    agentsTrace,
+    evidenceAudit,
+    cryptoWatchlist,
+    copilotResult,
+    copilotLoading,
+    executeCopilot,
+    legalRag,
+    legalLoading,
+    fetchLegalForAccount,
+    searchLegalQuery,
     selectedAccountId,
     selectedAccountDetail,
     accountDetailLoading,
@@ -62,7 +78,7 @@ export function App(): React.ReactElement {
     return map;
   }, [graph]);
 
-  const handleInspectFromAlert = (accountId: string) => {
+  const handleInspectAccount = (accountId: string) => {
     void selectAccount(accountId);
     setActiveTab("graph");
   };
@@ -120,8 +136,8 @@ export function App(): React.ReactElement {
                 Executing Kautilya Forensic Pipeline
               </div>
               <p className="text-xs text-chrome-400">
-                Computing money conservation, SHAP attributions, and graph
-                centrality paths on backend CPU...
+                Running conservation checks, SHAP attribution, graph centrality,
+                crypto watchlist, Merkle tree, and 7-agent pipeline...
               </p>
             </div>
           ) : !caseMeta ? (
@@ -152,7 +168,6 @@ export function App(): React.ReactElement {
                 </button>
               </div>
 
-              {/* Architectural Safeguard Pills */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 {[
                   {
@@ -173,7 +188,7 @@ export function App(): React.ReactElement {
                   {
                     icon: Lock,
                     title: "Human Approval Gate",
-                    desc: "SHA-256 tamper-evident log",
+                    desc: "SHA-256 + Merkle bundle",
                   },
                 ].map((pill) => {
                   const Icon = pill.icon;
@@ -198,7 +213,6 @@ export function App(): React.ReactElement {
 
               <div className="chrome-divider" />
 
-              {/* 4-Step Guided Flow */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 text-xs">
                 {[
                   {
@@ -216,14 +230,14 @@ export function App(): React.ReactElement {
                   {
                     icon: PlayCircle,
                     step: "03",
-                    title: "Fund-Trail Replay",
-                    desc: "Replay transactions in time order with exact cumulative balances.",
+                    title: "Replay & Agents",
+                    desc: "Replay transactions, check 7-agent traces, Merkle QR & VASP matches.",
                   },
                   {
                     icon: ShieldBan,
                     step: "04",
                     title: "Freeze Approval",
-                    desc: "Simulate delay leakage and execute supervisor-signed freeze orders.",
+                    desc: "Query copilot, simulate delay leakage, and execute supervisor sign-off.",
                   },
                 ].map((card) => {
                   const Icon = card.icon;
@@ -257,7 +271,7 @@ export function App(): React.ReactElement {
                   topCollector={graph?.top_collector ?? ""}
                   role={role}
                   selectedAccountId={selectedAccountId}
-                  onInspectAccount={handleInspectFromAlert}
+                  onInspectAccount={handleInspectAccount}
                 />
               )}
 
@@ -290,6 +304,51 @@ export function App(): React.ReactElement {
                   approving={approving}
                   lastApproval={lastApproval}
                   onApproveFreeze={submitFreezeApproval}
+                />
+              )}
+
+              {activeTab === "agents" && agentsTrace && (
+                <AgentPipelinePanel
+                  agentsTrace={agentsTrace}
+                  role={role}
+                  onGoToFreezeGate={() => setActiveTab("freeze")}
+                />
+              )}
+
+              {activeTab === "evidence" && evidenceAudit && (
+                <EvidenceAuditPanel evidence={evidenceAudit} />
+              )}
+
+              {activeTab === "crypto" && cryptoWatchlist && (
+                <CryptoWatchlistPanel crypto={cryptoWatchlist} role={role} />
+              )}
+
+              {activeTab === "copilot" && (
+                <CopilotPanel
+                  result={copilotResult}
+                  loading={copilotLoading}
+                  role={role}
+                  onRunQuery={executeCopilot}
+                  onHighlightInGraph={handleInspectAccount}
+                />
+              )}
+
+              {activeTab === "legal" && alerts && (
+                <LegalRagPanel
+                  legalRag={legalRag}
+                  alerts={alerts.alerts}
+                  loading={legalLoading}
+                  role={role}
+                  onFetchForAccount={fetchLegalForAccount}
+                  onSearchQuery={searchLegalQuery}
+                />
+              )}
+
+              {activeTab === "timeline" && replay && (
+                <NetworkTimelinePanel
+                  replay={replay}
+                  accountTypes={accountTypesMap}
+                  role={role}
                 />
               )}
             </>

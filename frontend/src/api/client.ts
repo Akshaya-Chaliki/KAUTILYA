@@ -1,14 +1,19 @@
 import axios, { AxiosError } from "axios";
 import type {
   AccountDetailResponse,
+  AgentsTraceResponse,
   AlertsResponse,
   AuditVerifyResponse,
   CaseLoadResponse,
+  CopilotQueryResponse,
+  CryptoWatchlistResponse,
+  EvidenceAuditResponse,
   FreezeApprovalRequest,
   FreezeApprovalResponse,
   FreezeListResponse,
   GraphResponse,
   HealthResponse,
+  LegalRagResponse,
   ReplayResponse,
   Role,
   WhatIfResponse,
@@ -151,5 +156,67 @@ export async function verifyAudit(role: Role): Promise<AuditVerifyResponse> {
   const { data } = await apiHttp.get<AuditVerifyResponse>("/audit/verify", {
     headers: roleHeaders(role),
   });
+  return data;
+}
+
+export async function getAgentsTrace(
+  caseId: string,
+  role: Role
+): Promise<AgentsTraceResponse> {
+  const { data } = await apiHttp.get<AgentsTraceResponse>(
+    `/cases/${encodeURIComponent(caseId)}/agents`,
+    { headers: roleHeaders(role) }
+  );
+  return data;
+}
+
+export async function getEvidenceAudit(
+  caseId: string,
+  role: Role
+): Promise<EvidenceAuditResponse> {
+  const { data } = await apiHttp.get<EvidenceAuditResponse>(
+    `/cases/${encodeURIComponent(caseId)}/evidence`,
+    { headers: roleHeaders(role) }
+  );
+  return data;
+}
+
+export async function getCryptoWatchlist(
+  caseId: string,
+  role: Role
+): Promise<CryptoWatchlistResponse> {
+  const { data } = await apiHttp.get<CryptoWatchlistResponse>(
+    `/cases/${encodeURIComponent(caseId)}/crypto`,
+    { headers: roleHeaders(role) }
+  );
+  return data;
+}
+
+export async function runCopilotQuery(
+  caseId: string,
+  query: string,
+  role: Role
+): Promise<CopilotQueryResponse> {
+  const { data } = await apiHttp.post<CopilotQueryResponse>(
+    `/cases/${encodeURIComponent(caseId)}/copilot`,
+    { query },
+    { headers: roleHeaders(role) }
+  );
+  return data;
+}
+
+export async function getLegalRag(
+  caseId: string,
+  role: Role,
+  options?: { accountId?: string; query?: string; topK?: number }
+): Promise<LegalRagResponse> {
+  const params: Record<string, string | number> = {};
+  if (options?.accountId) params.account_id = options.accountId;
+  if (options?.query) params.query = options.query;
+  if (options?.topK) params.top_k = options.topK;
+  const { data } = await apiHttp.get<LegalRagResponse>(
+    `/cases/${encodeURIComponent(caseId)}/legal`,
+    { params, headers: roleHeaders(role) }
+  );
   return data;
 }

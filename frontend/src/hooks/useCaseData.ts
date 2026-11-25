@@ -1,31 +1,51 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-  approveFreeze,
   extractApiError,
   getAccountDetail,
+  getAgentsTrace,
   getAlerts,
+  getCryptoWatchlist,
+  getEvidenceAudit,
   getFreezeList,
   getGraph,
+  getLegalRag,
   getReplay,
   getWhatIf,
   loadDemoCase,
+  runCopilotQuery,
   verifyAudit,
+  approveFreeze,
 } from "../api/client";
 import type {
   AccountDetailResponse,
+  AgentsTraceResponse,
   AlertsResponse,
   AuditVerifyResponse,
   CaseLoadResponse,
+  CopilotQueryResponse,
+  CryptoWatchlistResponse,
+  EvidenceAuditResponse,
   FreezeApprovalResponse,
   FreezeListResponse,
   GraphResponse,
+  LegalRagResponse,
   ReplayResponse,
   Role,
   WhatIfResponse,
 } from "../api/types";
 import { normalizeRole } from "../utils/rbac";
 
-export type ScreenTab = "alerts" | "graph" | "replay" | "freeze";
+export type ScreenTab =
+  | "alerts"
+  | "graph"
+  | "replay"
+  | "freeze"
+  | "agents"
+  | "evidence"
+  | "crypto"
+  | "copilot"
+  | "legal"
+  | "timeline";
 
 export interface UseCaseDataResult {
   role: Role;
@@ -41,6 +61,16 @@ export interface UseCaseDataResult {
   delayHours: number;
   updateDelayHours: (hours: number) => Promise<void>;
   auditStatus: AuditVerifyResponse | null;
+  agentsTrace: AgentsTraceResponse | null;
+  evidenceAudit: EvidenceAuditResponse | null;
+  cryptoWatchlist: CryptoWatchlistResponse | null;
+  copilotResult: CopilotQueryResponse | null;
+  copilotLoading: boolean;
+  executeCopilot: (query: string) => Promise<CopilotQueryResponse | null>;
+  legalRag: LegalRagResponse | null;
+  legalLoading: boolean;
+  fetchLegalForAccount: (accountId: string) => Promise<void>;
+  searchLegalQuery: (query: string) => Promise<void>;
   selectedAccountId: string | null;
   selectedAccountDetail: AccountDetailResponse | null;
   accountDetailLoading: boolean;
@@ -71,6 +101,18 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
   const [whatIf, setWhatIf] = useState<WhatIfResponse | null>(null);
   const [delayHours, setDelayHours] = useState<number>(0);
   const [auditStatus, setAuditStatus] = useState<AuditVerifyResponse | null>(null);
+
+  const [agentsTrace, setAgentsTrace] = useState<AgentsTraceResponse | null>(null);
+  const [evidenceAudit, setEvidenceAudit] = useState<EvidenceAuditResponse | null>(
+    null
+  );
+  const [cryptoWatchlist, setCryptoWatchlist] =
+    useState<CryptoWatchlistResponse | null>(null);
+  const [copilotResult, setCopilotResult] =
+    useState<CopilotQueryResponse | null>(null);
+  const [copilotLoading, setCopilotLoading] = useState(false);
+  const [legalRag, setLegalRag] = useState<LegalRagResponse | null>(null);
+  const [legalLoading, setLegalLoading] = useState(false);
 
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
   const [selectedAccountDetail, setSelectedAccountDetail] =
@@ -108,19 +150,34 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     setLastApproval(null);
     setSelectedAccountId(null);
     setSelectedAccountDetail(null);
+    setCopilotResult(null);
     try {
       const loaded = await loadDemoCase(role);
       setCaseMeta(loaded);
 
-      const [alertsRes, graphRes, freezeRes, replayRes, whatIfRes, auditRes] =
-        await Promise.all([
-          getAlerts(loaded.case_id, role),
-          getGraph(loaded.case_id, role),
-          getFreezeList(loaded.case_id, role),
-          getReplay(loaded.case_id, role),
-          getWhatIf(loaded.case_id, 0, role),
-          verifyAudit(role),
-        ]);
+      const [
+        alertsRes,
+        graphRes,
+        freezeRes,
+        replayRes,
+        whatIfRes,
+        auditRes,
+        agentsRes,
+        evidenceRes,
+        cryptoRes,
+        legalRes,
+      ] = await Promise.all([
+        getAlerts(loaded.case_id, role),
+        getGraph(loaded.case_id, role),
+        getFreezeList(loaded.case_id, role),
+        getReplay(loaded.case_id, role),
+        getWhatIf(loaded.case_id, 0, role),
+        verifyAudit(role),
+        getAgentsTrace(loaded.case_id, role),
+        getEvidenceAudit(loaded.case_id, role),
+        getCryptoWatchlist(loaded.case_id, role),
+        getLegalRag(loaded.case_id, role, { accountId: "A1" }),
+      ]);
 
       setAlerts(alertsRes);
       setGraph(graphRes);
@@ -129,6 +186,10 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setWhatIf(whatIfRes);
       setDelayHours(0);
       setAuditStatus(auditRes);
+      setAgentsTrace(agentsRes);
+      setEvidenceAudit(evidenceRes);
+      setCryptoWatchlist(cryptoRes);
+      setLegalRag(legalRes);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
@@ -165,9 +226,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
   const updateDelayHours = useCallback(
     async (hours: number) => {
       setDelayHours(hours);
-      if (!caseMeta) {
-        return;
-      }
+      if (!caseMeta) return;
       try {
         const res = await getWhatIf(caseMeta.case_id, hours, role);
         setWhatIf(res);
@@ -178,14 +237,65 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     [caseMeta, role]
   );
 
+  const executeCopilot = useCallback(
+    async (query: string): Promise<CopilotQueryResponse | null> => {
+      if (!caseMeta) return null;
+      setCopilotLoading(true);
+      setError(null);
+      try {
+        const res = await runCopilotQuery(caseMeta.case_id, query, role);
+        setCopilotResult(res);
+        return res;
+      } catch (err) {
+        setError(extractApiError(err));
+        return null;
+      } finally {
+        setCopilotLoading(false);
+      }
+    },
+    [caseMeta, role]
+  );
+
+  const fetchLegalForAccount = useCallback(
+    async (accountId: string) => {
+      if (!caseMeta) return;
+      setLegalLoading(true);
+      setError(null);
+      try {
+        const res = await getLegalRag(caseMeta.case_id, role, { accountId });
+        setLegalRag(res);
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLegalLoading(false);
+      }
+    },
+    [caseMeta, role]
+  );
+
+  const searchLegalQuery = useCallback(
+    async (query: string) => {
+      if (!caseMeta) return;
+      setLegalLoading(true);
+      setError(null);
+      try {
+        const res = await getLegalRag(caseMeta.case_id, role, { query });
+        setLegalRag(res);
+      } catch (err) {
+        setError(extractApiError(err));
+      } finally {
+        setLegalLoading(false);
+      }
+    },
+    [caseMeta, role]
+  );
+
   const submitFreezeApproval = useCallback(
     async (
       accountId: string,
       investigator: string
     ): Promise<FreezeApprovalResponse | null> => {
-      if (!caseMeta) {
-        return null;
-      }
+      if (!caseMeta) return null;
       setApproving(true);
       setError(null);
       try {
@@ -198,12 +308,17 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
           role
         );
         setLastApproval(approved);
-        const [updatedFreeze, auditRes] = await Promise.all([
-          getFreezeList(caseMeta.case_id, role),
-          verifyAudit(role),
-        ]);
+        const [updatedFreeze, auditRes, agentsRes, evidenceRes] =
+          await Promise.all([
+            getFreezeList(caseMeta.case_id, role),
+            verifyAudit(role),
+            getAgentsTrace(caseMeta.case_id, role),
+            getEvidenceAudit(caseMeta.case_id, role),
+          ]);
         setFreezeList(updatedFreeze);
         setAuditStatus(auditRes);
+        setAgentsTrace(agentsRes);
+        setEvidenceAudit(evidenceRes);
         return approved;
       } catch (err) {
         setError(extractApiError(err));
@@ -229,6 +344,16 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     delayHours,
     updateDelayHours,
     auditStatus,
+    agentsTrace,
+    evidenceAudit,
+    cryptoWatchlist,
+    copilotResult,
+    copilotLoading,
+    executeCopilot,
+    legalRag,
+    legalLoading,
+    fetchLegalForAccount,
+    searchLegalQuery,
     selectedAccountId,
     selectedAccountDetail,
     accountDetailLoading,

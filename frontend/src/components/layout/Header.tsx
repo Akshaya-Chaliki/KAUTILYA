@@ -1,10 +1,16 @@
 import React from "react";
 import {
   AlertTriangle,
+  BookOpen,
+  Bot,
+  Clock,
+  Coins,
   GitFork,
+  MessageSquareCode,
   PlayCircle,
   Radio,
   ShieldBan,
+  ShieldCheck,
 } from "lucide-react";
 import type { FreezeListResponse, GraphResponse, Role } from "../../api/types";
 import type { ScreenTab } from "../../hooks/useCaseData";
@@ -45,7 +51,7 @@ const TABS: {
     id: "replay",
     step: "03",
     label: "Fund-Trail Replay",
-    subtitle: "Live time progression",
+    subtitle: "Time progression",
     icon: PlayCircle,
   },
   {
@@ -54,6 +60,48 @@ const TABS: {
     label: "Freeze & What-If",
     subtitle: "Golden-hour gate",
     icon: ShieldBan,
+  },
+  {
+    id: "agents",
+    step: "05",
+    label: "Agent Trace",
+    subtitle: "7-agent pipeline",
+    icon: Bot,
+  },
+  {
+    id: "evidence",
+    step: "06",
+    label: "Evidence & Audit",
+    subtitle: "Hash chain + QR",
+    icon: ShieldCheck,
+  },
+  {
+    id: "crypto",
+    step: "07",
+    label: "Crypto Watchlist",
+    subtitle: "VASP off-ramps",
+    icon: Coins,
+  },
+  {
+    id: "copilot",
+    step: "08",
+    label: "Copilot",
+    subtitle: "Allow-list query",
+    icon: MessageSquareCode,
+  },
+  {
+    id: "legal",
+    step: "09",
+    label: "Legal RAG",
+    subtitle: "Statute citations",
+    icon: BookOpen,
+  },
+  {
+    id: "timeline",
+    step: "10",
+    label: "Timeline",
+    subtitle: "Network growth",
+    icon: Clock,
   },
 ];
 
@@ -164,10 +212,10 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      {/* Segmented Workflow Bar */}
+      {/* 10-Screen Segmented Workflow Bar (5x2 responsive grid) */}
       <nav
         aria-label="Primary investigation views"
-        className="grid grid-cols-4 gap-2.5"
+        className="grid grid-cols-2 sm:grid-cols-5 gap-2"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -179,35 +227,35 @@ export const Header: React.FC<HeaderProps> = ({
               role="tab"
               aria-selected={isActive}
               onClick={() => onTabChange(tab.id)}
-              className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left border transition-all focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
+              className={`group flex items-center gap-2.5 px-3 py-2 rounded-xl text-left border transition-all focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
                 isActive
                   ? "bg-gradient-to-r from-crimson-500/20 via-obsidian-850 to-obsidian-900 text-white border-crimson-500 shadow-laser"
                   : "bg-obsidian-900/90 text-chrome-300 hover:bg-obsidian-850 hover:text-white border-chrome-600/35"
               }`}
             >
               <div
-                className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
                   isActive
                     ? "bg-crimson-500 text-white border-crimson-400"
                     : "bg-obsidian-950 text-chrome-300 border-chrome-600/40 group-hover:border-chrome-400/50"
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   <span
-                    className={`text-[10px] font-mono font-bold ${
+                    className={`text-[9px] font-mono font-bold ${
                       isActive ? "text-crimson-300" : "text-chrome-500"
                     }`}
                   >
                     {tab.step}
                   </span>
-                  <span className="text-xs sm:text-sm font-bold truncate">
+                  <span className="text-xs font-bold truncate">
                     {tab.label}
                   </span>
                 </div>
-                <div className="text-[11px] text-chrome-400 truncate">
+                <div className="text-[10px] text-chrome-400 truncate">
                   {tab.subtitle}
                 </div>
               </div>

@@ -186,3 +186,107 @@ export interface AuditVerifyResponse {
   total_records: number;
   latest_hash: string | null;
 }
+
+// ── Screens 6–10 ─────────────────────────────────────────────────────
+
+export interface AgentPipelineItem {
+  order: number;
+  name: string;
+  role: string;
+  status: "COMPLETED" | "AWAITING_APPROVAL" | "BLOCKED_AT_GATE" | string;
+  summary: string;
+  output_data: Record<string, unknown>;
+}
+
+export interface AgentStepLog {
+  agent: string;
+  role: string;
+  action: string;
+  status: string;
+  timestamp: string;
+  details: Record<string, unknown>;
+}
+
+export interface AgentsTraceResponse {
+  case_id: string;
+  case_status: string;
+  approval_granted: boolean;
+  approved_by: string | null;
+  approval_timestamp: string | null;
+  approved_accounts: string[];
+  agents: AgentPipelineItem[];
+  step_logs: AgentStepLog[];
+  legal_notices: string[];
+  final_report: Record<string, unknown> | null;
+}
+
+export interface AuditBlockItem {
+  index: number;
+  prev_hash: string;
+  data_digest: string;
+  timestamp: string;
+  block_hash: string;
+  payload: Record<string, unknown>;
+}
+
+export interface MerkleLeafItem {
+  index: number;
+  item_id: string;
+  data_hash: string;
+}
+
+export interface EvidenceAuditResponse {
+  case_id: string;
+  chain_valid: boolean;
+  tampered_index: number | null;
+  total_blocks: number;
+  blocks: AuditBlockItem[];
+  merkle_root: string;
+  merkle_leaf_count: number;
+  merkle_leaves: MerkleLeafItem[];
+  qr_data: string;
+  bundle_valid: boolean;
+  tamper_check_summary: string;
+}
+
+export interface CryptoWatchlistItem {
+  account_id: string;
+  matched: boolean;
+  in_case: boolean;
+  inflow_amount: number;
+  exchange_name?: string | null;
+  wallet_address?: string | null;
+  asset?: string | null;
+  category?: string | null;
+  risk_level?: string | null;
+  notes?: string | null;
+  str_snippet?: string | null;
+}
+
+export interface CryptoWatchlistResponse {
+  case_id: string;
+  is_synthetic: boolean;
+  matched_count: number;
+  matches: CryptoWatchlistItem[];
+}
+
+export interface CopilotQueryResponse {
+  case_id: string;
+  query: string;
+  accepted: boolean;
+  intent: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  rejection_reason: string | null;
+  data: unknown;
+  highlight_nodes: string[];
+  error: string | null;
+}
+
+export interface LegalRagResponse {
+  case_id: string;
+  account_id: string | null;
+  query_used: string;
+  total_chunks_indexed: number;
+  citations: LegalCitation[];
+}
