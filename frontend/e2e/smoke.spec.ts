@@ -39,7 +39,13 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
     "13 nodes · 14 edges"
   );
   await expect(page.getByTestId("alert-score-A1")).toHaveText("96.1");
+  await expect(page.getByTestId("alert-card-A1")).toContainText(
+    "Rohit K. Yadav"
+  );
   await expect(page.getByTestId("nav-badge-alerts")).toHaveText("6");
+  await expect(
+    page.getByTestId("synthetic-disclaimer-footer")
+  ).toContainText("Synthetic demo data - no real persons or institutions");
 
   // 3. Navigate to Money-Flow Graph (Slim Summary Bar) -> Slide-in 440px Drawer + ESC close
   await page.getByRole("tab", { name: /Money-Flow Graph/i }).click();
@@ -49,20 +55,25 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
     page.getByText(/Investigation Graph • 13 Entities, 14 Links/i)
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "★ Z" }).first().click();
+  await page.getByRole("button", { name: /★ Bluepeak Enterprises/i }).first().click();
   await expect(page.getByTestId("node-inspector-panel")).toContainText(
-    "Top Collector"
+    "Bluepeak Enterprises"
+  );
+  await expect(page.getByTestId("node-inspector-panel")).toContainText(
+    "Bharat Nagarik Bank"
   );
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("node-inspector-panel")).toBeHidden();
 
-  // 4. Copilot 12-column page at 1440px
+  // 4. Copilot 12-column page at 1440px accepting friendly entity name "Bluepeak Enterprises"
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("tab", { name: /Copilot/i }).click();
   const copilotInput = page.getByLabel("Ask a read-only graph question");
-  await copilotInput.fill("Who sent money to Z in 24 hours?");
+  await copilotInput.fill("Who sent money to Bluepeak Enterprises in 24 hours?");
   await page.getByRole("button", { name: /Run Query/i }).click();
-  await expect(page.getByTestId("copilot-result-card")).toContainText("CO_X");
+  await expect(page.getByTestId("copilot-result-card")).toContainText(
+    "Sri Venkata Traders"
+  );
 
   // 5. Freeze Prioritization at 1920px: 4 KPI cards, 240px What-If chart capped at ₹13,00,000, Approve All Freezes
   await page.setViewportSize({ width: 1920, height: 1080 });

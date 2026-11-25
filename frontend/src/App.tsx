@@ -403,6 +403,16 @@ export function App(): React.ReactElement {
                 )}
               </>
             )}
+
+            <footer
+              data-testid="synthetic-disclaimer-footer"
+              className="pt-4 pb-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]"
+            >
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#121826] border border-white/[0.06]">
+                Synthetic demo data - no real persons or institutions
+              </span>
+              <span>Air-gapped CPU inference · Integer INR ledger</span>
+            </footer>
           </div>
         </main>
       </div>

@@ -7,6 +7,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import type { EvidenceAuditResponse } from "../../api/types";
+import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
 import { CopyHash } from "../common/CopyHash";
 import { PageHeader } from "../common/SkeletonLoader";
 import { Tooltip } from "../common/Tooltip";
@@ -259,15 +260,23 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                       {blk.index}
                     </td>
                     <td className="py-2.5 px-3 font-mono text-[#94A3B8] whitespace-nowrap">
-                      {blk.timestamp.slice(0, 19).replace("T", " ")}
+                      {formatIstTimestamp(blk.timestamp)}
                     </td>
-                    <td className="py-2.5 px-3 font-mono">
-                      <span className="text-[#F1F5F9] font-semibold">
+                    <td className="py-2.5 px-3">
+                      <span className="font-mono text-[#F1F5F9] font-semibold">
                         {String(blk.payload?.action ?? "event")}
                       </span>{" "}
-                      <span className="text-[#94A3B8]">
+                      <span className="text-xs text-[#94A3B8]">
                         ({String(blk.payload?.actor ?? "system")})
                       </span>
+                      {typeof blk.payload?.account_id === "string" && (
+                        <div className="text-xs text-[#22D3EE] mt-0.5">
+                          {getEntityDisplay(blk.payload.account_id, "supervisor").displayName}{" "}
+                          <code className="font-mono text-[#94A3B8]">
+                            {blk.payload.account_id}
+                          </code>
+                        </div>
+                      )}
                     </td>
                     <td className="py-2.5 px-3">
                       <CopyHash value={blk.data_digest} />

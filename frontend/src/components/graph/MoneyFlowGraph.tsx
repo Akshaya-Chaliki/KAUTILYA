@@ -13,11 +13,16 @@ import {
 import type {
   AccountDetailResponse,
   GraphEdgeData,
+  GraphNodeData,
   GraphResponse,
   Role,
 } from "../../api/types";
+import {
+  formatIstTimestamp,
+  formatUtrRef,
+  getEntityDisplay,
+} from "../../utils/entityDirectory";
 import { formatINR } from "../../utils/format";
-import { maskAccountId } from "../../utils/rbac";
 import { NodeInspector } from "./NodeInspector";
 import {
   buildNodeCardDataUri,
@@ -59,6 +64,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
   const [nodesLocked, setNodesLocked] = useState(false);
   const [viewportBox, setViewportBox] = useState<ViewportBox | null>(null);
   const [hoveredEdge, setHoveredEdge] = useState<GraphEdgeData | null>(null);
+  const [hoveredNode, setHoveredNode] = useState<GraphNodeData | null>(null);
 
   const pathSets = useMemo(() => {
     const pathNodes = new Set<string>();
@@ -283,6 +289,12 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
     cy.on("tap", "node", (evt) => {
       onSelectAccount(evt.target.id());
     });
+    cy.on("mouseover", "node", (evt) => {
+      setHoveredNode(evt.target.data() as GraphNodeData);
+    });
+    cy.on("mouseout", "node", () => {
+      setHoveredNode(null);
+    });
     cy.on("mouseover", "edge", (evt) => {
       evt.target.addClass("edge-hovered");
       setHoveredEdge(evt.target.data() as GraphEdgeData);
@@ -362,305 +374,340 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
       </div>
 
       <div className="flex gap-5 items-stretch">
-      <div className="flex-1 min-w-0 rounded-2xl bg-[#121826] border border-[#263045] flex flex-col overflow-hidden">
-        {/* Stage Progression Header Strip */}
-        <div
-          data-testid="graph-stage-strip"
-          className="px-4 py-3 bg-[#1A2233] border-b border-[#263045] flex flex-wrap items-center justify-between gap-2"
-        >
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            {stages.map((st, idx) => (
-              <React.Fragment key={st.tier}>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0B0F17] border border-[#263045] text-[#CBD5E1]">
-                  <span className="font-semibold">{st.label}</span>
-                  <span className="font-mono tabular-nums text-[#22D3EE] font-bold">
-                    {st.count}
-                  </span>
-                </span>
-                {idx < stages.length - 1 && (
-                  <ArrowRight className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" />
-                )}
-              </React.Fragment>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-4 text-xs text-[#94A3B8]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-5 h-0.5 border-t-2 border-dashed border-[#22D3EE] inline-block" />
-              <span>Active Trail</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444] inline-block" />
-              <span>High Risk / Collector</span>
-            </span>
-          </div>
-        </div>
-
-        {/* Interactive Dot-Grid Canvas Container */}
-        <div
-          className="relative w-full h-[560px]"
-          style={{
-            backgroundColor: "#0B0F17",
-            backgroundImage:
-              "radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)",
-            backgroundSize: "22px 22px",
-          }}
-        >
+        <div className="flex-1 min-w-0 rounded-2xl bg-[#121826] border border-[#263045] flex flex-col overflow-hidden">
+          {/* Stage Progression Header Strip */}
           <div
-            ref={containerRef}
-            data-testid="cytoscape-canvas"
-            className="w-full h-full"
-          />
-
-          {/* Top-Left Floating Controls & Status Pill */}
-          <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2 pointer-events-auto">
-            <div className="inline-flex items-center gap-2 rounded-xl bg-[#121826]/95 border border-[#263045] px-3 py-1.5 text-xs text-[#F1F5F9]">
-              <span className="w-2 h-2 rounded-full bg-[#22D3EE]" />
-              <span className="font-medium tabular-nums">
-                Investigation Graph • {graph.nodes.length} Entities,{" "}
-                {graph.edges.length} Links
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setHighlightPaths((v) => !v)}
-              aria-pressed={highlightPaths}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
-                highlightPaths
-                  ? "bg-[#22D3EE]/15 border-[#22D3EE]/60 text-[#22D3EE]"
-                  : "bg-[#121826]/95 border-[#263045] text-[#94A3B8] hover:text-[#F1F5F9]"
-              }`}
-            >
-              <Route className="w-3.5 h-3.5" />
-              <span>
-                Victim → Off-Ramp ({graph.victim_offramp_paths.length})
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFlowMotion((v) => !v)}
-              aria-pressed={flowMotion}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
-                flowMotion
-                  ? "bg-[#1A2233] border-[#22D3EE]/50 text-[#F1F5F9]"
-                  : "bg-[#121826]/95 border-[#263045] text-[#94A3B8] hover:text-[#F1F5F9]"
-              }`}
-            >
-              <Activity
-                className={`w-3.5 h-3.5 ${
-                  flowMotion ? "text-[#22D3EE]" : "text-[#94A3B8]"
-                }`}
-              />
-              <span>Flow Motion: {flowMotion ? "Live" : "Paused"}</span>
-            </button>
-          </div>
-
-          {/* Hovered/Selected Transfer Pill at Bottom Center */}
-          {hoveredEdge && (
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 rounded-xl bg-[#1A2233] border border-[#22D3EE]/50 px-4 py-2 text-xs text-[#F1F5F9] flex items-center gap-2.5 pointer-events-none tabular-nums">
-              <span className="font-mono font-bold text-[#22D3EE]">
-                {hoveredEdge.id}
-              </span>
-              <span className="font-mono">
-                {maskAccountId(hoveredEdge.source, role)} →{" "}
-                {maskAccountId(hoveredEdge.target, role)}
-              </span>
-              <span className="font-mono font-bold text-[#F1F5F9]">
-                {formatINR(hoveredEdge.amount)}
-              </span>
-              {hoveredEdge.channel && (
-                <span className="px-2 py-0.5 rounded bg-[#0B0F17] border border-[#263045] font-mono text-xs">
-                  {hoveredEdge.channel}
-                </span>
-              )}
-              <span className="font-mono text-[#94A3B8]">
-                {hoveredEdge.timestamp}
-              </span>
-            </div>
-          )}
-
-          {/* Bottom-Left Vertical Dark Canvas Controls */}
-          <div
-            role="group"
-            aria-label="Graph viewport controls"
-            className="absolute bottom-4 left-4 z-10 flex flex-col rounded-xl overflow-hidden border border-[#263045] bg-[#121826] text-[#F1F5F9]"
+            data-testid="graph-stage-strip"
+            className="px-4 py-3 bg-[#1A2233] border-b border-[#263045] flex flex-wrap items-center justify-between gap-2"
           >
-            <button
-              type="button"
-              onClick={() => handleZoom(1.22)}
-              aria-label="Zoom in"
-              title="Zoom in"
-              className="p-2 hover:bg-[#1A2233] border-b border-[#263045] transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#22D3EE]"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleZoom(0.82)}
-              aria-label="Zoom out"
-              title="Zoom out"
-              className="p-2 hover:bg-[#1A2233] border-b border-[#263045] transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#22D3EE]"
-            >
-              <Minus className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleFit}
-              aria-label="Fit graph"
-              title="Fit view"
-              className="p-2 hover:bg-[#1A2233] border-b border-[#263045] transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#22D3EE]"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setNodesLocked((v) => !v)}
-              aria-label={
-                nodesLocked ? "Unlock node dragging" : "Lock node positions"
-              }
-              aria-pressed={nodesLocked}
-              title={nodesLocked ? "Unlock nodes" : "Lock nodes"}
-              className={`p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#22D3EE] ${
-                nodesLocked
-                  ? "bg-[#22D3EE] text-[#0B0F17]"
-                  : "hover:bg-[#1A2233]"
-              }`}
-            >
-              {nodesLocked ? (
-                <Lock className="w-4 h-4" />
-              ) : (
-                <Unlock className="w-4 h-4" />
-              )}
-            </button>
-          </div>
-
-          {/* Bottom-Right Live Minimap */}
-          <div
-            aria-hidden="true"
-            className="absolute bottom-4 right-4 z-10 w-[184px] h-[118px] rounded-xl bg-[#121826]/95 border border-[#263045] overflow-hidden pointer-events-none"
-          >
-            <svg
-              viewBox={`${minimapBounds.minX} ${minimapBounds.minY} ${minimapBounds.width} ${minimapBounds.height}`}
-              className="w-full h-full"
-            >
-              {graph.edges.map((e) => {
-                const p1 = initialPositions[e.data.source];
-                const p2 = initialPositions[e.data.target];
-                if (!p1 || !p2) return null;
-                const onPath = pathSets.pathEdges.has(
-                  `${e.data.source}->${e.data.target}`
-                );
-                return (
-                  <line
-                    key={e.data.id}
-                    x1={p1.x}
-                    y1={p1.y}
-                    x2={p2.x}
-                    y2={p2.y}
-                    stroke={onPath ? "#22D3EE" : "#263045"}
-                    strokeWidth={8}
-                  />
-                );
-              })}
-              {graph.nodes.map((n) => {
-                const pos = initialPositions[n.data.id];
-                if (!pos) return null;
-                const isTop = Boolean(
-                  n.data.is_top_collector || n.data.id === graph.top_collector
-                );
-                const roleStyle = getRoleVisualStyle(n.data, isTop);
-                return (
-                  <rect
-                    key={n.data.id}
-                    x={pos.x - CARD_WIDTH / 2}
-                    y={pos.y - CARD_HEIGHT / 2}
-                    width={CARD_WIDTH}
-                    height={CARD_HEIGHT}
-                    rx={14}
-                    fill={isTop ? "#FF1E42" : roleStyle.accent}
-                    fillOpacity={selectedAccountId === n.data.id ? 0.98 : 0.72}
-                  />
-                );
-              })}
-              {viewportBox && (
-                <rect
-                  x={viewportBox.x1}
-                  y={viewportBox.y1}
-                  width={Math.max(40, viewportBox.x2 - viewportBox.x1)}
-                  height={Math.max(40, viewportBox.y2 - viewportBox.y1)}
-                  fill="rgba(255, 30, 66, 0.08)"
-                  stroke="#CBD5E1"
-                  strokeWidth={10}
-                />
-              )}
-            </svg>
-          </div>
-        </div>
-
-        {/* Footer: Traced Syndicate Path + Quick Node Inspect */}
-        <div className="px-4 py-3 bg-[#121826] border-t border-[#263045] space-y-2.5">
-          {samplePath.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-[#22D3EE] font-semibold mr-1">
-                Primary Traced Route:
-              </span>
-              {samplePath.map((nodeId, idx) => (
-                <React.Fragment key={`${nodeId}-${idx}`}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectAccount(nodeId)}
-                    className="font-mono font-semibold text-[#F1F5F9] hover:text-[#22D3EE] bg-[#0B0F17] border border-[#263045] rounded-lg px-2 py-0.5 transition-colors"
-                  >
-                    {nodeId === graph.top_collector
-                      ? `★ ${maskAccountId(nodeId, role)}`
-                      : maskAccountId(nodeId, role)}
-                  </button>
-                  {idx < samplePath.length - 1 && (
-                    <ArrowRight className="w-3.5 h-3.5 text-[#22D3EE]" />
+              {stages.map((st, idx) => (
+                <React.Fragment key={st.tier}>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#0B0F17] border border-[#263045] text-[#CBD5E1]">
+                    <span className="font-semibold">{st.label}</span>
+                    <span className="font-mono tabular-nums text-[#22D3EE] font-bold">
+                      {st.count}
+                    </span>
+                  </span>
+                  {idx < stages.length - 1 && (
+                    <ArrowRight className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" />
                   )}
                 </React.Fragment>
               ))}
             </div>
-          )}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-[#94A3B8] mr-1">Quick Inspect:</span>
-            {graph.nodes.map((n) => {
-              const isTop = Boolean(
-                n.data.is_top_collector || n.data.id === graph.top_collector
-              );
+            <div className="flex items-center gap-4 text-xs text-[#94A3B8]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-5 h-0.5 border-t-2 border-dashed border-[#22D3EE] inline-block" />
+                <span>Active Trail</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444] inline-block" />
+                <span>High Risk / Collector</span>
+              </span>
+            </div>
+          </div>
+
+          {/* Interactive Dot-Grid Canvas Container */}
+          <div
+            className="relative w-full h-[560px]"
+            style={{
+              backgroundColor: "#0B0F17",
+              backgroundImage:
+                "radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)",
+              backgroundSize: "22px 22px",
+            }}
+          >
+            <div
+              ref={containerRef}
+              data-testid="cytoscape-canvas"
+              className="w-full h-full"
+            />
+
+            {/* Top-Left Floating Controls & Status Pill */}
+            <div className="absolute top-4 left-4 z-10 flex flex-wrap items-center gap-2 pointer-events-auto">
+              <div className="inline-flex items-center gap-2 rounded-xl bg-[#121826]/95 border border-[#263045] px-3 py-1.5 text-xs text-[#F1F5F9]">
+                <span className="w-2 h-2 rounded-full bg-[#22D3EE]" />
+                <span className="font-medium tabular-nums">
+                  Investigation Graph • {graph.nodes.length} Entities,{" "}
+                  {graph.edges.length} Links
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setHighlightPaths((v) => !v)}
+                aria-pressed={highlightPaths}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${highlightPaths
+                  ? "bg-[#22D3EE]/15 border-[#22D3EE]/60 text-[#22D3EE]"
+                  : "bg-[#121826]/95 border-[#263045] text-[#94A3B8] hover:text-[#F1F5F9]"
+                  }`}
+              >
+                <Route className="w-3.5 h-3.5" />
+                <span>
+                  Victim → Off-Ramp ({graph.victim_offramp_paths.length})
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFlowMotion((v) => !v)}
+                aria-pressed={flowMotion}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${flowMotion
+                  ? "bg-[#1A2233] border-[#22D3EE]/50 text-[#F1F5F9]"
+                  : "bg-[#121826]/95 border-[#263045] text-[#94A3B8] hover:text-[#F1F5F9]"
+                  }`}
+              >
+                <Activity
+                  className={`w-3.5 h-3.5 ${flowMotion ? "text-[#22D3EE]" : "text-[#94A3B8]"
+                    }`}
+                />
+                <span>Flow Motion: {flowMotion ? "Live" : "Paused"}</span>
+              </button>
+            </div>
+
+            {/* Hovered Node Identity Label (Name + ID + Bank · XXXX) */}
+            {hoveredNode && (() => {
+              const hInfo = getEntityDisplay(hoveredNode.id, role);
               return (
-                <button
-                  key={n.data.id}
-                  type="button"
-                  onClick={() => onSelectAccount(n.data.id)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-mono border transition-colors focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
-                    selectedAccountId === n.data.id
+                <div className="absolute top-16 left-4 z-10 rounded-xl bg-[#1A2233] border border-[#22D3EE]/50 px-3.5 py-2 text-xs text-[#F1F5F9] pointer-events-none space-y-0.5">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <span>{hInfo.displayName}</span>
+                    <code className="font-mono px-1.5 py-0.5 rounded bg-[#0B0F17] text-[#22D3EE]">
+                      {hInfo.idTag}
+                    </code>
+                  </div>
+                  {hInfo.secondaryLine && (
+                    <div className="text-[#94A3B8]">{hInfo.secondaryLine}</div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Hovered/Selected Transfer Pill at Bottom Center */}
+            {hoveredEdge && (() => {
+              const srcInfo = getEntityDisplay(hoveredEdge.source, role);
+              const dstInfo = getEntityDisplay(hoveredEdge.target, role);
+              return (
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 rounded-xl bg-[#1A2233] border border-[#22D3EE]/50 px-4 py-2 text-xs text-[#F1F5F9] flex flex-wrap items-center gap-2.5 pointer-events-none tabular-nums">
+                  <span className="font-semibold">
+                    {srcInfo.displayName}{" "}
+                    <code className="font-mono text-[#94A3B8]">
+                      {srcInfo.idTag}
+                    </code>{" "}
+                    → {dstInfo.displayName}{" "}
+                    <code className="font-mono text-[#94A3B8]">
+                      {dstInfo.idTag}
+                    </code>
+                  </span>
+                  <span className="font-mono font-bold text-[#22D3EE]">
+                    {formatINR(hoveredEdge.amount)}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-[#0B0F17] border border-white/[0.08] font-mono text-xs text-[#CBD5E1]">
+                    {formatUtrRef(
+                      hoveredEdge.id,
+                      hoveredEdge.channel ?? "NEFT",
+                      hoveredEdge.timestamp,
+                      hoveredEdge.source,
+                      role
+                    )}
+                  </span>
+                  <span className="font-mono text-[#94A3B8]">
+                    {formatIstTimestamp(hoveredEdge.timestamp)}
+                  </span>
+                </div>
+              );
+            })()}
+
+            {/* Bottom-Left Vertical Dark Canvas Controls */}
+            <div
+              role="group"
+              aria-label="Graph viewport controls"
+              className="absolute bottom-4 left-4 z-10 flex flex-col rounded-xl overflow-hidden border border-[#263045] bg-[#121826] text-[#F1F5F9]"
+            >
+              <button
+                type="button"
+                onClick={() => handleZoom(1.22)}
+                aria-label="Zoom in"
+                title="Zoom in"
+                className="p-2 hover:bg-[#1A2233] border-b border-[#263045] transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#22D3EE]"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleZoom(0.82)}
+                aria-label="Zoom out"
+                title="Zoom out"
+                className="p-2 hover:bg-[#1A2233] border-b border-[#263045] transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#22D3EE]"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleFit}
+                aria-label="Fit graph"
+                title="Fit view"
+                className="p-2 hover:bg-[#1A2233] border-b border-[#263045] transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#22D3EE]"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setNodesLocked((v) => !v)}
+                aria-label={
+                  nodesLocked ? "Unlock node dragging" : "Lock node positions"
+                }
+                aria-pressed={nodesLocked}
+                title={nodesLocked ? "Unlock nodes" : "Lock nodes"}
+                className={`p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#22D3EE] ${nodesLocked
+                  ? "bg-[#22D3EE] text-[#0B0F17]"
+                  : "hover:bg-[#1A2233]"
+                  }`}
+              >
+                {nodesLocked ? (
+                  <Lock className="w-4 h-4" />
+                ) : (
+                  <Unlock className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+
+            {/* Bottom-Right Live Minimap */}
+            <div
+              aria-hidden="true"
+              className="absolute bottom-4 right-4 z-10 w-[184px] h-[118px] rounded-xl bg-[#121826]/95 border border-[#263045] overflow-hidden pointer-events-none"
+            >
+              <svg
+                viewBox={`${minimapBounds.minX} ${minimapBounds.minY} ${minimapBounds.width} ${minimapBounds.height}`}
+                className="w-full h-full"
+              >
+                {graph.edges.map((e) => {
+                  const p1 = initialPositions[e.data.source];
+                  const p2 = initialPositions[e.data.target];
+                  if (!p1 || !p2) return null;
+                  const onPath = pathSets.pathEdges.has(
+                    `${e.data.source}->${e.data.target}`
+                  );
+                  return (
+                    <line
+                      key={e.data.id}
+                      x1={p1.x}
+                      y1={p1.y}
+                      x2={p2.x}
+                      y2={p2.y}
+                      stroke={onPath ? "#22D3EE" : "#263045"}
+                      strokeWidth={8}
+                    />
+                  );
+                })}
+                {graph.nodes.map((n) => {
+                  const pos = initialPositions[n.data.id];
+                  if (!pos) return null;
+                  const isTop = Boolean(
+                    n.data.is_top_collector || n.data.id === graph.top_collector
+                  );
+                  const roleStyle = getRoleVisualStyle(n.data, isTop);
+                  return (
+                    <rect
+                      key={n.data.id}
+                      x={pos.x - CARD_WIDTH / 2}
+                      y={pos.y - CARD_HEIGHT / 2}
+                      width={CARD_WIDTH}
+                      height={CARD_HEIGHT}
+                      rx={14}
+                      fill={isTop ? "#FF1E42" : roleStyle.accent}
+                      fillOpacity={selectedAccountId === n.data.id ? 0.98 : 0.72}
+                    />
+                  );
+                })}
+                {viewportBox && (
+                  <rect
+                    x={viewportBox.x1}
+                    y={viewportBox.y1}
+                    width={Math.max(40, viewportBox.x2 - viewportBox.x1)}
+                    height={Math.max(40, viewportBox.y2 - viewportBox.y1)}
+                    fill="rgba(255, 30, 66, 0.08)"
+                    stroke="#CBD5E1"
+                    strokeWidth={10}
+                  />
+                )}
+              </svg>
+            </div>
+          </div>
+
+          {/* Footer: Traced Syndicate Path + Quick Node Inspect */}
+          <div className="px-4 py-3 bg-[#121826] border-t border-white/[0.06] space-y-2.5">
+            {samplePath.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-[#22D3EE] font-semibold mr-1">
+                  Primary Traced Route:
+                </span>
+                {samplePath.map((nodeId, idx) => {
+                  const pInfo = getEntityDisplay(nodeId, role);
+                  const isCol = nodeId === graph.top_collector;
+                  return (
+                    <React.Fragment key={`${nodeId}-${idx}`}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectAccount(nodeId)}
+                        className="inline-flex items-center gap-1.5 font-medium text-[#F1F5F9] hover:text-[#22D3EE] bg-[#0B0F17] border border-white/[0.08] rounded-lg px-2 py-0.5 transition-colors"
+                      >
+                        <span>
+                          {isCol ? `★ ${pInfo.displayName}` : pInfo.displayName}
+                        </span>
+                        <code className="font-mono text-[#94A3B8]">
+                          {pInfo.idTag}
+                        </code>
+                      </button>
+                      {idx < samplePath.length - 1 && (
+                        <ArrowRight className="w-3.5 h-3.5 text-[#22D3EE]" />
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-[#94A3B8] mr-1">Quick Inspect:</span>
+              {graph.nodes.map((n) => {
+                const isTop = Boolean(
+                  n.data.is_top_collector || n.data.id === graph.top_collector
+                );
+                const qInfo = getEntityDisplay(n.data.id, role);
+                return (
+                  <button
+                    key={n.data.id}
+                    type="button"
+                    onClick={() => onSelectAccount(n.data.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${selectedAccountId === n.data.id
                       ? "bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]"
                       : isTop
-                        ? "bg-[#EF4444]/15 border-[#EF4444]/50 text-[#F1F5F9]"
-                        : "bg-[#0B0F17] border-[#263045] text-[#CBD5E1] hover:border-[#22D3EE]/50"
-                  }`}
-                >
-                  {isTop
-                    ? `★ ${maskAccountId(n.data.id, role)}`
-                    : maskAccountId(n.data.id, role)}
-                </button>
-              );
-            })}
+                        ? "bg-[#1A2233] border-[#22D3EE]/45 text-[#F1F5F9]"
+                        : "bg-[#0B0F17] border-white/[0.08] text-[#CBD5E1] hover:border-[#22D3EE]/50"
+                      }`}
+                  >
+                    <span className="font-medium">
+                      {isTop ? `★ ${qInfo.displayName}` : qInfo.displayName}
+                    </span>
+                    <code className="font-mono text-[#94A3B8]">
+                      {qInfo.idTag}
+                    </code>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-      </div>
 
-      <NodeInspector
-        detail={selectedAccountDetail}
-        loading={accountDetailLoading}
-        role={role}
-        isTopCollector={selectedAccountId === graph.top_collector}
-        onClose={() => onSelectAccount(null)}
-      />
+        <NodeInspector
+          detail={selectedAccountDetail}
+          loading={accountDetailLoading}
+          role={role}
+          isTopCollector={selectedAccountId === graph.top_collector}
+          onClose={() => onSelectAccount(null)}
+        />
       </div>
     </section>
   );

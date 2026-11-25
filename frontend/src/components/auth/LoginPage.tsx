@@ -179,8 +179,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#263045] text-xs text-[#94A3B8]">
-            Air-gapped sign-in sets <code className="font-mono text-[#22D3EE]">X-Kautilya-Role</code> locally with zero external network calls.
+          <div className="pt-4 border-t border-[#263045] text-xs text-[#94A3B8] space-y-1">
+            <div>
+              Air-gapped sign-in sets{" "}
+              <code className="font-mono text-[#22D3EE]">
+                X-Kautilya-Role
+              </code>{" "}
+              locally with zero external network calls.
+            </div>
+            <div className="text-[#CBD5E1]">
+              Synthetic demo data - no real persons or institutions
+            </div>
           </div>
         </section>
 

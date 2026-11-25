@@ -6,8 +6,10 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import type { CopilotQueryResponse, Role } from "../../api/types";
+import { resolveCopilotQueryAliases } from "../../utils/entityDirectory";
 import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
+import { EntityLabel } from "../common/EntityLabel";
 import { PageHeader } from "../common/SkeletonLoader";
 
 interface CopilotPanelProps {
@@ -19,6 +21,7 @@ interface CopilotPanelProps {
 }
 
 const SAMPLE_QUESTIONS = [
+  "Who sent money to Bluepeak Enterprises in 24 hours?",
   "Who sent money to Z in 24 hours?",
   "Accounts connected to A1",
   "Top collector nodes",
@@ -33,14 +36,17 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
   onRunQuery,
   onHighlightInGraph,
 }) => {
-  const [query, setQuery] = useState("Who sent money to Z in 24 hours?");
+  const [query, setQuery] = useState(
+    "Who sent money to Bluepeak Enterprises in 24 hours?"
+  );
   const [history, setHistory] = useState<string[]>([]);
 
   const execute = async (q: string) => {
     const clean = q.trim();
     if (!clean) return;
     setHistory((prev) => [clean, ...prev.filter((item) => item !== clean)].slice(0, 6));
-    await onRunQuery(clean);
+    const resolved = resolveCopilotQueryAliases(clean);
+    await onRunQuery(resolved);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -102,19 +108,17 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           {result ? (
             <div
               data-testid="copilot-result-card"
-              className={`k-card space-y-4 ${
-                result.accepted ? "" : "border-[#EF4444]/60"
-              }`}
+              className={`k-card space-y-4 ${result.accepted ? "" : "border-[#EF4444]/60"
+                }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span
-                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
-                        result.accepted
-                          ? "bg-[#10B981]/15 text-[#10B981]"
-                          : "bg-[#EF4444]/15 text-[#F87171]"
-                      }`}
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${result.accepted
+                        ? "bg-[#10B981]/15 text-[#10B981]"
+                        : "bg-[#EF4444]/15 text-[#F87171]"
+                        }`}
                     >
                       {result.accepted ? "Accepted plan" : "Rejected"}
                     </span>
@@ -172,12 +176,21 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                             (row, i) => (
                               <tr key={i} className="text-[#E2E8F0]">
                                 {Object.entries(row).map(([k, v]) => (
-                                  <td key={k} className="py-2.5 pr-4 font-mono">
-                                    {k === "amount" || k === "total_inflow"
-                                      ? formatINR(Number(v))
-                                      : k === "sender" || k === "account"
-                                        ? maskAccountId(String(v), role)
-                                        : String(v)}
+                                  <td key={k} className="py-2.5 pr-4">
+                                    {k === "amount" || k === "total_inflow" ? (
+                                      <span className="font-mono font-semibold text-[#F1F5F9]">
+                                        {formatINR(Number(v))}
+                                      </span>
+                                    ) : k === "sender" || k === "account" ? (
+                                      <EntityLabel
+                                        accountId={String(v)}
+                                        role={role}
+                                      />
+                                    ) : (
+                                      <span className="font-mono">
+                                        {String(v)}
+                                      </span>
+                                    )}
                                   </td>
                                 ))}
                               </tr>
@@ -210,7 +223,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 result.data !== null && (
                   <div className="k-tile text-xs font-mono text-[#CBD5E1]">
                     {Object.keys(result.data as Record<string, unknown>).length ===
-                    0
+                      0
                       ? "No shared hardware or director clusters found."
                       : JSON.stringify(result.data, null, 2)}
                   </div>
@@ -228,16 +241,16 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           <div className="k-card space-y-3">
             <h2 className="text-sm font-bold text-[#F1F5F9]">Matched nodes</h2>
             {result?.accepted && result.highlight_nodes.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
+              <div className="space-y-2">
                 {result.highlight_nodes.map((nid) => (
                   <button
                     key={nid}
                     type="button"
                     onClick={() => onHighlightInGraph(nid)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1A2233] text-[#22D3EE] font-mono text-xs hover:bg-[#22D3EE]/15 transition-colors focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
+                    className="w-full text-left flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#1A2233] hover:bg-[#22D3EE]/15 transition-colors focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
                   >
-                    <span>{maskAccountId(nid, role)}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    <EntityLabel accountId={nid} role={role} />
+                    <ArrowUpRight className="w-4 h-4 text-[#22D3EE] shrink-0" />
                   </button>
                 ))}
               </div>

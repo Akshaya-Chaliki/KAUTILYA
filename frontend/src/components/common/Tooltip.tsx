@@ -2,12 +2,12 @@ import React, { useState } from "react";
 import { HelpCircle } from "lucide-react";
 
 const GLOSSARY: Record<string, string> = {
-  RBAC: "Role-Based Access Control enforces viewer account masking and restricts fund-freeze authorization strictly to supervisors.",
-  SHAP: "SHapley Additive exPlanations quantify the exact percentage each behavioral signal contributed to an account's risk score.",
+  RBAC: "Role-Based Access Control masks customer names and account numbers for viewers and limits fund-freeze approvals to supervisors.",
+  SHAP: "Feature attribution scores showing exactly why an account was flagged—for example, rapid forwarding within minutes or high pass-through.",
   "Hash Chain":
-    "Cryptographic SHA-256 chain linking every decision and supervisor approval into a tamper-evident audit log.",
+    "Tamper-evident SHA-256 log linking each triage check, freeze approval, and officer badge into an immutable custody trail.",
   "Golden Hour":
-    "The critical early response window before cyber-fraud proceeds exit intermediary mule accounts to crypto or cash off-ramps.",
+    "The first hours after a cyber-fraud complaint when stolen funds still sit inside Indian bank mule accounts before moving to crypto off-ramps.",
 };
 
 interface TooltipProps {

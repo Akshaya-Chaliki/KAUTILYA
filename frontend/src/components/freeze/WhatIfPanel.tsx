@@ -109,15 +109,15 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
   const leakagePolygonPoints =
     chartPoints.length >= 2
       ? [
-          `${xForHour(chartPoints[0].hour).toFixed(1)},${padT}`,
-          `${xForHour(chartPoints[chartPoints.length - 1].hour).toFixed(1)},${padT}`,
-          ...[...chartPoints]
-            .reverse()
-            .map(
-              (pt) =>
-                `${xForHour(pt.hour).toFixed(1)},${yForAmt(pt.recoverableAfterDelay).toFixed(1)}`
-            ),
-        ].join(" ")
+        `${xForHour(chartPoints[0].hour).toFixed(1)},${padT}`,
+        `${xForHour(chartPoints[chartPoints.length - 1].hour).toFixed(1)},${padT}`,
+        ...[...chartPoints]
+          .reverse()
+          .map(
+            (pt) =>
+              `${xForHour(pt.hour).toFixed(1)},${yForAmt(pt.recoverableAfterDelay).toFixed(1)}`
+          ),
+      ].join(" ")
       : "";
 
   const markerX = xForHour(delayHours);

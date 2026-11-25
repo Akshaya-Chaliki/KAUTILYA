@@ -14,6 +14,7 @@ import type {
 } from "../../api/types";
 import { formatINR, formatScore } from "../../utils/format";
 import { canApproveFreezes, maskAccountId } from "../../utils/rbac";
+import { EntityLabel } from "../common/EntityLabel";
 import { PageHeader } from "../common/SkeletonLoader";
 import { Tooltip } from "../common/Tooltip";
 import { WhatIfPanel } from "./WhatIfPanel";
@@ -191,11 +192,10 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                     <tr
                       key={item.account_id}
                       data-testid={`freeze-row-${item.account_id}`}
-                      className={`transition-colors duration-150 ${
-                        isNextToFreeze
-                          ? "bg-[#22D3EE]/[0.07]"
-                          : "hover:bg-[#1A2233]/70"
-                      }`}
+                      className={`transition-colors duration-150 ${isNextToFreeze
+                        ? "bg-[#22D3EE]/[0.07]"
+                        : "hover:bg-[#1A2233]/70"
+                        }`}
                     >
                       <td className="py-3.5 pr-3 font-mono text-[#94A3B8]">
                         <div className="flex items-center gap-2">
@@ -207,8 +207,8 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="py-3.5 pr-3 font-mono font-semibold text-[#F1F5F9]">
-                        {maskAccountId(item.account_id, role)}
+                      <td className="py-3.5 pr-3">
+                        <EntityLabel accountId={item.account_id} role={role} />
                       </td>
                       <td className="py-3.5 pr-3 font-mono text-right text-[#F1F5F9] font-semibold">
                         {formatINR(item.balance)}

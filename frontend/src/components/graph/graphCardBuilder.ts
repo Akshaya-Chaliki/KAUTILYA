@@ -1,6 +1,6 @@
 import type { GraphEdgeData, GraphNodeData, Role } from "../../api/types";
+import { getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR, formatPtr, formatScore } from "../../utils/format";
-import { maskAccountId } from "../../utils/rbac";
 
 export const CARD_WIDTH = 240;
 export const CARD_HEIGHT = 108;
@@ -102,8 +102,12 @@ export function buildNodeCardDataUri(
   isSelected: boolean
 ): string {
   const style = getRoleVisualStyle(data, isTopCollector);
-  const accountLabel = maskAccountId(data.id, role);
-  const titleText = isTopCollector ? `★ ${accountLabel}` : accountLabel;
+  const entity = getEntityDisplay(data.id, role);
+  const titleBase =
+    entity.displayName !== entity.idTag
+      ? `${entity.displayName} (${entity.idTag})`
+      : entity.idTag;
+  const titleText = isTopCollector ? `★ ${titleBase}` : titleBase;
 
   let badgeText = `RISK ${formatScore(data.risk_score)}`;
   if (isTopCollector) {
@@ -114,10 +118,12 @@ export function buildNodeCardDataUri(
     badgeText = "ORIGIN";
   }
 
-  let subtitleText = `In ${formatINR(data.inflow)} · Out ${formatINR(data.outflow)}`;
-  if (data.type === "victim") {
+  let subtitleText =
+    entity.secondaryLine ??
+    `In ${formatINR(data.inflow)} · Out ${formatINR(data.outflow)}`;
+  if (!entity.secondaryLine && data.type === "victim") {
     subtitleText = `Outflow ${formatINR(data.outflow)}`;
-  } else if (data.crypto_offramp?.matched && data.crypto_offramp.exchange_name) {
+  } else if (data.crypto_offramp?.matched && !entity.secondaryLine && data.crypto_offramp.exchange_name) {
     subtitleText = truncateText(data.crypto_offramp.exchange_name, 30);
   }
 

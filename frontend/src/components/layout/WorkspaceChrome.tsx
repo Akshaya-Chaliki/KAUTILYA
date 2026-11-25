@@ -2,6 +2,7 @@ import React from "react";
 import { Check } from "lucide-react";
 import type { FreezeListResponse, GraphResponse, Role } from "../../api/types";
 import type { ScreenTab } from "../../hooks/useCaseData";
+import { getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR, formatSharePercent } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
 import { Tooltip } from "../common/Tooltip";
@@ -106,7 +107,10 @@ export const KpiRow: React.FC<KpiRowProps> = ({
   highRiskCount,
   role,
 }) => {
-  const topCollector = graph?.top_collector
+  const collectorInfo = graph?.top_collector
+    ? getEntityDisplay(graph.top_collector, role)
+    : null;
+  const topCollectorId = graph?.top_collector
     ? maskAccountId(graph.top_collector, role)
     : "—";
 
@@ -126,7 +130,7 @@ export const KpiRow: React.FC<KpiRowProps> = ({
           {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
         </div>
         <p className="text-xs text-[#94A3B8]">
-          Held balance across mule and shell accounts
+          Funds currently remaining in intermediary accounts
         </p>
       </div>
 
@@ -141,7 +145,7 @@ export const KpiRow: React.FC<KpiRowProps> = ({
           {freezeList ? formatSharePercent(freezeList.recovery_share) : "—"}
         </div>
         <p className="text-xs text-[#94A3B8]">
-          Portion of total victim losses preserved now
+          Share of total victim loss recoverable before exit
         </p>
       </div>
 
@@ -149,23 +153,41 @@ export const KpiRow: React.FC<KpiRowProps> = ({
         <div className="text-[13px] font-medium text-[#94A3B8]">
           Top Collector
         </div>
-        <div className="flex items-center gap-2 pt-0.5">
-          <span
-            data-testid="kpi-top-collector"
-            className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9] truncate"
-          >
-            {topCollector}
-          </span>
-          {graph?.top_collector && (
-            <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#1A2233] text-[#CBD5E1]">
-              Collector hub
-            </span>
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag ? (
+            <>
+              <span className="text-lg font-bold text-[#F1F5F9] truncate">
+                {collectorInfo.displayName}
+              </span>
+              <code
+                data-testid="kpi-top-collector"
+                className="text-sm font-bold font-mono px-2 py-0.5 rounded-md bg-[#1A2233] text-[#F1F5F9]"
+              >
+                {topCollectorId}
+              </code>
+            </>
+          ) : (
+            <>
+              <span
+                data-testid="kpi-top-collector"
+                className="text-[28px] leading-tight font-bold font-mono text-[#F1F5F9] truncate"
+              >
+                {topCollectorId}
+              </span>
+              {graph?.top_collector && (
+                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#1A2233] text-[#CBD5E1]">
+                  Collector hub
+                </span>
+              )}
+            </>
           )}
         </div>
         <p className="text-xs text-[#94A3B8]" data-testid="kpi-topology">
-          {graph
-            ? `${graph.nodes.length} nodes · ${graph.edges.length} edges`
-            : "Load a case to trace network"}
+          {collectorInfo?.secondaryLine
+            ? `${collectorInfo.secondaryLine} · ${graph?.nodes.length ?? 0} nodes · ${graph?.edges.length ?? 0} edges`
+            : graph
+              ? `${graph.nodes.length} nodes · ${graph.edges.length} edges`
+              : "Load a case to trace network"}
         </p>
       </div>
 
@@ -201,6 +223,9 @@ export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
   role,
 }) => {
   if (!freezeList && !graph) return null;
+  const collectorInfo = graph?.top_collector
+    ? getEntityDisplay(graph.top_collector, role)
+    : null;
   const topCollector = graph?.top_collector
     ? maskAccountId(graph.top_collector, role)
     : "—";
@@ -233,6 +258,11 @@ export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
       <span className="text-[#64748B]">·</span>
       <span className="inline-flex items-center gap-1.5">
         <span>Top collector</span>
+        {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag && (
+          <span className="font-medium text-[#F1F5F9]">
+            {collectorInfo.displayName}
+          </span>
+        )}
         <span
           data-testid="kpi-top-collector"
           className="font-mono font-semibold text-[#F1F5F9] px-2 py-0.5 rounded-md bg-[#1A2233]"

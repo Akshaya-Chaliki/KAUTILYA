@@ -8,8 +8,14 @@ import {
   SkipForward,
 } from "lucide-react";
 import type { ReplayResponse, Role } from "../../api/types";
+import {
+  formatIstTimestamp,
+  formatUtrRef,
+  getEntityDisplay,
+} from "../../utils/entityDirectory";
 import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
+import { EntityLabel } from "../common/EntityLabel";
 import {
   advanceReplayStep,
   clampStep,
@@ -326,82 +332,108 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
         </div>
 
         {/* Visual Active Hop Diagram */}
-        {currentStepData && (
-          <div
-            data-testid="replay-active-txn"
-            className="rounded-xl bg-obsidian-950 border border-crimson-500/50 px-4 py-3 flex flex-wrap items-center justify-between gap-4 shadow-laser tabular-nums"
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs font-mono font-bold px-2 py-1 rounded bg-crimson-500/20 text-crimson-300 border border-crimson-500/50">
-                {currentStepData.txn_id}
-              </span>
-
-              <div className="px-3 py-1 rounded-lg bg-obsidian-900 border border-chrome-600/50 font-mono text-sm font-bold text-chrome-100">
-                {maskAccountId(currentStepData.from_account, role)}
-              </div>
-
-              <div className="flex items-center gap-2 text-xs font-mono">
-                <span className="w-8 border-t-2 border-dashed border-crimson-500" />
-                <span className="px-2 py-0.5 rounded bg-crimson-500/15 border border-crimson-500/45 text-white font-bold">
-                  {formatINR(currentStepData.amount)} · {currentStepData.channel}
+        {currentStepData && (() => {
+          const fromInfo = getEntityDisplay(currentStepData.from_account, role);
+          const toInfo = getEntityDisplay(currentStepData.to_account, role);
+          return (
+            <div
+              data-testid="replay-active-txn"
+              className="rounded-xl bg-[#0B0F17] border border-[#22D3EE]/45 px-4 py-3 flex flex-wrap items-center justify-between gap-4 tabular-nums"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-[#1A2233] text-[#22D3EE]">
+                  {formatUtrRef(
+                    currentStepData.txn_id,
+                    currentStepData.channel,
+                    currentStepData.timestamp,
+                    currentStepData.from_account,
+                    role
+                  )}
                 </span>
-                <ArrowRight className="w-4 h-4 text-crimson-400" />
+
+                <div className="px-3 py-1.5 rounded-xl bg-[#121826] border border-white/[0.08] text-sm">
+                  <span className="font-semibold text-[#F1F5F9]">
+                    {fromInfo.displayName}
+                  </span>{" "}
+                  <code className="font-mono text-xs text-[#94A3B8]">
+                    {fromInfo.idTag}
+                  </code>
+                </div>
+
+                <div className="flex items-center gap-2 text-xs font-mono">
+                  <span className="w-6 border-t-2 border-dashed border-[#22D3EE]" />
+                  <span className="px-2.5 py-1 rounded-lg bg-[#22D3EE]/15 text-[#22D3EE] font-bold">
+                    {formatINR(currentStepData.amount)} ·{" "}
+                    {currentStepData.channel}
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-[#22D3EE]" />
+                </div>
+
+                <div className="px-3 py-1.5 rounded-xl bg-[#121826] border border-[#22D3EE]/40 text-sm">
+                  <span className="font-semibold text-[#F1F5F9]">
+                    {toInfo.displayName}
+                  </span>{" "}
+                  <code className="font-mono text-xs text-[#94A3B8]">
+                    {toInfo.idTag}
+                  </code>
+                </div>
               </div>
 
-              <div className="px-3 py-1 rounded-lg bg-obsidian-900 border border-crimson-500/60 font-mono text-sm font-bold text-white">
-                {maskAccountId(currentStepData.to_account, role)}
-              </div>
+              <span className="font-mono text-xs text-[#CBD5E1]">
+                {formatIstTimestamp(currentStepData.timestamp)}
+              </span>
             </div>
-
-            <span className="font-mono text-xs text-chrome-300">
-              {currentStepData.timestamp}
-            </span>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Split View: Appearing Edges vs Cumulative Balances */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="rounded-2xl obsidian-glass border border-chrome-600/45 p-5">
-          <h3 className="text-sm font-bold text-chrome-100 mb-3">
-            Visible Transaction Edges ({visibleSteps.length} / {replay.total_steps})
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="k-card">
+          <h3 className="text-base font-bold text-[#F1F5F9] mb-3">
+            Visible Transfers ({visibleSteps.length} / {replay.total_steps})
           </h3>
-          <div className="overflow-x-auto max-h-[340px] overflow-y-auto">
-            <table className="w-full text-xs text-left tabular-nums">
-              <thead className="text-chrome-400 border-b border-chrome-600/40 sticky top-0 bg-obsidian-900">
+          <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
+            <table className="w-full text-[13px] text-left tabular-nums">
+              <thead className="text-xs font-semibold text-[#94A3B8] border-b border-white/[0.06] sticky top-0 bg-[#121826]">
                 <tr>
-                  <th className="py-2 pr-2">Txn</th>
-                  <th className="py-2 pr-2">From → To</th>
-                  <th className="py-2 pr-2">Amount</th>
-                  <th className="py-2 pr-2">Channel</th>
-                  <th className="py-2">Time</th>
+                  <th className="py-2.5 pr-2">UTR / Ref</th>
+                  <th className="py-2.5 pr-2">From → To</th>
+                  <th className="py-2.5 pr-2 text-right">Amount</th>
+                  <th className="py-2.5 pr-2">Time (IST)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-obsidian-800">
+              <tbody className="divide-y divide-white/[0.06]">
                 {visibleSteps.map((s) => {
                   const isCurrent = s.step === state.currentStep;
+                  const fInfo = getEntityDisplay(s.from_account, role);
+                  const tInfo = getEntityDisplay(s.to_account, role);
                   return (
                     <tr
                       key={s.txn_id}
                       className={
                         isCurrent
-                          ? "bg-crimson-500/15 text-white"
-                          : "text-chrome-300"
+                          ? "bg-[#22D3EE]/12 text-[#F1F5F9]"
+                          : "text-[#CBD5E1]"
                       }
                     >
-                      <td className="py-2 pr-2 font-mono font-semibold">
-                        {s.txn_id}
+                      <td className="py-2.5 pr-2 font-mono text-xs text-[#94A3B8]">
+                        <div>{s.txn_id}</div>
+                        <div>{s.channel}</div>
                       </td>
-                      <td className="py-2 pr-2 font-mono">
-                        {maskAccountId(s.from_account, role)} →{" "}
-                        {maskAccountId(s.to_account, role)}
+                      <td className="py-2.5 pr-2">
+                        <div className="font-medium text-[#F1F5F9]">
+                          {fInfo.displayName} → {tInfo.displayName}
+                        </div>
+                        <div className="font-mono text-xs text-[#94A3B8]">
+                          {fInfo.idTag} → {tInfo.idTag}
+                        </div>
                       </td>
-                      <td className="py-2 pr-2 font-mono text-chrome-100">
+                      <td className="py-2.5 pr-2 font-mono text-right font-semibold text-[#F1F5F9]">
                         {formatINR(s.amount)}
                       </td>
-                      <td className="py-2 pr-2 font-mono">{s.channel}</td>
-                      <td className="py-2 font-mono text-chrome-400">
-                        {s.timestamp.slice(11, 19)}
+                      <td className="py-2.5 font-mono text-xs text-[#94A3B8] whitespace-nowrap">
+                        {formatIstTimestamp(s.timestamp)}
                       </td>
                     </tr>
                   );
@@ -411,58 +443,54 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
           </div>
         </div>
 
-        <div className="rounded-2xl obsidian-glass border border-chrome-600/45 p-5">
-          <h3 className="text-sm font-bold text-chrome-100 mb-3">
+        <div className="k-card">
+          <h3 className="text-base font-bold text-[#F1F5F9] mb-3">
             Cumulative Account Balances at Step {state.currentStep}
           </h3>
-          <div className="overflow-x-auto max-h-[340px] overflow-y-auto">
-            <table className="w-full text-xs text-left tabular-nums">
-              <thead className="text-chrome-400 border-b border-chrome-600/40 sticky top-0 bg-obsidian-900">
+          <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
+            <table className="w-full text-[13px] text-left tabular-nums">
+              <thead className="text-xs font-semibold text-[#94A3B8] border-b border-white/[0.06] sticky top-0 bg-[#121826]">
                 <tr>
-                  <th className="py-2 pr-2">Account</th>
-                  <th className="py-2 pr-2">Role</th>
-                  <th className="py-2 pr-2 text-right">Net Balance</th>
-                  <th className="py-2 text-right">Activity</th>
+                  <th className="py-2.5 pr-2">Account</th>
+                  <th className="py-2.5 pr-2">Role</th>
+                  <th className="py-2.5 pr-2 text-right">Net Balance</th>
+                  <th className="py-2.5 text-right">Activity</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-obsidian-800">
+              <tbody className="divide-y divide-white/[0.06]">
                 {balanceRows.map((row) => (
                   <tr
                     key={row.accountId}
                     className={
                       row.isReceiver
-                        ? "bg-crimson-500/10"
+                        ? "bg-[#22D3EE]/[0.08]"
                         : row.isSender
-                          ? "bg-chrome-500/10"
+                          ? "bg-[#1A2233]/60"
                           : ""
                     }
                   >
-                    <td className="py-2 pr-2 font-mono font-semibold text-chrome-100">
-                      {maskAccountId(row.accountId, role)}
+                    <td className="py-2.5 pr-2">
+                      <EntityLabel accountId={row.accountId} role={role} />
                     </td>
-                    <td className="py-2 pr-2 capitalize text-chrome-400">
+                    <td className="py-2.5 pr-2 capitalize text-[#94A3B8]">
                       {row.type}
                     </td>
                     <td
-                      className={`py-2 pr-2 font-mono text-right font-semibold ${
+                      className={`py-2.5 pr-2 font-mono text-right font-semibold ${
                         row.balance > 0
-                          ? "text-chrome-100"
-                          : row.balance < 0
-                            ? "text-chrome-400"
-                            : "text-chrome-500"
+                          ? "text-[#F1F5F9]"
+                          : "text-[#94A3B8]"
                       }`}
                     >
                       {formatINR(row.balance)}
                     </td>
-                    <td className="py-2 text-right font-mono text-[11px]">
+                    <td className="py-2.5 text-right text-xs font-medium">
                       {row.isReceiver ? (
-                        <span className="text-crimson-400 font-semibold">
-                          CREDITED
-                        </span>
+                        <span className="text-[#22D3EE]">Credited</span>
                       ) : row.isSender ? (
-                        <span className="text-chrome-200">DEBITED</span>
+                        <span className="text-[#CBD5E1]">Debited</span>
                       ) : (
-                        <span className="text-chrome-500">—</span>
+                        <span className="text-[#64748B]">—</span>
                       )}
                     </td>
                   </tr>

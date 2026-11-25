@@ -1,8 +1,10 @@
 import React from "react";
 import { Coins, FileWarning, ShieldAlert } from "lucide-react";
 import type { CryptoWatchlistResponse, Role } from "../../api/types";
+import { getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
+import { EntityLabel } from "../common/EntityLabel";
 
 interface CryptoWatchlistPanelProps {
   crypto: CryptoWatchlistResponse;
@@ -48,60 +50,61 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
         </div>
       ) : (
         <div className="space-y-4">
-          {caseMatches.map((m) => (
-            <div
-              key={m.account_id}
-              data-testid={`crypto-match-${m.account_id}`}
-              className="rounded-2xl obsidian-glass border border-crimson-500/55 p-5 space-y-4 shadow-laser"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <span className="font-mono text-lg font-black text-white">
-                      {maskAccountId(m.account_id, role)}
-                    </span>
-                    <span className="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-crimson-500/20 text-crimson-300 border border-crimson-500/60">
-                      {m.risk_level || "CRITICAL"}
-                    </span>
-                    <span className="text-xs font-mono text-chrome-300 bg-obsidian-950 border border-chrome-600/40 px-2 py-0.5 rounded">
-                      {m.asset}
-                    </span>
+          {caseMatches.map((m) => {
+            const cInfo = getEntityDisplay(m.account_id, role);
+            return (
+              <div
+                key={m.account_id}
+                data-testid={`crypto-match-${m.account_id}`}
+                className="k-card border-[#EF4444]/40 space-y-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <EntityLabel accountId={m.account_id} role={role} />
+                      <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#EF4444]/15 text-[#F87171]">
+                        {m.risk_level || "CRITICAL"}
+                      </span>
+                      <span className="text-xs font-mono text-[#CBD5E1] bg-[#1A2233] px-2 py-0.5 rounded">
+                        {m.asset}
+                      </span>
+                    </div>
+                    <div className="text-sm font-medium text-[#F1F5F9]">
+                      {cInfo.isDirectoryEntry ? cInfo.displayName : m.exchange_name}
+                    </div>
+                    <div className="text-xs font-mono text-[#94A3B8]">
+                      Wallet: {cInfo.walletAddress ?? m.wallet_address} · {m.category}
+                    </div>
                   </div>
-                  <div className="text-sm font-semibold text-chrome-100">
-                    {m.exchange_name}
-                  </div>
-                  <div className="text-xs font-mono text-chrome-400">
-                    Wallet Address: {m.wallet_address} · Category: {m.category}
+
+                  <div className="text-right tabular-nums">
+                    <div className="text-xs font-medium text-[#94A3B8]">
+                      Dissipated Inflow
+                    </div>
+                    <div className="text-2xl font-bold font-mono text-[#EF4444]">
+                      {formatINR(m.inflow_amount)}
+                    </div>
                   </div>
                 </div>
 
-                <div className="text-right tabular-nums">
-                  <div className="text-[10px] uppercase text-chrome-400">
-                    Dissipated Inflow
+                {m.notes && (
+                  <p className="text-sm text-[#CBD5E1]">{m.notes}</p>
+                )}
+
+                {m.str_snippet && (
+                  <div className="k-tile p-4 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#F1F5F9]">
+                      <FileWarning className="w-4 h-4 text-[#EF4444]" />
+                      <span>Suspicious Transaction Report (STR) Clause Preview</span>
+                    </div>
+                    <p className="text-xs font-mono text-[#CBD5E1] leading-relaxed">
+                      {m.str_snippet}
+                    </p>
                   </div>
-                  <div className="text-2xl font-black font-mono text-crimson-400">
-                    {formatINR(m.inflow_amount)}
-                  </div>
-                </div>
+                )}
               </div>
-
-              {m.notes && (
-                <p className="text-xs text-chrome-300">{m.notes}</p>
-              )}
-
-              {m.str_snippet && (
-                <div className="rounded-xl bg-obsidian-950 border border-chrome-600/45 p-4 space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-chrome-300">
-                    <FileWarning className="w-3.5 h-3.5 text-crimson-400" />
-                    <span>Suspicious Transaction Report (STR) Clause Preview</span>
-                  </div>
-                  <p className="text-xs font-mono text-chrome-100 leading-relaxed">
-                    {m.str_snippet}
-                  </p>
-                </div>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 

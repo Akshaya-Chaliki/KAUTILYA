@@ -1,8 +1,8 @@
 import React, { useEffect } from "react";
 import { BookOpen, Coins, Scale, ShieldAlert, X } from "lucide-react";
 import type { AccountDetailResponse, Role } from "../../api/types";
+import { getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR, formatPtr, formatScore } from "../../utils/format";
-import { maskAccountId } from "../../utils/rbac";
 
 interface NodeInspectorProps {
   detail: AccountDetailResponse | null;
@@ -52,37 +52,44 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
               <div className="h-5 w-32 rounded bg-[#1A2233] animate-pulse" />
               <div className="h-4 w-48 rounded bg-[#1A2233] animate-pulse" />
             </div>
-          ) : (
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold font-mono text-[#F1F5F9]">
-                  {maskAccountId(detail.account_id, role)}
-                </h2>
-                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#1A2233] text-[#CBD5E1] capitalize">
-                  {detail.role}
-                </span>
-                {isTopCollector && (
-                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#22D3EE]/15 text-[#22D3EE]">
-                    Top Collector
+          ) : (() => {
+            const info = getEntityDisplay(detail.account_id, role);
+            return (
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold text-[#F1F5F9]">
+                    {info.displayName}
+                  </h2>
+                  <code className="text-xs font-mono px-1.5 py-0.5 rounded bg-[#1A2233] text-[#94A3B8]">
+                    {info.idTag}
+                  </code>
+                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#1A2233] text-[#CBD5E1] capitalize">
+                    {detail.role}
                   </span>
-                )}
+                  {isTopCollector && (
+                    <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#22D3EE]/15 text-[#22D3EE]">
+                      Top Collector
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-[#94A3B8]">
+                  {info.secondaryLine ? `${info.secondaryLine} · ` : ""}
+                  Risk:{" "}
+                  <span
+                    className={`font-semibold ${
+                      detail.risk_level === "HIGH"
+                        ? "text-[#EF4444]"
+                        : detail.risk_level === "MEDIUM"
+                          ? "text-[#F59E0B]"
+                          : "text-[#10B981]"
+                    }`}
+                  >
+                    {detail.risk_level}
+                  </span>
+                </div>
               </div>
-              <div className="text-xs text-[#94A3B8]">
-                Risk Classification:{" "}
-                <span
-                  className={`font-semibold ${
-                    detail.risk_level === "HIGH"
-                      ? "text-[#EF4444]"
-                      : detail.risk_level === "MEDIUM"
-                        ? "text-[#F59E0B]"
-                        : "text-[#10B981]"
-                  }`}
-                >
-                  {detail.risk_level}
-                </span>
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
           <button
             type="button"
@@ -121,11 +128,10 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                   Risk Score
                 </div>
                 <div
-                  className={`font-mono font-bold mt-0.5 ${
-                    detail.risk_level === "HIGH"
+                  className={`font-mono font-bold mt-0.5 ${detail.risk_level === "HIGH"
                       ? "text-[#EF4444]"
                       : "text-[#F1F5F9]"
-                  }`}
+                    }`}
                 >
                   {formatScore(detail.risk_score)}
                 </div>
@@ -161,6 +167,75 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Bank & KYC Profile (Display Directory) */}
+            {(() => {
+              const info = getEntityDisplay(detail.account_id, role);
+              if (!info.isDirectoryEntry) return null;
+              return (
+                <div className="pt-5 border-t border-white/[0.06] space-y-2.5">
+                  <div className="text-xs font-medium text-[#94A3B8]">
+                    Institution & KYC Profile
+                  </div>
+                  <div className="k-tile grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                    {info.bankName && (
+                      <div>
+                        <span className="text-[#94A3B8]">Bank: </span>
+                        <span className="text-[#F1F5F9] font-medium">
+                          {info.bankName}
+                        </span>
+                      </div>
+                    )}
+                    {info.maskedAccount && (
+                      <div>
+                        <span className="text-[#94A3B8]">Account: </span>
+                        <span className="font-mono text-[#F1F5F9]">
+                          {info.maskedAccount}
+                        </span>
+                      </div>
+                    )}
+                    {info.ifscCode && (
+                      <div>
+                        <span className="text-[#94A3B8]">IFSC: </span>
+                        <span className="font-mono text-[#CBD5E1]">
+                          {info.ifscCode}
+                        </span>
+                      </div>
+                    )}
+                    {info.upiHandle && (
+                      <div>
+                        <span className="text-[#94A3B8]">UPI: </span>
+                        <span className="font-mono text-[#CBD5E1]">
+                          {info.upiHandle}
+                        </span>
+                      </div>
+                    )}
+                    {info.city && (
+                      <div>
+                        <span className="text-[#94A3B8]">City: </span>
+                        <span className="text-[#CBD5E1]">{info.city}</span>
+                      </div>
+                    )}
+                    {info.accountOpened && (
+                      <div>
+                        <span className="text-[#94A3B8]">Opened: </span>
+                        <span className="font-mono text-[#CBD5E1]">
+                          {info.accountOpened}
+                        </span>
+                      </div>
+                    )}
+                    {info.kycStatus && (
+                      <div className="col-span-2">
+                        <span className="text-[#94A3B8]">KYC Status: </span>
+                        <span className="text-[#F1F5F9] font-medium">
+                          {info.kycStatus}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Crypto Off-Ramp Watchlist Match */}
             {detail.crypto_match?.matched && (
@@ -216,9 +291,8 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                       </div>
                       <div className="h-2 w-full bg-[#1A2233] rounded-full overflow-hidden">
                         <div
-                          className={`h-full rounded-full ${
-                            s.shap_value >= 0 ? "bg-[#EF4444]" : "bg-[#64748B]"
-                          }`}
+                          className={`h-full rounded-full ${s.shap_value >= 0 ? "bg-[#EF4444]" : "bg-[#64748B]"
+                            }`}
                           style={{
                             width: `${Math.min(
                               100,

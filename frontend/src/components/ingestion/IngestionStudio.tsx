@@ -22,6 +22,7 @@ import type {
   PresetFilesResponse,
   Role,
 } from "../../api/types";
+import { getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR, formatSharePercent } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
 import { PageHeader } from "../common/SkeletonLoader";
@@ -392,7 +393,9 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           {p.title}
                         </h3>
                         <p className="text-sm text-[#94A3B8] line-clamp-1">
-                          {p.description}
+                          {isDemo
+                            ? "5 victims routed through 4 Pragati/Kaveri/Nagarik mules and 2 shell firms into Bluepeak Enterprises."
+                            : p.description}
                         </p>
                       </div>
 
@@ -418,9 +421,17 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             <div className="text-xs text-[#94A3B8]">
                               Collector
                             </div>
-                            <div className="font-mono font-semibold text-[#EF4444] truncate">
+                            <div className="font-medium text-[#F1F5F9] truncate">
                               {p.top_collector
-                                ? maskAccountId(p.top_collector, role)
+                                ? (() => {
+                                    const col = getEntityDisplay(
+                                      p.top_collector,
+                                      role
+                                    );
+                                    return col.displayName !== col.idTag
+                                      ? `${col.displayName} (${col.idTag})`
+                                      : col.idTag;
+                                  })()
                                 : "—"}
                             </div>
                           </div>
