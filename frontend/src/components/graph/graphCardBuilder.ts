@@ -19,46 +19,46 @@ export function getRoleVisualStyle(
   if (isTopCollector) {
     return {
       tag: "TOP COLLECTOR",
-      accent: "#2CE5BF",
-      border: "#F1C40F",
-      badgeBg: "#2A2411",
+      accent: "#F8FAFC",
+      border: "#FF1E42",
+      badgeBg: "#2B0B14",
     };
   }
   switch (data.type) {
     case "victim":
       return {
         tag: "VICTIM",
-        accent: "#38BDF8",
-        border: "#1E3A5F",
-        badgeBg: "#112238",
+        accent: "#CBD5E1",
+        border: "#3B4454",
+        badgeBg: "#141820",
       };
     case "mule":
       return {
         tag: "RECIPIENT (MULE)",
-        accent: "#F87171",
-        border: "#5E2329",
-        badgeBg: "#2D1518",
+        accent: "#FF4D6D",
+        border: "#7F1D2E",
+        badgeBg: "#260B12",
       };
     case "company":
       return {
         tag: "SHELL ENTITY",
-        accent: "#FBBF24",
-        border: "#5C4716",
-        badgeBg: "#2A2110",
+        accent: "#E2E8F0",
+        border: "#525D70",
+        badgeBg: "#1A1E28",
       };
     case "offramp":
       return {
         tag: data.crypto_offramp?.matched ? "CRYPTO OFF-RAMP" : "OFF-RAMP",
-        accent: "#C084FC",
-        border: "#582C7A",
-        badgeBg: "#261638",
+        accent: "#FF6B81",
+        border: "#9B132C",
+        badgeBg: "#280B13",
       };
     default:
       return {
         tag: "ACCOUNT",
         accent: "#94A3B8",
-        border: "#2A364B",
-        badgeBg: "#1A2232",
+        border: "#2E3645",
+        badgeBg: "#151922",
       };
   }
 }
@@ -78,8 +78,8 @@ function truncateText(text: string, maxLen: number): string {
 }
 
 /**
- * Generate an air-gapped inline SVG card matching the dark forensic graph aesthetic.
- * Every numeric figure comes directly from backend GraphNodeData.
+ * Generate an air-gapped inline SVG card in Obsidian Black, Chrome Silver,
+ * and Laser Crimson Red matching the forensic graph canvas aesthetic.
  */
 export function buildNodeCardDataUri(
   data: GraphNodeData,
@@ -115,26 +115,26 @@ export function buildNodeCardDataUri(
       : `Balance: ${balanceVal}`;
 
   let footerRight = `PTR ${formatPtr(data.ptr ?? 0)}`;
-  let footerRightColor = "#FBBF24";
+  let footerRightColor = "#CBD5E1";
 
   if (data.crypto_offramp?.matched) {
     footerRight = truncateText(
       data.crypto_offramp.asset || "Digital Asset",
       18
     );
-    footerRightColor = "#C084FC";
+    footerRightColor = "#FF4D6D";
   } else if (data.type === "victim") {
     footerRight = "Alert Origin";
-    footerRightColor = "#38BDF8";
+    footerRightColor = "#94A3B8";
   } else if (typeof data.dwell_minutes === "number" && data.dwell_minutes <= 60) {
     footerRight = `PTR ${formatPtr(data.ptr ?? 0)} · ${data.dwell_minutes}m`;
-    footerRightColor = "#F87171";
+    footerRightColor = "#FF3B5C";
   } else if (isTopCollector) {
     footerRight = `PTR ${formatPtr(data.ptr ?? 0)} · Sink`;
-    footerRightColor = "#2CE5BF";
+    footerRightColor = "#FF4D6D";
   }
 
-  const borderColor = isSelected ? "#FFFFFF" : style.border;
+  const borderColor = isSelected ? "#F8FAFC" : style.border;
   const strokeWidth = isSelected || isTopCollector ? 2 : 1.25;
   const badgeWidth = Math.max(66, Math.min(108, badgeText.length * 6.4 + 16));
   const badgeX = CARD_WIDTH - badgeWidth - 12;
@@ -143,17 +143,17 @@ export function buildNodeCardDataUri(
   const hasRightPort = data.type !== "offramp";
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
-  <rect x="1" y="1" width="${CARD_WIDTH - 2}" height="${CARD_HEIGHT - 2}" rx="8" fill="#131822" stroke="${borderColor}" stroke-width="${strokeWidth}"/>
+  <rect x="1" y="1" width="${CARD_WIDTH - 2}" height="${CARD_HEIGHT - 2}" rx="8" fill="#0B0D12" stroke="${borderColor}" stroke-width="${strokeWidth}"/>
   <text x="14" y="21" fill="${style.accent}" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.7">${escapeXml(style.tag)}</text>
   <rect x="${badgeX}" y="10" width="${badgeWidth}" height="16" rx="4" fill="${style.badgeBg}" stroke="${style.border}" stroke-width="0.7"/>
-  <text x="${badgeX + badgeWidth / 2}" y="21" text-anchor="middle" fill="${style.accent}" font-family="ui-monospace, monospace" font-size="8.8" font-weight="700">${escapeXml(badgeText)}</text>
+  <text x="${badgeX + badgeWidth / 2}" y="21" text-anchor="middle" fill="${isTopCollector ? "#FF4D6D" : style.accent}" font-family="ui-monospace, monospace" font-size="8.8" font-weight="700">${escapeXml(badgeText)}</text>
   <text x="14" y="45" fill="#F8FAFC" font-family="ui-monospace, monospace" font-size="14.5" font-weight="700">${escapeXml(truncateText(titleText, 20))}</text>
   <text x="14" y="62" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="10.5">${escapeXml(truncateText(subtitleText, 33))}</text>
-  <line x1="12" y1="74" x2="${CARD_WIDTH - 12}" y2="74" stroke="#1E293B" stroke-width="1"/>
-  <text x="14" y="93" fill="#CBD5E1" font-family="ui-monospace, monospace" font-size="10.5">${escapeXml(truncateText(footerLeft, 20))}</text>
+  <line x1="12" y1="74" x2="${CARD_WIDTH - 12}" y2="74" stroke="#1E2430" stroke-width="1"/>
+  <text x="14" y="93" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="10.5">${escapeXml(truncateText(footerLeft, 20))}</text>
   <text x="${CARD_WIDTH - 14}" y="93" text-anchor="end" fill="${footerRightColor}" font-family="ui-monospace, monospace" font-size="10" font-weight="600">${escapeXml(truncateText(footerRight, 20))}</text>
-  ${hasLeftPort ? `<circle cx="3" cy="${CARD_HEIGHT / 2}" r="3.5" fill="#94A3B8" stroke="#090D14" stroke-width="1.5"/>` : ""}
-  ${hasRightPort ? `<circle cx="${CARD_WIDTH - 3}" cy="${CARD_HEIGHT / 2}" r="3.5" fill="#94A3B8" stroke="#090D14" stroke-width="1.5"/>` : ""}
+  ${hasLeftPort ? `<circle cx="3" cy="${CARD_HEIGHT / 2}" r="3.5" fill="#CBD5E1" stroke="#050608" stroke-width="1.5"/>` : ""}
+  ${hasRightPort ? `<circle cx="${CARD_WIDTH - 3}" cy="${CARD_HEIGHT / 2}" r="3.5" fill="#FF3B5C" stroke="#050608" stroke-width="1.5"/>` : ""}
 </svg>`;
 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
@@ -167,10 +167,6 @@ const TIER_ORDER: Record<string, number> = {
   offramp: 4,
 };
 
-/**
- * Deterministic left-to-right layering layout matching AML tier progression:
- * Victims -> Layer 1 Mules -> Shell Entities -> Collector -> Off-Ramps.
- */
 export function computeLayeredPositions(
   nodes: { data: GraphNodeData }[],
   edges: { data: GraphEdgeData }[],
@@ -188,7 +184,6 @@ export function computeLayeredPositions(
     tierBuckets.set(tier, list);
   }
 
-  // Fallback check: if everything landed in one bucket, keep source ordering
   const xStep = 315;
   const yStep = 142;
   const maxTierCount = Math.max(
@@ -212,7 +207,6 @@ export function computeLayeredPositions(
     });
   }
 
-  // Keep edge parameter referenced in case future tie-breaking uses edge order
   void edges;
   return positions;
 }

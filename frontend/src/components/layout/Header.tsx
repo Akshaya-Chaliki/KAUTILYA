@@ -43,57 +43,57 @@ export const Header: React.FC<HeaderProps> = ({
     : "—";
 
   return (
-    <header className="bg-navy-900/90 border-b border-navy-700/80 px-6 py-4 space-y-4">
+    <header className="bg-obsidian-900/95 border-b border-chrome-600/40 px-6 py-4 space-y-4">
       {/* KPI strip */}
       <div className="grid grid-cols-4 gap-4">
-        <div className="rounded-xl bg-navy-950/90 border border-navy-700/80 px-4 py-3">
-          <div className="text-xs text-slate-400 uppercase tracking-wide">
+        <div className="rounded-xl bg-obsidian-950 border border-chrome-600/45 px-4 py-3 shadow-chrome">
+          <div className="text-xs text-chrome-400 uppercase tracking-wide">
             Recoverable Held Amount (M)
           </div>
           <div
             data-testid="kpi-recoverable"
-            className="text-xl font-bold text-gold-400 mt-1 font-mono"
+            className="text-xl font-bold text-chrome-100 mt-1 font-mono"
           >
             {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
           </div>
         </div>
 
-        <div className="rounded-xl bg-navy-950/90 border border-navy-700/80 px-4 py-3">
-          <div className="text-xs text-slate-400 uppercase tracking-wide">
+        <div className="rounded-xl bg-obsidian-950 border border-chrome-600/45 px-4 py-3 shadow-chrome">
+          <div className="text-xs text-chrome-400 uppercase tracking-wide">
             Recovery Share
           </div>
           <div
             data-testid="kpi-share"
-            className="text-xl font-bold text-teal-400 mt-1 font-mono"
+            className="text-xl font-bold text-crimson-400 mt-1 font-mono"
           >
             {freezeList ? formatSharePercent(freezeList.recovery_share) : "—"}
           </div>
         </div>
 
-        <div className="rounded-xl bg-navy-950/90 border border-navy-700/80 px-4 py-3">
-          <div className="text-xs text-slate-400 uppercase tracking-wide">
+        <div className="rounded-xl bg-obsidian-950 border border-chrome-600/45 px-4 py-3 shadow-chrome">
+          <div className="text-xs text-chrome-400 uppercase tracking-wide">
             Top Collector Node
           </div>
           <div
             data-testid="kpi-top-collector"
-            className="text-xl font-bold text-white mt-1 font-mono"
+            className="text-xl font-bold text-chrome-100 mt-1 font-mono"
           >
             {topCollector}
           </div>
         </div>
 
-        <div className="rounded-xl bg-navy-950/90 border border-navy-700/80 px-4 py-3">
-          <div className="text-xs text-slate-400 uppercase tracking-wide">
+        <div className="rounded-xl bg-obsidian-950 border border-chrome-600/45 px-4 py-3 shadow-chrome">
+          <div className="text-xs text-chrome-400 uppercase tracking-wide">
             Topology & Alerts
           </div>
           <div
             data-testid="kpi-topology"
-            className="text-sm font-semibold text-slate-200 mt-1.5"
+            className="text-sm font-semibold text-chrome-200 mt-1.5"
           >
             {graph ? (
               <span>
                 {graph.nodes.length} nodes · {graph.edges.length} edges ·{" "}
-                <span className="text-risk-high">{highRiskCount} high risk</span>
+                <span className="text-crimson-400">{highRiskCount} high risk</span>
               </span>
             ) : (
               "—"
@@ -114,10 +114,10 @@ export const Header: React.FC<HeaderProps> = ({
               role="tab"
               aria-selected={isActive}
               onClick={() => onTabChange(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500 ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
                 isActive
-                  ? "bg-teal-500/20 text-teal-400 border border-teal-500/50"
-                  : "bg-navy-950/60 text-slate-300 hover:bg-navy-800 border border-navy-700/70"
+                  ? "bg-crimson-500/15 text-crimson-300 border border-crimson-500/70 shadow-laser"
+                  : "bg-obsidian-950 text-chrome-300 hover:bg-obsidian-800 hover:text-chrome-100 border border-chrome-600/40"
               }`}
             >
               <Icon className="w-4 h-4" />

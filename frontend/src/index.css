@@ -5,8 +5,8 @@
 @layer base {
   html,
   body {
-    background-color: #061021;
-    color: #f1f5f9;
+    background-color: #050608;
+    color: #f4f7fb;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
 
@@ -16,11 +16,15 @@
   }
 
   ::-webkit-scrollbar-track {
-    background: #0b1d3a;
+    background: #0a0c10;
   }
 
   ::-webkit-scrollbar-thumb {
-    background: #1a3764;
+    background: #2b3242;
     border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #ff1e42;
   }
 }

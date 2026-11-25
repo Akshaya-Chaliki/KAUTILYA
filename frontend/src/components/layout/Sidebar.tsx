@@ -53,26 +53,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <aside
       aria-label="Case controls and RBAC sidebar"
-      className="w-72 shrink-0 bg-navy-900 border-r border-navy-700/80 flex flex-col justify-between p-5"
+      className="w-72 shrink-0 bg-obsidian-900 border-r border-chrome-600/40 flex flex-col justify-between p-5 shadow-chrome"
     >
       <div className="space-y-6">
         {/* Brand */}
-        <div className="border-b border-navy-700/70 pb-4">
+        <div className="border-b border-chrome-600/35 pb-4">
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-lg bg-teal-500/15 border border-teal-500/40 flex items-center justify-center text-teal-400 font-bold text-lg">
+            <div className="h-9 w-9 rounded-lg bg-gradient-to-br from-crimson-500/25 to-obsidian-800 border border-crimson-500/60 flex items-center justify-center text-crimson-400 font-bold text-lg shadow-laser">
               K
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-white">
+              <h1 className="text-lg font-bold tracking-wider text-chrome-100">
                 KAUTILYA
               </h1>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-chrome-400">
                 On-Premise AI Forensic Copilot
               </p>
             </div>
           </div>
-          <div className="mt-3 flex items-center gap-1.5 text-[11px] text-teal-400 bg-teal-500/10 border border-teal-500/20 rounded px-2 py-1">
-            <Lock className="w-3 h-3 shrink-0" />
+          <div className="mt-3 flex items-center gap-1.5 text-[11px] text-chrome-200 bg-obsidian-800 border border-chrome-600/45 rounded px-2.5 py-1">
+            <Lock className="w-3 h-3 shrink-0 text-crimson-400" />
             <span>Air-Gapped • CPU-Only • Integer INR</span>
           </div>
         </div>
@@ -81,7 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <div>
           <label
             htmlFor="role-selector"
-            className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"
+            className="block text-xs font-semibold uppercase tracking-wider text-chrome-400 mb-2"
           >
             Active Operator Role
           </label>
@@ -90,7 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             aria-label="Active Role"
             value={role}
             onChange={(e) => onRoleChange(e.target.value as Role)}
-            className="w-full rounded-lg bg-navy-950 border border-navy-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            className="w-full rounded-lg bg-obsidian-950 border border-chrome-600/60 px-3 py-2 text-sm text-chrome-100 focus:outline-none focus:ring-2 focus:ring-crimson-500"
           >
             {ROLE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -103,17 +103,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
             data-testid="role-status-banner"
             className={`mt-2.5 rounded-lg p-2.5 text-xs border ${
               isViewer
-                ? "bg-amber-500/10 border-amber-500/30 text-amber-200"
+                ? "bg-amber-500/10 border-amber-500/35 text-amber-200"
                 : isSupervisor
-                  ? "bg-teal-500/10 border-teal-500/30 text-teal-200"
-                  : "bg-slate-800/70 border-slate-700 text-slate-300"
+                  ? "bg-crimson-500/10 border-crimson-500/45 text-chrome-100"
+                  : "bg-obsidian-800 border-chrome-600/45 text-chrome-200"
             }`}
           >
             <div className="flex items-center gap-1.5 font-semibold mb-0.5">
-              <UserCheck className="w-3.5 h-3.5 shrink-0" />
+              <UserCheck
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  isSupervisor ? "text-crimson-400" : "text-chrome-300"
+                }`}
+              />
               <span className="capitalize">{role} Mode</span>
             </div>
-            <p className="text-[11px] opacity-90">
+            <p className="text-[11px] text-chrome-300 opacity-90">
               {ROLE_OPTIONS.find((r) => r.value === role)?.hint}
             </p>
           </div>
@@ -121,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Case Loader & Reset */}
         <div className="space-y-2.5">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          <div className="text-xs font-semibold uppercase tracking-wider text-chrome-400">
             Case Management
           </div>
 
@@ -129,7 +133,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onLoadDemo}
             disabled={loading}
-            className="w-full flex items-center justify-center gap-2 rounded-lg bg-teal-500 hover:bg-teal-400 disabled:opacity-50 text-navy-950 font-semibold text-sm px-4 py-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-teal-400"
+            className="w-full flex items-center justify-center gap-2 rounded-lg bg-crimson-500 hover:bg-crimson-400 disabled:opacity-50 text-white font-semibold text-sm px-4 py-2.5 shadow-laser transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-400"
           >
             <Database className="w-4 h-4" />
             <span>{loading ? "Loading Demo Case..." : "Load Demo Case"}</span>
@@ -139,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onResetCase}
             disabled={loading || !caseMeta}
-            className="w-full flex items-center justify-center gap-2 rounded-lg bg-navy-800 hover:bg-navy-700 disabled:opacity-40 border border-navy-700 text-slate-200 font-medium text-sm px-4 py-2 transition-colors focus:outline-none focus:ring-2 focus:ring-teal-500"
+            className="w-full flex items-center justify-center gap-2 rounded-lg bg-obsidian-800 hover:bg-obsidian-700 disabled:opacity-40 border border-chrome-600/50 text-chrome-200 font-medium text-sm px-4 py-2 transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500"
           >
             <RotateCcw className="w-4 h-4" />
             <span>Reset Case</span>
@@ -148,23 +152,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {caseMeta && (
             <div
               data-testid="active-case-summary"
-              className="rounded-lg bg-navy-950/80 border border-navy-700/80 p-3 text-xs space-y-1.5"
+              className="rounded-lg bg-obsidian-950 border border-chrome-600/40 p-3 text-xs space-y-1.5"
             >
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-chrome-400">
                 <span>Case ID</span>
-                <span className="font-mono text-slate-200 truncate max-w-[135px]">
+                <span className="font-mono text-chrome-200 truncate max-w-[135px]">
                   {caseMeta.case_id}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-chrome-400">
                 <span>Accounts</span>
-                <span className="font-mono text-teal-400 font-semibold">
+                <span className="font-mono text-chrome-100 font-semibold">
                   {caseMeta.num_accounts}
                 </span>
               </div>
-              <div className="flex justify-between text-slate-400">
+              <div className="flex justify-between text-chrome-400">
                 <span>Transactions</span>
-                <span className="font-mono text-teal-400 font-semibold">
+                <span className="font-mono text-crimson-400 font-semibold">
                   {caseMeta.num_transactions}
                 </span>
               </div>
@@ -174,20 +178,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       {/* Bottom: Hash-Chain Verified Badge */}
-      <div className="pt-4 border-t border-navy-700/70">
+      <div className="pt-4 border-t border-chrome-600/35">
         <div
           data-testid="hash-chain-badge"
           className={`rounded-lg border p-3 text-xs ${
             auditStatus == null
-              ? "bg-navy-950 border-navy-700 text-slate-400"
+              ? "bg-obsidian-950 border-chrome-600/40 text-chrome-400"
               : auditStatus.valid
-                ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-200"
-                : "bg-red-500/15 border-red-500/50 text-red-200"
+                ? "bg-obsidian-850 border-emerald-500/40 text-emerald-200"
+                : "bg-crimson-500/15 border-crimson-500/60 text-red-200"
           }`}
         >
           <div className="flex items-center gap-2 font-semibold">
             {auditStatus?.valid === false ? (
-              <ShieldAlert className="w-4 h-4 text-red-400 shrink-0" />
+              <ShieldAlert className="w-4 h-4 text-crimson-400 shrink-0" />
             ) : (
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
             )}
@@ -200,10 +204,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </span>
           </div>
           {auditStatus && (
-            <div className="mt-1.5 text-[11px] text-slate-300 space-y-0.5">
+            <div className="mt-1.5 text-[11px] text-chrome-300 space-y-0.5">
               <div>Records chained: {auditStatus.total_records}</div>
               {auditStatus.latest_hash && (
-                <div className="font-mono truncate text-slate-400">
+                <div className="font-mono truncate text-chrome-400">
                   SHA-256: {auditStatus.latest_hash.slice(0, 16)}…
                 </div>
               )}

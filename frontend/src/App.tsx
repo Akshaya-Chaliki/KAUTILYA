@@ -56,7 +56,7 @@ export function App(): React.ReactElement {
   };
 
   return (
-    <div className="min-h-screen bg-navy-950 text-slate-100 flex">
+    <div className="min-h-screen bg-obsidian-950 text-chrome-100 flex">
       <Sidebar
         role={role}
         onRoleChange={setRole}
@@ -81,10 +81,10 @@ export function App(): React.ReactElement {
           {error && (
             <div
               role="alert"
-              className="flex items-center justify-between gap-3 rounded-lg bg-red-500/15 border border-red-500/40 px-4 py-3 text-sm text-red-200"
+              className="flex items-center justify-between gap-3 rounded-lg bg-crimson-500/15 border border-crimson-500/50 px-4 py-3 text-sm text-red-200"
             >
               <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+                <AlertCircle className="w-4 h-4 shrink-0 text-crimson-400" />
                 <span>{error}</span>
               </div>
               <button
@@ -101,22 +101,22 @@ export function App(): React.ReactElement {
           {loading ? (
             <div
               data-testid="loading-state"
-              className="rounded-xl bg-navy-900/70 border border-navy-700 p-12 text-center space-y-3"
+              className="rounded-xl bg-obsidian-900 border border-chrome-600/40 p-12 text-center space-y-3"
             >
-              <div className="w-8 h-8 border-2 border-teal-400 border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-sm text-slate-300">
+              <div className="w-8 h-8 border-2 border-crimson-500 border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-sm text-chrome-300">
                 Running Kautilya pipeline on demo case...
               </p>
             </div>
           ) : !caseMeta ? (
-            <div className="rounded-xl bg-navy-900/60 border border-navy-700/80 p-12 text-center max-w-xl mx-auto mt-10 space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-teal-500/15 border border-teal-500/30 flex items-center justify-center mx-auto text-teal-400">
+            <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-12 text-center max-w-xl mx-auto mt-10 space-y-4 shadow-chrome">
+              <div className="w-12 h-12 rounded-xl bg-crimson-500/15 border border-crimson-500/45 flex items-center justify-center mx-auto text-crimson-400 shadow-laser">
                 <Database className="w-6 h-6" />
               </div>
-              <h2 className="text-xl font-bold text-white">
+              <h2 className="text-xl font-bold text-chrome-100">
                 No Investigation Case Loaded
               </h2>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-chrome-400">
                 Load the synthetic 13-account, 14-transaction layering demo case
                 from the backend API to inspect risk alerts, trace money flows,
                 replay transactions, and review golden-hour freeze orders.
@@ -124,7 +124,7 @@ export function App(): React.ReactElement {
               <button
                 type="button"
                 onClick={() => void loadDemo()}
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-500 hover:bg-teal-400 text-navy-950 font-semibold text-sm px-5 py-2.5 transition-colors focus:outline-none focus:ring-2 focus:ring-teal-400"
+                className="inline-flex items-center gap-2 rounded-lg bg-crimson-500 hover:bg-crimson-400 text-white font-semibold text-sm px-5 py-2.5 shadow-laser transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-400"
               >
                 <Database className="w-4 h-4" />
                 <span>Load Demo Case</span>

@@ -22,19 +22,19 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
       : 100;
 
   return (
-    <div className="rounded-xl bg-navy-900/80 border border-navy-700/80 p-5 space-y-4">
+    <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-5 space-y-4 shadow-chrome">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gold-400">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-crimson-400">
             <Clock className="w-4 h-4" />
             <span>Golden-Hour Freeze Delay Simulator (What-If)</span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-chrome-400 mt-1">
             Simulates discrete transaction ledger replay (`what_if`) via the
             backend API when freeze orders are delayed between 0 and 8 hours.
           </p>
         </div>
-        <div className="font-mono text-sm font-bold text-teal-400 bg-navy-950 border border-navy-700 rounded-lg px-3 py-1.5">
+        <div className="font-mono text-sm font-bold text-chrome-100 bg-obsidian-950 border border-chrome-600/50 rounded-lg px-3 py-1.5">
           Delay: {delayHours.toFixed(1)} h ({Math.round(delayHours * 60)} min)
         </div>
       </div>
@@ -51,9 +51,9 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
           step={0.5}
           value={delayHours}
           onChange={(e) => onDelayChange(Number(e.target.value))}
-          className="w-full accent-gold-500 cursor-pointer"
+          className="w-full accent-crimson-500 cursor-pointer"
         />
-        <div className="flex justify-between text-[11px] font-mono text-slate-400">
+        <div className="flex justify-between text-[11px] font-mono text-chrome-400">
           <span>0h (Immediate)</span>
           <span>2h</span>
           <span>4h</span>
@@ -65,35 +65,35 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
       {whatIf && (
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-lg bg-navy-950 border border-navy-700/80 p-3">
-              <div className="text-[11px] text-slate-400">
+            <div className="rounded-lg bg-obsidian-950 border border-chrome-600/40 p-3">
+              <div className="text-[11px] text-chrome-400">
                 Immediate Freeze (0h)
               </div>
               <div
                 data-testid="whatif-immediate"
-                className="text-base font-bold font-mono text-teal-400 mt-0.5"
+                className="text-base font-bold font-mono text-chrome-100 mt-0.5"
               >
                 {formatINR(whatIf.immediate_recoverable)}
               </div>
             </div>
-            <div className="rounded-lg bg-navy-950 border border-navy-700/80 p-3">
-              <div className="text-[11px] text-slate-400">
+            <div className="rounded-lg bg-obsidian-950 border border-chrome-600/40 p-3">
+              <div className="text-[11px] text-chrome-400">
                 Delayed Recoverable ({whatIf.delay_hours.toFixed(1)}h)
               </div>
               <div
                 data-testid="whatif-delayed"
-                className="text-base font-bold font-mono text-gold-400 mt-0.5"
+                className="text-base font-bold font-mono text-chrome-200 mt-0.5"
               >
                 {formatINR(whatIf.delayed_recoverable)}
               </div>
             </div>
-            <div className="rounded-lg bg-navy-950 border border-navy-700/80 p-3">
-              <div className="text-[11px] text-slate-400">
+            <div className="rounded-lg bg-obsidian-950 border border-crimson-500/40 p-3">
+              <div className="text-[11px] text-chrome-400">
                 Off-Ramp Leakage Loss
               </div>
               <div
                 data-testid="whatif-leakage"
-                className="text-base font-bold font-mono text-risk-high mt-0.5"
+                className="text-base font-bold font-mono text-crimson-400 mt-0.5"
               >
                 {formatINR(whatIf.leakage)} ({whatIf.leakage_pct.toFixed(1)}%)
               </div>
@@ -101,13 +101,13 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
           </div>
 
           <div className="space-y-1">
-            <div className="flex justify-between text-[11px] text-slate-400">
+            <div className="flex justify-between text-[11px] text-chrome-400">
               <span>Retained Share of Max Recoverable</span>
-              <span className="font-mono">{retainedPct}%</span>
+              <span className="font-mono text-chrome-200">{retainedPct}%</span>
             </div>
-            <div className="h-2.5 w-full rounded-full bg-red-500/30 overflow-hidden">
+            <div className="h-2.5 w-full rounded-full bg-crimson-500/25 overflow-hidden">
               <div
-                className="h-full bg-teal-500 transition-all duration-200"
+                className="h-full bg-chrome-200 transition-all duration-200"
                 style={{ width: `${retainedPct}%` }}
               />
             </div>
