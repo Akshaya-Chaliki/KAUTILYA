@@ -88,6 +88,7 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await expect(page.getByTestId("kpi-recoverable")).toHaveText("₹13,00,000");
   await expect(page.getByTestId("manual-vs-kautilya-card")).toBeVisible();
   await expect(page.getByTestId("whatif-immediate")).toHaveText("₹13,00,000");
+  await expect(page.getByTestId("whatif-peak-chart")).toBeVisible();
   await expect(page.getByTestId("whatif-decay-chart")).toBeVisible();
 
   await page.getByRole("switch", { name: /Group by bank/i }).click();

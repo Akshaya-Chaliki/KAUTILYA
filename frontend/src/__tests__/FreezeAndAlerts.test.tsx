@@ -150,6 +150,9 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
     );
     expect(screen.getByTestId("whatif-retained-pct")).toHaveTextContent("42%");
     expect(screen.getByTestId("whatif-decay-chart")).toBeInTheDocument();
+    expect(screen.getByTestId("whatif-peak-chart")).toHaveTextContent(
+      "Retained at 6.0h"
+    );
 
     // Hero comparison card: Manual response vs Kautilya
     const hero = screen.getByTestId("manual-vs-kautilya-card");
