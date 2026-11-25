@@ -79,6 +79,7 @@ export interface UseCaseDataResult {
   replay: ReplayResponse | null;
   whatIf: WhatIfResponse | null;
   delayHours: number;
+  whatIfCurve: WhatIfResponse[];
   updateDelayHours: (hours: number) => Promise<void>;
   auditStatus: AuditVerifyResponse | null;
   agentsTrace: AgentsTraceResponse | null;
@@ -141,6 +142,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
   const [freezeList, setFreezeList] = useState<FreezeListResponse | null>(null);
   const [replay, setReplay] = useState<ReplayResponse | null>(null);
   const [whatIf, setWhatIf] = useState<WhatIfResponse | null>(null);
+  const [whatIfCurve, setWhatIfCurve] = useState<WhatIfResponse[]>([]);
   const [delayHours, setDelayHours] = useState<number>(0);
   const [auditStatus, setAuditStatus] = useState<AuditVerifyResponse | null>(null);
 
@@ -220,6 +222,10 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         freezeRes,
         replayRes,
         whatIfRes,
+        w2,
+        w4,
+        w6,
+        w8,
         auditRes,
         agentsRes,
         evidenceRes,
@@ -230,6 +236,10 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         getFreezeList(meta.case_id, targetRole),
         getReplay(meta.case_id, targetRole),
         getWhatIf(meta.case_id, 0, targetRole),
+        getWhatIf(meta.case_id, 2, targetRole),
+        getWhatIf(meta.case_id, 4, targetRole),
+        getWhatIf(meta.case_id, 6, targetRole),
+        getWhatIf(meta.case_id, 8, targetRole),
         verifyAudit(targetRole),
         getAgentsTrace(meta.case_id, targetRole),
         getEvidenceAudit(meta.case_id, targetRole),
@@ -248,6 +258,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setFreezeList(freezeRes);
       setReplay(replayRes);
       setWhatIf(whatIfRes);
+      setWhatIfCurve([whatIfRes, w2, w4, w6, w8]);
       setDelayHours(0);
       setAuditStatus(auditRes);
       setAgentsTrace(agentsRes);
@@ -589,6 +600,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     freezeList,
     replay,
     whatIf,
+    whatIfCurve,
     delayHours,
     updateDelayHours,
     auditStatus,

@@ -2,27 +2,30 @@ import React, { useMemo, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
-  Cpu,
   Database,
   FolderUp,
   GitFork,
-  Lock,
   PlayCircle,
-  Scale,
   ShieldBan,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { AgentPipelinePanel } from "./components/agents/AgentPipelinePanel";
 import { AlertQueue } from "./components/alerts/AlertQueue";
 import { LoginPage, type OperatorSession } from "./components/auth/LoginPage";
+import { GuidedDemoOverlay } from "./components/common/GuidedDemoOverlay";
+import { SkeletonLoader } from "./components/common/SkeletonLoader";
 import { CopilotPanel } from "./components/copilot/CopilotPanel";
 import { CryptoWatchlistPanel } from "./components/crypto/CryptoWatchlistPanel";
 import { EvidenceAuditPanel } from "./components/evidence/EvidenceAuditPanel";
 import { FreezeListPanel } from "./components/freeze/FreezeListPanel";
 import { MoneyFlowGraph } from "./components/graph/MoneyFlowGraph";
 import { IngestionStudio } from "./components/ingestion/IngestionStudio";
-import { CommandShell } from "./components/layout/CommandShell";
+import { NavSidebar } from "./components/layout/NavSidebar";
+import { TopHeader } from "./components/layout/TopHeader";
+import {
+  KpiRow,
+  WorkflowStepper,
+} from "./components/layout/WorkspaceChrome";
 import { LegalRagPanel } from "./components/legal/LegalRagPanel";
 import { FundTrailReplay } from "./components/replay/FundTrailReplay";
 import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel";
@@ -30,6 +33,7 @@ import { useCaseData } from "./hooks/useCaseData";
 
 export function App(): React.ReactElement {
   const [session, setSession] = useState<OperatorSession | null>(null);
+  const [guidedOpen, setGuidedOpen] = useState(false);
 
   const {
     role,
@@ -38,7 +42,6 @@ export function App(): React.ReactElement {
     setActiveTab,
     caseMeta,
     caseTitle,
-    caseSourceSummary,
     ingestionReport,
     presets,
     presetsLoading,
@@ -50,6 +53,7 @@ export function App(): React.ReactElement {
     freezeList,
     replay,
     whatIf,
+    whatIfCurve,
     delayHours,
     updateDelayHours,
     auditStatus,
@@ -100,6 +104,7 @@ export function App(): React.ReactElement {
 
   const handleLogout = () => {
     setSession(null);
+    setGuidedOpen(false);
   };
 
   const handleInspectAccount = (accountId: string) => {
@@ -112,309 +117,264 @@ export function App(): React.ReactElement {
   }
 
   return (
-    <div className="min-h-screen hackathon-grid-bg text-chrome-100 flex flex-col">
-      <CommandShell
+    <div className="min-h-screen bg-[#0B0F17] text-[#F1F5F9] flex flex-col">
+      <TopHeader
         session={session}
         role={role}
         onRoleChange={setRole}
         onLogout={handleLogout}
-        activeTab={activeTab}
         onTabChange={setActiveTab}
         caseMeta={caseMeta}
         caseTitle={caseTitle}
-        caseSourceSummary={caseSourceSummary}
         auditStatus={auditStatus}
-        graph={graph}
-        freezeList={freezeList}
-        highRiskCount={highRiskCount}
         loading={loading}
         onLoadDemo={() => void loadDemo("alerts")}
         onResetCase={() => void resetCase()}
         presetsCount={presets.length}
+        onOpenGuidedDemo={() => setGuidedOpen(true)}
       />
 
-      <main className="flex-1 px-5 py-4 space-y-4 max-w-[1680px] w-full mx-auto">
-        {error && (
-          <div
-            role="alert"
-            className="flex items-center justify-between gap-3 rounded-lg bg-crimson-500/15 border border-crimson-500/50 px-4 py-3 text-sm text-red-200"
-          >
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-crimson-400" />
-              <span>{error}</span>
-            </div>
-            <button
-              type="button"
-              aria-label="Dismiss error"
-              onClick={clearError}
-              className="text-red-300 hover:text-white p-1"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
+      <WorkflowStepper activeTab={activeTab} onTabChange={setActiveTab} />
 
-        {loading ? (
-          <div
-            data-testid="loading-state"
-            className="rounded-2xl chrome-card border border-chrome-600/40 p-14 text-center space-y-4 max-w-lg mx-auto mt-10"
-          >
-            <div className="w-10 h-10 border-2 border-crimson-500 border-t-transparent rounded-full animate-spin mx-auto" />
-            <div className="text-sm font-semibold text-chrome-100">
-              Executing Kautilya Forensic Pipeline
-            </div>
-            <p className="text-xs text-chrome-400">
-              Running conservation checks, SHAP attribution, graph centrality,
-              crypto watchlist, Merkle tree, and 7-agent pipeline...
-            </p>
-          </div>
-        ) : activeTab === "ingest" ? (
-          <IngestionStudio
-            role={role}
-            presets={presets}
-            presetsLoading={presetsLoading}
-            loading={loading}
-            generating={generating}
-            ingestionReport={ingestionReport}
-            generatedBundle={generatedBundle}
-            onLoadPreset={async (pid) => {
-              await loadPreset(pid, "alerts");
-            }}
-            onUploadCustom={async (payload) => {
-              await uploadCase(payload, "ingest");
-            }}
-            onGenerateSynthetic={async (payload) => {
-              await generateCase(payload);
-            }}
-            onFetchPresetFiles={fetchPresetFiles}
-            onGoToGraph={() => setActiveTab("graph")}
-          />
-        ) : !caseMeta ? (
-          <div className="rounded-2xl chrome-card border border-chrome-600/45 p-8 sm:p-10 max-w-5xl mx-auto mt-4 space-y-8">
-            <div className="flex flex-wrap items-center justify-between gap-6">
-              <div className="space-y-3 max-w-2xl">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-crimson-500/15 border border-crimson-500/45 text-[11px] font-mono font-semibold text-crimson-300">
-                  <span>
-                    OPERATOR: {session.operatorName.toUpperCase()} ({role.toUpperCase()})
-                  </span>
+      <div className="flex flex-1 min-h-0">
+        <NavSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+
+        <main className="flex-1 min-w-0 overflow-y-auto">
+          <div className="max-w-[1280px] mx-auto p-6 space-y-6">
+            {error && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/45 px-5 py-3.5 text-sm text-[#FCA5A5]"
+              >
+                <div className="flex items-center gap-2.5">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-[#EF4444]" />
+                  <span>{error}</span>
                 </div>
-                <h2 className="text-3xl font-black text-white tracking-tight leading-tight">
-                  Real-Time Mule Layering Detection & Golden-Hour Recovery
-                </h2>
-                <p className="text-sm text-chrome-300 leading-relaxed">
-                  Launch the canonical Operation Golden Hour case, explore{" "}
-                  {presets.length || 11} pre-built fraud typologies, or upload
-                  your own banking CSVs, PDF statements, and FIR complaints.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => void loadDemo("alerts")}
-                  className="inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-crimson-600 via-crimson-500 to-crimson-400 hover:brightness-110 text-white font-extrabold text-sm px-6 py-4 shadow-laser transition-all focus:outline-none focus:ring-2 focus:ring-crimson-400"
+                  aria-label="Dismiss error"
+                  onClick={clearError}
+                  className="text-[#FCA5A5] hover:text-[#F1F5F9] p-1"
                 >
-                  <Database className="w-4 h-4" />
-                  <span>Load Demo Case</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("ingest")}
-                  className="inline-flex items-center gap-2 rounded-xl bg-obsidian-900 hover:bg-obsidian-800 border border-chrome-600/55 hover:border-crimson-500/70 text-chrome-100 font-bold text-sm px-5 py-4 transition-all"
-                >
-                  <FolderUp className="w-4 h-4 text-crimson-400" />
-                  <span>Custom Upload & Test Lab</span>
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </div>
+            )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              {[
-                {
-                  icon: Cpu,
-                  title: "Zero Cloud Dependency",
-                  desc: "Air-gapped CPU inference",
-                },
-                {
-                  icon: ShieldCheck,
-                  title: "Integer Rupee Math",
-                  desc: "Zero floating-point drift",
-                },
-                {
-                  icon: Scale,
-                  title: "Explainable XAI",
-                  desc: "SHAP + TF-IDF statute RAG",
-                },
-                {
-                  icon: Lock,
-                  title: "Human Approval Gate",
-                  desc: "SHA-256 + Merkle bundle",
-                },
-              ].map((pill) => {
-                const Icon = pill.icon;
-                return (
-                  <div
-                    key={pill.title}
-                    className="rounded-xl bg-obsidian-950/90 border border-chrome-600/35 px-3.5 py-2.5 flex items-start gap-2.5"
-                  >
-                    <Icon className="w-4 h-4 text-crimson-400 shrink-0 mt-0.5" />
-                    <div>
-                      <div className="font-semibold text-chrome-100">
-                        {pill.title}
+            {loading ? (
+              <SkeletonLoader />
+            ) : (
+              <>
+                <KpiRow
+                  freezeList={freezeList}
+                  graph={graph}
+                  highRiskCount={highRiskCount}
+                  role={role}
+                />
+
+                {activeTab === "ingest" ? (
+                  <IngestionStudio
+                    role={role}
+                    presets={presets}
+                    presetsLoading={presetsLoading}
+                    loading={loading}
+                    generating={generating}
+                    ingestionReport={ingestionReport}
+                    generatedBundle={generatedBundle}
+                    onLoadPreset={async (pid) => {
+                      await loadPreset(pid, "alerts");
+                    }}
+                    onUploadCustom={async (payload) => {
+                      await uploadCase(payload, "ingest");
+                    }}
+                    onGenerateSynthetic={async (payload) => {
+                      await generateCase(payload);
+                    }}
+                    onFetchPresetFiles={fetchPresetFiles}
+                    onGoToGraph={() => setActiveTab("graph")}
+                  />
+                ) : !caseMeta ? (
+                  <div className="k-card space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-6">
+                      <div className="space-y-2 max-w-2xl">
+                        <h1 className="text-2xl font-bold text-[#F1F5F9]">
+                          Start an Investigation
+                        </h1>
+                        <p className="text-sm text-[#94A3B8] leading-relaxed">
+                          Load the canonical Operation Golden Hour case, explore{" "}
+                          {presets.length || 11} pre-built fraud typologies, or
+                          upload bank CSVs, PDFs, and complaint narratives.
+                        </p>
                       </div>
-                      <div className="text-[11px] text-chrome-400">
-                        {pill.desc}
+
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => void loadDemo("alerts")}
+                          className="k-btn-primary px-5"
+                        >
+                          <Database className="w-4 h-4" />
+                          <span>Load Demo Case</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("ingest")}
+                          className="k-btn-secondary px-5"
+                        >
+                          <FolderUp className="w-4 h-4 text-[#22D3EE]" />
+                          <span>Open Case Vault & Upload</span>
+                        </button>
                       </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                      {[
+                        {
+                          icon: FolderUp,
+                          title: "1. Ingest Data",
+                          desc: "Upload bank CSVs, pdfplumber PDFs, or pick a fraud typology.",
+                        },
+                        {
+                          icon: GitFork,
+                          title: "2. Trace Trail",
+                          desc: "Follow directional fund flows and SHAP explanations to collector Z.",
+                        },
+                        {
+                          icon: ShieldBan,
+                          title: "3. Golden-Hour Freeze",
+                          desc: "Simulate delay leakage and execute supervisor-only freezes.",
+                        },
+                        {
+                          icon: PlayCircle,
+                          title: "4. Seal & Audit",
+                          desc: "Verify SHA-256 hash chains, Merkle roots, and court citations.",
+                        },
+                      ].map((card) => {
+                        const Icon = card.icon;
+                        return (
+                          <div
+                            key={card.title}
+                            className="rounded-2xl bg-[#0B0F17] border border-[#263045] p-5 space-y-2"
+                          >
+                            <Icon className="w-5 h-5 text-[#22D3EE]" />
+                            <div className="text-sm font-bold text-[#F1F5F9]">
+                              {card.title}
+                            </div>
+                            <p className="text-sm text-[#94A3B8]">
+                              {card.desc}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                );
-              })}
-            </div>
+                ) : (
+                  <>
+                    {activeTab === "alerts" && alerts && (
+                      <AlertQueue
+                        alerts={alerts.alerts}
+                        topCollector={graph?.top_collector ?? ""}
+                        role={role}
+                        selectedAccountId={selectedAccountId}
+                        onInspectAccount={handleInspectAccount}
+                      />
+                    )}
 
-            <div className="chrome-divider" />
+                    {activeTab === "graph" && graph && (
+                      <MoneyFlowGraph
+                        graph={graph}
+                        role={role}
+                        selectedAccountId={selectedAccountId}
+                        selectedAccountDetail={selectedAccountDetail}
+                        accountDetailLoading={accountDetailLoading}
+                        onSelectAccount={(id) => void selectAccount(id)}
+                      />
+                    )}
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 text-xs">
-              {[
-                {
-                  icon: AlertTriangle,
-                  step: "01",
-                  title: "Ingest & Triage",
-                  desc: "Upload CSV/PDF/FIR or run synthetic rings; inspect ranked SHAP alerts.",
-                },
-                {
-                  icon: GitFork,
-                  step: "02",
-                  title: "Money-Flow Graph",
-                  desc: "Follow directional fund transfers to the top collector node.",
-                },
-                {
-                  icon: PlayCircle,
-                  step: "03",
-                  title: "Replay & Agents",
-                  desc: "Replay transactions in time order, inspect 7-agent traces & Merkle QR.",
-                },
-                {
-                  icon: ShieldBan,
-                  step: "04",
-                  title: "Freeze Approval",
-                  desc: "Query copilot, simulate delay leakage, and execute supervisor sign-off.",
-                },
-              ].map((card) => {
-                const Icon = card.icon;
-                return (
-                  <div
-                    key={card.step}
-                    className="rounded-xl bg-obsidian-950/80 border border-chrome-600/35 p-4 space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <Icon className="w-4 h-4 text-crimson-400" />
-                      <span className="font-mono text-[10px] font-bold text-chrome-400 px-1.5 py-0.5 rounded bg-obsidian-900 border border-chrome-600/35">
-                        STEP {card.step}
-                      </span>
-                    </div>
-                    <div className="font-bold text-chrome-100 text-sm">
-                      {card.title}
-                    </div>
-                    <p className="text-chrome-400 leading-relaxed">
-                      {card.desc}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
+                    {activeTab === "replay" && replay && (
+                      <FundTrailReplay
+                        replay={replay}
+                        accountTypes={accountTypesMap}
+                        role={role}
+                      />
+                    )}
+
+                    {activeTab === "freeze" && freezeList && (
+                      <FreezeListPanel
+                        freezeList={freezeList}
+                        whatIf={whatIf}
+                        whatIfCurve={whatIfCurve}
+                        delayHours={delayHours}
+                        onDelayChange={(h) => void updateDelayHours(h)}
+                        role={role}
+                        approving={approving}
+                        lastApproval={lastApproval}
+                        onApproveFreeze={submitFreezeApproval}
+                      />
+                    )}
+
+                    {activeTab === "agents" && agentsTrace && (
+                      <AgentPipelinePanel
+                        agentsTrace={agentsTrace}
+                        role={role}
+                        onGoToFreezeGate={() => setActiveTab("freeze")}
+                      />
+                    )}
+
+                    {activeTab === "evidence" && evidenceAudit && (
+                      <EvidenceAuditPanel evidence={evidenceAudit} />
+                    )}
+
+                    {activeTab === "crypto" && cryptoWatchlist && (
+                      <CryptoWatchlistPanel
+                        crypto={cryptoWatchlist}
+                        role={role}
+                      />
+                    )}
+
+                    {activeTab === "copilot" && (
+                      <CopilotPanel
+                        result={copilotResult}
+                        loading={copilotLoading}
+                        role={role}
+                        onRunQuery={executeCopilot}
+                        onHighlightInGraph={handleInspectAccount}
+                      />
+                    )}
+
+                    {activeTab === "legal" && alerts && (
+                      <LegalRagPanel
+                        legalRag={legalRag}
+                        alerts={alerts.alerts}
+                        loading={legalLoading}
+                        role={role}
+                        onFetchForAccount={fetchLegalForAccount}
+                        onSearchQuery={searchLegalQuery}
+                      />
+                    )}
+
+                    {activeTab === "timeline" && replay && (
+                      <NetworkTimelinePanel
+                        replay={replay}
+                        accountTypes={accountTypesMap}
+                        role={role}
+                      />
+                    )}
+                  </>
+                )}
+              </>
+            )}
           </div>
-        ) : (
-          <>
-            {activeTab === "alerts" && alerts && (
-              <AlertQueue
-                alerts={alerts.alerts}
-                topCollector={graph?.top_collector ?? ""}
-                role={role}
-                selectedAccountId={selectedAccountId}
-                onInspectAccount={handleInspectAccount}
-              />
-            )}
+        </main>
+      </div>
 
-            {activeTab === "graph" && graph && (
-              <MoneyFlowGraph
-                graph={graph}
-                role={role}
-                selectedAccountId={selectedAccountId}
-                selectedAccountDetail={selectedAccountDetail}
-                accountDetailLoading={accountDetailLoading}
-                onSelectAccount={(id) => void selectAccount(id)}
-              />
-            )}
-
-            {activeTab === "replay" && replay && (
-              <FundTrailReplay
-                replay={replay}
-                accountTypes={accountTypesMap}
-                role={role}
-              />
-            )}
-
-            {activeTab === "freeze" && freezeList && (
-              <FreezeListPanel
-                freezeList={freezeList}
-                whatIf={whatIf}
-                delayHours={delayHours}
-                onDelayChange={(h) => void updateDelayHours(h)}
-                role={role}
-                approving={approving}
-                lastApproval={lastApproval}
-                onApproveFreeze={submitFreezeApproval}
-              />
-            )}
-
-            {activeTab === "agents" && agentsTrace && (
-              <AgentPipelinePanel
-                agentsTrace={agentsTrace}
-                role={role}
-                onGoToFreezeGate={() => setActiveTab("freeze")}
-              />
-            )}
-
-            {activeTab === "evidence" && evidenceAudit && (
-              <EvidenceAuditPanel evidence={evidenceAudit} />
-            )}
-
-            {activeTab === "crypto" && cryptoWatchlist && (
-              <CryptoWatchlistPanel crypto={cryptoWatchlist} role={role} />
-            )}
-
-            {activeTab === "copilot" && (
-              <CopilotPanel
-                result={copilotResult}
-                loading={copilotLoading}
-                role={role}
-                onRunQuery={executeCopilot}
-                onHighlightInGraph={handleInspectAccount}
-              />
-            )}
-
-            {activeTab === "legal" && alerts && (
-              <LegalRagPanel
-                legalRag={legalRag}
-                alerts={alerts.alerts}
-                loading={legalLoading}
-                role={role}
-                onFetchForAccount={fetchLegalForAccount}
-                onSearchQuery={searchLegalQuery}
-              />
-            )}
-
-            {activeTab === "timeline" && replay && (
-              <NetworkTimelinePanel
-                replay={replay}
-                accountTypes={accountTypesMap}
-                role={role}
-              />
-            )}
-          </>
-        )}
-      </main>
+      <GuidedDemoOverlay
+        open={guidedOpen}
+        onClose={() => setGuidedOpen(false)}
+        onNavigateTab={setActiveTab}
+        hasCaseLoaded={Boolean(caseMeta)}
+        onLoadDemo={() => loadDemo("graph")}
+      />
     </div>
   );
 }

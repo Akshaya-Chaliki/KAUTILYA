@@ -34,18 +34,24 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
   const isSupervisor = canApproveFreezes(role);
 
   return (
-    <section aria-label="Multi-agent pipeline trace" className="space-y-5">
+    <section aria-label="Multi-agent pipeline trace" className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
+          7-Agent Execution Trace
+        </h1>
+        <p className="text-sm text-[#94A3B8]">
+          Step-by-step autonomous forensic pipeline strictly halted at the mandatory Supervisor Human Approval Gate.
+        </p>
+      </div>
+
       {/* 7-Agent Sequence Banner */}
-      <div className="rounded-2xl chrome-card border border-chrome-600/45 p-5 space-y-4">
+      <div className="k-card space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-crimson-400">
-              <Bot className="w-4 h-4" />
-              <span>Supervisor-Controlled 7-Agent Pipeline</span>
-            </div>
-            <h2 className="text-lg font-extrabold text-chrome-100 mt-0.5">
+          <div className="flex items-center gap-3">
+            <Bot className="w-5 h-5 text-[#22D3EE]" />
+            <h2 className="text-base font-bold text-[#F1F5F9]">
               Case State:{" "}
-              <span className="font-mono text-crimson-300">
+              <span className="font-mono text-[#22D3EE]">
                 {agentsTrace.case_status}
               </span>
             </h2>
@@ -55,7 +61,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
             <button
               type="button"
               onClick={onGoToFreezeGate}
-              className="inline-flex items-center gap-2 rounded-xl bg-crimson-500 hover:bg-crimson-400 text-white text-xs font-bold px-4 py-2.5 shadow-laser focus:outline-none focus:ring-2 focus:ring-crimson-400"
+              className="k-btn-primary px-4"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>

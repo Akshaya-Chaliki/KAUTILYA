@@ -21,6 +21,21 @@ const SAMPLE_PRESETS: CasePresetSummary[] = [
     has_complaint: false,
     has_pdf: true,
   },
+  ...Array.from({ length: 7 }, (_, idx) => ({
+    preset_id: `case_${idx + 2}`,
+    title: `Typology Case ${idx + 2}`,
+    description: "Synthetic test ring",
+    typology: "circular",
+    source_kind: "csv_bundle",
+    num_accounts: 6,
+    num_transactions: 8,
+    total_volume: 500_000,
+    recoverable_amount: 200_000,
+    share_pct: 40.0,
+    top_collector: "HUB_Z",
+    has_complaint: idx === 0,
+    has_pdf: false,
+  })),
 ];
 
 const SAMPLE_REPORT: CustomUploadResponse = {
@@ -84,8 +99,8 @@ describe("LoginPage RBAC Operator Gate", () => {
   });
 });
 
-describe("IngestionStudio (Presets, Custom Upload & Generator)", () => {
-  it("masks preset collector for viewer and submits custom upload & generator requests", async () => {
+describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator)", () => {
+  it("shows 6 cards first with Recommended badge, slim success bar, search filter, and upload/generator flows", async () => {
     const onLoadPreset = vi.fn().mockResolvedValue(undefined);
     const onUploadCustom = vi.fn().mockResolvedValue(undefined);
     const onGenerateSynthetic = vi.fn().mockResolvedValue(undefined);
@@ -108,20 +123,26 @@ describe("IngestionStudio (Presets, Custom Upload & Generator)", () => {
       />
     );
 
-    // Preset card masks collector in viewer mode & shows Indian rupee formatting
     const card = screen.getByTestId("preset-card-demo_case");
+    expect(card).toHaveTextContent("Recommended");
     expect(card).toHaveTextContent("₹13,00,000");
     expect(card).toHaveTextContent("*******OR_Z");
 
-    // Report banner shows parse errors & extracted complaint warnings
+    // Shows 6 initially, Show more expands remaining 2
+    expect(screen.queryByTestId("preset-card-case_8")).not.toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Show more/i }));
+    expect(screen.getByTestId("preset-card-case_8")).toBeInTheDocument();
+
+    // Slim green success bar shows Open Money-Flow Graph
     const banner = screen.getByTestId("ingestion-report-banner");
     expect(banner).toHaveTextContent("₹4,50,000");
-    expect(banner).toHaveTextContent("1 Malformed Row(s) Flagged");
-    expect(banner).toHaveTextContent("₹8,00,000");
+    expect(banner).toHaveTextContent("Open Money-Flow Graph");
 
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /Load Case/i }));
-    expect(onLoadPreset).toHaveBeenCalledWith("demo_case");
+    // Search filters down cleanly
+    await user.type(screen.getByLabelText("Search test cases"), "Golden Hour");
+    expect(screen.getByTestId("preset-card-demo_case")).toBeInTheDocument();
+    expect(screen.queryByTestId("preset-card-case_2")).not.toBeInTheDocument();
 
     // Switch to Custom File Upload tab
     await user.click(screen.getByRole("tab", { name: /Custom File Upload/i }));

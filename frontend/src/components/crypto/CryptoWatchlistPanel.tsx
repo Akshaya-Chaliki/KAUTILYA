@@ -17,23 +17,28 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
   const otherMonitored = crypto.matches.filter((m) => !m.in_case);
 
   return (
-    <section aria-label="Crypto off-ramp watchlist" className="space-y-5">
-      <div className="rounded-2xl chrome-card border border-chrome-600/45 p-5 flex flex-wrap items-center justify-between gap-4">
+    <section aria-label="Crypto off-ramp watchlist" className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-crimson-400">
-            <Coins className="w-4 h-4" />
-            <span>Crypto Off-Ramp & VASP Watchlist Matching</span>
-          </div>
-          <h2 className="text-lg font-extrabold text-chrome-100">
-            {crypto.matched_count} Terminal Crypto Off-Ramp(s) Matched in Case
-          </h2>
+          <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
+            Crypto Off-Ramp Watchlist
+          </h1>
+          <p className="text-sm text-[#94A3B8]">
+            Matches outbound case transfers against VASP wallets and drafts FIU-IND suspicious transaction narratives.
+          </p>
         </div>
-
         {crypto.is_synthetic && (
-          <span className="text-[11px] font-mono uppercase px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200">
-            SYNTHETIC VASP REGISTRY (OFFLINE SIMULATION)
+          <span className="text-xs font-medium px-3 py-1.5 rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[#F59E0B]">
+            Synthetic VASP Registry (Offline Simulation)
           </span>
         )}
+      </div>
+
+      <div className="k-card !p-5 flex items-center gap-3">
+        <Coins className="w-5 h-5 text-[#22D3EE]" />
+        <h2 className="text-base font-bold text-[#F1F5F9]">
+          {crypto.matched_count} Terminal Crypto Off-Ramp(s) Matched in Case
+        </h2>
       </div>
 
       {/* Matched Case Endpoints + STR Preview */}

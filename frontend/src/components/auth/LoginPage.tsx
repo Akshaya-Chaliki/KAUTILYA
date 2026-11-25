@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   ArrowRight,
+  Check,
   Cpu,
   Eye,
   KeyRound,
@@ -10,6 +11,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import type { Role } from "../../api/types";
+import { Tooltip } from "../common/Tooltip";
 
 export interface OperatorSession {
   operatorName: string;
@@ -25,58 +27,58 @@ interface LoginPageProps {
 const ROLE_CARDS: {
   role: Role;
   title: string;
-  clearance: string;
   badgePrefix: string;
   defaultName: string;
   description: string;
-  permissions: string[];
+  permissions: [string, string, string];
   icon: React.FC<{ className?: string }>;
 }[] = [
   {
     role: "supervisor",
     title: "Command Supervisor",
-    clearance: "LEVEL 3 • APPROVAL GATE",
     badgePrefix: "SUP-IN-01",
     defaultName: "SP. Arjun Verma",
-    description:
-      "Full forensic visibility, custom ingestion, and statutory authority to freeze accounts.",
+    description: "Full forensic tracing and legal authority to approve fund freezes.",
     permissions: [
-      "Unmasked PII & Ledgers",
-      "Authorize Golden-Hour Freezes",
-      "Sign SHA-256 Audit Blocks",
+      "View unmasked account IDs",
+      "Authorize Golden-Hour freezes",
+      "Seal SHA-256 audit records",
     ],
     icon: ShieldCheck,
   },
   {
     role: "investigator",
     title: "Forensic Investigator",
-    clearance: "LEVEL 2 • TRIAGE ANALYST",
     badgePrefix: "INV-CYB-14",
     defaultName: "Insp. Priya Nair",
-    description:
-      "Full money-flow tracing, SHAP explainability, Copilot queries, and Legal RAG lookup.",
+    description: "Full graph analysis and statutory lookups without freeze approval.",
     permissions: [
-      "Unmasked Account Graph",
-      "Run Read-Only Copilot & RAG",
-      "Stage Freeze Recommendations",
+      "View unmasked account IDs",
+      "Run read-only Copilot & RAG",
+      "Stage freeze recommendations",
     ],
     icon: UserCheck,
   },
   {
     role: "viewer",
     title: "Audit Observer",
-    clearance: "LEVEL 1 • MASKED READ-ONLY",
     badgePrefix: "AUD-EXT-09",
     defaultName: "Observer Audit Desk",
-    description:
-      "Privacy-preserving oversight mode with account masking (last 4 digits) and read-only lock.",
+    description: "Privacy-masked read-only oversight for external compliance review.",
     permissions: [
-      "Account IDs Masked (****XXXX)",
-      "Hash-Chain & Merkle Verification",
-      "Freeze Actions Blocked",
+      "Mask account IDs (****XXXX)",
+      "Verify Hash Chain & Merkle QR",
+      "Freeze actions locked",
     ],
     icon: Eye,
   },
+];
+
+const FEATURE_CHIPS = [
+  { icon: Lock, label: "100% Air-Gapped" },
+  { icon: Cpu, label: "Integer INR Math" },
+  { icon: ShieldAlert, label: "SHA-256 Audit Chain" },
+  { icon: ShieldCheck, label: "Human Freeze Gate" },
 ];
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
@@ -105,7 +107,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
       return;
     }
     if (passkey.trim().length < 4) {
-      setFormError("Offline hardware passkey must be at least 4 characters.");
+      setFormError("Offline token passkey must be at least 4 characters.");
       return;
     }
     onLogin({
@@ -117,6 +119,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
   };
 
   const handleQuickDemoLogin = (card: (typeof ROLE_CARDS)[number]) => {
+    setSelectedRole(card.role);
+    setOperatorName(card.defaultName);
+    setBadgeId(card.badgePrefix);
+    setPasskey("KAUTILYA-2026");
     onLogin({
       operatorName: card.defaultName,
       badgeId: card.badgePrefix,
@@ -128,129 +134,102 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
   return (
     <div
       data-testid="login-page"
-      className="min-h-screen hackathon-grid-bg text-chrome-100 flex items-center justify-center p-4 sm:p-8"
+      className="min-h-screen bg-[#0B0F17] text-[#F1F5F9] flex items-center justify-center p-6"
     >
-      <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Left: Brand & Air-Gapped Security Posture */}
-        <section className="lg:col-span-5 rounded-2xl obsidian-glass border border-chrome-600/40 p-7 flex flex-col justify-between space-y-6">
-          <div className="space-y-5">
-            <div className="flex items-center gap-3.5">
-              <div className="relative h-12 w-12 rounded-xl bg-gradient-to-br from-crimson-500/45 via-obsidian-850 to-obsidian-950 border border-crimson-500/80 flex items-center justify-center text-white font-black text-2xl shadow-laser">
+      <div className="w-full max-w-[1160px] grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Left: Compact Brand Headline + 4 Feature Chips */}
+        <section className="lg:col-span-5 rounded-2xl bg-[#121826] border border-[#263045] p-6 flex flex-col justify-between gap-6">
+          <div className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-[#22D3EE]/15 border border-[#22D3EE]/50 flex items-center justify-center font-bold text-lg text-[#22D3EE]">
                 K
-                <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-crimson-500 border-2 border-obsidian-950" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-black tracking-[0.2em] text-white">
-                    KAUTILYA
-                  </h1>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-crimson-500/20 text-crimson-300 border border-crimson-500/50">
-                    WAR ROOM
-                  </span>
-                </div>
-                <p className="text-xs text-chrome-400">
-                  Air-Gapped Financial Cyber-Forensics & Golden-Hour Recovery
+                <h1 className="text-lg font-bold text-[#F1F5F9]">Kautilya</h1>
+                <p className="text-xs text-[#94A3B8]">
+                  RBI / CERT-In Cyber-Cell War Room
                 </p>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight">
-                Follow the Money.{" "}
-                <span className="text-crimson-400">Freeze Before Exit.</span>
+            <div className="space-y-3">
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#F1F5F9] leading-tight">
+                Follow the money.{" "}
+                <span className="text-[#22D3EE]">Freeze before exit.</span>
               </h2>
-              <p className="text-xs sm:text-sm text-chrome-300 leading-relaxed">
-                Authenticate into the on-premise RBI/CERT-In cyber-cell console.
-                Every session role enforces strict RBAC PII masking and
-                cryptographically signed human-approval gates.
+              <p className="text-sm text-[#94A3B8] leading-relaxed">
+                Trace multi-hop mule layering networks and authorize Golden-Hour
+                fund freezes completely offline.
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              {[
-                {
-                  icon: Lock,
-                  label: "100% Air-Gapped",
-                  sub: "Zero external telemetry",
-                },
-                {
-                  icon: Cpu,
-                  label: "Integer Rupee Math",
-                  sub: "Exact conservation invariants",
-                },
-                {
-                  icon: ShieldAlert,
-                  label: "SHA-256 Hash Chain",
-                  sub: "Tamper-evident custody",
-                },
-                {
-                  icon: ShieldCheck,
-                  label: "Human Freeze Gate",
-                  sub: "Supervisor-only execution",
-                },
-              ].map((item) => {
-                const Icon = item.icon;
+            <div className="grid grid-cols-2 gap-3">
+              {FEATURE_CHIPS.map((chip) => {
+                const Icon = chip.icon;
                 return (
                   <div
-                    key={item.label}
-                    className="rounded-xl bg-obsidian-950/90 border border-chrome-600/35 p-3 space-y-1"
+                    key={chip.label}
+                    className="flex items-center gap-2.5 rounded-xl bg-[#1A2233] border border-[#263045] px-3 py-2.5 text-sm font-medium text-[#E2E8F0]"
                   >
-                    <Icon className="w-4 h-4 text-crimson-400" />
-                    <div className="font-bold text-chrome-100">{item.label}</div>
-                    <div className="text-[11px] text-chrome-400">{item.sub}</div>
+                    <Icon className="w-4 h-4 text-[#22D3EE] shrink-0" />
+                    <span>{chip.label}</span>
                   </div>
                 );
               })}
             </div>
           </div>
 
-          <div className="pt-4 border-t border-chrome-600/30 space-y-2.5">
-            <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-chrome-400">
-              1-Click Hackathon Demo Credentials
+          <div className="pt-4 border-t border-[#263045] text-xs text-[#94A3B8]">
+            Air-gapped sign-in sets <code className="font-mono text-[#22D3EE]">X-Kautilya-Role</code> locally with zero external network calls.
+          </div>
+        </section>
+
+        {/* Right: RBAC Operator Login Form */}
+        <section className="lg:col-span-7 rounded-2xl bg-[#121826] border border-[#263045] p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#263045]">
+            <div>
+              <h3 className="text-lg font-bold text-[#F1F5F9] flex items-center gap-2">
+                <span>Operator Clearance Sign-In</span>
+                <Tooltip term="RBAC" />
+              </h3>
+              <p className="text-sm text-[#94A3B8]">
+                Choose a statutory role or use Quick Demo Login to enter.
+              </p>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981]/15 border border-[#10B981]/40 px-3 py-1 text-xs font-medium text-[#10B981]">
+              Local Node Ready
+            </span>
+          </div>
+
+          {/* Quick Demo Login Row */}
+          <div className="space-y-2">
+            <div className="text-xs font-medium text-[#94A3B8]">
+              Quick demo login (auto-fills and signs in)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {ROLE_CARDS.map((card) => (
                 <button
                   key={card.role}
                   type="button"
                   data-testid={`quick-login-${card.role}`}
                   onClick={() => handleQuickDemoLogin(card)}
-                  className="rounded-lg bg-obsidian-900/90 hover:bg-obsidian-800 border border-chrome-600/45 hover:border-crimson-500/70 px-2.5 py-2 text-left transition-colors"
+                  className="k-btn-secondary !h-10 !justify-between !px-3.5 text-sm capitalize"
                 >
-                  <div className="text-[11px] font-bold text-white capitalize">
-                    {card.role}
-                  </div>
-                  <div className="text-[10px] font-mono text-chrome-400 truncate">
+                  <span>Demo {card.role}</span>
+                  <span className="font-mono text-xs text-[#22D3EE]">
                     {card.badgePrefix}
-                  </div>
+                  </span>
                 </button>
               ))}
             </div>
           </div>
-        </section>
 
-        {/* Right: RBAC Operator Login Form */}
-        <section className="lg:col-span-7 rounded-2xl chrome-card border border-chrome-600/45 p-7 flex flex-col justify-between">
           <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-chrome-600/30 pb-4">
-              <div>
-                <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-crimson-400 font-bold">
-                  OPERATOR CLEARANCE GATE
-                </span>
-                <h3 className="text-lg font-extrabold text-white">
-                  Sign In with Role-Based Clearance (X-Kautilya-Role)
-                </h3>
-              </div>
-              <span className="text-[11px] font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-                LOCAL NODE READY
-              </span>
-            </div>
-
-            {/* Clearance Tier Cards */}
+            {/* Role Selection Cards */}
             <div className="space-y-2">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-chrome-300">
-                Select Statutory Clearance Role
-              </label>
+              <div className="text-sm font-medium text-[#CBD5E1]">
+                Select Clearance Role
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {ROLE_CARDS.map((card) => {
                   const Icon = card.icon;
@@ -261,35 +240,37 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                       type="button"
                       data-testid={`role-card-${card.role}`}
                       onClick={() => handleSelectRole(card.role)}
-                      className={`text-left rounded-xl p-3.5 border transition-all ${
+                      className={`text-left rounded-2xl p-4 border transition-all duration-150 ${
                         active
-                          ? "bg-crimson-500/15 border-crimson-500 shadow-laser text-white"
-                          : "bg-obsidian-950/85 border-chrome-600/40 hover:border-chrome-400/60 text-chrome-300"
+                          ? "bg-[#1A2233] border-[#22D3EE] ring-1 ring-[#22D3EE]/50"
+                          : "bg-[#0B0F17] border-[#263045] hover:border-[#22D3EE]/50"
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center justify-between mb-2">
                         <Icon
                           className={`w-4 h-4 ${
-                            active ? "text-crimson-400" : "text-chrome-400"
+                            active ? "text-[#22D3EE]" : "text-[#94A3B8]"
                           }`}
                         />
-                        <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-obsidian-900 border border-chrome-600/40 text-chrome-300">
-                          {card.role}
-                        </span>
+                        {active && (
+                          <span className="h-5 w-5 rounded-full bg-[#22D3EE] text-[#0B0F17] flex items-center justify-center">
+                            <Check className="w-3.5 h-3.5" />
+                          </span>
+                        )}
                       </div>
-                      <div className="text-xs font-bold text-white">
+                      <div className="text-sm font-bold text-[#F1F5F9]">
                         {card.title}
                       </div>
-                      <div className="text-[10px] text-chrome-400 mt-1 leading-snug">
+                      <p className="text-xs text-[#94A3B8] mt-1 leading-snug">
                         {card.description}
-                      </div>
-                      <ul className="mt-2.5 pt-2 border-t border-chrome-600/25 space-y-1">
+                      </p>
+                      <ul className="mt-3 pt-2.5 border-t border-[#263045] space-y-1.5">
                         {card.permissions.map((perm) => (
                           <li
                             key={perm}
-                            className="text-[10px] font-mono text-chrome-300 flex items-center gap-1"
+                            className="text-xs text-[#CBD5E1] flex items-start gap-2"
                           >
-                            <span className="w-1 h-1 rounded-full bg-crimson-400 shrink-0" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#22D3EE] mt-1.5 shrink-0" />
                             <span>{perm}</span>
                           </li>
                         ))}
@@ -300,12 +281,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
               </div>
             </div>
 
-            {/* Credentials */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
+            {/* Dark Form Inputs */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
                 <label
                   htmlFor="login-operator-name"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-chrome-400 mb-1.5"
+                  className="block text-sm font-medium text-[#CBD5E1]"
                 >
                   Operator Name
                 </label>
@@ -314,41 +295,44 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                   type="text"
                   value={operatorName}
                   onChange={(e) => setOperatorName(e.target.value)}
-                  className="w-full rounded-lg bg-obsidian-950 border border-chrome-600/55 px-3 py-2.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-crimson-500"
-                  placeholder="Inspector Name"
+                  placeholder="Enter full name"
+                  className="w-full h-10 px-3"
                 />
               </div>
-              <div>
+
+              <div className="space-y-1.5">
                 <label
                   htmlFor="login-badge-id"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-chrome-400 mb-1.5"
+                  className="block text-sm font-medium text-[#CBD5E1]"
                 >
-                  Unit / Badge ID
+                  Badge ID
                 </label>
                 <input
                   id="login-badge-id"
                   type="text"
                   value={badgeId}
                   onChange={(e) => setBadgeId(e.target.value)}
-                  className="w-full rounded-lg bg-obsidian-950 border border-chrome-600/55 px-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:ring-2 focus:ring-crimson-500"
-                  placeholder="SUP-IN-01"
+                  placeholder="e.g. SUP-IN-01"
+                  className="w-full h-10 px-3 font-mono"
                 />
               </div>
-              <div>
+
+              <div className="space-y-1.5">
                 <label
                   htmlFor="login-passkey"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-chrome-400 mb-1.5"
+                  className="block text-sm font-medium text-[#CBD5E1]"
                 >
-                  Offline Token Key
+                  Offline Passkey
                 </label>
                 <div className="relative">
-                  <KeyRound className="w-3.5 h-3.5 text-chrome-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <KeyRound className="w-4 h-4 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="login-passkey"
                     type="password"
                     value={passkey}
                     onChange={(e) => setPasskey(e.target.value)}
-                    className="w-full rounded-lg bg-obsidian-950 border border-chrome-600/55 pl-8 pr-3 py-2.5 text-xs font-mono text-white focus:outline-none focus:ring-2 focus:ring-crimson-500"
+                    placeholder="Enter passkey"
+                    className="w-full h-10 pl-9 pr-3 font-mono"
                   />
                 </div>
               </div>
@@ -357,23 +341,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
             {formError && (
               <div
                 role="alert"
-                className="rounded-lg bg-crimson-500/15 border border-crimson-500/50 px-3 py-2 text-xs text-red-200"
+                className="rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/45 px-4 py-2.5 text-sm text-[#FCA5A5]"
               >
                 {formError}
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <div className="text-[11px] text-chrome-400 font-mono">
-                Enforces RBAC header{" "}
-                <code className="text-crimson-300">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <span className="text-xs text-[#94A3B8]">
+                Active header:{" "}
+                <code className="font-mono text-[#22D3EE]">
                   X-Kautilya-Role: {selectedRole}
                 </code>
-              </div>
-              <button
-                type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-crimson-600 via-crimson-500 to-crimson-400 hover:brightness-110 text-white font-extrabold text-sm px-6 py-3 shadow-laser transition-all focus:outline-none focus:ring-2 focus:ring-crimson-400"
-              >
+              </span>
+              <button type="submit" className="k-btn-primary px-6">
                 <span>Sign In to War Room</span>
                 <ArrowRight className="w-4 h-4" />
               </button>

@@ -33,21 +33,24 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
   const activeAccounts = currentStep?.active_accounts ?? [];
 
   return (
-    <section aria-label="Network growth timeline" className="space-y-5">
-      <div className="rounded-2xl chrome-card border border-chrome-600/45 p-5 space-y-4">
+    <section aria-label="Network growth timeline" className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
+          Network Timeline
+        </h1>
+        <p className="text-sm text-[#94A3B8]">
+          Scrub chronologically through transaction timestamps to inspect when accounts and links entered the syndicate.
+        </p>
+      </div>
+
+      <div className="k-card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-crimson-400">
-              <Clock className="w-4 h-4" />
-              <span>Network Timeline — Accounts & Edges Over Time</span>
-            </div>
-            <p className="text-xs text-chrome-400 mt-1">
-              Scrub through transaction timestamps to inspect which accounts and
-              links entered the network up to that point.
-            </p>
+          <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
+            <Clock className="w-4 h-4 text-[#22D3EE]" />
+            <span>Chronological Expansion Slider</span>
           </div>
           {firstStep && currentStep && (
-            <div className="font-mono text-xs bg-obsidian-950 border border-chrome-600/45 rounded-lg px-3 py-1.5 text-chrome-200 tabular-nums">
+            <div className="font-mono text-xs bg-[#0B0F17] border border-[#263045] rounded-xl px-3 py-1.5 text-[#CBD5E1] tabular-nums">
               {firstStep.timestamp} → {currentStep.timestamp}
             </div>
           )}
@@ -61,7 +64,7 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
             max={replay.total_steps}
             value={clampedIdx}
             onChange={(e) => setSliderIdx(Number(e.target.value))}
-            className="flex-1 accent-crimson-500 cursor-pointer"
+            className="kautilya-slider flex-1"
           />
           <span
             data-testid="timeline-counter"

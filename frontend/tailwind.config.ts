@@ -6,39 +6,44 @@ const config: Config = {
     extend: {
       colors: {
         obsidian: {
-          950: "#050608",
-          900: "#0A0C10",
-          850: "#0E1117",
-          800: "#131720",
-          700: "#1E2430",
+          950: "#0B0F17",
+          900: "#121826",
+          850: "#161D2E",
+          800: "#1A2233",
+          700: "#263045",
         },
         chrome: {
-          100: "#F4F7FB",
+          100: "#F1F5F9",
           200: "#E2E8F0",
           300: "#CBD5E1",
           400: "#94A3B8",
           500: "#64748B",
-          600: "#3E4758",
+          600: "#263045",
+        },
+        accent: {
+          DEFAULT: "#22D3EE",
+          hover: "#06B6D4",
+          dark: "#0891B2",
         },
         crimson: {
-          300: "#FF6B81",
-          400: "#FF3B5C",
-          500: "#FF1E42",
-          600: "#D90429",
-          700: "#9B0A22",
+          300: "#FCA5A5",
+          400: "#F87171",
+          500: "#EF4444",
+          600: "#DC2626",
+          700: "#B91C1C",
         },
         risk: {
-          high: "#FF1E42",
+          high: "#EF4444",
           medium: "#F59E0B",
           low: "#10B981",
         },
       },
-      boxShadow: {
-        laser: "0 0 20px rgba(255, 30, 66, 0.28)",
-        chrome: "inset 0 1px 0 rgba(226, 232, 240, 0.08)",
+      borderRadius: {
+        card: "16px",
       },
       fontFamily: {
         sans: [
+          "Inter",
           "system-ui",
           "-apple-system",
           "Segoe UI",
@@ -48,6 +53,7 @@ const config: Config = {
           "sans-serif",
         ],
         mono: [
+          "JetBrains Mono",
           "ui-monospace",
           "SFMono-Regular",
           "Menlo",

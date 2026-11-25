@@ -112,36 +112,39 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
       : 0;
 
   return (
-    <section aria-label="Fund trail replay" className="space-y-5">
+    <section aria-label="Fund trail replay" className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
+          Fund-Trail Replay
+        </h1>
+        <p className="text-sm text-[#94A3B8]">
+          Step chronologically through every ledger transfer to observe balances and links accumulating over time.
+        </p>
+      </div>
+
       {/* Controls + Visual Live Trail Map */}
-      <div className="rounded-2xl chrome-card border border-chrome-600/45 p-5 space-y-4">
+      <div className="k-card space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-extrabold text-chrome-100">
-              Chronological Fund-Trail Replay
-            </h2>
-            <p className="text-xs text-chrome-400">
-              Watch each transaction hop illuminate sequentially with
-              server-verified integer-rupee balances.
-            </p>
+          <div className="text-base font-bold text-[#F1F5F9]">
+            Chronological Replay Map
           </div>
 
           <div
-            className="flex items-center gap-1.5"
+            className="flex items-center gap-2"
             role="group"
             aria-label="Replay speed"
           >
-            <span className="text-xs text-chrome-400 mr-1">Speed:</span>
+            <span className="text-xs text-[#94A3B8] mr-1">Speed:</span>
             {REPLAY_SPEEDS.map((spd: ReplaySpeed) => (
               <button
                 key={spd}
                 type="button"
                 onClick={() => setState((s) => ({ ...s, speed: spd }))}
                 aria-pressed={state.speed === spd}
-                className={`px-2.5 py-1 rounded-lg text-xs font-mono border transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-mono border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
                   state.speed === spd
-                    ? "bg-crimson-500/20 border-crimson-500 text-crimson-300 font-semibold"
-                    : "bg-obsidian-950 border-chrome-600/45 text-chrome-300 hover:bg-obsidian-800"
+                    ? "bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE] font-semibold"
+                    : "bg-[#0B0F17] border-[#263045] text-[#CBD5E1] hover:border-[#22D3EE]/40"
                 }`}
               >
                 {spd}x
@@ -263,7 +266,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
             type="button"
             onClick={() => setState((s) => togglePlay(s, replay.total_steps))}
             aria-label={state.isPlaying ? "Pause replay" : "Play replay"}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-crimson-500 hover:bg-crimson-400 text-white font-semibold text-sm shadow-laser focus:outline-none focus:ring-2 focus:ring-crimson-400"
+            className="k-btn-primary px-4"
           >
             {state.isPlaying ? (
               <>
@@ -289,7 +292,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
             }
             aria-label="Next step"
             disabled={state.currentStep >= replay.total_steps}
-            className="p-2 rounded-lg bg-obsidian-950 border border-chrome-600/45 text-chrome-200 hover:bg-obsidian-800 disabled:opacity-40 focus:outline-none focus:ring-2 focus:ring-crimson-500"
+            className="k-btn-secondary !w-10 !px-0"
           >
             <SkipForward className="w-4 h-4" />
           </button>
@@ -311,11 +314,11 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                   ),
                 }))
               }
-              className="w-full accent-crimson-500 cursor-pointer"
+              className="kautilya-slider flex-1"
             />
             <span
               data-testid="replay-step-counter"
-              className="text-xs font-mono text-crimson-300 shrink-0 tabular-nums"
+              className="text-xs font-mono text-[#22D3EE] shrink-0 tabular-nums"
             >
               Step {state.currentStep} / {replay.total_steps}
             </span>

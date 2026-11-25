@@ -1,0 +1,225 @@
+import React, { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Compass,
+  Pause,
+  Play,
+  X,
+} from "lucide-react";
+import type { ScreenTab } from "../../hooks/useCaseData";
+
+export interface GuidedStep {
+  step: number;
+  title: string;
+  tab: ScreenTab;
+  durationSec: number;
+  narration: string;
+  highlight: string;
+}
+
+const GUIDED_STEPS: GuidedStep[] = [
+  {
+    step: 1,
+    title: "1. Ingest & Detect Mules",
+    tab: "ingest",
+    durationSec: 7,
+    narration:
+      "Kautilya ingests bank CSVs, pdfplumber PDFs, and English complaints using strict integer rupee math—flagging suspicious accounts with zero cloud calls.",
+    highlight: "Load the Canonical Demo or upload custom ledgers in 1 click.",
+  },
+  {
+    step: 2,
+    title: "2. Trace the Collector Hub",
+    tab: "graph",
+    durationSec: 8,
+    narration:
+      "The directional Money-Flow Graph isolates the central collector node Z receiving layered proceeds from mule clusters A1–A4 via shell firms CO_X and CO_Y.",
+    highlight: "Click any node to inspect SHAP risk attribution and statutory citations.",
+  },
+  {
+    step: 3,
+    title: "3. Execute Golden-Hour Freeze",
+    tab: "freeze",
+    durationSec: 8,
+    narration:
+      "Golden-Hour prioritization ranks Z, CO_Y, and CO_X to trap ₹13,00,000 (41.9% recovery share). Delaying freezes leaks remaining funds toward off-ramps.",
+    highlight: "Only Supervisor clearance can sign off and unlock freeze execution.",
+  },
+  {
+    step: 4,
+    title: "4. Verify Cryptographic Audit",
+    tab: "evidence",
+    durationSec: 7,
+    narration:
+      "Every pipeline step, freeze decision, and court-ready evidence packet is sealed in an offline SHA-256 hash chain and verifiable Merkle root QR.",
+    highlight: "Zero hallucinated numbers. Tamper-evident custody ready for FIU/LEA filing.",
+  },
+];
+
+interface GuidedDemoOverlayProps {
+  open: boolean;
+  onClose: () => void;
+  onNavigateTab: (tab: ScreenTab) => void;
+  hasCaseLoaded: boolean;
+  onLoadDemo: () => Promise<void>;
+}
+
+export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
+  open,
+  onClose,
+  onNavigateTab,
+  hasCaseLoaded,
+  onLoadDemo,
+}) => {
+  const [stepIdx, setStepIdx] = useState(0);
+  const [autoPlay, setAutoPlay] = useState(true);
+  const [elapsed, setElapsed] = useState(0);
+
+  const current = GUIDED_STEPS[stepIdx];
+
+  useEffect(() => {
+    if (!open) return;
+    if (!hasCaseLoaded) {
+      void onLoadDemo();
+    }
+  }, [open, hasCaseLoaded, onLoadDemo]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (hasCaseLoaded || current.tab === "ingest") {
+      onNavigateTab(current.tab);
+    }
+  }, [open, stepIdx, current.tab, hasCaseLoaded, onNavigateTab]);
+
+  useEffect(() => {
+    if (!open || !autoPlay) return;
+    const timer = window.setInterval(() => {
+      setElapsed((prev) => {
+        if (prev + 1 >= current.durationSec) {
+          if (stepIdx < GUIDED_STEPS.length - 1) {
+            setStepIdx((s) => s + 1);
+            return 0;
+          }
+          setAutoPlay(false);
+          return current.durationSec;
+        }
+        return prev + 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [open, autoPlay, stepIdx, current.durationSec]);
+
+  if (!open) return null;
+
+  const progressPct = Math.round((elapsed / current.durationSec) * 100);
+
+  return (
+    <div
+      data-testid="guided-demo-overlay"
+      role="dialog"
+      aria-label="30-second Guided Demo Walkthrough"
+      className="fixed bottom-6 right-6 z-50 w-full max-w-md rounded-2xl bg-[#1A2233] border border-[#22D3EE]/60 p-6 shadow-2xl space-y-4 transition-all duration-150"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[#22D3EE]">
+          <Compass className="w-4 h-4" />
+          <span>Guided 30-Second Demo ({stepIdx + 1} / 4)</span>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close Guided Demo"
+          className="text-[#94A3B8] hover:text-[#F1F5F9] p-1 rounded-lg transition-colors"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="space-y-1.5">
+        <h3 className="text-base font-bold text-[#F1F5F9]">{current.title}</h3>
+        <p className="text-sm text-[#CBD5E1] leading-relaxed">
+          {current.narration}
+        </p>
+        <p className="text-xs text-[#22D3EE] font-medium pt-1">
+          {current.highlight}
+        </p>
+      </div>
+
+      {/* Step progress bar */}
+      <div className="space-y-1.5">
+        <div className="h-1.5 w-full rounded-full bg-[#0B0F17] overflow-hidden">
+          <div
+            className="h-full bg-[#22D3EE] transition-all duration-300"
+            style={{ width: `${Math.min(100, progressPct)}%` }}
+          />
+        </div>
+        <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+          <span>
+            Step {stepIdx + 1} of {GUIDED_STEPS.length}
+          </span>
+          <span className="font-mono">
+            {elapsed}s / {current.durationSec}s
+          </span>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={stepIdx === 0}
+            onClick={() => {
+              setStepIdx((s) => Math.max(0, s - 1));
+              setElapsed(0);
+            }}
+            className="k-btn-secondary !h-9 !px-3 disabled:opacity-40"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Prev</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAutoPlay((p) => !p)}
+            className="k-btn-secondary !h-9 !px-3"
+          >
+            {autoPlay ? (
+              <>
+                <Pause className="w-3.5 h-3.5" />
+                <span>Pause</span>
+              </>
+            ) : (
+              <>
+                <Play className="w-3.5 h-3.5" />
+                <span>Play</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {stepIdx < GUIDED_STEPS.length - 1 ? (
+          <button
+            type="button"
+            onClick={() => {
+              setStepIdx((s) => s + 1);
+              setElapsed(0);
+            }}
+            className="k-btn-primary !h-9 !px-4"
+          >
+            <span>Next Step</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onClose}
+            className="k-btn-primary !h-9 !px-4"
+          >
+            <span>Finish Tour</span>
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};

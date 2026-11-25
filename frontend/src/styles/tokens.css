@@ -1,0 +1,37 @@
+/* Kautilya Design System Tokens — Single Source of Truth */
+:root {
+  /* Core Surfaces */
+  --k-bg: #0b0f17;
+  --k-surface: #121826;
+  --k-elevated: #1a2233;
+  --k-border: #263045;
+
+  /* Single Primary Accent */
+  --k-accent: #22d3ee;
+  --k-accent-hover: #06b6d4;
+  --k-accent-muted: rgba(34, 211, 238, 0.14);
+  --k-accent-border: rgba(34, 211, 238, 0.45);
+
+  /* Semantic Status Colors */
+  --k-danger: #ef4444;
+  --k-danger-muted: rgba(239, 68, 68, 0.14);
+  --k-warning: #f59e0b;
+  --k-warning-muted: rgba(245, 158, 11, 0.14);
+  --k-success: #10b981;
+  --k-success-muted: rgba(16, 185, 129, 0.14);
+
+  /* Typography Ink */
+  --k-text-primary: #f1f5f9;
+  --k-text-secondary: #cbd5e1;
+  --k-text-muted: #94a3b8;
+
+  /* Spacing & Radii (8px grid) */
+  --k-radius-card: 16px;
+  --k-radius-control: 10px;
+  --k-pad-card: 24px;
+  --k-btn-height: 40px;
+
+  /* Fonts (Air-gapped local stacks — zero external font CDNs) */
+  --k-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --k-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}

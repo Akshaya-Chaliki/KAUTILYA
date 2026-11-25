@@ -45,7 +45,16 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   );
 
   return (
-    <section aria-label="Evidence integrity and audit hash chain" className="space-y-5">
+    <section aria-label="Evidence integrity and audit hash chain" className="space-y-6">
+      <div className="space-y-1">
+        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
+          Evidence & Audit Integrity
+        </h1>
+        <p className="text-sm text-[#94A3B8]">
+          Verify tamper-evident SHA-256 custody blocks, binary Merkle tree leaves, and offline QR verification hashes.
+        </p>
+      </div>
+
       {/* Verification Summary Banner */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div

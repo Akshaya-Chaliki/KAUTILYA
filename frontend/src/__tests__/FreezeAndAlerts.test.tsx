@@ -66,6 +66,14 @@ const MOCK_WHATIF: WhatIfResponse = {
   leakage_pct: 58.1,
 };
 
+const MOCK_CURVE: WhatIfResponse[] = [
+  { ...MOCK_WHATIF, delay_hours: 0, delayed_recoverable: 3_100_000, leakage: 0, leakage_pct: 0 },
+  { ...MOCK_WHATIF, delay_hours: 2, delayed_recoverable: 3_100_000, leakage: 0, leakage_pct: 0 },
+  { ...MOCK_WHATIF, delay_hours: 4, delayed_recoverable: 2_200_000, leakage: 900_000, leakage_pct: 29.0 },
+  MOCK_WHATIF,
+  { ...MOCK_WHATIF, delay_hours: 8, delayed_recoverable: 1_300_000, leakage: 1_800_000, leakage_pct: 58.1 },
+];
+
 describe("Screen 2 — AlertQueue", () => {
   it("renders ranked alert cards, SHAP contribution %, and HIGH RISK alert text", () => {
     render(
@@ -85,12 +93,13 @@ describe("Screen 2 — AlertQueue", () => {
   });
 });
 
-describe("Screen 5 — FreezeListPanel & Role Gating", () => {
-  it("masks accounts and disables approve controls for viewer role", () => {
+describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => {
+  it("masks accounts and disables Approve All Freezes with lock notice for viewer role", () => {
     render(
       <FreezeListPanel
         freezeList={MOCK_FREEZE}
         whatIf={MOCK_WHATIF}
+        whatIfCurve={MOCK_CURVE}
         delayHours={6}
         onDelayChange={vi.fn()}
         role="viewer"
@@ -108,18 +117,19 @@ describe("Screen 5 — FreezeListPanel & Role Gating", () => {
     );
     expect(screen.getByText("************1122")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Approve Freezes/i })
+      screen.getByRole("button", { name: /Approve All Freezes/i })
     ).toBeDisabled();
     expect(
-      screen.getByText(/Supervisor role required to approve freezes/i)
+      screen.getByText(/Supervisor role required/i)
     ).toBeInTheDocument();
   });
 
-  it("disables approve controls for investigator role", () => {
+  it("caps What-If baseline at Total Recoverable (₹13,00,000) and keeps retained share consistent", () => {
     render(
       <FreezeListPanel
         freezeList={MOCK_FREEZE}
         whatIf={MOCK_WHATIF}
+        whatIfCurve={MOCK_CURVE}
         delayHours={6}
         onDelayChange={vi.fn()}
         role="investigator"
@@ -130,8 +140,19 @@ describe("Screen 5 — FreezeListPanel & Role Gating", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: /Approve Freezes/i })
+      screen.getByRole("button", { name: /Approve All Freezes/i })
     ).toBeDisabled();
+
+    // Baseline never exceeds Total Recoverable ₹13,00,000
+    expect(screen.getByTestId("whatif-immediate")).toHaveTextContent(
+      "₹13,00,000"
+    );
+    expect(screen.getByTestId("whatif-delayed")).toHaveTextContent("₹5,45,161");
+    expect(screen.getByTestId("whatif-leakage")).toHaveTextContent(
+      "₹7,54,839 (58.1%)"
+    );
+    expect(screen.getByTestId("whatif-retained-pct")).toHaveTextContent("42%");
+    expect(screen.getByTestId("whatif-decay-chart")).toBeInTheDocument();
   });
 
   it("allows supervisor to open confirmation dialog and call onApproveFreeze", async () => {
@@ -147,6 +168,7 @@ describe("Screen 5 — FreezeListPanel & Role Gating", () => {
       <FreezeListPanel
         freezeList={MOCK_FREEZE}
         whatIf={MOCK_WHATIF}
+        whatIfCurve={MOCK_CURVE}
         delayHours={6}
         onDelayChange={vi.fn()}
         role="supervisor"
@@ -156,7 +178,9 @@ describe("Screen 5 — FreezeListPanel & Role Gating", () => {
       />
     );
 
-    const approveBtn = screen.getByRole("button", { name: /Approve Freezes/i });
+    const approveBtn = screen.getByRole("button", {
+      name: /Approve All Freezes/i,
+    });
     expect(approveBtn).toBeEnabled();
     await user.click(approveBtn);
 
@@ -171,8 +195,5 @@ describe("Screen 5 — FreezeListPanel & Role Gating", () => {
         "Inspector_Sharma"
       );
     });
-    expect(screen.getByTestId("whatif-leakage")).toHaveTextContent(
-      "₹18,00,000 (58.1%)"
-    );
   });
 });

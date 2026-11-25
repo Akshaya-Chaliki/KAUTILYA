@@ -37,19 +37,16 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
 
   return (
     <section aria-label="Read-only natural language copilot" className="space-y-5">
-      <div className="rounded-2xl chrome-card border border-chrome-600/45 p-5 space-y-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-crimson-400">
-            <MessageSquareCode className="w-4 h-4" />
-            <span>LLM-Free Deterministic Copilot (Allow-Listed Graph Queries)</span>
-          </div>
-          <p className="text-xs text-chrome-400 mt-1">
-            Matches questions onto 5 read-only graph query templates and inspects
-            the query plan before execution. Write or unrecognised requests are
-            strictly rejected.
-          </p>
-        </div>
+      <div className="space-y-1">
+        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
+          Forensic Copilot
+        </h1>
+        <p className="text-sm text-[#94A3B8]">
+          Run deterministic, read-only natural language queries against the live transaction graph without LLM numeric invention.
+        </p>
+      </div>
 
+      <div className="k-card space-y-4">
         <form onSubmit={(e) => void handleSubmit(e)} className="flex gap-3">
           <label htmlFor="copilot-query-input" className="sr-only">
             Ask a read-only graph question
@@ -60,20 +57,20 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="e.g. Who sent money to Z in 24 hours?"
-            className="flex-1 rounded-xl bg-obsidian-950 border border-chrome-600/60 px-4 py-2.5 text-sm text-white placeholder:text-chrome-500 focus:outline-none focus:ring-2 focus:ring-crimson-500"
+            className="flex-1 h-10 px-4"
           />
           <button
             type="submit"
             disabled={loading || !query.trim()}
-            className="inline-flex items-center gap-2 rounded-xl bg-crimson-500 hover:bg-crimson-400 disabled:opacity-50 text-white font-bold text-xs px-5 py-2.5 shadow-laser focus:outline-none focus:ring-2 focus:ring-crimson-400"
+            className="k-btn-primary px-5 shrink-0"
           >
             <Send className="w-4 h-4" />
             <span>{loading ? "Running..." : "Run Query"}</span>
           </button>
         </form>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-          <span className="text-chrome-400 mr-1">Examples:</span>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-[#94A3B8] mr-1">Examples:</span>
           {SAMPLE_QUESTIONS.map((q) => (
             <button
               key={q}
@@ -82,7 +79,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 setQuery(q);
                 void onRunQuery(q);
               }}
-              className="px-2.5 py-1 rounded-lg bg-obsidian-950 hover:bg-obsidian-800 border border-chrome-600/45 text-chrome-200 transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500"
+              className="px-3 py-1.5 rounded-xl bg-[#0B0F17] hover:bg-[#1A2233] border border-[#263045] hover:border-[#22D3EE]/50 text-[#CBD5E1] transition-colors focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
             >
               {q}
             </button>

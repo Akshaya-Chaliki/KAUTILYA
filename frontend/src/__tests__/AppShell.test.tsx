@@ -1,78 +1,87 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { CommandShell } from "../components/layout/CommandShell";
+import { NavSidebar } from "../components/layout/NavSidebar";
+import { TopHeader } from "../components/layout/TopHeader";
+import { KpiRow, WorkflowStepper } from "../components/layout/WorkspaceChrome";
 
-describe("Screen 1 — Redesigned Command Shell & Telemetry Ribbon", () => {
-  it("displays hash-chain verified badge, role selector, masks collector in viewer mode, and fires actions", async () => {
+describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Sidebar)", () => {
+  it("displays hash-chain verified badge, Case menu actions, 4 KPI cards, and viewer masking", async () => {
     const onRoleChange = vi.fn();
     const onLoadDemo = vi.fn();
     const onResetCase = vi.fn();
     const onLogout = vi.fn();
     const onTabChange = vi.fn();
+    const onOpenGuidedDemo = vi.fn();
 
     render(
-      <CommandShell
-        session={{
-          operatorName: "Observer Desk",
-          badgeId: "AUD-EXT-09",
-          role: "viewer",
-          loggedInAt: "2025-02-15T10:00:00Z",
-        }}
-        role="viewer"
-        onRoleChange={onRoleChange}
-        onLogout={onLogout}
-        activeTab="alerts"
-        onTabChange={onTabChange}
-        caseMeta={{
-          case_id: "case-123",
-          num_accounts: 13,
-          num_transactions: 14,
-        }}
-        caseTitle="Operation Golden Hour"
-        caseSourceSummary="Canonical Sample Ledger"
-        auditStatus={{
-          valid: true,
-          tampered_index: null,
-          total_records: 2,
-          latest_hash: "abcdef1234567890",
-        }}
-        graph={{
-          case_id: "case-123",
-          nodes: Array.from({ length: 13 }, (_, i) => ({
-            data: {
-              id: `N${i}`,
-              type: "mule",
-              risk_score: 50,
-              inflow: 0,
-              outflow: 0,
-            },
-          })),
-          edges: Array.from({ length: 14 }, (_, i) => ({
-            data: {
-              id: `E${i}`,
-              source: "V1",
-              target: "A1",
-              amount: 1000,
-              timestamp: "2024-01-15T10:05:00",
-            },
-          })),
-          top_collector: "COLLECTOR_Z",
-          victim_offramp_paths: [],
-        }}
-        freezeList={{
-          case_id: "case-123",
-          total_recoverable: 1_300_000,
-          recovery_share: 0.4194,
-          freeze_list: [],
-          approved_accounts: [],
-        }}
-        highRiskCount={4}
-        loading={false}
-        onLoadDemo={onLoadDemo}
-        onResetCase={onResetCase}
-        presetsCount={11}
-      />
+      <div>
+        <TopHeader
+          session={{
+            operatorName: "Observer Desk",
+            badgeId: "AUD-EXT-09",
+            role: "viewer",
+            loggedInAt: "2025-02-15T10:00:00Z",
+          }}
+          role="viewer"
+          onRoleChange={onRoleChange}
+          onLogout={onLogout}
+          onTabChange={onTabChange}
+          caseMeta={{
+            case_id: "case-123",
+            num_accounts: 13,
+            num_transactions: 14,
+          }}
+          caseTitle="Operation Golden Hour"
+          auditStatus={{
+            valid: true,
+            tampered_index: null,
+            total_records: 2,
+            latest_hash: "abcdef1234567890",
+          }}
+          loading={false}
+          onLoadDemo={onLoadDemo}
+          onResetCase={onResetCase}
+          presetsCount={11}
+          onOpenGuidedDemo={onOpenGuidedDemo}
+        />
+        <WorkflowStepper activeTab="alerts" onTabChange={onTabChange} />
+        <NavSidebar activeTab="alerts" onTabChange={onTabChange} />
+        <KpiRow
+          graph={{
+            case_id: "case-123",
+            nodes: Array.from({ length: 13 }, (_, i) => ({
+              data: {
+                id: `N${i}`,
+                type: "mule",
+                risk_score: 50,
+                inflow: 0,
+                outflow: 0,
+              },
+            })),
+            edges: Array.from({ length: 14 }, (_, i) => ({
+              data: {
+                id: `E${i}`,
+                source: "V1",
+                target: "A1",
+                amount: 1000,
+                timestamp: "2024-01-15T10:05:00",
+              },
+            })),
+            top_collector: "COLLECTOR_Z",
+            victim_offramp_paths: [],
+          }}
+          freezeList={{
+            case_id: "case-123",
+            total_recoverable: 1_300_000,
+            recovery_share: 0.4194,
+            freeze_list: [],
+            approved_accounts: [],
+          }}
+          highRiskCount={4}
+          role="viewer"
+        />
+      </div>
     );
 
     expect(screen.getByTestId("hash-chain-badge")).toHaveTextContent(
@@ -88,16 +97,23 @@ describe("Screen 1 — Redesigned Command Shell & Telemetry Ribbon", () => {
     expect(screen.getByTestId("kpi-topology")).toHaveTextContent(
       "13 nodes · 14 edges"
     );
+    expect(screen.getByTestId("kpi-high-risk")).toHaveTextContent("4");
 
     const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText("Active Role"), "supervisor");
     expect(onRoleChange).toHaveBeenCalledWith("supervisor");
 
-    await user.click(screen.getByRole("button", { name: /Load Demo Case/i }));
+    // Case dropdown menu triggers Load Demo Case and Reset Case
+    await user.click(screen.getByRole("button", { name: /^Case$/i }));
+    await user.click(screen.getByRole("menuitem", { name: /Load Demo Case/i }));
     expect(onLoadDemo).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("button", { name: /Reset Case/i }));
+    await user.click(screen.getByRole("button", { name: /^Case$/i }));
+    await user.click(screen.getByRole("menuitem", { name: /Reset Case/i }));
     expect(onResetCase).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: /Guided Demo/i }));
+    expect(onOpenGuidedDemo).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: /Sign Out/i }));
     expect(onLogout).toHaveBeenCalledTimes(1);
