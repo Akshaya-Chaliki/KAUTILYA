@@ -63,6 +63,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
   onDelayChange,
 }) => {
   const [peakMetricMode, setPeakMetricMode] = useState<string>("Retained %");
+  const [hoverHour, setHoverHour] = useState<number | null>(null);
 
   const metrics = whatIf
     ? normalizeWhatIfPoint(whatIf, totalRecoverable)
@@ -90,10 +91,10 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
   // Full-width 240px SVG coordinate geometry
   const padL = 78;
   const padR = 24;
-  const padT = 20;
+  const padT = 24;
   const padB = 34;
   const chartW = 720;
-  const chartH = 240;
+  const chartH = 246;
   const innerW = chartW - padL - padR;
   const innerH = chartH - padT - padB;
 
@@ -101,30 +102,103 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
   const yForAmt = (amt: number) =>
     padT + innerH - (amt / maxChartAmount) * innerH;
 
-  const linePoints = chartPoints
-    .map(
-      (pt) =>
-        `${xForHour(pt.hour).toFixed(1)},${yForAmt(pt.recoverableAfterDelay).toFixed(1)}`
-    )
-    .join(" ");
+  // Monotone Steffen cubic spline matching PeakChart's smooth non-overshooting curve
+  const spline = (() => {
+    if (chartPoints.length < 2) {
+      return {
+        linePath: "",
+        retainedAreaPath: "",
+        leakageAreaPath: "",
+        evalAmtAtHour: (_h: number) => metrics?.recoverableAfterDelay ?? 0,
+      };
+    }
+    const pts = [...chartPoints].sort((a, b) => a.hour - b.hour);
+    const n = pts.length;
+    const xs = pts.map((p) => xForHour(p.hour));
+    const ys = pts.map((p) => yForAmt(p.recoverableAfterDelay));
+    const amts = pts.map((p) => p.recoverableAfterDelay);
 
-  // Shaded leakage polygon between top baseline (y = padT) and the decay line
-  const leakagePolygonPoints =
-    chartPoints.length >= 2
-      ? [
-        `${xForHour(chartPoints[0].hour).toFixed(1)},${padT}`,
-        `${xForHour(chartPoints[chartPoints.length - 1].hour).toFixed(1)},${padT}`,
-        ...[...chartPoints]
-          .reverse()
-          .map(
-            (pt) =>
-              `${xForHour(pt.hour).toFixed(1)},${yForAmt(pt.recoverableAfterDelay).toFixed(1)}`
-          ),
-      ].join(" ")
-      : "";
+    const slY: number[] = [];
+    const slA: number[] = [];
+    for (let i = 0; i < n - 1; i++) {
+      const dx = xs[i + 1] - xs[i] || 1;
+      const dh = pts[i + 1].hour - pts[i].hour || 1;
+      slY.push((ys[i + 1] - ys[i]) / dx);
+      slA.push((amts[i + 1] - amts[i]) / dh);
+    }
+    const steffen = (sl: number[]) => {
+      const m: number[] = [sl[0]];
+      for (let i = 1; i < n - 1; i++) {
+        const a = sl[i - 1];
+        const b = sl[i];
+        m.push(
+          (Math.sign(a) + Math.sign(b)) *
+            Math.min(Math.abs(a), Math.abs(b), 0.25 * Math.abs(a + b))
+        );
+      }
+      m.push(sl[n - 2]);
+      return m;
+    };
+    const mY = steffen(slY);
+    const mA = steffen(slA);
 
-  const markerX = xForHour(delayHours);
-  const markerY = metrics ? yForAmt(metrics.recoverableAfterDelay) : padT;
+    const segs: string[] = [`M ${xs[0].toFixed(2)} ${ys[0].toFixed(2)}`];
+    for (let i = 0; i < n - 1; i++) {
+      const h = xs[i + 1] - xs[i];
+      const cp1x = xs[i] + h / 3;
+      const cp1y = ys[i] + (mY[i] * h) / 3;
+      const cp2x = xs[i + 1] - h / 3;
+      const cp2y = ys[i + 1] - (mY[i + 1] * h) / 3;
+      segs.push(
+        `C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${xs[i + 1].toFixed(2)} ${ys[i + 1].toFixed(2)}`
+      );
+    }
+    const linePath = segs.join(" ");
+    const baseBottom = padT + innerH;
+    const retainedAreaPath = `${linePath} L ${xs[n - 1].toFixed(2)} ${baseBottom} L ${xs[0].toFixed(2)} ${baseBottom} Z`;
+    const leakageAreaPath = `M ${xs[0].toFixed(2)} ${padT} L ${xs[n - 1].toFixed(2)} ${padT} L ${xs[n - 1].toFixed(2)} ${ys[n - 1].toFixed(2)} ${segs
+      .slice(1)
+      .reverse()
+      .map((_, rIdx) => {
+        const i = n - 2 - rIdx;
+        const h = xs[i + 1] - xs[i];
+        const cp1x = xs[i] + h / 3;
+        const cp1y = ys[i] + (mY[i] * h) / 3;
+        const cp2x = xs[i + 1] - h / 3;
+        const cp2y = ys[i + 1] - (mY[i + 1] * h) / 3;
+        return `C ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${xs[i].toFixed(2)} ${ys[i].toFixed(2)}`;
+      })
+      .join(" ")} Z`;
+
+    const evalAmtAtHour = (hour: number) => {
+      if (hour <= pts[0].hour) return amts[0];
+      if (hour >= pts[n - 1].hour) return amts[n - 1];
+      let idx = 0;
+      while (idx < n - 2 && pts[idx + 1].hour < hour) idx += 1;
+      const dh = pts[idx + 1].hour - pts[idx].hour || 1;
+      const t = (hour - pts[idx].hour) / dh;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const val =
+        (2 * t3 - 3 * t2 + 1) * amts[idx] +
+        (t3 - 2 * t2 + t) * dh * mA[idx] +
+        (-2 * t3 + 3 * t2) * amts[idx + 1] +
+        (t3 - t2) * dh * mA[idx + 1];
+      return Math.max(0, Math.min(maxChartAmount, Math.round(val)));
+    };
+
+    return { linePath, retainedAreaPath, leakageAreaPath, evalAmtAtHour };
+  })();
+
+  const activeHour = hoverHour !== null ? hoverHour : delayHours;
+  const activeAmt =
+    hoverHour !== null
+      ? spline.evalAmtAtHour(hoverHour)
+      : (metrics?.recoverableAfterDelay ?? 0);
+  const markerX = xForHour(activeHour);
+  const markerY = yForAmt(activeAmt);
+  const activeRetainedPct =
+    maxChartAmount > 0 ? Math.round((activeAmt / maxChartAmount) * 100) : 100;
 
   return (
     <div className="k-card space-y-6 tabular-nums">
@@ -272,49 +346,167 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                 />
               </div>
 
-              <div className="xl:col-span-7 rounded-2xl bg-[#0B0F17] border border-white/[0.06] p-4 flex flex-col justify-between gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
+              <div
+                className="relative xl:col-span-7 rounded-2xl border border-white/[0.08] p-5 flex flex-col justify-between gap-3 overflow-hidden"
+                style={{
+                  backgroundColor: "#08101a",
+                  backgroundImage: [
+                    "radial-gradient(62% 55% at 50% 105%, rgba(34, 211, 238, 0.22) 0%, rgba(22, 120, 255, 0.14) 38%, rgba(8, 16, 26, 0) 76%)",
+                    "radial-gradient(45% 40% at 88% 4%, rgba(46, 133, 255, 0.14) 0%, rgba(8, 16, 26, 0) 72%)",
+                  ].join(", "),
+                  boxShadow:
+                    "inset 0 -1px 0 rgba(194, 255, 255, 0.36), inset 0 -18px 42px -20px rgba(34, 211, 238, 0.35), 0 18px 40px -24px rgba(14, 80, 255, 0.45)",
+                }}
+              >
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
                   <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
                     <TrendingDown className="w-4 h-4 text-[#22D3EE]" />
                     <span>Recoverable Funds vs. Freeze Delay (0h – 8h)</span>
                   </span>
                   <div className="flex items-center gap-4">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-[#22D3EE] inline-block" />
-                      <span>Retained balance</span>
+                    <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
+                      <span className="w-3 h-0.5 bg-[#22D3EE] rounded-full inline-block shadow-[0_0_8px_#22D3EE]" />
+                      <span>Retained curve</span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-3 rounded-sm bg-[#EF4444]/25 border border-[#EF4444]/60 inline-block" />
-                      <span>Shaded leakage loss</span>
+                    <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
+                      <span className="w-3 h-3 rounded-sm bg-[#EF4444]/25 border border-[#EF4444]/55 inline-block" />
+                      <span>Leakage window</span>
                     </span>
                   </div>
                 </div>
 
-                <svg
-                  data-testid="whatif-decay-chart"
-                  viewBox={`0 0 ${chartW} ${chartH}`}
-                  className="w-full h-[240px]"
-                  role="img"
-                  aria-label="Recoverable balance versus freeze delay hours"
+                {/* Interactive Spline Canvas with Floating Glass Readout */}
+                <div
+                  className="relative z-10"
+                  onPointerLeave={() => setHoverHour(null)}
                 >
-                  {/* Y-axis gridlines & labels */}
-                  {[1, 0.5, 0].map((frac) => {
-                    const yVal = padT + innerH * (1 - frac);
-                    const rupeeLabel = formatINR(
-                      Math.round(maxChartAmount * frac)
-                    );
-                    return (
-                      <g key={frac}>
-                        <line
-                          x1={padL}
-                          y1={yVal}
-                          x2={chartW - padR}
-                          y2={yVal}
-                          stroke="rgba(255,255,255,0.08)"
-                          strokeDasharray={frac === 0 ? undefined : "4 4"}
+                  {hoverHour !== null && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-0 z-20 -translate-x-1/2 rounded-xl px-3 py-1.5 whitespace-nowrap tabular-nums"
+                      style={{
+                        left: `${(markerX / chartW) * 100}%`,
+                        background: "rgba(18, 36, 72, 0.72)",
+                        border: "1px solid rgba(160, 195, 255, 0.22)",
+                        backdropFilter: "blur(10px)",
+                        WebkitBackdropFilter: "blur(10px)",
+                        boxShadow: "0 10px 26px -8px rgba(0, 0, 0, 0.55)",
+                      }}
+                    >
+                      <span className="text-xs font-mono font-bold text-[#F1F5F9]">
+                        {formatINR(activeAmt)}
+                      </span>
+                      <span className="ml-2 text-[11px] font-mono text-[#22D3EE]">
+                        {activeHour.toFixed(1)}h · {activeRetainedPct}%
+                      </span>
+                    </div>
+                  )}
+
+                  <svg
+                    data-testid="whatif-decay-chart"
+                    viewBox={`0 0 ${chartW} ${chartH}`}
+                    className="w-full h-[246px] cursor-crosshair select-none"
+                    role="img"
+                    aria-label="Recoverable balance versus freeze delay hours"
+                    onPointerMove={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const svgX = ((e.clientX - rect.left) / rect.width) * chartW;
+                      const h = ((svgX - padL) / innerW) * 8;
+                      setHoverHour(Math.max(0, Math.min(8, h)));
+                    }}
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const svgX = ((e.clientX - rect.left) / rect.width) * chartW;
+                      const h = Math.max(0, Math.min(8, ((svgX - padL) / innerW) * 8));
+                      onDelayChange(Math.round(h * 2) / 2);
+                    }}
+                  >
+                    <defs>
+                      {/* Perspective grid radial fade mask matching PeakChart */}
+                      <radialGradient id="kWhatIfGridFade" cx="52%" cy="62%" r="54%">
+                        <stop offset="0%" stopColor="#ffffff" stopOpacity="0.28" />
+                        <stop offset="65%" stopColor="#ffffff" stopOpacity="0.12" />
+                        <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
+                      </radialGradient>
+                      <mask id="kWhatIfGridMask">
+                        <rect
+                          x={padL}
+                          y={padT}
+                          width={innerW}
+                          height={innerH}
+                          fill="url(#kWhatIfGridFade)"
                         />
+                      </mask>
+
+                      {/* Smooth red leakage gradient above spline */}
+                      <linearGradient id="kWhatIfLeakageGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#EF4444" stopOpacity="0.32" />
+                        <stop offset="100%" stopColor="#EF4444" stopOpacity="0.04" />
+                      </linearGradient>
+
+                      {/* Smooth cyan under-curve glow gradient */}
+                      <linearGradient id="kWhatIfRetainedGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.24" />
+                        <stop offset="70%" stopColor="#1678ff" stopOpacity="0.08" />
+                        <stop offset="100%" stopColor="#08101a" stopOpacity="0" />
+                      </linearGradient>
+
+                      {/* Tapered line gradient like PeakChart */}
+                      <linearGradient id="kWhatIfLineGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.98" />
+                        <stop offset="55%" stopColor="#22D3EE" stopOpacity="1" />
+                        <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.55" />
+                      </linearGradient>
+
+                      {/* Glowing orb radial halo + vertical 3-stop sphere gradient */}
+                      <radialGradient id="kWhatIfOrbHalo" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.6" />
+                        <stop offset="50%" stopColor="#0ea5e9" stopOpacity="0.26" />
+                        <stop offset="100%" stopColor="#22D3EE" stopOpacity="0" />
+                      </radialGradient>
+                      <linearGradient id="kWhatIfOrbBody" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#22D3EE" />
+                        <stop offset="48%" stopColor="#7DD3FC" />
+                        <stop offset="100%" stopColor="#E0F2FE" />
+                      </linearGradient>
+                    </defs>
+
+                    {/* Soft ambient grid inside plot frame */}
+                    <g mask="url(#kWhatIfGridMask)">
+                      {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((h) => (
+                        <line
+                          key={`vx-${h}`}
+                          x1={xForHour(h)}
+                          y1={padT}
+                          x2={xForHour(h)}
+                          y2={padT + innerH}
+                          stroke="#5a87e1"
+                          strokeWidth="1"
+                        />
+                      ))}
+                      {[0, 0.25, 0.5, 0.75, 1].map((frac) => (
+                        <line
+                          key={`hy-${frac}`}
+                          x1={padL}
+                          y1={padT + innerH * (1 - frac)}
+                          x2={chartW - padR}
+                          y2={padT + innerH * (1 - frac)}
+                          stroke="#5a87e1"
+                          strokeWidth="1"
+                        />
+                      ))}
+                    </g>
+
+                    {/* Y-axis labels */}
+                    {[1, 0.5, 0].map((frac) => {
+                      const yVal = padT + innerH * (1 - frac);
+                      const rupeeLabel = formatINR(
+                        Math.round(maxChartAmount * frac)
+                      );
+                      return (
                         <text
-                          x={padL - 8}
+                          key={frac}
+                          x={padL - 10}
                           y={yVal + 4}
                           textAnchor="end"
                           fill="#94A3B8"
@@ -323,91 +515,111 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                         >
                           {rupeeLabel}
                         </text>
-                      </g>
-                    );
-                  })}
+                      );
+                    })}
 
-                  {/* Y-axis line */}
-                  <line
-                    x1={padL}
-                    y1={padT}
-                    x2={padL}
-                    y2={padT + innerH}
-                    stroke="rgba(255,255,255,0.12)"
-                  />
+                    {/* Subtle retained glow area beneath curve */}
+                    {spline.retainedAreaPath && (
+                      <path
+                        d={spline.retainedAreaPath}
+                        fill="url(#kWhatIfRetainedGrad)"
+                        className="k-chart-area-fade"
+                      />
+                    )}
 
-                  {/* Shaded Leakage Area between baseline max and curve */}
-                  {leakagePolygonPoints && (
-                    <polygon
-                      points={leakagePolygonPoints}
-                      fill="rgba(239, 68, 68, 0.16)"
-                      className="k-chart-area-fade"
+                    {/* Smooth Shaded Leakage Area between baseline and curve */}
+                    {spline.leakageAreaPath && (
+                      <path
+                        d={spline.leakageAreaPath}
+                        fill="url(#kWhatIfLeakageGrad)"
+                        className="k-chart-area-fade"
+                      />
+                    )}
+
+                    {/* Soft glow under-stroke + Crisp Monotone Cubic Curve */}
+                    {spline.linePath && (
+                      <>
+                        <path
+                          d={spline.linePath}
+                          fill="none"
+                          stroke="#22D3EE"
+                          strokeOpacity={0.22}
+                          strokeWidth="10"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                        <path
+                          d={spline.linePath}
+                          fill="none"
+                          stroke="url(#kWhatIfLineGrad)"
+                          strokeWidth="4"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="k-chart-line-draw"
+                        />
+                      </>
+                    )}
+
+                    {/* Vertical marker hairline at active delay / hover */}
+                    <line
+                      x1={markerX}
+                      y1={padT}
+                      x2={markerX}
+                      y2={padT + innerH}
+                      stroke="#22D3EE"
+                      strokeDasharray="3 4"
+                      strokeOpacity={0.5}
                     />
-                  )}
 
-                  {/* Decay Line */}
-                  <polyline
-                    fill="none"
-                    stroke="#22D3EE"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    points={linePoints}
-                    className="k-chart-line-draw"
-                  />
+                    {/* Subtle node dots along spline */}
+                    {chartPoints.map((pt) => (
+                      <circle
+                        key={pt.hour}
+                        cx={xForHour(pt.hour)}
+                        cy={yForAmt(pt.recoverableAfterDelay)}
+                        r={3.5}
+                        fill="#7DD3FC"
+                        fillOpacity={0.8}
+                        stroke="#08101a"
+                        strokeWidth="1.5"
+                      />
+                    ))}
 
-                  {/* Vertical marker at current selected delay */}
-                  <line
-                    x1={markerX}
-                    y1={padT}
-                    x2={markerX}
-                    y2={padT + innerH}
-                    stroke="#22D3EE"
-                    strokeDasharray="3 3"
-                    strokeOpacity={0.65}
-                  />
+                    {/* PeakChart-style Glowing Delay Orb */}
+                    <g transform={`translate(${markerX}, ${markerY})`}>
+                      <circle r={22} fill="url(#kWhatIfOrbHalo)" />
+                      <circle
+                        r={12}
+                        fill="none"
+                        stroke="#7DD3FC"
+                        strokeOpacity={0.4}
+                        strokeWidth={1.5}
+                      />
+                      <circle r={7} fill="url(#kWhatIfOrbBody)" />
+                    </g>
 
-                  {chartPoints.map((pt) => (
-                    <circle
-                      key={pt.hour}
-                      cx={xForHour(pt.hour)}
-                      cy={yForAmt(pt.recoverableAfterDelay)}
-                      r={4}
-                      fill="#22D3EE"
-                      stroke="#0B0F17"
-                      strokeWidth="2"
-                    />
-                  ))}
+                    {/* X-axis tick labels */}
+                    {[0, 2, 4, 6, 8].map((h) => (
+                      <text
+                        key={h}
+                        x={xForHour(h)}
+                        y={chartH - 10}
+                        textAnchor="middle"
+                        fill={
+                          Math.abs(h - activeHour) < 0.6 ? "#7DD3FC" : "#94A3B8"
+                        }
+                        fontSize="11"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {h}h
+                      </text>
+                    ))}
+                  </svg>
+                </div>
 
-                  {/* Current Delay Marker */}
-                  <circle
-                    cx={markerX}
-                    cy={markerY}
-                    r={6}
-                    fill="#F1F5F9"
-                    stroke="#22D3EE"
-                    strokeWidth="3"
-                  />
-
-                  {/* X-axis tick labels */}
-                  {[0, 2, 4, 6, 8].map((h) => (
-                    <text
-                      key={h}
-                      x={xForHour(h)}
-                      y={chartH - 10}
-                      textAnchor="middle"
-                      fill="#94A3B8"
-                      fontSize="11"
-                      fontFamily="JetBrains Mono, monospace"
-                    >
-                      {h}h
-                    </text>
-                  ))}
-                </svg>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06] text-xs">
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/[0.08] text-xs">
                   <span className="text-[#94A3B8]">
-                    Jump to Golden-Hour milestone:
+                    Click chart or jump to milestone:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {chartPoints.map((pt) => {
@@ -417,10 +629,10 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                           key={pt.hour}
                           type="button"
                           onClick={() => onDelayChange(pt.hour)}
-                          className={`px-2.5 py-1 rounded-lg font-mono text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                          className={`px-3 py-1 rounded-full font-mono text-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
                             active
-                              ? "bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]"
-                              : "bg-[#1A2233] text-[#CBD5E1] hover:text-[#22D3EE] border border-transparent"
+                              ? "bg-[#22D3EE]/20 text-[#E0F2FE] border border-[#22D3EE]/70 shadow-[0_0_16px_-4px_rgba(34,211,238,0.6)]"
+                              : "bg-white/[0.07] text-[#CBD5E1] hover:bg-white/[0.12] hover:text-[#22D3EE] border border-white/[0.06]"
                           }`}
                         >
                           {pt.hour}h ({pt.retainedPct}%)
