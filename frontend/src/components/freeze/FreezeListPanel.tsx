@@ -59,20 +59,20 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
       className="space-y-5"
     >
       {/* Recovery Summary + Approve Controls */}
-      <div className="rounded-xl bg-obsidian-900 border border-chrome-600/45 p-5 flex flex-wrap items-center justify-between gap-4 shadow-chrome">
+      <div className="rounded-2xl chrome-card border border-chrome-600/45 p-5 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-crimson-400">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-crimson-400">
             <ShieldBan className="w-4 h-4" />
             <span>Golden-Hour Freeze Prioritization</span>
           </div>
-          <div className="flex flex-wrap items-baseline gap-4 pt-1">
+          <div className="flex flex-wrap items-baseline gap-5 pt-1 tabular-nums">
             <div>
               <span className="text-xs text-chrome-400">
                 Total Recoverable:{" "}
               </span>
               <span
                 data-testid="freeze-total-recoverable"
-                className="text-xl font-bold font-mono text-chrome-100"
+                className="text-2xl font-black font-mono text-white"
               >
                 {formatINR(freezeList.total_recoverable)}
               </span>
@@ -81,7 +81,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
               <span className="text-xs text-chrome-400">Recovery Share: </span>
               <span
                 data-testid="freeze-recovery-share"
-                className="text-lg font-bold font-mono text-crimson-400"
+                className="text-xl font-black font-mono text-crimson-400"
               >
                 {formatSharePercent(freezeList.recovery_share)}
               </span>
@@ -101,7 +101,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
             type="button"
             disabled={!isSupervisor || !topCandidate || approving}
             onClick={() => topCandidate && setConfirmTarget(topCandidate)}
-            className="inline-flex items-center gap-2 rounded-lg bg-crimson-500 hover:bg-crimson-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm px-4 py-2.5 shadow-laser transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-400"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-crimson-600 to-crimson-500 hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm px-5 py-2.5 shadow-laser transition-all focus:outline-none focus:ring-2 focus:ring-crimson-400"
           >
             <ShieldCheck className="w-4 h-4" />
             <span>Approve Freezes</span>
@@ -113,7 +113,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
       {lastApproval && (
         <div
           data-testid="freeze-approval-confirmation"
-          className="rounded-lg bg-emerald-500/15 border border-emerald-500/45 px-4 py-3 text-xs text-emerald-200 flex items-center gap-2"
+          className="rounded-xl bg-emerald-500/15 border border-emerald-500/45 px-4 py-3 text-xs text-emerald-200 flex items-center gap-2"
         >
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>
@@ -128,94 +128,98 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         </div>
       )}
 
-      {/* Ranked Freeze Table */}
-      <div className="rounded-xl obsidian-glass border border-chrome-600/45 p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <h3 className="font-bold text-chrome-100">
-            Priority-Ranked Intermediary Accounts ({freezeList.freeze_list.length})
-          </h3>
-          <span className="font-mono text-[11px] text-chrome-400">
-            Priority = Held Balance × Risk Score / 100
-          </span>
+      {/* Split War-Room View: Ranked Freeze Table + Live What-If */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="xl:col-span-7 rounded-2xl obsidian-glass border border-chrome-600/45 p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <h3 className="font-bold text-chrome-100">
+              Priority-Ranked Intermediary Accounts (
+              {freezeList.freeze_list.length})
+            </h3>
+            <span className="font-mono text-[11px] text-chrome-400">
+              Priority = Held Balance × Risk Score / 100
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table
+              className="w-full text-sm text-left tabular-nums"
+              data-testid="freeze-list-table"
+            >
+              <thead className="text-xs uppercase text-chrome-400 border-b border-chrome-600/40">
+                <tr>
+                  <th className="py-2.5 pr-3">Rank</th>
+                  <th className="py-2.5 pr-3">Account</th>
+                  <th className="py-2.5 pr-3 text-right">Held Balance</th>
+                  <th className="py-2.5 pr-3 text-right">Risk</th>
+                  <th className="py-2.5 pr-3 text-right">Priority</th>
+                  <th className="py-2.5 pr-3">Gate</th>
+                  <th className="py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-obsidian-800">
+                {freezeList.freeze_list.map((item, idx) => {
+                  const isApproved = freezeList.approved_accounts.includes(
+                    item.account_id
+                  );
+                  return (
+                    <tr
+                      key={item.account_id}
+                      data-testid={`freeze-row-${item.account_id}`}
+                      className="hover:bg-obsidian-800/70"
+                    >
+                      <td className="py-3 pr-3 font-mono text-chrome-400">
+                        #{idx + 1}
+                      </td>
+                      <td className="py-3 pr-3 font-mono font-bold text-chrome-100">
+                        {maskAccountId(item.account_id, role)}
+                      </td>
+                      <td className="py-3 pr-3 font-mono text-right text-white font-semibold">
+                        {formatINR(item.balance)}
+                      </td>
+                      <td className="py-3 pr-3 font-mono text-right text-crimson-300">
+                        {formatScore(item.risk)}
+                      </td>
+                      <td className="py-3 pr-3 font-mono text-right text-chrome-300">
+                        {Math.round(item.priority).toLocaleString("en-IN")}
+                      </td>
+                      <td className="py-3 pr-3 text-xs">
+                        {isApproved ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Approved
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-crimson-500/15 text-crimson-300 border border-crimson-500/40">
+                            Pending
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 text-right">
+                        <button
+                          type="button"
+                          disabled={!isSupervisor || isApproved || approving}
+                          onClick={() => setConfirmTarget(item)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-obsidian-950 hover:bg-crimson-500/20 border border-chrome-600/60 hover:border-crimson-500 text-chrome-200 hover:text-crimson-300 disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-crimson-500"
+                        >
+                          {isApproved ? "Confirmed" : "Approve"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-        <div className="overflow-x-auto">
-          <table
-            className="w-full text-sm text-left tabular-nums"
-            data-testid="freeze-list-table"
-          >
-            <thead className="text-xs uppercase text-chrome-400 border-b border-chrome-600/40">
-              <tr>
-                <th className="py-2.5 pr-3">Rank</th>
-                <th className="py-2.5 pr-3">Account</th>
-                <th className="py-2.5 pr-3 text-right">Held Balance</th>
-                <th className="py-2.5 pr-3 text-right">Risk Score</th>
-                <th className="py-2.5 pr-3 text-right">Priority</th>
-                <th className="py-2.5 pr-3">Gate Status</th>
-                <th className="py-2.5 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-obsidian-800">
-              {freezeList.freeze_list.map((item, idx) => {
-                const isApproved = freezeList.approved_accounts.includes(
-                  item.account_id
-                );
-                return (
-                  <tr
-                    key={item.account_id}
-                    data-testid={`freeze-row-${item.account_id}`}
-                    className="hover:bg-obsidian-800/70"
-                  >
-                    <td className="py-3 pr-3 font-mono text-chrome-400">
-                      #{idx + 1}
-                    </td>
-                    <td className="py-3 pr-3 font-mono font-bold text-chrome-100">
-                      {maskAccountId(item.account_id, role)}
-                    </td>
-                    <td className="py-3 pr-3 font-mono text-right text-chrome-100 font-semibold">
-                      {formatINR(item.balance)}
-                    </td>
-                    <td className="py-3 pr-3 font-mono text-right text-crimson-300">
-                      {formatScore(item.risk)}
-                    </td>
-                    <td className="py-3 pr-3 font-mono text-right text-chrome-300">
-                      {Math.round(item.priority).toLocaleString("en-IN")}
-                    </td>
-                    <td className="py-3 pr-3 text-xs">
-                      {isApproved ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-semibold">
-                          <CheckCircle2 className="w-3 h-3" />
-                          Approved
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-crimson-500/15 text-crimson-300 border border-crimson-500/40">
-                          Pending Human Gate
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 text-right">
-                      <button
-                        type="button"
-                        disabled={!isSupervisor || isApproved || approving}
-                        onClick={() => setConfirmTarget(item)}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-obsidian-950 hover:bg-crimson-500/20 border border-chrome-600/60 hover:border-crimson-500 text-chrome-200 hover:text-crimson-300 disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-crimson-500"
-                      >
-                        {isApproved ? "Confirmed" : "Approve"}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+
+        <div className="xl:col-span-5">
+          <WhatIfPanel
+            delayHours={delayHours}
+            whatIf={whatIf}
+            onDelayChange={onDelayChange}
+          />
         </div>
       </div>
-
-      {/* What-If Delay Panel */}
-      <WhatIfPanel
-        delayHours={delayHours}
-        whatIf={whatIf}
-        onDelayChange={onDelayChange}
-      />
 
       {/* Human Approval Confirmation Dialog */}
       {confirmTarget && (
@@ -227,7 +231,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         >
           <form
             onSubmit={(e) => void handleConfirmApprove(e)}
-            className="w-full max-w-md rounded-xl bg-obsidian-900 border border-chrome-500/50 p-6 space-y-4 shadow-2xl"
+            className="w-full max-w-md rounded-2xl chrome-card border border-chrome-500/50 p-6 space-y-4 shadow-2xl"
           >
             <h3
               id="approve-dialog-title"
@@ -241,7 +245,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                 {confirmTarget.account_id}
               </strong>{" "}
               (Held balance:{" "}
-              <strong className="font-mono text-chrome-100">
+              <strong className="font-mono text-white">
                 {formatINR(confirmTarget.balance)}
               </strong>
               ). This action will be recorded in the SHA-256 audit hash chain.

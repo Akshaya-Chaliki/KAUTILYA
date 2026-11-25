@@ -345,12 +345,14 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
     };
   }, [initialPositions]);
 
+  const samplePath = graph.victim_offramp_paths[0] ?? [];
+
   return (
     <section
       aria-label="Interactive money flow graph"
       className="flex gap-5 items-stretch"
     >
-      <div className="flex-1 min-w-0 rounded-xl bg-obsidian-950 border border-chrome-600/45 flex flex-col overflow-hidden shadow-2xl">
+      <div className="flex-1 min-w-0 rounded-2xl bg-obsidian-950 border border-chrome-600/45 flex flex-col overflow-hidden shadow-2xl">
         {/* Stage Progression Header Strip */}
         <div
           data-testid="graph-stage-strip"
@@ -386,7 +388,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
 
         {/* Interactive Dot-Grid Canvas Container */}
         <div
-          className="relative w-full h-[590px]"
+          className="relative w-full h-[560px]"
           style={{
             backgroundColor: "#050608",
             backgroundImage:
@@ -585,34 +587,60 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
           </div>
         </div>
 
-        {/* Keyboard-accessible entity selector footer */}
-        <div className="px-4 py-2.5 bg-obsidian-900 border-t border-chrome-600/40 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-chrome-400 mr-1">
-            Quick Inspect:
-          </span>
-          {graph.nodes.map((n) => {
-            const isTop = Boolean(
-              n.data.is_top_collector || n.data.id === graph.top_collector
-            );
-            return (
-              <button
-                key={n.data.id}
-                type="button"
-                onClick={() => onSelectAccount(n.data.id)}
-                className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
-                  selectedAccountId === n.data.id
-                    ? "bg-crimson-500/20 border-crimson-500 text-crimson-300"
-                    : isTop
-                      ? "bg-chrome-200/15 border-crimson-500/60 text-chrome-100"
-                      : "bg-obsidian-950 border-chrome-600/45 text-chrome-300 hover:bg-obsidian-800"
-                }`}
-              >
-                {isTop
-                  ? `★ ${maskAccountId(n.data.id, role)}`
-                  : maskAccountId(n.data.id, role)}
-              </button>
-            );
-          })}
+        {/* Footer: Traced Syndicate Path + Quick Node Inspect */}
+        <div className="px-4 py-2.5 bg-obsidian-900 border-t border-chrome-600/40 space-y-2">
+          {samplePath.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-crimson-400 font-bold uppercase tracking-wider mr-1">
+                Primary Traced Route:
+              </span>
+              {samplePath.map((nodeId, idx) => (
+                <React.Fragment key={`${nodeId}-${idx}`}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectAccount(nodeId)}
+                    className="font-mono font-semibold text-chrome-100 hover:text-crimson-300 bg-obsidian-950 border border-chrome-600/45 rounded px-1.5 py-0.5"
+                  >
+                    {nodeId === graph.top_collector
+                      ? `★ ${maskAccountId(nodeId, role)}`
+                      : maskAccountId(nodeId, role)}
+                  </button>
+                  {idx < samplePath.length - 1 && (
+                    <ArrowRight className="w-3 h-3 text-crimson-500" />
+                  )}
+                </React.Fragment>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-chrome-400 mr-1">
+              Quick Inspect:
+            </span>
+            {graph.nodes.map((n) => {
+              const isTop = Boolean(
+                n.data.is_top_collector || n.data.id === graph.top_collector
+              );
+              return (
+                <button
+                  key={n.data.id}
+                  type="button"
+                  onClick={() => onSelectAccount(n.data.id)}
+                  className={`px-2 py-0.5 rounded text-[11px] font-mono border transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
+                    selectedAccountId === n.data.id
+                      ? "bg-crimson-500/20 border-crimson-500 text-crimson-300"
+                      : isTop
+                        ? "bg-chrome-200/15 border-crimson-500/60 text-chrome-100"
+                        : "bg-obsidian-950 border-chrome-600/45 text-chrome-300 hover:bg-obsidian-800"
+                  }`}
+                >
+                  {isTop
+                    ? `★ ${maskAccountId(n.data.id, role)}`
+                    : maskAccountId(n.data.id, role)}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 

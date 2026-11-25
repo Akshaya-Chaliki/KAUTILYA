@@ -1,11 +1,9 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
-  ChevronDown,
-  ChevronUp,
   Filter,
-  Info,
+  Scale,
   ShieldAlert,
 } from "lucide-react";
 import type { AlertItem, Role } from "../../api/types";
@@ -79,7 +77,9 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
   onInspectAccount,
 }) => {
   const [filter, setFilter] = useState<FilterKind>("all");
-  const [expandedShap, setExpandedShap] = useState<Record<string, boolean>>({});
+  const [focusedId, setFocusedId] = useState<string | null>(
+    selectedAccountId ?? alerts[0]?.account_id ?? null
+  );
 
   const filtered = useMemo(() => {
     return alerts.filter((a) => {
@@ -89,205 +89,139 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
     });
   }, [alerts, filter]);
 
+  useEffect(() => {
+    if (
+      !focusedId ||
+      !filtered.some((item) => item.account_id === focusedId)
+    ) {
+      setFocusedId(filtered[0]?.account_id ?? null);
+    }
+  }, [filtered, focusedId]);
+
+  const activeAlert =
+    filtered.find((a) => a.account_id === focusedId) ?? filtered[0] ?? null;
+
   const highRiskAlerts = useMemo(
     () => alerts.filter((a) => a.risk_level === "HIGH"),
     [alerts]
   );
 
-  const toggleShapExpand = (aid: string) => {
-    setExpandedShap((prev) => ({ ...prev, [aid]: !prev[aid] }));
-  };
-
   return (
     <section aria-label="Alert queue and case overview" className="space-y-4">
-      {/* Case Overview Banner */}
-      <div className="rounded-xl obsidian-glass border border-chrome-600/45 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-crimson-400">
-              <ShieldAlert className="w-4 h-4" />
-              <span>Ranked Suspicious Account Queue</span>
-            </div>
-            <h2 className="text-lg font-bold text-chrome-100">
-              {highRiskAlerts.length} High-Risk Accounts Flagged across{" "}
-              {alerts.length} Entities
-            </h2>
-            <p className="text-xs text-chrome-400">
-              Ordered descending by backend risk score. Top 3 SHAP feature
-              attributions are shown inline for rapid investigator triage.
-            </p>
+      {/* Compact Header & Filter Strip */}
+      <div className="rounded-xl chrome-card border border-chrome-600/45 px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-crimson-400">
+            <ShieldAlert className="w-4 h-4" />
+            <span>Ranked Risk Leaderboard & XAI Spotlight</span>
           </div>
-
-          {/* Role / Severity Filters */}
-          <div
-            className="flex items-center gap-1.5 flex-wrap"
-            role="group"
-            aria-label="Filter alerts"
-          >
-            <Filter className="w-4 h-4 text-chrome-400 mr-1" />
-            {(
-              [
-                ["all", `All (${alerts.length})`],
-                ["high", `High Risk (${highRiskAlerts.length})`],
-                ["mule", "Mule"],
-                ["company", "Shell / Mixer"],
-                ["control", "Collector"],
-                ["offramp", "Off-Ramp"],
-              ] as [FilterKind, string][]
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setFilter(key)}
-                aria-pressed={filter === key}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
-                  filter === key
-                    ? "bg-crimson-500/20 border-crimson-500 text-crimson-300"
-                    : "bg-obsidian-950 border-chrome-600/45 text-chrome-300 hover:bg-obsidian-800"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <h2 className="text-base sm:text-lg font-extrabold text-chrome-100">
+            {highRiskAlerts.length} High-Risk Accounts Flagged across{" "}
+            {alerts.length} Entities
+          </h2>
         </div>
 
-        {/* Plain-English Score Guide */}
-        <div className="pt-3 border-t border-chrome-600/30 flex flex-wrap items-center justify-between gap-3 text-[11px] text-chrome-400">
-          <div className="flex items-center gap-2">
-            <Info className="w-3.5 h-3.5 text-chrome-300 shrink-0" />
-            <span>
-              Score bands: <strong className="text-emerald-300">0–30 Low</strong>{" "}
-              · <strong className="text-amber-300">30–50 Watch</strong> ·{" "}
-              <strong className="text-crimson-300">50+ High Risk Flagged</strong>
-            </span>
-          </div>
-          <span>
-            SHAP bars: <strong className="text-crimson-400">Red</strong>{" "}
-            increases fraud risk ·{" "}
-            <strong className="text-chrome-200">Silver</strong> reduces risk
-          </span>
+        <div
+          className="flex items-center gap-1.5 flex-wrap"
+          role="group"
+          aria-label="Filter alerts"
+        >
+          <Filter className="w-4 h-4 text-chrome-400 mr-1" />
+          {(
+            [
+              ["all", `All (${alerts.length})`],
+              ["high", `High Risk (${highRiskAlerts.length})`],
+              ["mule", "Mule"],
+              ["company", "Shell / Mixer"],
+              ["control", "Collector"],
+              ["offramp", "Off-Ramp"],
+            ] as [FilterKind, string][]
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              aria-pressed={filter === key}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
+                filter === key
+                  ? "bg-crimson-500/20 border-crimson-500 text-crimson-300"
+                  : "bg-obsidian-950 border-chrome-600/45 text-chrome-300 hover:bg-obsidian-800"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Neat Alert Cards */}
-      <div className="space-y-3" data-testid="alert-queue-list">
-        {filtered.map((item, idx) => {
-          const roleBadge = displayAccountRole(item, topCollector);
-          const maskedId = maskAccountId(item.account_id, role);
-          const isSelected = selectedAccountId === item.account_id;
-          const isExpanded = Boolean(expandedShap[item.account_id]);
-          const shownShap = isExpanded
-            ? item.shap_reasons
-            : item.shap_reasons.slice(0, 3);
+      {/* Two-Pane Hackathon Triage Split */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        {/* Left Pane: Ranked Queue */}
+        <div
+          className="xl:col-span-6 space-y-2.5 max-h-[640px] overflow-y-auto pr-1"
+          data-testid="alert-queue-list"
+        >
+          {filtered.map((item, idx) => {
+            const roleBadge = displayAccountRole(item, topCollector);
+            const maskedId = maskAccountId(item.account_id, role);
+            const isFocused = activeAlert?.account_id === item.account_id;
 
-          return (
-            <article
-              key={item.account_id}
-              data-testid={`alert-card-${item.account_id}`}
-              className={`rounded-xl border p-4 transition-all obsidian-glass ${
-                isSelected
-                  ? "border-crimson-500 shadow-laser"
-                  : item.risk_level === "HIGH"
-                    ? "border-crimson-500/35 hover:border-crimson-500/70"
-                    : "border-chrome-600/35 hover:border-chrome-400/50"
-              }`}
-            >
-              {/* Top Row: Identity, Alert Summary, Score & Inspect */}
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-2 flex-1 min-w-[280px]">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-mono tabular-nums text-chrome-500 w-6">
-                      #{idx + 1}
-                    </span>
-                    <h3 className="text-base font-bold font-mono text-chrome-100">
-                      {maskedId}
-                    </h3>
-                    <span
-                      className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${roleBadge.className}`}
-                    >
-                      {roleBadge.label}
-                    </span>
-                    <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${riskBadgeClass(
-                        item.risk_level
-                      )}`}
-                    >
-                      {item.risk_level}
-                    </span>
-                    {item.rules.map((r) => (
-                      <span
-                        key={r.name}
-                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-obsidian-950 border border-chrome-600/45 text-chrome-300"
-                      >
-                        {r.name}
+            return (
+              <article
+                key={item.account_id}
+                data-testid={`alert-card-${item.account_id}`}
+                onClick={() => setFocusedId(item.account_id)}
+                className={`cursor-pointer rounded-xl border p-4 transition-all obsidian-glass ${
+                  isFocused
+                    ? "border-crimson-500 shadow-laser"
+                    : "border-chrome-600/35 hover:border-chrome-400/55"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-mono tabular-nums text-chrome-500">
+                        #{idx + 1}
                       </span>
-                    ))}
+                      <h3 className="text-sm font-bold font-mono text-chrome-100">
+                        {maskedId}
+                      </h3>
+                      <span
+                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${roleBadge.className}`}
+                      >
+                        {roleBadge.label}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${riskBadgeClass(
+                          item.risk_level
+                        )}`}
+                      >
+                        {item.risk_level}
+                      </span>
+                    </div>
+
+                    <p
+                      data-testid={`alert-text-${item.account_id}`}
+                      className={`text-xs flex items-start gap-1.5 ${
+                        item.risk_level === "HIGH"
+                          ? "text-red-200 font-medium"
+                          : "text-chrome-300"
+                      }`}
+                    >
+                      {item.risk_level === "HIGH" && (
+                        <AlertTriangle className="w-3.5 h-3.5 text-crimson-400 shrink-0 mt-0.5" />
+                      )}
+                      <span>{item.alert_text}</span>
+                    </p>
                   </div>
 
-                  {/* HIGH RISK Alert Text from backend */}
-                  <p
-                    data-testid={`alert-text-${item.account_id}`}
-                    className={`text-xs sm:text-sm flex items-start gap-2 ${
-                      item.risk_level === "HIGH"
-                        ? "text-red-200 font-medium"
-                        : "text-chrome-300"
-                    }`}
-                  >
-                    {item.risk_level === "HIGH" && (
-                      <AlertTriangle className="w-4 h-4 text-crimson-400 shrink-0 mt-0.5" />
-                    )}
-                    <span>{item.alert_text}</span>
-                  </p>
-
-                  {/* Uniform 4-Metric Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-xs tabular-nums">
-                    <div className="rounded-md bg-obsidian-950/90 border border-chrome-600/30 px-2.5 py-1.5">
-                      <div className="text-[10px] uppercase text-chrome-500">
-                        Inflow
-                      </div>
-                      <div className="font-mono font-semibold text-chrome-100">
-                        {formatINR(item.inflow)}
-                      </div>
-                    </div>
-                    <div className="rounded-md bg-obsidian-950/90 border border-chrome-600/30 px-2.5 py-1.5">
-                      <div className="text-[10px] uppercase text-chrome-500">
-                        Outflow
-                      </div>
-                      <div className="font-mono font-semibold text-chrome-100">
-                        {formatINR(item.outflow)}
-                      </div>
-                    </div>
-                    <div className="rounded-md bg-obsidian-950/90 border border-chrome-600/30 px-2.5 py-1.5">
-                      <div className="text-[10px] uppercase text-chrome-500">
-                        Pass-Through (PTR)
-                      </div>
-                      <div className="font-mono font-semibold text-crimson-300">
-                        {formatPtr(item.ptr)}
-                      </div>
-                    </div>
-                    <div className="rounded-md bg-obsidian-950/90 border border-chrome-600/30 px-2.5 py-1.5">
-                      <div className="text-[10px] uppercase text-chrome-500">
-                        Dwell Time
-                      </div>
-                      <div className="font-mono text-chrome-200">
-                        {item.dwell_minutes !== null
-                          ? `${item.dwell_minutes} min`
-                          : "—"}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Risk Score + Inspect button */}
-                <div className="flex sm:flex-col items-center sm:items-end justify-between gap-3 shrink-0">
-                  <div className="text-right tabular-nums">
-                    <div className="text-[10px] uppercase tracking-wider text-chrome-400">
-                      Risk Score
+                  <div className="text-right shrink-0 tabular-nums">
+                    <div className="text-[10px] uppercase text-chrome-500">
+                      Risk
                     </div>
                     <div
                       data-testid={`alert-score-${item.account_id}`}
-                      className={`text-2xl font-extrabold font-mono leading-tight ${
+                      className={`text-xl font-black font-mono ${
                         item.risk_level === "HIGH"
                           ? "text-crimson-400"
                           : item.risk_level === "MEDIUM"
@@ -298,94 +232,207 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                       {formatScore(item.risk_score)}
                     </div>
                   </div>
+                </div>
 
+                {/* Compact Footer Metrics */}
+                <div className="mt-2.5 pt-2 border-t border-chrome-600/25 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums text-chrome-400">
+                  <div className="flex items-center gap-3">
+                    <span>
+                      In{" "}
+                      <strong className="font-mono text-chrome-200">
+                        {formatINR(item.inflow)}
+                      </strong>
+                    </span>
+                    <span>
+                      Out{" "}
+                      <strong className="font-mono text-chrome-200">
+                        {formatINR(item.outflow)}
+                      </strong>
+                    </span>
+                    <span>
+                      PTR{" "}
+                      <strong className="font-mono text-crimson-300">
+                        {formatPtr(item.ptr)}
+                      </strong>
+                    </span>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => onInspectAccount(item.account_id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-obsidian-950 hover:bg-crimson-500/20 border border-chrome-600/60 hover:border-crimson-500 text-xs font-medium text-chrome-200 hover:text-crimson-300 px-3 py-1.5 transition-colors focus:outline-none focus:ring-2 focus:ring-crimson-500"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onInspectAccount(item.account_id);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-crimson-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-crimson-500 rounded px-1.5 py-0.5"
                   >
-                    <span>Inspect in Graph</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    <span>Graph</span>
+                    <ArrowUpRight className="w-3 h-3" />
                   </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {/* Right Pane: XAI Forensic Spotlight */}
+        <div className="xl:col-span-6">
+          {activeAlert ? (
+            <div className="rounded-2xl chrome-card border border-chrome-600/45 p-6 space-y-5 sticky top-4">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-chrome-600/35 pb-4">
+                <div>
+                  <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-crimson-400 font-bold">
+                    Explainable AI Spotlight
+                  </div>
+                  <div className="flex items-center gap-2.5 mt-1">
+                    <h3 className="text-2xl font-black font-mono text-white">
+                      {maskAccountId(activeAlert.account_id, role)}
+                    </h3>
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                        displayAccountRole(activeAlert, topCollector).className
+                      }`}
+                    >
+                      {displayAccountRole(activeAlert, topCollector).label}
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onInspectAccount(activeAlert.account_id)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-crimson-500 hover:bg-crimson-400 text-white text-xs font-bold px-4 py-2.5 shadow-laser transition-all focus:outline-none focus:ring-2 focus:ring-crimson-400"
+                >
+                  <span>Inspect in Graph</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Risk & Telemetry Bars */}
+              <div className="grid grid-cols-3 gap-3 text-xs tabular-nums">
+                <div className="rounded-xl bg-obsidian-950 border border-chrome-600/40 p-3">
+                  <div className="text-chrome-400 text-[10px] uppercase">
+                    Inflow
+                  </div>
+                  <div className="font-mono font-bold text-chrome-100 text-sm mt-1">
+                    {formatINR(activeAlert.inflow)}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-obsidian-950 border border-chrome-600/40 p-3">
+                  <div className="text-chrome-400 text-[10px] uppercase">
+                    Outflow
+                  </div>
+                  <div className="font-mono font-bold text-chrome-100 text-sm mt-1">
+                    {formatINR(activeAlert.outflow)}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-obsidian-950 border border-crimson-500/40 p-3">
+                  <div className="text-chrome-400 text-[10px] uppercase">
+                    Dwell Latency
+                  </div>
+                  <div className="font-mono font-bold text-crimson-300 text-sm mt-1">
+                    {activeAlert.dwell_minutes !== null
+                      ? `${activeAlert.dwell_minutes} min`
+                      : "No fast outflow"}
+                  </div>
                 </div>
               </div>
 
-              {/* SHAP Top Reasons (Uniform 3-Column Grid) */}
-              {shownShap.length > 0 && (
-                <div className="mt-3.5 pt-3 border-t border-chrome-600/30">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-chrome-400">
-                      SHAP Feature Attributions (% contribution)
-                    </span>
-                    {item.shap_reasons.length > 3 && (
-                      <button
-                        type="button"
-                        onClick={() => toggleShapExpand(item.account_id)}
-                        className="inline-flex items-center gap-1 text-[11px] text-chrome-300 hover:text-white focus:outline-none focus:ring-2 focus:ring-crimson-500 rounded px-1"
+              {/* Fired Rules */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-chrome-400">
+                  Fired Deterministic Rules ({activeAlert.rules.length})
+                </div>
+                {activeAlert.rules.length === 0 ? (
+                  <p className="text-xs text-chrome-500 italic">
+                    No deterministic heuristic flags triggered for this node.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {activeAlert.rules.map((r) => (
+                      <div
+                        key={r.name}
+                        className="rounded-lg bg-obsidian-950 border border-crimson-500/35 px-3 py-2 text-xs flex items-start justify-between gap-3"
                       >
-                        <span>
-                          {isExpanded
-                            ? "Show top 3"
-                            : `Show all ${item.shap_reasons.length}`}
+                        <span className="font-mono font-bold text-crimson-300 shrink-0">
+                          {r.name}
                         </span>
-                        {isExpanded ? (
-                          <ChevronUp className="w-3 h-3" />
-                        ) : (
-                          <ChevronDown className="w-3 h-3" />
-                        )}
-                      </button>
-                    )}
+                        <span className="text-chrome-300 text-right">
+                          {r.reason}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                    {shownShap.map((reason) => {
-                      const isPositive = reason.shap_value >= 0;
-                      const widthPct = Math.min(
-                        100,
-                        Math.max(2, reason.contribution_pct)
-                      );
-                      return (
-                        <div
-                          key={reason.feature}
-                          className="rounded-lg bg-obsidian-950 border border-chrome-600/35 px-3 py-2 tabular-nums"
-                        >
-                          <div className="flex items-center justify-between text-xs mb-1">
-                            <span className="font-mono text-chrome-200">
+                )}
+              </div>
+
+              {/* Full SHAP Feature Waterfall */}
+              <div className="space-y-2.5 pt-1">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-chrome-400">
+                  <span className="flex items-center gap-1.5">
+                    <Scale className="w-3.5 h-3.5 text-crimson-400" />
+                    <span>SHAP Feature Attributions (% contribution)</span>
+                  </span>
+                  <span className="font-normal normal-case text-chrome-500">
+                    Red adds risk · Silver reduces risk
+                  </span>
+                </div>
+
+                <div className="space-y-2.5 tabular-nums">
+                  {activeAlert.shap_reasons.map((reason) => {
+                    const isPositive = reason.shap_value >= 0;
+                    const widthPct = Math.min(
+                      100,
+                      Math.max(3, reason.contribution_pct)
+                    );
+                    return (
+                      <div
+                        key={reason.feature}
+                        className="rounded-lg bg-obsidian-950 border border-chrome-600/35 px-3.5 py-2.5"
+                      >
+                        <div className="flex items-center justify-between text-xs mb-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-chrome-100">
                               {reason.feature}
                             </span>
+                            <span className="font-mono text-[10px] text-chrome-400">
+                              val={reason.value.toFixed(3)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 font-mono">
+                            <span className="text-[10px] text-chrome-400">
+                              φ={reason.shap_value >= 0 ? "+" : ""}
+                              {reason.shap_value.toFixed(3)}
+                            </span>
                             <span
-                              className={`font-mono font-semibold ${
+                              className={`font-bold ${
                                 isPositive
                                   ? "text-crimson-400"
-                                  : "text-chrome-300"
+                                  : "text-chrome-200"
                               }`}
                             >
                               {reason.contribution_pct.toFixed(1)}%
                             </span>
                           </div>
-                          <div className="h-1.5 w-full rounded-full bg-obsidian-800 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                isPositive ? "bg-crimson-500" : "bg-chrome-300"
-                              }`}
-                              style={{ width: `${widthPct}%` }}
-                            />
-                          </div>
-                          <div className="mt-1 flex justify-between text-[10px] text-chrome-400 font-mono">
-                            <span>val={reason.value.toFixed(3)}</span>
-                            <span>
-                              φ={reason.shap_value >= 0 ? "+" : ""}
-                              {reason.shap_value.toFixed(3)}
-                            </span>
-                          </div>
                         </div>
-                      );
-                    })}
-                  </div>
+                        <div className="h-2 w-full rounded-full bg-obsidian-800 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              isPositive ? "bg-crimson-500" : "bg-chrome-300"
+                            }`}
+                            style={{ width: `${widthPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              )}
-            </article>
-          );
-        })}
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl chrome-card border border-chrome-600/40 p-10 text-center text-sm text-chrome-400">
+              No accounts match this filter.
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

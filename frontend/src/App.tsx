@@ -2,10 +2,14 @@ import React, { useMemo } from "react";
 import {
   AlertCircle,
   AlertTriangle,
+  Cpu,
   Database,
   GitFork,
+  Lock,
   PlayCircle,
+  Scale,
   ShieldBan,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { AlertQueue } from "./components/alerts/AlertQueue";
@@ -64,7 +68,7 @@ export function App(): React.ReactElement {
   };
 
   return (
-    <div className="min-h-screen bg-obsidian-950 text-chrome-100 flex">
+    <div className="min-h-screen hackathon-grid-bg text-chrome-100 flex">
       <Sidebar
         role={role}
         onRoleChange={setRole}
@@ -85,7 +89,7 @@ export function App(): React.ReactElement {
           role={role}
         />
 
-        <main className="flex-1 p-6 overflow-y-auto space-y-5">
+        <main className="flex-1 p-5 overflow-y-auto space-y-5">
           {error && (
             <div
               role="alert"
@@ -109,83 +113,132 @@ export function App(): React.ReactElement {
           {loading ? (
             <div
               data-testid="loading-state"
-              className="rounded-xl obsidian-glass border border-chrome-600/40 p-12 text-center space-y-3"
+              className="rounded-2xl chrome-card border border-chrome-600/40 p-14 text-center space-y-4 max-w-lg mx-auto mt-10"
             >
-              <div className="w-8 h-8 border-2 border-crimson-500 border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-sm text-chrome-300">
-                Running Kautilya pipeline on demo case...
+              <div className="w-10 h-10 border-2 border-crimson-500 border-t-transparent rounded-full animate-spin mx-auto" />
+              <div className="text-sm font-semibold text-chrome-100">
+                Executing Kautilya Forensic Pipeline
+              </div>
+              <p className="text-xs text-chrome-400">
+                Computing money conservation, SHAP attributions, and graph
+                centrality paths on backend CPU...
               </p>
             </div>
           ) : !caseMeta ? (
-            <div className="rounded-2xl obsidian-glass border border-chrome-600/45 p-10 max-w-4xl mx-auto mt-6 space-y-8">
+            <div className="rounded-2xl chrome-card border border-chrome-600/45 p-8 sm:p-10 max-w-5xl mx-auto mt-4 space-y-8">
               <div className="flex flex-wrap items-center justify-between gap-6">
-                <div className="space-y-3 max-w-xl">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-crimson-500/15 border border-crimson-500/40 text-xs font-semibold text-crimson-300">
-                    <span>Follow the money · Explain every step · Human sign-off</span>
+                <div className="space-y-3 max-w-2xl">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-crimson-500/15 border border-crimson-500/45 text-[11px] font-mono font-semibold text-crimson-300">
+                    <span>ON-PREMISE AML WAR ROOM • FOLLOW THE MONEY</span>
                   </div>
-                  <h2 className="text-2xl font-extrabold text-chrome-100 tracking-tight">
-                    Ready to Trace a Fraud Layering Network
+                  <h2 className="text-3xl font-black text-white tracking-tight leading-tight">
+                    Real-Time Mule Layering Detection & Golden-Hour Recovery
                   </h2>
-                  <p className="text-sm text-chrome-400 leading-relaxed">
-                    Load the verified demo fraud case from the FastAPI backend to
-                    inspect SHAP-explained alerts, explore animated money-flow
-                    movement lines, replay transactions chronologically, and test
-                    golden-hour freeze interventions.
+                  <p className="text-sm text-chrome-300 leading-relaxed">
+                    Kautilya ingests banking ledgers, traces multi-hop layering
+                    syndicates across mules and shell entities, explains every
+                    risk flag with SHAP attributions & statutory citations, and
+                    requires verified human sign-off before freezing funds.
                   </p>
                 </div>
 
                 <button
                   type="button"
                   onClick={() => void loadDemo()}
-                  className="inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-crimson-600 to-crimson-500 hover:from-crimson-500 hover:to-crimson-400 text-white font-bold text-sm px-6 py-3.5 shadow-laser transition-all focus:outline-none focus:ring-2 focus:ring-crimson-400 shrink-0"
+                  className="inline-flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-crimson-600 via-crimson-500 to-crimson-400 hover:brightness-110 text-white font-extrabold text-sm px-6 py-4 shadow-laser transition-all focus:outline-none focus:ring-2 focus:ring-crimson-400 shrink-0"
                 >
                   <Database className="w-4 h-4" />
                   <span>Load Demo Case</span>
                 </button>
               </div>
 
+              {/* Architectural Safeguard Pills */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                {[
+                  {
+                    icon: Cpu,
+                    title: "Zero Cloud Dependency",
+                    desc: "Air-gapped CPU inference",
+                  },
+                  {
+                    icon: ShieldCheck,
+                    title: "Integer Rupee Math",
+                    desc: "Zero floating-point drift",
+                  },
+                  {
+                    icon: Scale,
+                    title: "Explainable XAI",
+                    desc: "SHAP + TF-IDF statute RAG",
+                  },
+                  {
+                    icon: Lock,
+                    title: "Human Approval Gate",
+                    desc: "SHA-256 tamper-evident log",
+                  },
+                ].map((pill) => {
+                  const Icon = pill.icon;
+                  return (
+                    <div
+                      key={pill.title}
+                      className="rounded-xl bg-obsidian-950/90 border border-chrome-600/35 px-3.5 py-2.5 flex items-start gap-2.5"
+                    >
+                      <Icon className="w-4 h-4 text-crimson-400 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-semibold text-chrome-100">
+                          {pill.title}
+                        </div>
+                        <div className="text-[11px] text-chrome-400">
+                          {pill.desc}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
               <div className="chrome-divider" />
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+              {/* 4-Step Guided Flow */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 text-xs">
                 {[
                   {
                     icon: AlertTriangle,
-                    step: "Step 01",
-                    title: "Alert Queue",
-                    desc: "Review risk scores, fired AML rules, and SHAP feature bars.",
+                    step: "01",
+                    title: "Alert Triage",
+                    desc: "Inspect ranked suspicious accounts, fired AML rules, and SHAP reasons.",
                   },
                   {
                     icon: GitFork,
-                    step: "Step 02",
+                    step: "02",
                     title: "Money-Flow Graph",
                     desc: "Follow animated transfer paths to collector Z and inspect legal citations.",
                   },
                   {
                     icon: PlayCircle,
-                    step: "Step 03",
+                    step: "03",
                     title: "Fund-Trail Replay",
-                    desc: "Step through hops in time order with exact rupee balances.",
+                    desc: "Replay transactions in time order with exact cumulative balances.",
                   },
                   {
                     icon: ShieldBan,
-                    step: "Step 04",
+                    step: "04",
                     title: "Freeze Approval",
-                    desc: "Simulate delay loss and record supervisor-signed freeze orders.",
+                    desc: "Simulate delay leakage and execute supervisor-signed freeze orders.",
                   },
                 ].map((card) => {
                   const Icon = card.icon;
                   return (
                     <div
                       key={card.step}
-                      className="rounded-xl bg-obsidian-950 border border-chrome-600/35 p-4 space-y-2"
+                      className="rounded-xl bg-obsidian-950/80 border border-chrome-600/35 p-4 space-y-2"
                     >
-                      <div className="flex items-center justify-between text-crimson-400">
-                        <Icon className="w-4 h-4" />
-                        <span className="font-mono text-[10px] text-chrome-500">
-                          {card.step}
+                      <div className="flex items-center justify-between">
+                        <Icon className="w-4 h-4 text-crimson-400" />
+                        <span className="font-mono text-[10px] font-bold text-chrome-400 px-1.5 py-0.5 rounded bg-obsidian-900 border border-chrome-600/35">
+                          STEP {card.step}
                         </span>
                       </div>
-                      <div className="font-semibold text-chrome-100">
+                      <div className="font-bold text-chrome-100 text-sm">
                         {card.title}
                       </div>
                       <p className="text-chrome-400 leading-relaxed">

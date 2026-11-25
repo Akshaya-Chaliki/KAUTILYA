@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   GitFork,
   PlayCircle,
+  Radio,
   ShieldBan,
 } from "lucide-react";
 import type { FreezeListResponse, GraphResponse, Role } from "../../api/types";
@@ -30,28 +31,28 @@ const TABS: {
     id: "alerts",
     step: "01",
     label: "Alert Queue",
-    subtitle: "SHAP-ranked risk list",
+    subtitle: "XAI risk triage",
     icon: AlertTriangle,
   },
   {
     id: "graph",
     step: "02",
     label: "Money-Flow Graph",
-    subtitle: "Interactive trail & inspector",
+    subtitle: "Animated trail map",
     icon: GitFork,
   },
   {
     id: "replay",
     step: "03",
     label: "Fund-Trail Replay",
-    subtitle: "Chronological step trace",
+    subtitle: "Live time progression",
     icon: PlayCircle,
   },
   {
     id: "freeze",
     step: "04",
-    label: "Freeze List & What-If",
-    subtitle: "Golden-hour approval gate",
+    label: "Freeze & What-If",
+    subtitle: "Golden-hour gate",
     icon: ShieldBan,
   },
 ];
@@ -68,67 +69,88 @@ export const Header: React.FC<HeaderProps> = ({
     ? maskAccountId(graph.top_collector, role)
     : "—";
 
+  const activeMeta = TABS.find((t) => t.id === activeTab);
+
   return (
-    <header className="bg-obsidian-900/95 border-b border-chrome-600/40 px-6 py-4 space-y-4">
-      {/* KPI strip */}
-      <div className="grid grid-cols-4 gap-4 tabular-nums">
-        <div className="rounded-xl obsidian-glass border border-chrome-600/45 border-t-2 border-t-crimson-500/80 px-4 py-3">
-          <div className="text-[11px] text-chrome-400 uppercase tracking-wider font-semibold">
-            Recoverable Held Amount (M)
+    <header className="bg-obsidian-950/95 border-b border-chrome-600/35 px-6 pt-3 pb-4 space-y-3.5">
+      {/* Slim Command Status Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-chrome-400">
+        <div className="flex items-center gap-2">
+          <Radio className="w-3.5 h-3.5 text-crimson-500 animate-pulse" />
+          <span className="text-chrome-200 font-semibold tracking-wide">
+            FORENSIC COMMAND CENTER
+          </span>
+          <span className="text-chrome-600">/</span>
+          <span className="text-crimson-300">
+            {activeMeta ? `${activeMeta.step} · ${activeMeta.label}` : "Ready"}
+          </span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span>MODEL: GLASS-BOX LOGISTIC + XGB SHAP</span>
+          <span className="text-chrome-600">•</span>
+          <span>LEDGER: INTEGER INR</span>
+        </div>
+      </div>
+
+      {/* Executive KPI Ticker */}
+      <div className="grid grid-cols-4 gap-3.5 tabular-nums">
+        <div className="rounded-xl chrome-card border border-chrome-600/45 border-l-4 border-l-crimson-500 px-4 py-2.5">
+          <div className="text-[10px] text-chrome-400 uppercase tracking-wider font-bold">
+            Recoverable Held (M)
           </div>
           <div
             data-testid="kpi-recoverable"
-            className="text-2xl font-extrabold text-chrome-100 mt-1 font-mono tracking-tight"
+            className="text-2xl font-black text-white mt-0.5 font-mono tracking-tight"
           >
             {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
           </div>
-          <div className="text-[11px] text-chrome-500 mt-0.5">
-            Held across intermediary accounts
+          <div className="text-[10px] text-chrome-400 mt-0.5">
+            Frozen if actioned now
           </div>
         </div>
 
-        <div className="rounded-xl obsidian-glass border border-chrome-600/45 border-t-2 border-t-chrome-300/60 px-4 py-3">
-          <div className="text-[11px] text-chrome-400 uppercase tracking-wider font-semibold">
+        <div className="rounded-xl chrome-card border border-chrome-600/45 px-4 py-2.5">
+          <div className="text-[10px] text-chrome-400 uppercase tracking-wider font-bold">
             Recovery Share
           </div>
           <div
             data-testid="kpi-share"
-            className="text-2xl font-extrabold text-crimson-400 mt-1 font-mono tracking-tight"
+            className="text-2xl font-black text-crimson-400 mt-0.5 font-mono tracking-tight"
           >
             {freezeList ? formatSharePercent(freezeList.recovery_share) : "—"}
           </div>
-          <div className="text-[11px] text-chrome-500 mt-0.5">
-            Proportion of total victim outflow
+          <div className="text-[10px] text-chrome-400 mt-0.5">
+            Of total victim outflow
           </div>
         </div>
 
-        <div className="rounded-xl obsidian-glass border border-chrome-600/45 border-t-2 border-t-chrome-300/60 px-4 py-3">
-          <div className="text-[11px] text-chrome-400 uppercase tracking-wider font-semibold">
+        <div className="rounded-xl chrome-card border border-chrome-600/45 px-4 py-2.5">
+          <div className="text-[10px] text-chrome-400 uppercase tracking-wider font-bold">
             Top Collector Node
           </div>
           <div
             data-testid="kpi-top-collector"
-            className="text-2xl font-extrabold text-chrome-100 mt-1 font-mono tracking-tight"
+            className="text-2xl font-black text-chrome-100 mt-0.5 font-mono tracking-tight"
           >
             {topCollector}
           </div>
-          <div className="text-[11px] text-chrome-500 mt-0.5">
-            Highest weighted inflow aggregator
+          <div className="text-[10px] text-chrome-400 mt-0.5">
+            Primary fund aggregator
           </div>
         </div>
 
-        <div className="rounded-xl obsidian-glass border border-chrome-600/45 border-t-2 border-t-chrome-300/60 px-4 py-3">
-          <div className="text-[11px] text-chrome-400 uppercase tracking-wider font-semibold">
-            Topology & Alerts
+        <div className="rounded-xl chrome-card border border-chrome-600/45 px-4 py-2.5">
+          <div className="text-[10px] text-chrome-400 uppercase tracking-wider font-bold">
+            Network Footprint
           </div>
           <div
             data-testid="kpi-topology"
-            className="text-sm font-semibold text-chrome-100 mt-1.5"
+            className="text-sm font-bold text-chrome-100 mt-1.5"
           >
             {graph ? (
               <span>
                 {graph.nodes.length} nodes · {graph.edges.length} edges ·{" "}
-                <span className="text-crimson-400 font-bold">
+                <span className="text-crimson-400">
                   {highRiskCount} high risk
                 </span>
               </span>
@@ -136,16 +158,16 @@ export const Header: React.FC<HeaderProps> = ({
               "—"
             )}
           </div>
-          <div className="text-[11px] text-chrome-500 mt-1.5">
-            Verified directed money-flow graph
+          <div className="text-[10px] text-chrome-400 mt-1">
+            Conserved transaction graph
           </div>
         </div>
       </div>
 
-      {/* Numbered Forensic Workflow Navigation */}
+      {/* Segmented Workflow Bar */}
       <nav
         aria-label="Primary investigation views"
-        className="grid grid-cols-4 gap-3"
+        className="grid grid-cols-4 gap-2.5"
       >
         {TABS.map((tab) => {
           const Icon = tab.icon;
@@ -157,17 +179,17 @@ export const Header: React.FC<HeaderProps> = ({
               role="tab"
               aria-selected={isActive}
               onClick={() => onTabChange(tab.id)}
-              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left border transition-all focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
+              className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left border transition-all focus:outline-none focus:ring-2 focus:ring-crimson-500 ${
                 isActive
-                  ? "bg-gradient-to-r from-crimson-500/20 to-obsidian-850 text-white border-crimson-500 shadow-laser"
-                  : "bg-obsidian-950/90 text-chrome-300 hover:bg-obsidian-800 hover:text-chrome-100 border-chrome-600/40"
+                  ? "bg-gradient-to-r from-crimson-500/20 via-obsidian-850 to-obsidian-900 text-white border-crimson-500 shadow-laser"
+                  : "bg-obsidian-900/90 text-chrome-300 hover:bg-obsidian-850 hover:text-white border-chrome-600/35"
               }`}
             >
               <div
-                className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
                   isActive
                     ? "bg-crimson-500 text-white border-crimson-400"
-                    : "bg-obsidian-900 text-chrome-300 border-chrome-600/45"
+                    : "bg-obsidian-950 text-chrome-300 border-chrome-600/40 group-hover:border-chrome-400/50"
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -181,7 +203,7 @@ export const Header: React.FC<HeaderProps> = ({
                   >
                     {tab.step}
                   </span>
-                  <span className="text-sm font-semibold truncate">
+                  <span className="text-xs sm:text-sm font-bold truncate">
                     {tab.label}
                   </span>
                 </div>
