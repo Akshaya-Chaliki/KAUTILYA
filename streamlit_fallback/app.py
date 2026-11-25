@@ -73,17 +73,31 @@ state = sup.state
 st.sidebar.title("🛡️ Kautilya Copilot")
 st.sidebar.markdown("**On-Premise AML Financial Tracing**")
 
+# Role selector
+from kautilya.api.roles import Role, mask_account, mask_phone
+current_role = st.sidebar.selectbox(
+    "👤 Active Role",
+    options=["supervisor", "investigator", "viewer"],
+    index=0,
+)
+is_viewer = current_role == "viewer"
+if is_viewer:
+    st.sidebar.info("🔒 Viewer mode — account numbers are masked.")
+
 case_id = st.sidebar.text_input("Active Case ID", value=state.case_id)
 st.sidebar.markdown(f"**Status:** `{state.status.value}`")
 
 if state.status == CaseStatus.AWAITING_APPROVAL:
     st.sidebar.warning("🛑 **Action Required**: Human Approval Gate")
-    approver_name = st.sidebar.text_input("Investigator Name", value="Inspector_Sharma")
-    if st.sidebar.button("✅ Approve Freeze Recommendations", type="primary"):
-        sup.approve(approver=approver_name)
-        sup.resume()
-        st.sidebar.success("Approved & Case Sealed!")
-        st.rerun()
+    if current_role == "supervisor":
+        approver_name = st.sidebar.text_input("Investigator Name", value="Inspector_Sharma")
+        if st.sidebar.button("✅ Approve Freeze Recommendations", type="primary"):
+            sup.approve(approver=approver_name)
+            sup.resume()
+            st.sidebar.success("Approved & Case Sealed!")
+            st.rerun()
+    else:
+        st.sidebar.error("Only a **supervisor** can approve freeze orders.")
 elif state.approval_granted:
     st.sidebar.success(f"Approved by: **{state.approved_by}**")
     if st.sidebar.button("🔄 Reset Demo Case"):
@@ -153,7 +167,7 @@ with tab_trace:
     if state.status == CaseStatus.AWAITING_APPROVAL:
         st.info("### 🛑 Human Approval Gate\nThe Recovery Agent has staged freeze orders. The system is paused awaiting your review.")
         st.write("Recommended freeze list:")
-        st.table([{"Account ID": e.account_id, "Held Balance": f"₹ {e.balance:,}", "Priority Score": f"{e.priority:,.1f}"} for e in state.freeze_recommendations])
+        st.table([{"Account ID": mask_account(e.account_id) if is_viewer else e.account_id, "Held Balance": f"₹ {e.balance:,}", "Priority Score": f"{e.priority:,.1f}"} for e in state.freeze_recommendations])
     elif state.status in [CaseStatus.APPROVED, CaseStatus.LEGAL_DRAFTED, CaseStatus.CLOSED]:
         st.success(f"### ✅ Human Approval Granted by {state.approved_by}\nLegal Agent formulated Section 91 CrPC freeze requisitions and Report Agent cryptographically sealed the case dossier.")
 
@@ -273,7 +287,7 @@ with tab_freeze:
         for rank, entry in enumerate(state.freeze_recommendations, start=1):
             fl_table.append({
                 "Rank": rank,
-                "Account ID": entry.account_id,
+                "Account ID": mask_account(entry.account_id) if is_viewer else entry.account_id,
                 "Held Balance": f"₹ {entry.balance:,}",
                 "Priority Score": f"{entry.priority:,.1f}",
                 "Account Type": state.account_types.get(entry.account_id, "unknown"),

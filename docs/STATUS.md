@@ -2,7 +2,7 @@
 
 **Status Date:** November 2026  
 **Repository Branch:** `master`  
-**Current Test Suite:** **116 / 116 tests passing (100%)** in ~10s (`pytest backend/tests/ -v`)  
+**Current Test Suite:** **222 / 222 tests passing (100%)** in ~15s (`pytest backend/tests/ -v`)  
 **Deployment Profile:** On-Premise, Air-Gapped, CPU-Only (Zero GPU / Zero Cloud API dependencies)  
 
 ---
@@ -44,7 +44,11 @@ All hard invariants have been strictly preserved:
 | `test_ingestion_pdf.py` | 9 | 9 | PDF statement extraction (`pdfplumber` + OCR), Indian amount NLP extractor. |
 | `test_crypto.py` | 7 | 7 | Synthetic VASP watchlist matcher, node enrichment, STR narrative synthesis. |
 | `test_agents.py` | 4 | 4 | 7 autonomous agents, Supervisor controller, mandatory Human Approval Gate. |
-| **Total Test Suite** | **116** | **116** | **100% Pass Rate across all 16 test suites** |
+| `test_block_a.py` | 31 | 31 | Legal RAG (TF-IDF), NL copilot, drafter interface, output validator. |
+| `test_block_b.py` | 30 | 30 | Merkle tree evidence, RBAC (supervisor gate), masking utilities. |
+| `test_block_c.py` | 27 | 27 | UPI typologies, device/SIM bipartite graph, camouflage testing. |
+| `test_block_d.py` | 18 | 18 | Federated learning simulation, GNN structural features, XGBoost comparison. |
+| **Total Test Suite** | **222** | **222** | **100% Pass Rate across all 21 test suites** |
 
 ---
 
@@ -145,14 +149,54 @@ All hard invariants have been strictly preserved:
 - `docs/STATUS.md`: Complete audit of system status and test coverage.
 - `docs/REPORT_UPDATES.md`: Line-by-line concordance quoting original PDF report passages and documenting required technical amendments.
 
+### Block A: LLM-Free Legal RAG & Copilot (Passed)
+- TF-IDF retrieval engine (`legal_rag/rag.py`) over PMLA, BNS, IT Act, BNSS, FIU-IND guidance texts with section-based chunking and configurable relevance threshold.
+- Keyword/intent copilot (`copilot/query_engine.py`) matching 5 read-only graph query templates; rejects unrecognised intents.
+- Drafter interface (`llm/base.py`) with `TemplateDrafter` (deterministic), `OllamaDrafter` (stub raising NotConfigured), and output validator rejecting unauthorized numeric tokens.
+- 31 new tests in `test_block_a.py`.
+
+### Block B: Trust & Product — Merkle Tree, RBAC, Masking (Passed)
+- Binary Merkle tree evidence bundler (`evidence/merkle.py`) with O(log n) inclusion proofs, root hash QR-code generation, and tamper detection pinpointing the exact corrupted item.
+- Offline CLI verifier (`scripts/verify_bundle.py`) recomputing Merkle root from evidence JSON.
+- Role-based access control (`api/roles.py`): viewer / investigator / supervisor roles; only supervisor can call `POST /freeze/approve` (others get 403). Missing/unknown headers default to viewer (least privilege).
+- Masking utilities (`mask_account`, `mask_phone`, `mask_pan`) for PII redaction in viewer-facing outputs.
+- DPDP design note (`docs/DPDP_DESIGN_NOTE.md`) with 6 VERIFY items for legal review.
+- 30 new tests in `test_block_b.py`.
+
+### Block C: UPI Typologies, Device/SIM Graph, Camouflage (Passed)
+- 5 UPI-specific fraud typologies (`datagen/upi_typologies.py`): collect-request scam, QR swap, digital-arrest extortion, refund fraud, mule-VPA churn. Each generates ground-truth labels and VPA metadata.
+- UPI hard negatives: legitimate merchants with high UPI volume to stress false-positive rates.
+- Device/SIM bipartite graph (`entities/device_sim.py`): bipartite account↔device and account↔SIM mapping, flagging devices/SIMs controlling ≥N accounts, cluster extraction, combined entity links.
+- Camouflage/adversarial testing (`datagen/camouflage.py`): noise injection (slow forwarding, irregular traffic, mixed) with impact evaluation comparing clean vs noisy detection metrics.
+- `Account` model extended with optional `vpa` and `sim_id` fields (default `None`, backward-compatible).
+- 27 new tests in `test_block_c.py`.
+
+### Block D: Federated Learning Simulation & GNN Comparison (Passed)
+- Federated learning simulation (`federated/simulation.py`): 4-bank data split, local logistic regression, FedAvg weight averaging over 3 rounds, centralised upper-bound comparison. Clearly labelled as SIMULATION with no formal privacy guarantee.
+- GNN comparison (`federated/gnn_comparison.py`): structural features (degree, betweenness, PageRank, 2-hop reach), random-walk embeddings via truncated SVD, XGBoost classification. PyTorch Geometric GAT deferred — not installed on target. Fallback comparison reports per-account correct/wrong breakdown.
+- 18 new tests in `test_block_d.py`.
+
+### Block E: Dashboard, CI & Documentation (Passed)
+- Dashboard network timeline tab with time slider showing accounts appearing over time, cumulative edge counts, and time-window metrics.
+- Role selector in sidebar: viewer mode masks account numbers; only supervisor can approve freezes.
+- GitHub Actions CI workflow (`ci.yml`) with pytest + ruff on Python 3.11/3.12/3.13.
+- `CHANGELOG.md` documenting all blocks.
+- `docs/CLAIMS_VS_BUILT.md` mapping every claim to implementation status and measured results.
+- Updated README test count badge (222), directory layout, and component descriptions.
+
 ---
 
 ## 4. Verification & Gate Summary
 
-All 6 milestone gates have passed with zero exceptions:
+All 11 milestone gates have passed with zero exceptions:
 1. **Gate 1 (Ingestion)**: Demo case runs successfully from raw PDF statements and complaint text to scored case (`test_gate_demo_case_runs_from_pdf_and_complaint` PASSED).
 2. **Gate 2 (Crypto Off-Ramp)**: Synthetic VASP matching correctly enriches graph off-ramp nodes and attaches STR clauses (`test_pipeline_crypto_integration` PASSED).
 3. **Gate 3 (Agent Pipeline & Trust)**: All 7 agents execute in order; Human Approval Gate strictly blocks unauthorized actions; full chain verifies (`test_human_gate_blocks_unauthorized_execution` PASSED).
 4. **Gate 4 (Forensic Replay & UI)**: Step-by-step transaction replay accurately reflects Section 4.2 timeline and cumulative balances.
 5. **Gate 5 (Packaging)**: Clean-venv dependency pinning, Dockerfiles, docker-compose, and demo scripts validated.
 6. **Gate 6 (Final Audit)**: Exact PDF sentences to amend quoted and documented with mathematical justifications.
+7. **Gate A (Legal RAG & Copilot)**: TF-IDF retrieval returns correct sections; copilot accepts valid queries and rejects unknowns; drafter output validator catches unauthorized numbers.
+8. **Gate B (Merkle & RBAC)**: Merkle tree verifies bundles, detects tamper at exact index; supervisor can approve, investigator/viewer get 403; masking hides account IDs.
+9. **Gate C (UPI & Device/SIM)**: 5 UPI typologies generate valid ground-truth labels; device/SIM bipartite graph flags suspicious clusters; camouflage noise injection preserves case structure.
+10. **Gate D (Federated & GNN)**: 4-bank FedAvg simulation produces comparable-to-centralised metrics; structural+XGBoost comparison runs without PyTorch Geometric.
+11. **Gate E (Dashboard & CI)**: Network timeline slider renders; GitHub Actions CI workflow valid; CHANGELOG and CLAIMS_VS_BUILT complete.
