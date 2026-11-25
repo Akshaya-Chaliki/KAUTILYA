@@ -2,7 +2,7 @@
 
 **Status Date:** November 2026  
 **Repository Branch:** `master`  
-**Current Test Suite:** **222 / 222 tests passing (100%)** in ~15s (`pytest backend/tests/ -v`)  
+**Current Test Suite:** **234 / 234 backend pytest + 29 / 29 Vitest + Playwright E2E smoke test passing (100%)**  
 **Deployment Profile:** On-Premise, Air-Gapped, CPU-Only (Zero GPU / Zero Cloud API dependencies)  
 
 ---
@@ -48,7 +48,16 @@ All hard invariants have been strictly preserved:
 | `test_block_b.py` | 30 | 30 | Merkle tree evidence, RBAC (supervisor gate), masking utilities. |
 | `test_block_c.py` | 27 | 27 | UPI typologies, device/SIM bipartite graph, camouflage testing. |
 | `test_block_d.py` | 18 | 18 | Federated learning simulation, GNN structural features, XGBoost comparison. |
-| **Total Test Suite** | **222** | **222** | **100% Pass Rate across all 21 test suites** |
+| `test_frontend_api.py` | 12 | 12 | Read-only REST endpoints powering React Screens 1–11 (`/accounts/{id}`, `/replay`, `/what-if`, `/agents`, `/evidence`, `/crypto`, `/copilot`, `/legal`, `/audit/verify`). |
+| **Total Backend Suite** | **234** | **234** | **100% Pass Rate across all 22 test modules** |
+
+### Frontend Test Suite (`frontend/`)
+
+| Suite | Tests | Passing | Focus Area |
+| :--- | :---: | :---: | :--- |
+| Vitest (`format.test.ts`, `rbac.test.ts`, `replay.test.ts`) | 14 | 14 | Integer Indian rupee grouping (`₹13,00,000`), viewer masking, supervisor-only approval, replay state machine. |
+| React Testing Library (`AppShell`, `GraphAndReplay`, `FreezeAndAlerts`, `Screens6To11`) | 15 | 15 | All 11 UI screens, RBAC gating, Cytoscape card builder + barycenter stage layout, what-if, copilot, Legal RAG. |
+| Playwright E2E (`e2e/smoke.spec.ts`) | 1 | 1 | End-to-end live browser flow: demo load → 13 nodes → copilot query → freeze list `₹13,00,000` → supervisor approve → hash chain intact. |
 
 ---
 
@@ -200,3 +209,4 @@ All 11 milestone gates have passed with zero exceptions:
 9. **Gate C (UPI & Device/SIM)**: 5 UPI typologies generate valid ground-truth labels; device/SIM bipartite graph flags suspicious clusters; camouflage noise injection preserves case structure.
 10. **Gate D (Federated & GNN)**: 4-bank FedAvg simulation produces comparable-to-centralised metrics; structural+XGBoost comparison runs without PyTorch Geometric.
 11. **Gate E (Dashboard & CI)**: Network timeline slider renders; GitHub Actions CI workflow valid; CHANGELOG and CLAIMS_VS_BUILT complete.
+12. **Gate F (Production React 18 Frontend — Screens 1–11)**: Obsidian/Chrome/Laser-Crimson UI with interactive Cytoscape entity-card graph, animated flow lines, replay map, freeze gate + what-if, 7-agent trace, Merkle QR + audit chain, crypto watchlist, read-only copilot, Legal RAG, timeline, nginx Docker setup, and Playwright E2E smoke test. Remaining stubs: `OllamaDrafter` (`NotConfigured`) and Hindi/Telugu complaint extraction.

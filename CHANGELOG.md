@@ -4,6 +4,12 @@ All notable changes to Kautilya are documented in this file.
 
 ## [Unreleased]
 
+### Production Frontend — React 18 + TypeScript + Cytoscape.js (2026-11-25)
+- **Screens 1–11 Built**: Obsidian Black / Chrome Silver / Laser Crimson UI covering App Shell & RBAC Sidebar, Alert Queue + XAI Spotlight, Interactive Cytoscape Entity-Card Flow Graph (with animated dashed movement lines, stage lane strip, minimap, and Node Inspector), Live SVG Fund-Trail Replay, Golden-Hour Freeze List + What-If Simulator, 7-Agent Pipeline Trace & Gate, Evidence Integrity (SHA-256 Chain + Merkle Root/QR), Crypto Off-Ramp Watchlist & STR Preview, Allow-Listed Copilot Box, Legal RAG Statute Retrieval, and Network Timeline.
+- **Read-Only Backend Routes**: Added `/cases/{id}/accounts/{aid}`, `/replay`, `/what-if`, `/agents`, `/evidence`, `/crypto`, `/copilot`, `/legal`, and `/audit/verify`; updated `copilot/query_engine.py` to parse single-letter IDs (`Z`) and `24 hours` windows.
+- **Docker & Testing**: Added `docker/nginx.conf`, multi-stage `docker/Dockerfile.frontend`, `frontend` service in `docker-compose.yml` (:8080 prod / :5173 Vite dev), 29 Vitest/RTL tests, and Playwright E2E smoke test.
+- **Remaining Stubs**: Local LLM drafting (`OllamaDrafter` raises `NotConfigured`) and Hindi/Telugu multi-lingual complaint extraction remain scheduled for the Dec 18 release.
+
 ### Block E — Dashboard, CI & Documentation (2026-11-25)
 - **Dashboard**: Added Network Timeline tab with time slider showing accounts appearing over time, cumulative edge counts, and time-window metrics.
 - **CI**: Added GitHub Actions workflow (`ci.yml`) with pytest + ruff on Python 3.11/3.12/3.13.

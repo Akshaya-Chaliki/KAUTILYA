@@ -4,7 +4,8 @@
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-009688.svg)](https://fastapi.tiangolo.com)
-[![Pytest Tests Passing](https://img.shields.io/badge/tests-222%20passing-brightgreen.svg)](backend/tests/)
+[![Pytest Tests Passing](https://img.shields.io/badge/backend%20tests-234%20passing-brightgreen.svg)](backend/tests/)
+[![Frontend Tests Passing](https://img.shields.io/badge/frontend%20tests-29%20vitest%20%2B%20e2e-brightgreen.svg)](frontend/src/__tests__/)
 [![Architecture](https://img.shields.io/badge/Architecture-CPU%20Only%20%7C%20Air--Gapped-orange.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -147,12 +148,22 @@ uvicorn kautilya.api.main:app --reload --host 0.0.0.0 --port 8000
 ```
 Swagger UI interactive API documentation will be available at `http://localhost:8000/docs`.
 
-#### Start Streamlit Forensic Dashboard:
+#### Start Production React 18 + Cytoscape.js Frontend (Recommended):
+```bash
+cd frontend
+npm install
+npm run dev      # Vite dev server on http://localhost:5173 (proxies /api -> :8000)
+# Tests:
+npm test         # Vitest + React Testing Library unit/component suite
+npm run test:e2e # Playwright end-to-end smoke test
+```
+
+#### Start Streamlit Forensic Fallback Dashboard:
 ```bash
 cd streamlit_fallback
 streamlit run app.py
 ```
-Open `http://localhost:8501` to view the forensic workspace.
+Open `http://localhost:8501` to view the Streamlit fallback workspace.
 
 ### 3. Docker Deployment (Containerized)
 
@@ -162,7 +173,8 @@ Kautilya includes production Docker configurations for fully containerized, air-
 docker compose up --build
 ```
 - **Backend API**: `http://localhost:8000`
-- **Forensic Dashboard**: `http://localhost:8501`
+- **Production React Frontend (nginx)**: `http://localhost:8080` (`5173` in local Vite dev mode)
+- **Streamlit Fallback**: `http://localhost:8501`
 
 ---
 
@@ -244,7 +256,7 @@ Kautilya/
 
 1. **Synthetic VASP Watchlist**: Crypto off-ramp tracking currently references an onboarded synthetic registry of exchange deposit addresses and unhosted wallets (`backend/kautilya/crypto/watchlist.json`).
 2. **Text-Based Statement PDFs**: Native PDF extraction expects structured tabular text. Scanned raster PDFs are routed through the Tesseract OCR fallback engine, which requires Tesseract system binaries installed on the host.
-3. **English Complaint Texts**: The complaint NLP entity extractor currently processes English-language cybercrime narratives and FIR statements.
+3. **English Complaint Texts (Stubs Note)**: The complaint NLP entity extractor currently processes English-language cybercrime narratives and FIR statements. Multi-lingual extraction (**Hindi and Telugu**) and on-premise **Ollama / Mistral-7B legal drafting** (`OllamaDrafter` stub raising `NotConfigured`) remain deferred to the Dec 18 release; deterministic `TemplateDrafter` handles all legal notices offline without LLM numerical generation.
 4. **Deterministic Money Rules**: Financial calculations strictly forbid non-deterministic LLM generation; financial numbers are always retrieved directly from transactional databases.
 
 ---
