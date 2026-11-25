@@ -46,7 +46,11 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
           onOpenGuidedDemo={onOpenGuidedDemo}
         />
         <WorkflowStepper activeTab="alerts" onTabChange={onTabChange} />
-        <NavSidebar activeTab="alerts" onTabChange={onTabChange} />
+        <NavSidebar
+          activeTab="alerts"
+          onTabChange={onTabChange}
+          counts={{ alerts: 4 }}
+        />
         <KpiRow
           graph={{
             case_id: "case-123",
@@ -98,6 +102,7 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
       "13 nodes · 14 edges"
     );
     expect(screen.getByTestId("kpi-high-risk")).toHaveTextContent("4");
+    expect(screen.getByTestId("nav-badge-alerts")).toHaveTextContent("4");
 
     const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText("Active Role"), "supervisor");

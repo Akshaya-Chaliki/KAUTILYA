@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-test("end-to-end hackathon flow: login -> custom upload -> demo graph 13 nodes -> copilot -> freeze ₹13,00,000 -> approve & guided tour", async ({
+test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload -> demo -> drawer -> copilot -> freeze -> evidence", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
 
   // 0. Quick demo sign in via Operator Login Gate
@@ -26,22 +27,23 @@ test("end-to-end hackathon flow: login -> custom upload -> demo graph 13 nodes -
   );
   await expect(page.getByTestId("kpi-top-collector")).toHaveText("COL_APEX");
 
-  // 2. Load Canonical Demo Case from Case menu
+  // 2. Load Canonical Demo Case from Case menu -> lands on Alert Queue (4 KPI cards + High Risk default)
   await page.getByRole("button", { name: /^Case$/i }).click();
   await page.getByRole("menuitem", { name: /Load Demo Case/i }).click();
 
-  await expect(page.getByTestId("kpi-recoverable")).toHaveText("₹13,00,000", {
-    timeout: 15_000,
-  });
+  await expect(page.getByTestId("kpi-row")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("kpi-recoverable")).toHaveText("₹13,00,000");
   await expect(page.getByTestId("kpi-share")).toHaveText("41.9%");
   await expect(page.getByTestId("kpi-top-collector")).toHaveText("Z");
   await expect(page.getByTestId("kpi-topology")).toContainText(
     "13 nodes · 14 edges"
   );
   await expect(page.getByTestId("alert-score-A1")).toHaveText("96.1");
+  await expect(page.getByTestId("nav-badge-alerts")).toHaveText("6");
 
-  // 3. Navigate to Money-Flow Graph and verify 13 entities + Z inspector
+  // 3. Navigate to Money-Flow Graph (Slim Summary Bar) -> Slide-in 440px Drawer + ESC close
   await page.getByRole("tab", { name: /Money-Flow Graph/i }).click();
+  await expect(page.getByTestId("slim-summary-bar")).toBeVisible();
   await expect(page.getByTestId("cytoscape-canvas")).toBeVisible();
   await expect(
     page.getByText(/Investigation Graph • 13 Entities, 14 Links/i)
@@ -51,20 +53,24 @@ test("end-to-end hackathon flow: login -> custom upload -> demo graph 13 nodes -
   await expect(page.getByTestId("node-inspector-panel")).toContainText(
     "Top Collector"
   );
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("node-inspector-panel")).toBeHidden();
 
-  // 4. Copilot question "Who sent money to Z in 24 hours?"
+  // 4. Copilot 12-column page at 1440px
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("tab", { name: /Copilot/i }).click();
   const copilotInput = page.getByLabel("Ask a read-only graph question");
   await copilotInput.fill("Who sent money to Z in 24 hours?");
   await page.getByRole("button", { name: /Run Query/i }).click();
   await expect(page.getByTestId("copilot-result-card")).toContainText("CO_X");
 
-  // 5. Freeze Prioritization shows ₹13,00,000 & What-If capped at ₹13,00,000
+  // 5. Freeze Prioritization at 1920px: 4 KPI cards, 240px What-If chart capped at ₹13,00,000, Approve All Freezes
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.getByRole("tab", { name: /Freeze & What-If/i }).click();
-  await expect(page.getByTestId("freeze-total-recoverable")).toHaveText(
-    "₹13,00,000"
-  );
+  await expect(page.getByTestId("kpi-row")).toBeVisible();
+  await expect(page.getByTestId("kpi-recoverable")).toHaveText("₹13,00,000");
   await expect(page.getByTestId("whatif-immediate")).toHaveText("₹13,00,000");
+  await expect(page.getByTestId("whatif-decay-chart")).toBeVisible();
 
   await page.getByRole("button", { name: /Approve All Freezes/i }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -77,7 +83,14 @@ test("end-to-end hackathon flow: login -> custom upload -> demo graph 13 nodes -
     "Hash Chain Verified"
   );
 
-  // 6. Launch Guided 30-second Demo overlay from Header
+  // 6. Evidence & Audit: KPI cards hidden, 3 status cards + Verify chain
+  await page.getByRole("tab", { name: /Evidence & Audit/i }).click();
+  await expect(page.getByTestId("kpi-row")).toBeHidden();
+  await expect(page.getByTestId("slim-summary-bar")).toBeHidden();
+  await expect(page.getByTestId("evidence-chain-status")).toContainText("INTACT");
+  await page.getByRole("button", { name: /Verify chain/i }).click();
+
+  // 7. Launch Guided Demo overlay from Header
   await page.getByRole("button", { name: /Guided Demo/i }).click();
   await expect(page.getByTestId("guided-demo-overlay")).toBeVisible();
 });

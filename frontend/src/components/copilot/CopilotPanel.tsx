@@ -1,8 +1,14 @@
 import React, { useState } from "react";
-import { ArrowUpRight, MessageSquareCode, Send, ShieldAlert } from "lucide-react";
+import {
+  ArrowUpRight,
+  History,
+  Send,
+  ShieldAlert,
+} from "lucide-react";
 import type { CopilotQueryResponse, Role } from "../../api/types";
 import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
+import { PageHeader } from "../common/SkeletonLoader";
 
 interface CopilotPanelProps {
   result: CopilotQueryResponse | null;
@@ -28,203 +34,251 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
   onHighlightInGraph,
 }) => {
   const [query, setQuery] = useState("Who sent money to Z in 24 hours?");
+  const [history, setHistory] = useState<string[]>([]);
+
+  const execute = async (q: string) => {
+    const clean = q.trim();
+    if (!clean) return;
+    setHistory((prev) => [clean, ...prev.filter((item) => item !== clean)].slice(0, 6));
+    await onRunQuery(clean);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!query.trim()) return;
-    await onRunQuery(query.trim());
+    await execute(query);
   };
 
   return (
-    <section aria-label="Read-only natural language copilot" className="space-y-5">
-      <div className="space-y-1">
-        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
-          Forensic Copilot
-        </h1>
-        <p className="text-sm text-[#94A3B8]">
-          Run deterministic, read-only natural language queries against the live transaction graph without LLM numeric invention.
-        </p>
-      </div>
+    <section aria-label="Read-only natural language copilot" className="space-y-6">
+      <PageHeader
+        title="Forensic Copilot"
+        description="Execute deterministic, read-only queries mapped onto verified graph templates without LLM numeric invention."
+      />
 
-      <div className="k-card space-y-4">
-        <form onSubmit={(e) => void handleSubmit(e)} className="flex gap-3">
-          <label htmlFor="copilot-query-input" className="sr-only">
-            Ask a read-only graph question
-          </label>
-          <input
-            id="copilot-query-input"
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="e.g. Who sent money to Z in 24 hours?"
-            className="flex-1 h-10 px-4"
-          />
-          <button
-            type="submit"
-            disabled={loading || !query.trim()}
-            className="k-btn-primary px-5 shrink-0"
-          >
-            <Send className="w-4 h-4" />
-            <span>{loading ? "Running..." : "Run Query"}</span>
-          </button>
-        </form>
+      {/* 12-Column Responsive Layout: Left Query+Results (8), Right Matched Nodes+History (4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-8 space-y-6">
+          <div className="k-card space-y-4">
+            <form onSubmit={(e) => void handleSubmit(e)} className="flex gap-3">
+              <label htmlFor="copilot-query-input" className="sr-only">
+                Ask a read-only graph question
+              </label>
+              <input
+                id="copilot-query-input"
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="e.g. Who sent money to Z in 24 hours?"
+                className="flex-1 h-10 px-4"
+              />
+              <button
+                type="submit"
+                disabled={loading || !query.trim()}
+                className="k-btn-primary px-5 shrink-0"
+              >
+                <Send className="w-4 h-4" />
+                <span>{loading ? "Running..." : "Run Query"}</span>
+              </button>
+            </form>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[#94A3B8] mr-1">Examples:</span>
-          {SAMPLE_QUESTIONS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              onClick={() => {
-                setQuery(q);
-                void onRunQuery(q);
-              }}
-              className="px-3 py-1.5 rounded-xl bg-[#0B0F17] hover:bg-[#1A2233] border border-[#263045] hover:border-[#22D3EE]/50 text-[#CBD5E1] transition-colors focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
-            >
-              {q}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Query Plan & Execution Output */}
-      {result && (
-        <div
-          data-testid="copilot-result-card"
-          className={`rounded-2xl border p-5 space-y-4 obsidian-glass ${
-            result.accepted ? "border-chrome-600/45" : "border-crimson-500/70"
-          }`}
-        >
-          {/* Matched Query Plan */}
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-chrome-600/35 pb-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full border ${
-                    result.accepted
-                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/45"
-                      : "bg-crimson-500/20 text-crimson-300 border-crimson-500/60"
-                  }`}
-                >
-                  {result.accepted ? "ACCEPTED PLAN" : "REJECTED"}
-                </span>
-                <span className="font-mono text-xs text-chrome-200 font-bold">
-                  intent: {result.intent}
-                </span>
-              </div>
-              <p className="text-xs text-chrome-400">{result.description}</p>
-            </div>
-
-            <div className="rounded-lg bg-obsidian-950 border border-chrome-600/40 px-3 py-1.5 text-[11px] font-mono text-chrome-300">
-              params: {JSON.stringify(result.parameters)}
-            </div>
-          </div>
-
-          {!result.accepted && result.rejection_reason && (
-            <div
-              data-testid="copilot-rejection-banner"
-              className="rounded-xl bg-crimson-500/15 border border-crimson-500/50 p-4 text-xs text-red-200 flex items-start gap-2"
-            >
-              <ShieldAlert className="w-4 h-4 text-crimson-400 shrink-0 mt-0.5" />
-              <span>{result.rejection_reason}</span>
-            </div>
-          )}
-
-          {result.accepted && result.error && (
-            <div className="rounded-xl bg-amber-500/15 border border-amber-500/40 p-3 text-xs text-amber-200">
-              {result.error}
-            </div>
-          )}
-
-          {/* Render Array of Dicts (senders_to_node, top_collectors) */}
-          {result.accepted && Array.isArray(result.data) && (
-            <div className="space-y-3">
-              {result.data.length === 0 ? (
-                <p className="text-xs text-chrome-400 italic">
-                  Query executed cleanly with 0 matching records.
-                </p>
-              ) : typeof result.data[0] === "object" &&
-                result.data[0] !== null ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left tabular-nums">
-                    <thead className="text-chrome-400 border-b border-chrome-600/40">
-                      <tr>
-                        {Object.keys(
-                          result.data[0] as Record<string, unknown>
-                        ).map((col) => (
-                          <th key={col} className="py-2 pr-3 uppercase">
-                            {col}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-obsidian-800">
-                      {(result.data as Record<string, unknown>[]).map(
-                        (row, i) => (
-                          <tr key={i} className="text-chrome-200">
-                            {Object.entries(row).map(([k, v]) => (
-                              <td key={k} className="py-2 pr-3 font-mono">
-                                {k === "amount" || k === "total_inflow"
-                                  ? formatINR(Number(v))
-                                  : k === "sender" || k === "account"
-                                    ? maskAccountId(String(v), role)
-                                    : String(v)}
-                              </td>
-                            ))}
-                          </tr>
-                        )
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {(result.data as string[]).map((aid) => (
-                    <button
-                      key={aid}
-                      type="button"
-                      onClick={() => onHighlightInGraph(aid)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-obsidian-950 border border-chrome-600/50 hover:border-crimson-500 px-3 py-1.5 text-xs font-mono text-chrome-100"
-                    >
-                      <span>{maskAccountId(aid, role)}</span>
-                      <ArrowUpRight className="w-3 h-3 text-crimson-400" />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Render Dict (shared_devices / shared_directors) */}
-          {result.accepted &&
-            !Array.isArray(result.data) &&
-            typeof result.data === "object" &&
-            result.data !== null && (
-              <div className="text-xs font-mono bg-obsidian-950 border border-chrome-600/40 rounded-lg p-3 text-chrome-200">
-                {Object.keys(result.data as Record<string, unknown>).length === 0
-                  ? "No shared hardware/director clusters found in current accounts."
-                  : JSON.stringify(result.data, null, 2)}
-              </div>
-            )}
-
-          {result.accepted && result.highlight_nodes.length > 0 && (
-            <div className="pt-2 border-t border-chrome-600/30 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-chrome-400">Matched Graph Nodes:</span>
-              {result.highlight_nodes.map((nid) => (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-[#94A3B8] mr-1">Examples:</span>
+              {SAMPLE_QUESTIONS.map((q) => (
                 <button
-                  key={nid}
+                  key={q}
                   type="button"
-                  onClick={() => onHighlightInGraph(nid)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-crimson-500/15 border border-crimson-500/45 text-crimson-300 font-mono hover:text-white"
+                  onClick={() => {
+                    setQuery(q);
+                    void execute(q);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-[#1A2233] hover:text-[#22D3EE] text-[#CBD5E1] transition-colors focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
                 >
-                  <span>{maskAccountId(nid, role)}</span>
-                  <ArrowUpRight className="w-3 h-3" />
+                  {q}
                 </button>
               ))}
             </div>
+          </div>
+
+          {result ? (
+            <div
+              data-testid="copilot-result-card"
+              className={`k-card space-y-4 ${
+                result.accepted ? "" : "border-[#EF4444]/60"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+                        result.accepted
+                          ? "bg-[#10B981]/15 text-[#10B981]"
+                          : "bg-[#EF4444]/15 text-[#F87171]"
+                      }`}
+                    >
+                      {result.accepted ? "Accepted plan" : "Rejected"}
+                    </span>
+                    <span className="font-mono text-xs text-[#F1F5F9] font-semibold">
+                      {result.intent}
+                    </span>
+                  </div>
+                  <p className="text-sm text-[#94A3B8]">{result.description}</p>
+                </div>
+
+                <div className="k-tile text-xs font-mono text-[#CBD5E1]">
+                  {JSON.stringify(result.parameters)}
+                </div>
+              </div>
+
+              {!result.accepted && result.rejection_reason && (
+                <div
+                  data-testid="copilot-rejection-banner"
+                  className="rounded-xl bg-[#EF4444]/15 p-4 text-sm text-[#FCA5A5] flex items-start gap-2.5"
+                >
+                  <ShieldAlert className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
+                  <span>{result.rejection_reason}</span>
+                </div>
+              )}
+
+              {result.accepted && result.error && (
+                <div className="rounded-xl bg-[#F59E0B]/15 p-3 text-sm text-[#F59E0B]">
+                  {result.error}
+                </div>
+              )}
+
+              {result.accepted && Array.isArray(result.data) && (
+                <div className="space-y-3">
+                  {result.data.length === 0 ? (
+                    <p className="text-sm text-[#94A3B8]">
+                      Query executed cleanly with 0 matching records.
+                    </p>
+                  ) : typeof result.data[0] === "object" &&
+                    result.data[0] !== null ? (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left tabular-nums">
+                        <thead className="text-xs font-semibold text-[#94A3B8] border-b border-white/[0.06]">
+                          <tr>
+                            {Object.keys(
+                              result.data[0] as Record<string, unknown>
+                            ).map((col) => (
+                              <th key={col} className="py-2.5 pr-4">
+                                {col}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {(result.data as Record<string, unknown>[]).map(
+                            (row, i) => (
+                              <tr key={i} className="text-[#E2E8F0]">
+                                {Object.entries(row).map(([k, v]) => (
+                                  <td key={k} className="py-2.5 pr-4 font-mono">
+                                    {k === "amount" || k === "total_inflow"
+                                      ? formatINR(Number(v))
+                                      : k === "sender" || k === "account"
+                                        ? maskAccountId(String(v), role)
+                                        : String(v)}
+                                  </td>
+                                ))}
+                              </tr>
+                            )
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {(result.data as string[]).map((aid) => (
+                        <button
+                          key={aid}
+                          type="button"
+                          onClick={() => onHighlightInGraph(aid)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#1A2233] hover:text-[#22D3EE] px-3 py-1.5 text-xs font-mono text-[#F1F5F9]"
+                        >
+                          <span>{maskAccountId(aid, role)}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5 text-[#22D3EE]" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {result.accepted &&
+                !Array.isArray(result.data) &&
+                typeof result.data === "object" &&
+                result.data !== null && (
+                  <div className="k-tile text-xs font-mono text-[#CBD5E1]">
+                    {Object.keys(result.data as Record<string, unknown>).length ===
+                    0
+                      ? "No shared hardware or director clusters found."
+                      : JSON.stringify(result.data, null, 2)}
+                  </div>
+                )}
+            </div>
+          ) : (
+            <div className="k-card text-center py-10 text-sm text-[#94A3B8]">
+              Run a question or pick an example above to inspect graph matches.
+            </div>
           )}
         </div>
-      )}
+
+        {/* Right Column: Matched Nodes & Query History */}
+        <div className="lg:col-span-4 space-y-6">
+          <div className="k-card space-y-3">
+            <h2 className="text-sm font-bold text-[#F1F5F9]">Matched nodes</h2>
+            {result?.accepted && result.highlight_nodes.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {result.highlight_nodes.map((nid) => (
+                  <button
+                    key={nid}
+                    type="button"
+                    onClick={() => onHighlightInGraph(nid)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1A2233] text-[#22D3EE] font-mono text-xs hover:bg-[#22D3EE]/15 transition-colors focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
+                  >
+                    <span>{maskAccountId(nid, role)}</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-[#94A3B8]">
+                Matched accounts from an accepted query appear here for quick
+                graph inspection.
+              </p>
+            )}
+          </div>
+
+          <div className="k-card space-y-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#F1F5F9]">
+              <History className="w-4 h-4 text-[#22D3EE]" />
+              <span>Query history</span>
+            </div>
+            {history.length === 0 ? (
+              <p className="text-xs text-[#94A3B8]">
+                No queries executed in this session yet.
+              </p>
+            ) : (
+              <ul className="space-y-1.5">
+                {history.map((item) => (
+                  <li key={item}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuery(item);
+                        void execute(item);
+                      }}
+                      className="w-full text-left k-tile text-xs text-[#CBD5E1] hover:text-[#22D3EE] transition-colors truncate"
+                    >
+                      {item}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
     </section>
   );
 };

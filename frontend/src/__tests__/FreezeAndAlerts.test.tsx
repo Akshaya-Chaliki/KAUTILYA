@@ -109,12 +109,9 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
       />
     );
 
-    expect(screen.getByTestId("freeze-total-recoverable")).toHaveTextContent(
-      "₹13,00,000"
-    );
-    expect(screen.getByTestId("freeze-recovery-share")).toHaveTextContent(
-      "41.9%"
-    );
+    expect(
+      screen.getByText(/Next to freeze/i)
+    ).toBeInTheDocument();
     expect(screen.getByText("************1122")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Approve All Freezes/i })

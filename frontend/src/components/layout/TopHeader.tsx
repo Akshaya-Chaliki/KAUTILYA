@@ -70,7 +70,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     .join("");
 
   return (
-    <header className="h-16 bg-[#121826] border-b border-[#263045] px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
+    <header className="h-16 bg-[#121826] border-b border-white/[0.06] px-6 flex items-center justify-between gap-4 sticky top-0 z-40 shrink-0">
       {/* Left: Logo + Kautilya + Case Dropdown */}
       <div className="flex items-center gap-4 shrink-0">
         <div className="flex items-center gap-2.5">
@@ -99,7 +99,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             <div
               role="menu"
               aria-label="Case actions"
-              className="absolute left-0 mt-2 w-60 rounded-2xl bg-[#1A2233] border border-[#263045] p-2 shadow-xl space-y-1 z-50"
+              className="absolute left-0 mt-2 w-60 rounded-2xl bg-[#1A2233] border border-white/[0.1] p-2 shadow-xl space-y-1 z-50"
             >
               <button
                 type="button"
@@ -150,7 +150,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       <div className="min-w-0 flex-1 flex justify-center">
         <span
           title={caseMeta ? caseTitle : "No active case loaded"}
-          className="text-sm font-medium text-[#CBD5E1] truncate max-w-md px-3 py-1 rounded-lg bg-[#0B0F17] border border-[#263045]"
+          className="text-sm font-medium text-[#CBD5E1] truncate max-w-md px-3 py-1 rounded-lg bg-[#0B0F17] border border-white/[0.06]"
         >
           {caseMeta ? caseTitle : "No case loaded — open Case or Guided Demo"}
         </span>
@@ -187,7 +187,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         </Tooltip>
 
-        <div className="h-10 flex items-center gap-2.5 rounded-xl bg-[#1A2233] border border-[#263045] pl-2 pr-2.5">
+        <div className="h-10 flex items-center gap-2.5 rounded-xl bg-[#1A2233] border border-white/[0.06] pl-2 pr-2.5">
           <div className="h-7 w-7 rounded-lg bg-[#22D3EE]/20 text-[#22D3EE] font-bold text-xs flex items-center justify-center shrink-0">
             {initials || "OP"}
           </div>
@@ -199,7 +199,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             aria-label="Active Role"
             value={role}
             onChange={(e) => onRoleChange(e.target.value as Role)}
-            className="!h-7 !px-2 !py-0 !text-xs font-medium !bg-[#0B0F17] !border-[#263045] !text-[#22D3EE] rounded-lg"
+            className="!h-7 !px-2 !py-0 !text-xs font-medium !bg-[#0B0F17] !border-white/[0.1] !text-[#22D3EE] rounded-lg"
           >
             <option value="supervisor">Supervisor</option>
             <option value="investigator">Investigator</option>

@@ -65,7 +65,6 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
     ? normalizeWhatIfPoint(whatIf, totalRecoverable)
     : null;
 
-  // Build SVG line chart points across 0..8h
   const chartPoints = (() => {
     const sourcePoints =
       whatIfCurve && whatIfCurve.length >= 2
@@ -85,17 +84,48 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
     metrics?.recoverableNow ?? totalRecoverable ?? 1
   );
 
-  const svgPoints = chartPoints
-    .map((pt) => {
-      const x = 16 + (pt.hour / 8) * 268;
-      const y = 76 - (pt.recoverableAfterDelay / maxChartAmount) * 60;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
+  // Full-width 240px SVG coordinate geometry
+  const padL = 78;
+  const padR = 24;
+  const padT = 20;
+  const padB = 34;
+  const chartW = 720;
+  const chartH = 240;
+  const innerW = chartW - padL - padR;
+  const innerH = chartH - padT - padB;
+
+  const xForHour = (h: number) => padL + (h / 8) * innerW;
+  const yForAmt = (amt: number) =>
+    padT + innerH - (amt / maxChartAmount) * innerH;
+
+  const linePoints = chartPoints
+    .map(
+      (pt) =>
+        `${xForHour(pt.hour).toFixed(1)},${yForAmt(pt.recoverableAfterDelay).toFixed(1)}`
+    )
     .join(" ");
 
+  // Shaded leakage polygon between top baseline (y = padT) and the decay line
+  const leakagePolygonPoints =
+    chartPoints.length >= 2
+      ? [
+          `${xForHour(chartPoints[0].hour).toFixed(1)},${padT}`,
+          `${xForHour(chartPoints[chartPoints.length - 1].hour).toFixed(1)},${padT}`,
+          ...[...chartPoints]
+            .reverse()
+            .map(
+              (pt) =>
+                `${xForHour(pt.hour).toFixed(1)},${yForAmt(pt.recoverableAfterDelay).toFixed(1)}`
+            ),
+        ].join(" ")
+      : "";
+
+  const markerX = xForHour(delayHours);
+  const markerY = metrics ? yForAmt(metrics.recoverableAfterDelay) : padT;
+
   return (
-    <div className="k-card space-y-5 tabular-nums">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="k-card space-y-6 tabular-nums">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 text-base font-bold text-[#F1F5F9]">
             <Clock className="w-4 h-4 text-[#22D3EE]" />
@@ -103,18 +133,18 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
               <span>What-If Delay Simulator</span>
             </Tooltip>
           </div>
-          <p className="text-xs text-[#94A3B8] mt-1">
-            Capped at current Held Balance ({formatINR(totalRecoverable ?? 0)});
-            post-delay retention mirrors backend ledger replay.
+          <p className="text-sm text-[#94A3B8] mt-1">
+            Models fund leakage across 0–8 hours capped cleanly at current
+            Recoverable Held ({formatINR(totalRecoverable ?? 0)}).
           </p>
         </div>
 
-        <span className="font-mono text-sm font-semibold text-[#22D3EE] bg-[#0B0F17] border border-[#263045] rounded-xl px-3 py-1.5">
-          {delayHours.toFixed(1)}h ({Math.round(delayHours * 60)}m)
+        <span className="font-mono text-sm font-semibold text-[#22D3EE] bg-[#1A2233] rounded-xl px-3.5 py-2">
+          Delay: {delayHours.toFixed(1)}h ({Math.round(delayHours * 60)} min)
         </span>
       </div>
 
-      {/* Styled Dark Range Slider */}
+      {/* Styled Dark Slider */}
       <div className="space-y-2">
         <label htmlFor="what-if-delay-slider" className="sr-only">
           Simulated Freezing Delay in Hours
@@ -130,7 +160,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
           className="kautilya-slider"
         />
         <div className="flex justify-between text-xs font-mono text-[#94A3B8]">
-          <span>0h</span>
+          <span>0h (Now)</span>
           <span>2h</span>
           <span>4h</span>
           <span>6h</span>
@@ -139,146 +169,192 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
       </div>
 
       {metrics && whatIf && (
-        <div className="space-y-4">
-          {/* 3 Result Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="rounded-xl bg-[#0B0F17] border border-[#263045] p-3.5 space-y-1">
-              <div className="text-xs text-[#94A3B8]">Recoverable now</div>
+        <>
+          {/* 3 Result Cards — Filled Tiles */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="k-tile p-4 space-y-1">
+              <div className="text-xs font-medium text-[#94A3B8]">
+                Recoverable now (0h)
+              </div>
               <div
                 data-testid="whatif-immediate"
-                className="text-base font-bold font-mono text-[#10B981]"
+                className="text-xl font-bold font-mono text-[#10B981]"
               >
                 {formatINR(metrics.recoverableNow)}
               </div>
-              <div className="text-xs font-mono text-[#10B981]">Baseline 100%</div>
+              <div className="text-xs font-medium text-[#10B981]">
+                100% of current held pool
+              </div>
             </div>
 
-            <div className="rounded-xl bg-[#0B0F17] border border-[#263045] p-3.5 space-y-1">
-              <div className="text-xs text-[#94A3B8]">
-                Recoverable after delay
+            <div className="k-tile p-4 space-y-1">
+              <div className="text-xs font-medium text-[#94A3B8]">
+                Recoverable after delay ({delayHours.toFixed(1)}h)
               </div>
               <div
                 data-testid="whatif-delayed"
-                className="text-base font-bold font-mono text-[#F1F5F9]"
+                className="text-xl font-bold font-mono text-[#F1F5F9]"
               >
                 {formatINR(metrics.recoverableAfterDelay)}
               </div>
-              <div className="text-xs font-mono text-[#22D3EE]">
-                {metrics.retainedPct}% retained
+              <div
+                data-testid="whatif-retained-pct"
+                className="text-xs font-medium text-[#22D3EE]"
+              >
+                {metrics.retainedPct}% Retained after delay
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#0B0F17] border border-[#EF4444]/40 p-3.5 space-y-1">
-              <div className="text-xs text-[#94A3B8]">Leakage loss</div>
+            <div className="k-tile p-4 space-y-1">
+              <div className="text-xs font-medium text-[#94A3B8]">
+                Leakage loss
+              </div>
               <div
                 data-testid="whatif-leakage"
-                className="text-base font-bold font-mono text-[#EF4444]"
+                className="text-xl font-bold font-mono text-[#EF4444]"
               >
                 {formatINR(metrics.leakageLoss)} ({metrics.leakagePct.toFixed(1)}
                 %)
               </div>
-              <div className="text-xs font-mono text-[#EF4444]">
-                -{metrics.leakagePct.toFixed(1)}% delta
+              <div className="text-xs font-medium text-[#EF4444]">
+                -{metrics.leakagePct.toFixed(1)}% lost to off-ramp
               </div>
             </div>
           </div>
 
-          {/* Consistent Retained Share Bar */}
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-[#94A3B8]">
-              <span>Retained Share of Recoverable Balance</span>
-              <span
-                data-testid="whatif-retained-pct"
-                className="font-mono font-semibold text-[#F1F5F9]"
-              >
-                {metrics.retainedPct}%
-              </span>
-            </div>
-            <div className="h-2.5 w-full rounded-full bg-[#EF4444]/25 overflow-hidden">
-              <div
-                className="h-full bg-[#22D3EE] transition-all duration-200"
-                style={{ width: `${metrics.retainedPct}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Small Line Chart of Recoverable vs Delay Hours */}
+          {/* Larger Full-Width 240px SVG Line Chart with Shaded Leakage Area */}
           {chartPoints.length >= 2 && (
-            <div className="rounded-xl bg-[#0B0F17] border border-[#263045] p-3.5 space-y-2">
-              <div className="flex items-center justify-between text-xs text-[#94A3B8]">
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#CBD5E1]">
-                  <TrendingDown className="w-3.5 h-3.5 text-[#22D3EE]" />
-                  <span>Recoverable Curve (0h – 8h)</span>
+            <div className="rounded-2xl bg-[#0B0F17] border border-white/[0.06] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
+                <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
+                  <TrendingDown className="w-4 h-4 text-[#22D3EE]" />
+                  <span>Recoverable Funds vs. Freeze Delay (0h – 8h)</span>
                 </span>
-                <span className="font-mono">
-                  Peak {formatINR(metrics.recoverableNow)}
-                </span>
+                <div className="flex items-center gap-4">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3 h-0.5 bg-[#22D3EE] inline-block" />
+                    <span>Retained balance</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-3 h-3 rounded-sm bg-[#EF4444]/25 border border-[#EF4444]/60 inline-block" />
+                    <span>Shaded leakage loss</span>
+                  </span>
+                </div>
               </div>
+
               <svg
                 data-testid="whatif-decay-chart"
-                viewBox="0 0 300 92"
-                className="w-full h-24 overflow-visible"
+                viewBox={`0 0 ${chartW} ${chartH}`}
+                className="w-full h-[240px]"
                 role="img"
                 aria-label="Recoverable balance versus freeze delay hours"
               >
+                {/* Y-axis gridlines & labels */}
+                {[1, 0.5, 0].map((frac) => {
+                  const yVal = padT + innerH * (1 - frac);
+                  const rupeeLabel = formatINR(Math.round(maxChartAmount * frac));
+                  return (
+                    <g key={frac}>
+                      <line
+                        x1={padL}
+                        y1={yVal}
+                        x2={chartW - padR}
+                        y2={yVal}
+                        stroke="rgba(255,255,255,0.08)"
+                        strokeDasharray={frac === 0 ? undefined : "4 4"}
+                      />
+                      <text
+                        x={padL - 8}
+                        y={yVal + 4}
+                        textAnchor="end"
+                        fill="#94A3B8"
+                        fontSize="11"
+                        fontFamily="JetBrains Mono, monospace"
+                      >
+                        {rupeeLabel}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {/* Y-axis line */}
                 <line
-                  x1="16"
-                  y1="16"
-                  x2="284"
-                  y2="16"
-                  stroke="#263045"
-                  strokeDasharray="3 3"
+                  x1={padL}
+                  y1={padT}
+                  x2={padL}
+                  y2={padT + innerH}
+                  stroke="rgba(255,255,255,0.12)"
                 />
-                <line
-                  x1="16"
-                  y1="46"
-                  x2="284"
-                  y2="46"
-                  stroke="#263045"
-                  strokeDasharray="3 3"
-                />
-                <line x1="16" y1="76" x2="284" y2="76" stroke="#263045" />
+
+                {/* Shaded Leakage Area between baseline max and curve */}
+                {leakagePolygonPoints && (
+                  <polygon
+                    points={leakagePolygonPoints}
+                    fill="rgba(239, 68, 68, 0.16)"
+                  />
+                )}
+
+                {/* Decay Line */}
                 <polyline
                   fill="none"
                   stroke="#22D3EE"
-                  strokeWidth="2.5"
+                  strokeWidth="3"
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  points={svgPoints}
+                  points={linePoints}
                 />
-                {chartPoints.map((pt) => {
-                  const cx = 16 + (pt.hour / 8) * 268;
-                  const cy =
-                    76 - (pt.recoverableAfterDelay / maxChartAmount) * 60;
-                  return (
-                    <circle
-                      key={pt.hour}
-                      cx={cx}
-                      cy={cy}
-                      r={Math.abs(pt.hour - delayHours) < 0.3 ? 4.5 : 3}
-                      fill={
-                        Math.abs(pt.hour - delayHours) < 0.3
-                          ? "#F1F5F9"
-                          : "#22D3EE"
-                      }
-                      stroke="#0B0F17"
-                      strokeWidth="1.5"
-                    />
-                  );
-                })}
-                <text x="16" y="89" fill="#94A3B8" fontSize="10">
-                  0h
-                </text>
-                <text x="145" y="89" fill="#94A3B8" fontSize="10">
-                  4h
-                </text>
-                <text x="272" y="89" fill="#94A3B8" fontSize="10">
-                  8h
-                </text>
+
+                {/* Vertical marker at current selected delay */}
+                <line
+                  x1={markerX}
+                  y1={padT}
+                  x2={markerX}
+                  y2={padT + innerH}
+                  stroke="#22D3EE"
+                  strokeDasharray="3 3"
+                  strokeOpacity={0.65}
+                />
+
+                {chartPoints.map((pt) => (
+                  <circle
+                    key={pt.hour}
+                    cx={xForHour(pt.hour)}
+                    cy={yForAmt(pt.recoverableAfterDelay)}
+                    r={4}
+                    fill="#22D3EE"
+                    stroke="#0B0F17"
+                    strokeWidth="2"
+                  />
+                ))}
+
+                {/* Current Delay Marker */}
+                <circle
+                  cx={markerX}
+                  cy={markerY}
+                  r={6}
+                  fill="#F1F5F9"
+                  stroke="#22D3EE"
+                  strokeWidth="3"
+                />
+
+                {/* X-axis tick labels */}
+                {[0, 2, 4, 6, 8].map((h) => (
+                  <text
+                    key={h}
+                    x={xForHour(h)}
+                    y={chartH - 10}
+                    textAnchor="middle"
+                    fill="#94A3B8"
+                    fontSize="11"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    {h}h
+                  </text>
+                ))}
               </svg>
             </div>
           )}
-        </div>
+        </>
       )}
     </div>
   );

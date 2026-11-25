@@ -2,15 +2,16 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
+  ChevronDown,
+  ChevronUp,
   Filter,
   Scale,
-  ShieldAlert,
 } from "lucide-react";
 import type { AlertItem, Role } from "../../api/types";
 import { formatINR, formatPtr, formatScore } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
-import { Tooltip } from "../common/Tooltip";
 import { PageHeader } from "../common/SkeletonLoader";
+import { Tooltip } from "../common/Tooltip";
 
 interface AlertQueueProps {
   alerts: AlertItem[];
@@ -20,7 +21,7 @@ interface AlertQueueProps {
   onInspectAccount: (accountId: string) => void;
 }
 
-type FilterKind = "all" | "high" | "mule" | "company" | "control" | "offramp";
+type FilterKind = "high" | "all" | "mule" | "company" | "control" | "offramp";
 
 function displayAccountRole(
   item: AlertItem,
@@ -29,46 +30,46 @@ function displayAccountRole(
   if (item.account_id === topCollector || item.role === "control") {
     return {
       label: item.account_id === topCollector ? "Top Collector" : "Collector",
-      className: "bg-chrome-200/15 text-chrome-100 border-chrome-300/50",
+      className: "bg-[#1A2233] text-[#F1F5F9]",
     };
   }
   switch (item.role) {
     case "mule":
       return {
         label: "Mule",
-        className: "bg-crimson-500/20 text-crimson-300 border-crimson-500/55",
+        className: "bg-[#EF4444]/15 text-[#F87171]",
       };
     case "company":
       return {
         label: "Shell / Mixer",
-        className: "bg-amber-500/15 text-amber-300 border-amber-500/45",
+        className: "bg-[#F59E0B]/15 text-[#F59E0B]",
       };
     case "victim":
       return {
         label: "Victim",
-        className: "bg-chrome-500/20 text-chrome-200 border-chrome-400/45",
+        className: "bg-[#1A2233] text-[#CBD5E1]",
       };
     case "offramp":
       return {
         label: "Off-Ramp",
-        className: "bg-crimson-600/20 text-red-200 border-crimson-400/45",
+        className: "bg-[#EF4444]/15 text-[#FCA5A5]",
       };
     default:
       return {
         label: item.role,
-        className: "bg-obsidian-800 text-chrome-300 border-chrome-600/50",
+        className: "bg-[#1A2233] text-[#CBD5E1]",
       };
   }
 }
 
 function riskBadgeClass(level: string): string {
   if (level === "HIGH") {
-    return "bg-crimson-500/20 text-crimson-300 border-crimson-500/65";
+    return "bg-[#EF4444]/15 text-[#F87171]";
   }
   if (level === "MEDIUM") {
-    return "bg-amber-500/20 text-amber-300 border-amber-500/50";
+    return "bg-[#F59E0B]/15 text-[#F59E0B]";
   }
-  return "bg-emerald-500/15 text-emerald-300 border-emerald-500/40";
+  return "bg-[#10B981]/15 text-[#10B981]";
 }
 
 export const AlertQueue: React.FC<AlertQueueProps> = ({
@@ -78,63 +79,66 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
   selectedAccountId,
   onInspectAccount,
 }) => {
-  const [filter, setFilter] = useState<FilterKind>("all");
-  const [focusedId, setFocusedId] = useState<string | null>(
-    selectedAccountId ?? alerts[0]?.account_id ?? null
-  );
-
-  const filtered = useMemo(() => {
-    return alerts.filter((a) => {
-      if (filter === "all") return true;
-      if (filter === "high") return a.risk_level === "HIGH";
-      return a.role === filter;
-    });
-  }, [alerts, filter]);
-
-  useEffect(() => {
-    if (
-      !focusedId ||
-      !filtered.some((item) => item.account_id === focusedId)
-    ) {
-      setFocusedId(filtered[0]?.account_id ?? null);
-    }
-  }, [filtered, focusedId]);
-
-  const activeAlert =
-    filtered.find((a) => a.account_id === focusedId) ?? filtered[0] ?? null;
-
   const highRiskAlerts = useMemo(
     () => alerts.filter((a) => a.risk_level === "HIGH"),
     [alerts]
   );
+  const lowRiskAlerts = useMemo(
+    () => alerts.filter((a) => a.risk_level !== "HIGH"),
+    [alerts]
+  );
+
+  // Default to High Risk when present, else All so custom low-risk cases remain visible
+  const [filter, setFilter] = useState<FilterKind>(
+    highRiskAlerts.length > 0 ? "high" : "all"
+  );
+  const [showLowRisk, setShowLowRisk] = useState(false);
+  const [expandedText, setExpandedText] = useState<Record<string, boolean>>({});
+  const [focusedId, setFocusedId] = useState<string | null>(
+    selectedAccountId ?? highRiskAlerts[0]?.account_id ?? alerts[0]?.account_id ?? null
+  );
+
+  const visibleAlerts = useMemo(() => {
+    if (filter === "high") {
+      return showLowRisk ? [...highRiskAlerts, ...lowRiskAlerts] : highRiskAlerts;
+    }
+    if (filter === "all") return alerts;
+    return alerts.filter((a) => a.role === filter);
+  }, [alerts, filter, highRiskAlerts, lowRiskAlerts, showLowRisk]);
+
+  useEffect(() => {
+    if (
+      !focusedId ||
+      !visibleAlerts.some((item) => item.account_id === focusedId)
+    ) {
+      setFocusedId(visibleAlerts[0]?.account_id ?? null);
+    }
+  }, [visibleAlerts, focusedId]);
+
+  const activeAlert =
+    visibleAlerts.find((a) => a.account_id === focusedId) ??
+    visibleAlerts[0] ??
+    null;
 
   return (
     <section aria-label="Alert queue and case overview" className="space-y-6">
-      <PageHeader
-        title="Alert Queue & XAI Triage"
-        description="Ranked risk leaderboard with behavioural telemetry and explainable SHAP contribution breakdowns."
-        badge={<Tooltip term="SHAP" />}
-      />
-
-      {/* Compact Filter Strip */}
-      <div className="k-card !p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-0.5">
-          <h2 className="text-base font-bold text-[#F1F5F9]">
-            {highRiskAlerts.length} High-Risk Accounts Flagged across{" "}
-            {alerts.length} Entities
-          </h2>
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageHeader
+          title="Alert Queue & Risk Triage"
+          description="Prioritized entities ranked by laundering risk score, behavioral pass-through ratio, and SHAP feature attributions."
+          badge={<Tooltip term="SHAP" />}
+        />
 
         <div
-          className="flex items-center gap-1.5 flex-wrap"
+          className="flex items-center gap-2 flex-wrap"
           role="group"
           aria-label="Filter alerts"
         >
           <Filter className="w-4 h-4 text-[#94A3B8] mr-1" />
           {(
             [
-              ["all", `All (${alerts.length})`],
               ["high", `High Risk (${highRiskAlerts.length})`],
+              ["all", `All (${alerts.length})`],
               ["mule", "Mule"],
               ["company", "Shell / Mixer"],
               ["control", "Collector"],
@@ -148,8 +152,8 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
               aria-pressed={filter === key}
               className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
                 filter === key
-                  ? "bg-[#22D3EE]/15 border-[#22D3EE]/60 text-[#22D3EE]"
-                  : "bg-[#0B0F17] border-[#263045] text-[#CBD5E1] hover:border-[#22D3EE]/40"
+                  ? "bg-[#22D3EE]/15 border-[#22D3EE] text-[#22D3EE]"
+                  : "bg-[#121826] border-white/[0.06] text-[#CBD5E1] hover:bg-[#1A2233]"
               }`}
             >
               {label}
@@ -158,45 +162,45 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
         </div>
       </div>
 
-      {/* Two-Pane Hackathon Triage Split */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        {/* Left Pane: Ranked Queue */}
+      {/* 12-Column Responsive Split — List scrolls naturally with main content; detail pane is sticky */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div
-          className="xl:col-span-6 space-y-2.5 max-h-[640px] overflow-y-auto pr-1"
+          className="lg:col-span-6 space-y-3"
           data-testid="alert-queue-list"
         >
-          {filtered.map((item, idx) => {
+          {visibleAlerts.map((item, idx) => {
             const roleBadge = displayAccountRole(item, topCollector);
             const maskedId = maskAccountId(item.account_id, role);
             const isFocused = activeAlert?.account_id === item.account_id;
+            const isExpanded = Boolean(expandedText[item.account_id]);
 
             return (
               <article
                 key={item.account_id}
                 data-testid={`alert-card-${item.account_id}`}
                 onClick={() => setFocusedId(item.account_id)}
-                className={`cursor-pointer rounded-2xl border p-4 transition-all duration-150 bg-[#121826] ${
+                className={`cursor-pointer rounded-2xl p-4 transition-colors duration-150 ${
                   isFocused
-                    ? "border-[#22D3EE] ring-1 ring-[#22D3EE]/40"
-                    : "border-[#263045] hover:border-[#22D3EE]/50"
+                    ? "bg-[#121826] border border-[#22D3EE] border-l-4 border-l-[#22D3EE]"
+                    : "bg-[#121826] border border-white/[0.06] hover:bg-[#1A2233]"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-mono tabular-nums text-chrome-500">
+                      <span className="text-xs font-mono tabular-nums text-[#94A3B8]">
                         #{idx + 1}
                       </span>
-                      <h3 className="text-sm font-bold font-mono text-chrome-100">
+                      <h3 className="text-sm font-bold font-mono text-[#F1F5F9]">
                         {maskedId}
                       </h3>
                       <span
-                        className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${roleBadge.className}`}
+                        className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${roleBadge.className}`}
                       >
                         {roleBadge.label}
                       </span>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${riskBadgeClass(
+                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${riskBadgeClass(
                           item.risk_level
                         )}`}
                       >
@@ -204,33 +208,52 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                       </span>
                     </div>
 
-                    <p
-                      data-testid={`alert-text-${item.account_id}`}
-                      className={`text-xs flex items-start gap-1.5 ${
-                        item.risk_level === "HIGH"
-                          ? "text-red-200 font-medium"
-                          : "text-chrome-300"
-                      }`}
-                    >
-                      {item.risk_level === "HIGH" && (
-                        <AlertTriangle className="w-3.5 h-3.5 text-crimson-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <p
+                        data-testid={`alert-text-${item.account_id}`}
+                        className={`text-sm flex items-start gap-1.5 ${
+                          isExpanded ? "" : "line-clamp-2"
+                        } ${
+                          item.risk_level === "HIGH"
+                            ? "text-[#F1F5F9]"
+                            : "text-[#CBD5E1]"
+                        }`}
+                      >
+                        {item.risk_level === "HIGH" && (
+                          <AlertTriangle className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
+                        )}
+                        <span>{item.alert_text}</span>
+                      </p>
+                      {item.alert_text.length > 90 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setExpandedText((prev) => ({
+                              ...prev,
+                              [item.account_id]: !prev[item.account_id],
+                            }));
+                          }}
+                          className="text-xs font-medium text-[#22D3EE] hover:underline focus:outline-none"
+                        >
+                          {isExpanded ? "Less" : "More"}
+                        </button>
                       )}
-                      <span>{item.alert_text}</span>
-                    </p>
+                    </div>
                   </div>
 
                   <div className="text-right shrink-0 tabular-nums">
-                    <div className="text-[10px] uppercase text-chrome-500">
+                    <div className="text-xs font-medium text-[#94A3B8]">
                       Risk
                     </div>
                     <div
                       data-testid={`alert-score-${item.account_id}`}
-                      className={`text-xl font-black font-mono ${
+                      className={`text-xl font-bold font-mono ${
                         item.risk_level === "HIGH"
-                          ? "text-crimson-400"
+                          ? "text-[#EF4444]"
                           : item.risk_level === "MEDIUM"
-                            ? "text-amber-400"
-                            : "text-chrome-200"
+                            ? "text-[#F59E0B]"
+                            : "text-[#10B981]"
                       }`}
                     >
                       {formatScore(item.risk_score)}
@@ -239,23 +262,23 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                 </div>
 
                 {/* Compact Footer Metrics */}
-                <div className="mt-2.5 pt-2 border-t border-chrome-600/25 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums text-chrome-400">
-                  <div className="flex items-center gap-3">
+                <div className="mt-3 pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums text-[#94A3B8]">
+                  <div className="flex items-center gap-4">
                     <span>
                       In{" "}
-                      <strong className="font-mono text-chrome-200">
+                      <strong className="font-mono text-[#E2E8F0]">
                         {formatINR(item.inflow)}
                       </strong>
                     </span>
                     <span>
                       Out{" "}
-                      <strong className="font-mono text-chrome-200">
+                      <strong className="font-mono text-[#E2E8F0]">
                         {formatINR(item.outflow)}
                       </strong>
                     </span>
                     <span>
                       PTR{" "}
-                      <strong className="font-mono text-crimson-300">
+                      <strong className="font-mono text-[#F1F5F9]">
                         {formatPtr(item.ptr)}
                       </strong>
                     </span>
@@ -269,29 +292,49 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#22D3EE] hover:text-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#22D3EE] rounded-lg px-2 py-1"
                   >
                     <span>Graph</span>
-                    <ArrowUpRight className="w-3 h-3" />
+                    <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </article>
             );
           })}
+
+          {filter === "high" && lowRiskAlerts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowLowRisk((s) => !s)}
+              className="w-full h-10 rounded-xl bg-[#121826] border border-white/[0.06] hover:bg-[#1A2233] text-sm font-medium text-[#CBD5E1] flex items-center justify-center gap-2 transition-colors duration-150"
+            >
+              {showLowRisk ? (
+                <>
+                  <ChevronUp className="w-4 h-4" />
+                  <span>Hide {lowRiskAlerts.length} low-risk accounts</span>
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-4 h-4" />
+                  <span>Show {lowRiskAlerts.length} low-risk accounts</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
 
-        {/* Right Pane: XAI Forensic Spotlight */}
-        <div className="xl:col-span-6">
+        {/* Sticky Detail Panel Aligned to Top of List */}
+        <div className="lg:col-span-6 lg:sticky lg:top-6">
           {activeAlert ? (
-            <div className="rounded-2xl chrome-card border border-chrome-600/45 p-6 space-y-5 sticky top-4">
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-chrome-600/35 pb-4">
+            <div className="k-card space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.06] pb-4">
                 <div>
-                  <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-crimson-400 font-bold">
+                  <div className="text-xs font-medium text-[#94A3B8]">
                     Explainable AI Spotlight
                   </div>
                   <div className="flex items-center gap-2.5 mt-1">
-                    <h3 className="text-2xl font-black font-mono text-white">
+                    <h3 className="text-2xl font-bold font-mono text-[#F1F5F9]">
                       {maskAccountId(activeAlert.account_id, role)}
                     </h3>
                     <span
-                      className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
+                      className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
                         displayAccountRole(activeAlert, topCollector).className
                       }`}
                     >
@@ -303,36 +346,36 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                 <button
                   type="button"
                   onClick={() => onInspectAccount(activeAlert.account_id)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-crimson-500 hover:bg-crimson-400 text-white text-xs font-bold px-4 py-2.5 shadow-laser transition-all focus:outline-none focus:ring-2 focus:ring-crimson-400"
+                  className="k-btn-primary px-4"
                 >
                   <span>Inspect in Graph</span>
                   <ArrowUpRight className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Risk & Telemetry Bars */}
-              <div className="grid grid-cols-3 gap-3 text-xs tabular-nums">
-                <div className="rounded-xl bg-obsidian-950 border border-chrome-600/40 p-3">
-                  <div className="text-chrome-400 text-[10px] uppercase">
+              {/* Inner Stat Tiles — Filled Background, No Border Outlines */}
+              <div className="grid grid-cols-3 gap-3 text-sm tabular-nums">
+                <div className="k-tile">
+                  <div className="text-xs font-medium text-[#94A3B8]">
                     Inflow
                   </div>
-                  <div className="font-mono font-bold text-chrome-100 text-sm mt-1">
+                  <div className="font-mono font-bold text-[#F1F5F9] mt-1">
                     {formatINR(activeAlert.inflow)}
                   </div>
                 </div>
-                <div className="rounded-xl bg-obsidian-950 border border-chrome-600/40 p-3">
-                  <div className="text-chrome-400 text-[10px] uppercase">
+                <div className="k-tile">
+                  <div className="text-xs font-medium text-[#94A3B8]">
                     Outflow
                   </div>
-                  <div className="font-mono font-bold text-chrome-100 text-sm mt-1">
+                  <div className="font-mono font-bold text-[#F1F5F9] mt-1">
                     {formatINR(activeAlert.outflow)}
                   </div>
                 </div>
-                <div className="rounded-xl bg-obsidian-950 border border-crimson-500/40 p-3">
-                  <div className="text-chrome-400 text-[10px] uppercase">
+                <div className="k-tile">
+                  <div className="text-xs font-medium text-[#94A3B8]">
                     Dwell Latency
                   </div>
-                  <div className="font-mono font-bold text-crimson-300 text-sm mt-1">
+                  <div className="font-mono font-bold text-[#F1F5F9] mt-1">
                     {activeAlert.dwell_minutes !== null
                       ? `${activeAlert.dwell_minutes} min`
                       : "No fast outflow"}
@@ -340,13 +383,13 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                 </div>
               </div>
 
-              {/* Fired Rules */}
-              <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-chrome-400">
+              {/* Fired Rules — Filled #1A2233 Rows, No Outlines */}
+              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+                <div className="text-xs font-medium text-[#94A3B8]">
                   Fired Deterministic Rules ({activeAlert.rules.length})
                 </div>
                 {activeAlert.rules.length === 0 ? (
-                  <p className="text-xs text-chrome-500 italic">
+                  <p className="text-sm text-[#94A3B8]">
                     No deterministic heuristic flags triggered for this node.
                   </p>
                 ) : (
@@ -354,12 +397,12 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                     {activeAlert.rules.map((r) => (
                       <div
                         key={r.name}
-                        className="rounded-lg bg-obsidian-950 border border-crimson-500/35 px-3 py-2 text-xs flex items-start justify-between gap-3"
+                        className="rounded-xl bg-[#1A2233] px-3.5 py-2.5 text-sm flex items-start justify-between gap-3"
                       >
-                        <span className="font-mono font-bold text-crimson-300 shrink-0">
+                        <span className="font-mono font-semibold text-[#F87171] shrink-0 text-xs pt-0.5">
                           {r.name}
                         </span>
-                        <span className="text-chrome-300 text-right">
+                        <span className="text-[#CBD5E1] text-right text-xs">
                           {r.reason}
                         </span>
                       </div>
@@ -368,59 +411,54 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                 )}
               </div>
 
-              {/* Full SHAP Feature Waterfall */}
-              <div className="space-y-2.5 pt-1">
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-chrome-400">
+              {/* Horizontal SHAP Bars — Clean Filled Bars Without Box Outlines */}
+              <div className="space-y-3 pt-2 border-t border-white/[0.06]">
+                <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
                   <span className="flex items-center gap-1.5">
-                    <Scale className="w-3.5 h-3.5 text-crimson-400" />
-                    <span>SHAP Feature Attributions (% contribution)</span>
+                    <Scale className="w-4 h-4 text-[#22D3EE]" />
+                    <span>SHAP Feature Attributions</span>
                   </span>
-                  <span className="font-normal normal-case text-chrome-500">
-                    Red adds risk · Silver reduces risk
-                  </span>
+                  <span>Red adds risk · Grey reduces risk</span>
                 </div>
 
-                <div className="space-y-2.5 tabular-nums">
+                <div className="space-y-3 tabular-nums">
                   {activeAlert.shap_reasons.map((reason) => {
                     const isPositive = reason.shap_value >= 0;
                     const widthPct = Math.min(
                       100,
-                      Math.max(3, reason.contribution_pct)
+                      Math.max(4, reason.contribution_pct)
                     );
                     return (
-                      <div
-                        key={reason.feature}
-                        className="rounded-lg bg-obsidian-950 border border-chrome-600/35 px-3.5 py-2.5"
-                      >
-                        <div className="flex items-center justify-between text-xs mb-1.5">
+                      <div key={reason.feature} className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-chrome-100">
+                            <span className="font-mono font-semibold text-[#F1F5F9]">
                               {reason.feature}
                             </span>
-                            <span className="font-mono text-[10px] text-chrome-400">
-                              val={reason.value.toFixed(3)}
+                            <span className="font-mono text-[#94A3B8]">
+                              ({reason.value.toFixed(3)})
                             </span>
                           </div>
                           <div className="flex items-center gap-2 font-mono">
-                            <span className="text-[10px] text-chrome-400">
-                              φ={reason.shap_value >= 0 ? "+" : ""}
+                            <span className="text-[#94A3B8]">
+                              {reason.shap_value >= 0 ? "+" : ""}
                               {reason.shap_value.toFixed(3)}
                             </span>
                             <span
-                              className={`font-bold ${
+                              className={`font-semibold ${
                                 isPositive
-                                  ? "text-crimson-400"
-                                  : "text-chrome-200"
+                                  ? "text-[#F87171]"
+                                  : "text-[#CBD5E1]"
                               }`}
                             >
                               {reason.contribution_pct.toFixed(1)}%
                             </span>
                           </div>
                         </div>
-                        <div className="h-2 w-full rounded-full bg-obsidian-800 overflow-hidden">
+                        <div className="h-2.5 w-full rounded-full bg-[#1A2233] overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              isPositive ? "bg-crimson-500" : "bg-chrome-300"
+                            className={`h-full rounded-full transition-all duration-150 ${
+                              isPositive ? "bg-[#EF4444]" : "bg-[#64748B]"
                             }`}
                             style={{ width: `${widthPct}%` }}
                           />
@@ -432,7 +470,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
               </div>
             </div>
           ) : (
-            <div className="rounded-2xl chrome-card border border-chrome-600/40 p-10 text-center text-sm text-chrome-400">
+            <div className="k-card text-center py-12 text-sm text-[#94A3B8]">
               No accounts match this filter.
             </div>
           )}

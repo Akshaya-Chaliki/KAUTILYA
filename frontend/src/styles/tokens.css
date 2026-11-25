@@ -4,13 +4,14 @@
   --k-bg: #0b0f17;
   --k-surface: #121826;
   --k-elevated: #1a2233;
-  --k-border: #263045;
+  --k-border: rgba(255, 255, 255, 0.06);
+  --k-border-strong: rgba(255, 255, 255, 0.12);
 
   /* Single Primary Accent */
   --k-accent: #22d3ee;
   --k-accent-hover: #06b6d4;
   --k-accent-muted: rgba(34, 211, 238, 0.14);
-  --k-accent-border: rgba(34, 211, 238, 0.45);
+  --k-accent-border: rgba(34, 211, 238, 0.55);
 
   /* Semantic Status Colors */
   --k-danger: #ef4444;

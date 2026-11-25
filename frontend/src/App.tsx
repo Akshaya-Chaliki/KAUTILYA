@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from "react";
 import {
   AlertCircle,
-  AlertTriangle,
   Database,
   FolderUp,
   GitFork,
@@ -24,12 +23,13 @@ import { NavSidebar } from "./components/layout/NavSidebar";
 import { TopHeader } from "./components/layout/TopHeader";
 import {
   KpiRow,
+  SlimSummaryBar,
   WorkflowStepper,
 } from "./components/layout/WorkspaceChrome";
 import { LegalRagPanel } from "./components/legal/LegalRagPanel";
 import { FundTrailReplay } from "./components/replay/FundTrailReplay";
 import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel";
-import { useCaseData } from "./hooks/useCaseData";
+import { useCaseData, type ScreenTab } from "./hooks/useCaseData";
 
 export function App(): React.ReactElement {
   const [session, setSession] = useState<OperatorSession | null>(null);
@@ -81,6 +81,7 @@ export function App(): React.ReactElement {
     uploadCase,
     generateCase,
     resetCase,
+    refreshAudit,
     submitFreezeApproval,
   } = useCaseData("supervisor");
 
@@ -96,6 +97,17 @@ export function App(): React.ReactElement {
     }
     return map;
   }, [graph]);
+
+  const navCounts: Partial<Record<ScreenTab, number>> = useMemo(
+    () => ({
+      ingest: presets.length,
+      alerts: highRiskCount,
+      graph: graph?.nodes.length,
+      freeze: freezeList?.freeze_list.length,
+      crypto: cryptoWatchlist?.matched_count,
+    }),
+    [presets.length, highRiskCount, graph?.nodes.length, freezeList?.freeze_list.length, cryptoWatchlist?.matched_count]
+  );
 
   const handleLogin = (nextSession: OperatorSession) => {
     setSession(nextSession);
@@ -116,8 +128,16 @@ export function App(): React.ReactElement {
     return <LoginPage onLogin={handleLogin} />;
   }
 
+  const showFullKpi =
+    caseMeta && (activeTab === "alerts" || activeTab === "freeze");
+  const showSlimSummary =
+    caseMeta &&
+    activeTab !== "alerts" &&
+    activeTab !== "freeze" &&
+    activeTab !== "evidence";
+
   return (
-    <div className="min-h-screen bg-[#0B0F17] text-[#F1F5F9] flex flex-col">
+    <div className="h-screen overflow-hidden bg-[#0B0F17] text-[#F1F5F9] flex flex-col">
       <TopHeader
         session={session}
         role={role}
@@ -136,11 +156,16 @@ export function App(): React.ReactElement {
 
       <WorkflowStepper activeTab={activeTab} onTabChange={setActiveTab} />
 
-      <div className="flex flex-1 min-h-0">
-        <NavSidebar activeTab={activeTab} onTabChange={setActiveTab} />
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        <NavSidebar
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          counts={navCounts}
+        />
 
+        {/* Only the main content area scrolls */}
         <main className="flex-1 min-w-0 overflow-y-auto">
-          <div className="max-w-[1280px] mx-auto p-6 space-y-6">
+          <div className="max-w-[1440px] mx-auto p-6 space-y-6">
             {error && (
               <div
                 role="alert"
@@ -165,12 +190,23 @@ export function App(): React.ReactElement {
               <SkeletonLoader />
             ) : (
               <>
-                <KpiRow
-                  freezeList={freezeList}
-                  graph={graph}
-                  highRiskCount={highRiskCount}
-                  role={role}
-                />
+                {showFullKpi && (
+                  <KpiRow
+                    freezeList={freezeList}
+                    graph={graph}
+                    highRiskCount={highRiskCount}
+                    role={role}
+                  />
+                )}
+
+                {showSlimSummary && (
+                  <SlimSummaryBar
+                    freezeList={freezeList}
+                    graph={graph}
+                    highRiskCount={highRiskCount}
+                    role={role}
+                  />
+                )}
 
                 {activeTab === "ingest" ? (
                   <IngestionStudio
@@ -254,7 +290,7 @@ export function App(): React.ReactElement {
                         return (
                           <div
                             key={card.title}
-                            className="rounded-2xl bg-[#0B0F17] border border-[#263045] p-5 space-y-2"
+                            className="rounded-2xl bg-[#1A2233] p-5 space-y-2"
                           >
                             <Icon className="w-5 h-5 text-[#22D3EE]" />
                             <div className="text-sm font-bold text-[#F1F5F9]">
@@ -322,7 +358,10 @@ export function App(): React.ReactElement {
                     )}
 
                     {activeTab === "evidence" && evidenceAudit && (
-                      <EvidenceAuditPanel evidence={evidenceAudit} />
+                      <EvidenceAuditPanel
+                        evidence={evidenceAudit}
+                        onVerifyChain={refreshAudit}
+                      />
                     )}
 
                     {activeTab === "crypto" && cryptoWatchlist && (

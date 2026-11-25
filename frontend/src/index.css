@@ -21,7 +21,7 @@
   textarea {
     background-color: var(--k-surface);
     color: var(--k-text-primary);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--k-border-strong);
     border-radius: var(--k-radius-control);
     font-size: 14px;
     transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -37,7 +37,7 @@
   textarea:focus {
     outline: none;
     border-color: var(--k-accent);
-    box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.25);
+    box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.28);
   }
 
   option {
@@ -55,7 +55,7 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: var(--k-border);
+    background: rgba(255, 255, 255, 0.14);
     border-radius: 4px;
   }
 
@@ -72,11 +72,10 @@
     padding: var(--k-pad-card);
   }
 
-  .k-card-elevated {
+  .k-tile {
     background-color: var(--k-elevated);
-    border: 1px solid var(--k-border);
-    border-radius: var(--k-radius-card);
-    padding: var(--k-pad-card);
+    border-radius: 12px;
+    padding: 12px 14px;
   }
 
   .k-btn-primary {
@@ -92,11 +91,16 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    transition: background-color 150ms ease, opacity 150ms ease, transform 150ms ease;
+    transition: background-color 150ms ease, opacity 150ms ease;
   }
 
   .k-btn-primary:hover:not(:disabled) {
     background-color: var(--k-accent-hover);
+  }
+
+  .k-btn-primary:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #0b0f17, 0 0 0 4px var(--k-accent);
   }
 
   .k-btn-primary:disabled {
@@ -125,6 +129,11 @@
     border-color: var(--k-accent);
   }
 
+  .k-btn-secondary:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #0b0f17, 0 0 0 4px var(--k-accent);
+  }
+
   .k-btn-secondary:disabled {
     opacity: 0.45;
     cursor: not-allowed;
@@ -138,7 +147,7 @@
     height: 8px;
     border-radius: 9999px;
     background: var(--k-elevated);
-    border: 1px solid var(--k-border);
+    border: 1px solid var(--k-border-strong);
     outline: none;
     cursor: pointer;
   }

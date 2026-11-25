@@ -107,7 +107,7 @@ describe("Screens 6–11 Components", () => {
     );
   });
 
-  it("renders Screen 7 — hash chain, Merkle root, QR seal, and tamper summary", () => {
+  it("renders Screen 7 — hash chain, truncated Merkle root with copy, QR seal, and tamper summary", () => {
     render(<EvidenceAuditPanel evidence={MOCK_EVIDENCE} />);
     expect(screen.getByTestId("evidence-chain-status")).toHaveTextContent(
       "INTACT (3 blocks)"
@@ -115,7 +115,10 @@ describe("Screens 6–11 Components", () => {
     expect(screen.getByTestId("evidence-bundle-status")).toHaveTextContent(
       "VALID (5 leaves)"
     );
-    expect(screen.getByTestId("merkle-root-hash")).toHaveTextContent("c".repeat(64));
+    const rootEl = screen.getByTestId("merkle-root-hash");
+    expect(rootEl).toHaveTextContent("cccccccc...cccccc");
+    expect(rootEl).toHaveAttribute("title", "c".repeat(64));
+    expect(screen.getByRole("button", { name: /Verify chain/i })).toBeInTheDocument();
   });
 
   it("renders Screen 8 — crypto watchlist matches in INR and STR preview", () => {

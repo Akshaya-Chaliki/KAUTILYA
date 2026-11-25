@@ -1,9 +1,19 @@
-import React, { useMemo } from "react";
-import { CheckCircle2, QrCode, ShieldAlert, ShieldCheck } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  QrCode,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+} from "lucide-react";
 import type { EvidenceAuditResponse } from "../../api/types";
+import { CopyHash } from "../common/CopyHash";
+import { PageHeader } from "../common/SkeletonLoader";
+import { Tooltip } from "../common/Tooltip";
 
 interface EvidenceAuditPanelProps {
   evidence: EvidenceAuditResponse;
+  onVerifyChain?: () => Promise<void>;
 }
 
 /**
@@ -25,7 +35,14 @@ function buildDeterministicQrCells(hexRoot: string, size = 15): boolean[][] {
       if (inTopLeft || inTopRight || inBottomLeft) {
         const lr = r < 4 ? r : r - (size - 4);
         const lc = c < 4 ? c : c - (size - 4);
-        row.push(lr === 0 || lr === 3 || lc === 0 || lc === 3 || (lr === 1 && lc === 1) || (lr === 2 && lc === 2));
+        row.push(
+          lr === 0 ||
+            lr === 3 ||
+            lc === 0 ||
+            lc === 3 ||
+            (lr === 1 && lc === 1) ||
+            (lr === 2 && lc === 2)
+        );
       } else {
         const b = bytes[(r * size + c) % Math.max(1, bytes.length)];
         row.push(((b >> ((r + c) % 8)) & 1) === 1);
@@ -38,94 +55,119 @@ function buildDeterministicQrCells(hexRoot: string, size = 15): boolean[][] {
 
 export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   evidence,
+  onVerifyChain,
 }) => {
+  const [verifying, setVerifying] = useState(false);
+
   const qrGrid = useMemo(
     () => buildDeterministicQrCells(evidence.merkle_root),
     [evidence.merkle_root]
   );
 
+  const handleVerify = async () => {
+    if (!onVerifyChain) return;
+    setVerifying(true);
+    try {
+      await onVerifyChain();
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   return (
-    <section aria-label="Evidence integrity and audit hash chain" className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
-          Evidence & Audit Integrity
-        </h1>
-        <p className="text-sm text-[#94A3B8]">
-          Verify tamper-evident SHA-256 custody blocks, binary Merkle tree leaves, and offline QR verification hashes.
-        </p>
-      </div>
+    <section
+      aria-label="Evidence integrity and audit hash chain"
+      className="space-y-6"
+    >
+      <PageHeader
+        title="Evidence & Audit Integrity"
+        description="Inspect immutable SHA-256 custody blocks, verify the binary Merkle evidence seal, and confirm tamper self-checks."
+        badge={<Tooltip term="Hash Chain" />}
+        actions={
+          <button
+            type="button"
+            disabled={verifying}
+            onClick={() => void handleVerify()}
+            className="k-btn-primary px-4"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${verifying ? "animate-spin" : ""}`}
+            />
+            <span>{verifying ? "Verifying..." : "Verify chain"}</span>
+          </button>
+        }
+      />
 
-      {/* Verification Summary Banner */}
+      {/* 3 Status Cards with Large Green Check Icons */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div
-          className={`rounded-xl border p-4 chrome-card ${
-            evidence.chain_valid
-              ? "border-emerald-500/45"
-              : "border-crimson-500"
-          }`}
-        >
-          <div className="flex items-center gap-2 text-xs font-bold uppercase text-chrome-400">
-            {evidence.chain_valid ? (
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            ) : (
-              <ShieldAlert className="w-4 h-4 text-crimson-400" />
-            )}
-            <span>SHA-256 Hash Chain</span>
-          </div>
-          <div
-            data-testid="evidence-chain-status"
-            className="text-lg font-extrabold text-white mt-1"
-          >
-            {evidence.chain_valid
-              ? `INTACT (${evidence.total_blocks} blocks)`
-              : `TAMPERED at #${evidence.tampered_index}`}
+        <div className="k-card flex items-start gap-4">
+          {evidence.chain_valid ? (
+            <CheckCircle2 className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
+          ) : (
+            <ShieldAlert className="w-8 h-8 text-[#EF4444] shrink-0 mt-0.5" />
+          )}
+          <div className="space-y-1">
+            <div className="text-xs font-medium text-[#94A3B8]">
+              Hash Chain
+            </div>
+            <div
+              data-testid="evidence-chain-status"
+              className="text-lg font-bold text-[#F1F5F9]"
+            >
+              {evidence.chain_valid
+                ? `INTACT (${evidence.total_blocks} blocks)`
+                : `TAMPERED at #${evidence.tampered_index}`}
+            </div>
           </div>
         </div>
 
-        <div
-          className={`rounded-xl border p-4 chrome-card ${
-            evidence.bundle_valid
-              ? "border-emerald-500/45"
-              : "border-crimson-500"
-          }`}
-        >
-          <div className="flex items-center gap-2 text-xs font-bold uppercase text-chrome-400">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-            <span>Merkle Evidence Bundle</span>
-          </div>
-          <div
-            data-testid="evidence-bundle-status"
-            className="text-lg font-extrabold text-white mt-1"
-          >
-            {evidence.bundle_valid
-              ? `VALID (${evidence.merkle_leaf_count} leaves)`
-              : "FAILED"}
+        <div className="k-card flex items-start gap-4">
+          {evidence.bundle_valid ? (
+            <CheckCircle2 className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
+          ) : (
+            <ShieldAlert className="w-8 h-8 text-[#EF4444] shrink-0 mt-0.5" />
+          )}
+          <div className="space-y-1">
+            <div className="text-xs font-medium text-[#94A3B8]">
+              Merkle Bundle
+            </div>
+            <div
+              data-testid="evidence-bundle-status"
+              className="text-lg font-bold text-[#F1F5F9]"
+            >
+              {evidence.bundle_valid
+                ? `VALID (${evidence.merkle_leaf_count} leaves)`
+                : "FAILED"}
+            </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-chrome-600/45 p-4 chrome-card">
-          <div className="text-xs font-bold uppercase text-crimson-400">
-            Tamper Detector Self-Check
+        <div className="k-card flex items-start gap-4">
+          <ShieldCheck className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="text-xs font-medium text-[#94A3B8]">
+              Tamper Check
+            </div>
+            <p
+              data-testid="evidence-tamper-summary"
+              className="text-sm text-[#CBD5E1] leading-snug"
+            >
+              {evidence.tamper_check_summary}
+            </p>
           </div>
-          <p
-            data-testid="evidence-tamper-summary"
-            className="text-xs text-chrome-200 mt-1.5 leading-relaxed"
-          >
-            {evidence.tamper_check_summary}
-          </p>
         </div>
       </div>
 
-      {/* Merkle Root + Air-Gapped QR Card */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-5 rounded-2xl obsidian-glass border border-chrome-600/45 p-5 space-y-4">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-crimson-400">
-            <QrCode className="w-4 h-4" />
+      {/* 12-Column Split: Merkle Root QR + Immutable Ledger Table */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="xl:col-span-5 k-card space-y-5">
+          <div className="flex items-center gap-2 text-base font-bold text-[#F1F5F9]">
+            <QrCode className="w-4 h-4 text-[#22D3EE]" />
             <span>Merkle Root & Offline QR Seal</span>
           </div>
 
-          <div className="flex items-center gap-4">
-            <div className="p-2.5 rounded-xl bg-white shrink-0 border-2 border-chrome-300">
+          <div className="flex items-start gap-4">
+            <div className="p-2.5 rounded-xl bg-white shrink-0">
               <svg
                 width="105"
                 height="105"
@@ -142,7 +184,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                           y={r}
                           width={1}
                           height={1}
-                          fill="#050608"
+                          fill="#0B0F17"
                         />
                       )
                   )
@@ -150,89 +192,88 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
               </svg>
             </div>
 
-            <div className="min-w-0 space-y-2 text-xs">
+            <div className="min-w-0 space-y-3">
               <div>
-                <div className="text-[10px] uppercase text-chrome-400">
+                <div className="text-xs font-medium text-[#94A3B8] mb-0.5">
                   Merkle Root (SHA-256)
                 </div>
-                <div
-                  data-testid="merkle-root-hash"
-                  className="font-mono text-[11px] text-chrome-100 break-all mt-0.5"
-                >
-                  {evidence.merkle_root}
-                </div>
+                <CopyHash
+                  value={evidence.merkle_root}
+                  testId="merkle-root-hash"
+                />
               </div>
               <div>
-                <div className="text-[10px] uppercase text-chrome-400">
+                <div className="text-xs font-medium text-[#94A3B8] mb-0.5">
                   QR Payload
                 </div>
-                <div className="font-mono text-[10px] text-chrome-400 break-all mt-0.5">
+                <div className="font-mono text-xs text-[#94A3B8] break-all">
                   {evidence.qr_data}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="space-y-1.5 pt-2 border-t border-chrome-600/30">
-            <div className="text-[11px] font-semibold uppercase text-chrome-400">
+          <div className="space-y-2 pt-3 border-t border-white/[0.06]">
+            <div className="text-xs font-medium text-[#94A3B8]">
               Merkle Leaves ({evidence.merkle_leaf_count})
             </div>
             <div className="space-y-1.5">
               {evidence.merkle_leaves.map((lf) => (
                 <div
                   key={lf.index}
-                  className="rounded-lg bg-obsidian-950 border border-chrome-600/35 px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
+                  className="k-tile flex items-center justify-between gap-2 text-xs"
                 >
-                  <span className="font-mono text-chrome-200">
+                  <span className="font-mono text-[#F1F5F9]">
                     #{lf.index} {lf.item_id}
                   </span>
-                  <span className="font-mono text-[11px] text-crimson-300 truncate max-w-[180px]">
-                    {lf.data_hash}
-                  </span>
+                  <CopyHash value={lf.data_hash} />
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        {/* SHA-256 Hash-Chain Table */}
-        <div className="xl:col-span-7 rounded-2xl obsidian-glass border border-chrome-600/45 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-chrome-100">
-            Immutable SHA-256 Hash-Chain Audit Ledger ({evidence.total_blocks})
-          </h3>
-          <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
-            <table className="w-full text-xs text-left tabular-nums">
-              <thead className="text-chrome-400 border-b border-chrome-600/40 sticky top-0 bg-obsidian-900">
+        {/* Ledger Table at 13px with Sticky Header & Zebra Rows */}
+        <div className="xl:col-span-7 k-card space-y-4">
+          <h2 className="text-base font-bold text-[#F1F5F9]">
+            Immutable SHA-256 Custody Ledger ({evidence.total_blocks})
+          </h2>
+          <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/[0.06]">
+            <table className="w-full text-[13px] text-left tabular-nums">
+              <thead className="text-xs font-semibold text-[#94A3B8] border-b border-white/[0.06] sticky top-0 bg-[#1A2233] z-10">
                 <tr>
-                  <th className="py-2 pr-2">#</th>
-                  <th className="py-2 pr-3">Timestamp</th>
-                  <th className="py-2 pr-3">Action / Actor</th>
-                  <th className="py-2 pr-3">Data Digest</th>
-                  <th className="py-2">Block Hash</th>
+                  <th className="py-3 px-3">#</th>
+                  <th className="py-3 px-3">Timestamp</th>
+                  <th className="py-3 px-3">Action / Actor</th>
+                  <th className="py-3 px-3">Data Digest</th>
+                  <th className="py-3 px-3">Block Hash</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-obsidian-800">
+              <tbody className="divide-y divide-white/[0.06]">
                 {evidence.blocks.map((blk) => (
-                  <tr key={blk.index} className="text-chrome-300">
-                    <td className="py-2 pr-2 font-mono text-chrome-400">
+                  <tr
+                    key={blk.index}
+                    className="text-[#CBD5E1] even:bg-[#1A2233]/40 hover:bg-[#1A2233]/75 transition-colors"
+                  >
+                    <td className="py-2.5 px-3 font-mono text-[#94A3B8]">
                       {blk.index}
                     </td>
-                    <td className="py-2 pr-3 font-mono text-chrome-400 whitespace-nowrap">
+                    <td className="py-2.5 px-3 font-mono text-[#94A3B8] whitespace-nowrap">
                       {blk.timestamp.slice(0, 19).replace("T", " ")}
                     </td>
-                    <td className="py-2 pr-3 font-mono">
-                      <span className="text-crimson-300 font-semibold">
+                    <td className="py-2.5 px-3 font-mono">
+                      <span className="text-[#F1F5F9] font-semibold">
                         {String(blk.payload?.action ?? "event")}
                       </span>{" "}
-                      <span className="text-chrome-400">
+                      <span className="text-[#94A3B8]">
                         ({String(blk.payload?.actor ?? "system")})
                       </span>
                     </td>
-                    <td className="py-2 pr-3 font-mono text-[11px] text-chrome-300">
-                      {blk.data_digest.slice(0, 14)}…
+                    <td className="py-2.5 px-3">
+                      <CopyHash value={blk.data_digest} />
                     </td>
-                    <td className="py-2 font-mono text-[11px] text-emerald-300">
-                      {blk.block_hash.slice(0, 14)}…
+                    <td className="py-2.5 px-3">
+                      <CopyHash value={blk.block_hash} />
                     </td>
                   </tr>
                 ))}
