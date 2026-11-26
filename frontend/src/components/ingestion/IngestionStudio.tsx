@@ -217,11 +217,10 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setStudioTab(item.id)}
-                  className={`h-9 inline-flex items-center gap-2 px-3.5 rounded-lg text-sm font-medium transition-all duration-150 ${
-                    active
-                      ? "bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40"
-                      : "text-[#CBD5E1] hover:text-[#F1F5F9] border border-transparent"
-                  }`}
+                  className={`h-9 inline-flex items-center gap-2 px-3.5 rounded-lg text-sm font-medium transition-all duration-150 ${active
+                    ? "bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40"
+                    : "text-[#CBD5E1] hover:text-[#F1F5F9] border border-transparent"
+                    }`}
                 >
                   <Icon className="w-4 h-4" />
                   <span>{item.label}</span>
@@ -308,11 +307,10 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     key={kind}
                     type="button"
                     onClick={() => setFilterKind(kind)}
-                    className={`h-9 px-3.5 rounded-xl text-sm font-medium border transition-colors duration-150 uppercase ${
-                      active
-                        ? "bg-[#22D3EE]/15 border-[#22D3EE]/60 text-[#22D3EE]"
-                        : "bg-[#121826] border-[#263045] text-[#CBD5E1] hover:border-[#22D3EE]/40"
-                    }`}
+                    className={`h-9 px-3.5 rounded-xl text-sm font-medium border transition-colors duration-150 uppercase ${active
+                      ? "bg-[#22D3EE]/15 border-[#22D3EE]/60 text-[#22D3EE]"
+                      : "bg-[#121826] border-[#263045] text-[#CBD5E1] hover:border-[#22D3EE]/40"
+                      }`}
                   >
                     {kind === "all" ? "All" : kind}
                   </button>
@@ -356,9 +354,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     <div
                       key={p.preset_id}
                       data-testid={`preset-card-${p.preset_id}`}
-                      className={`k-card flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-[#22D3EE]/50 ${
-                        isDemo ? "border-[#22D3EE]/50" : ""
-                      }`}
+                      className={`k-card flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-[#22D3EE]/50 ${isDemo ? "border-[#22D3EE]/50" : ""
+                        }`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -424,14 +421,14 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             <div className="font-medium text-[#F1F5F9] truncate">
                               {p.top_collector
                                 ? (() => {
-                                    const col = getEntityDisplay(
-                                      p.top_collector,
-                                      role
-                                    );
-                                    return col.displayName !== col.idTag
-                                      ? `${col.displayName} (${col.idTag})`
-                                      : col.idTag;
-                                  })()
+                                  const col = getEntityDisplay(
+                                    p.top_collector,
+                                    role
+                                  );
+                                  return col.displayName !== col.idTag
+                                    ? `${col.displayName} (${col.idTag})`
+                                    : col.idTag;
+                                })()
                                 : "—"}
                             </div>
                           </div>

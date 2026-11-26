@@ -4,6 +4,8 @@ import {
   ArrowRight,
   Pause,
   Play,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import type { ScreenTab } from "../../hooks/useCaseData";
@@ -75,8 +77,30 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
   const [stepIdx, setStepIdx] = useState(0);
   const [autoPlay, setAutoPlay] = useState(true);
   const [elapsed, setElapsed] = useState(0);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
 
   const current = GUIDED_STEPS[stepIdx];
+  const speechSupported =
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof window.SpeechSynthesisUtterance !== "undefined";
+
+  useEffect(() => {
+    if (!speechSupported) return;
+    if (!open || !voiceEnabled) {
+      window.speechSynthesis.cancel();
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new window.SpeechSynthesisUtterance(
+      `${current.title}. ${current.narration}`
+    );
+    utterance.rate = 1.03;
+    window.speechSynthesis.speak(utterance);
+    return () => {
+      window.speechSynthesis.cancel();
+    };
+  }, [open, voiceEnabled, stepIdx, current.title, current.narration, speechSupported]);
 
   useEffect(() => {
     if (!open) return;
@@ -126,14 +150,41 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
           <Logo variant="mark" size="xs" />
           <span>Guided 30-Second Demo ({stepIdx + 1} / 4)</span>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close Guided Demo"
-          className="text-[#94A3B8] hover:text-[#F1F5F9] p-1 rounded-lg transition-colors"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            data-testid="guided-voice-toggle"
+            disabled={!speechSupported}
+            onClick={() => setVoiceEnabled((v) => !v)}
+            aria-label={voiceEnabled ? "Mute voice narration" : "Enable voice narration"}
+            title={
+              speechSupported
+                ? voiceEnabled
+                  ? "Mute offline voice narration"
+                  : "Enable offline voice narration"
+                : "Speech synthesis unavailable in this browser"
+            }
+            className={`p-1.5 rounded-lg transition-colors ${
+              voiceEnabled
+                ? "bg-[#22D3EE]/20 text-[#22D3EE]"
+                : "text-[#94A3B8] hover:text-[#F1F5F9]"
+            } disabled:opacity-40`}
+          >
+            {voiceEnabled ? (
+              <Volume2 className="w-4 h-4" />
+            ) : (
+              <VolumeX className="w-4 h-4" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Guided Demo"
+            className="text-[#94A3B8] hover:text-[#F1F5F9] p-1 rounded-lg transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       <div className="space-y-1.5">

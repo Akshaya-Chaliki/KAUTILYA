@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   Database,
@@ -12,6 +12,7 @@ import { AgentPipelinePanel } from "./components/agents/AgentPipelinePanel";
 import { AlertQueue } from "./components/alerts/AlertQueue";
 import { HeroPage, shouldSkipHero } from "./components/auth/HeroPage";
 import { LoginPage, type OperatorSession } from "./components/auth/LoginPage";
+import { CommandPalette } from "./components/common/CommandPalette";
 import { GlassBackdrop } from "./components/common/GlassBackdrop";
 import { GuidedDemoOverlay } from "./components/common/GuidedDemoOverlay";
 import { Logo } from "./components/common/Logo";
@@ -39,7 +40,20 @@ export function App(): React.ReactElement {
   const [showHero, setShowHero] = useState<boolean>(() => !shouldSkipHero());
   const [session, setSession] = useState<OperatorSession | null>(null);
   const [guidedOpen, setGuidedOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const { performanceMode, togglePerformanceMode } = usePerformanceMode();
+
+  useEffect(() => {
+    if (!session) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [session]);
 
   const {
     role,
@@ -185,7 +199,10 @@ export function App(): React.ReactElement {
         onLoadDemo={() => void loadDemo("alerts")}
         onResetCase={() => void resetCase()}
         presetsCount={presets.length}
+        presets={presets}
+        onLoadPreset={(pid) => void loadPreset(pid, "alerts")}
         onOpenGuidedDemo={() => setGuidedOpen(true)}
+        onOpenCommandPalette={() => setCommandOpen(true)}
         performanceMode={performanceMode}
         onTogglePerformanceMode={togglePerformanceMode}
       />
@@ -480,6 +497,20 @@ export function App(): React.ReactElement {
         onNavigateTab={setActiveTab}
         hasCaseLoaded={Boolean(caseMeta)}
         onLoadDemo={() => loadDemo("graph")}
+      />
+
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        role={role}
+        presets={presets}
+        onNavigateTab={setActiveTab}
+        onInspectAccount={handleInspectAccount}
+        onLoadDemo={() => void loadDemo("alerts")}
+        onLoadPreset={(pid) => void loadPreset(pid, "alerts")}
+        onOpenGuidedDemo={() => setGuidedOpen(true)}
+        performanceMode={performanceMode}
+        onTogglePerformanceMode={togglePerformanceMode}
       />
     </div>
   );

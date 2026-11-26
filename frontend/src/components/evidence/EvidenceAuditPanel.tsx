@@ -2,11 +2,14 @@ import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  FileDown,
+  Printer,
   QrCode,
   RefreshCw,
   RotateCcw,
   ShieldAlert,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import type { AuditBlockItem, EvidenceAuditResponse } from "../../api/types";
 import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
@@ -87,6 +90,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   );
   const [tamperedIndex, setTamperedIndex] = useState<number | null>(null);
   const [tamperDetail, setTamperDetail] = useState<string | null>(null);
+  const [dossierOpen, setDossierOpen] = useState(false);
 
   const displayedBlocks = tamperedCopy ?? evidence.blocks;
   const effectiveValid = tamperedIndex === null && evidence.chain_valid;
@@ -207,6 +211,16 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 <span>Simulate tampering</span>
               </button>
             )}
+
+            <button
+              type="button"
+              data-testid="export-dossier-btn"
+              onClick={() => setDossierOpen(true)}
+              className="k-btn-secondary px-4"
+            >
+              <FileDown className="w-4 h-4 text-[#22D3EE]" />
+              <span>Export Court Dossier</span>
+            </button>
 
             <button
               type="button"
@@ -473,6 +487,139 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
           </div>
         </div>
       </div>
+
+      {dossierOpen && (
+        <div
+          data-testid="evidence-dossier-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Court-Ready Evidence Dossier"
+          onClick={() => setDossierOpen(false)}
+          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl k-glass-3 p-6 space-y-5 max-h-[85vh] overflow-y-auto print:bg-white print:text-black"
+          >
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-white/[0.08]">
+              <div className="space-y-1">
+                <Logo variant="lockup" size="sm" />
+                <h3 className="text-lg font-bold text-[#F1F5F9] pt-1">
+                  Court-Ready Chain-of-Custody Evidence Dossier
+                </h3>
+                <p className="text-xs text-[#94A3B8]">
+                  Generated offline · BSA 2023 §63 / IT Act §65B verifiable Merkle & SHA-256 seal
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDossierOpen(false)}
+                aria-label="Close Evidence Dossier"
+                className="text-[#94A3B8] hover:text-[#F1F5F9] p-1 rounded-lg print:hidden"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="k-tile p-3 space-y-1">
+                <div className="text-[#94A3B8]">Chain Integrity</div>
+                <div className="font-mono font-bold text-[#10B981]">
+                  {effectiveValid
+                    ? `INTACT (${displayedBlocks.length} blocks)`
+                    : `TAMPERED (#${effectiveBrokenIndex})`}
+                </div>
+              </div>
+              <div className="k-tile p-3 space-y-1">
+                <div className="text-[#94A3B8]">Merkle Bundle</div>
+                <div className="font-mono font-bold text-[#E8EEF7]">
+                  {evidence.bundle_valid
+                    ? `VALID (${evidence.merkle_leaf_count} leaves)`
+                    : "FAILED"}
+                </div>
+              </div>
+            </div>
+
+            <div className="k-tile p-3.5 flex items-center gap-4">
+              <div className="p-2 rounded-lg bg-white shrink-0">
+                <svg
+                  width="76"
+                  height="76"
+                  viewBox="0 0 15 15"
+                  aria-label="Dossier Merkle QR"
+                >
+                  {qrGrid.map((row, r) =>
+                    row.map(
+                      (on, c) =>
+                        on && (
+                          <rect
+                            key={`d-${r}-${c}`}
+                            x={c}
+                            y={r}
+                            width={1}
+                            height={1}
+                            fill="#0B0F17"
+                          />
+                        )
+                    )
+                  )}
+                </svg>
+              </div>
+              <div className="min-w-0 space-y-1 text-xs">
+                <div className="font-medium text-[#94A3B8]">
+                  Merkle Root (SHA-256)
+                </div>
+                <div className="font-mono text-[#E8EEF7] break-all">
+                  {evidence.merkle_root}
+                </div>
+                <div className="font-mono text-[#94A3B8] break-all">
+                  {evidence.qr_data}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-semibold text-[#94A3B8]">
+                Custody Block Summary ({displayedBlocks.length} blocks)
+              </div>
+              <div className="rounded-xl border border-white/[0.08] divide-y divide-white/[0.06] max-h-48 overflow-y-auto text-xs">
+                {displayedBlocks.map((blk) => (
+                  <div
+                    key={`dossier-blk-${blk.index}`}
+                    className="px-3 py-2 flex items-center justify-between gap-3"
+                  >
+                    <span className="font-mono text-[#E8EEF7]">
+                      #{blk.index} · {String(blk.payload?.action ?? "event")}
+                    </span>
+                    <span className="font-mono text-[#94A3B8]">
+                      {formatIstTimestamp(blk.timestamp)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/[0.08] print:hidden">
+              <button
+                type="button"
+                onClick={() => setDossierOpen(false)}
+                className="k-btn-secondary px-4"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                data-testid="print-dossier-btn"
+                onClick={() => window.print()}
+                className="k-btn-primary px-4"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print / Save PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

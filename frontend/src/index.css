@@ -455,6 +455,51 @@
   }
 }
 
+@keyframes k-modal-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.k-modal-enter {
+  animation: k-modal-enter 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 3-Column Node Inspector Grid: Evidence -> Reasoning -> Law */
+.k-inspector-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+@media (min-width: 768px) {
+  .k-inspector-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .k-inspector-col-law {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1200px) {
+  .k-inspector-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .k-inspector-col {
+    overflow-y: auto;
+    padding-right: 0.25rem;
+  }
+  .k-inspector-col-law {
+    grid-column: auto;
+  }
+}
+
 @keyframes k-shake-x {
   0%,
   100% {

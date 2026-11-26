@@ -568,6 +568,73 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                       />
                     ))}
 
+                    {/* Data-driven Golden-Hour cliff & off-ramp callout badges */}
+                    {(() => {
+                      const sorted = [...chartPoints].sort((a, b) => a.hour - b.hour);
+                      const cliffIdx = sorted.findIndex(
+                        (p, idx) => idx > 0 && p.retainedPct < sorted[idx - 1].retainedPct
+                      );
+                      const cliffStart = cliffIdx > 0 ? sorted[cliffIdx - 1] : null;
+                      const lastPt = sorted[sorted.length - 1];
+                      return (
+                        <>
+                          {cliffStart && (
+                            <g transform={`translate(${xForHour(cliffStart.hour)}, ${padT + 12})`}>
+                              <rect
+                                x={-44}
+                                y={0}
+                                width={88}
+                                height={20}
+                                rx={6}
+                                fill="rgba(245, 158, 11, 0.16)"
+                                stroke="rgba(245, 158, 11, 0.55)"
+                                strokeWidth={1}
+                              />
+                              <text
+                                x={0}
+                                y={13}
+                                textAnchor="middle"
+                                fill="#FCD34D"
+                                fontSize="10"
+                                fontFamily="JetBrains Mono, monospace"
+                              >
+                                {cliffStart.hour}h cliff starts
+                              </text>
+                            </g>
+                          )}
+                          {lastPt && lastPt.leakagePct > 0 && (
+                            <g
+                              transform={`translate(${xForHour(lastPt.hour) - 6}, ${Math.min(
+                                padT + innerH - 26,
+                                yForAmt(lastPt.recoverableAfterDelay) + 12
+                              )})`}
+                            >
+                              <rect
+                                x={-96}
+                                y={0}
+                                width={96}
+                                height={20}
+                                rx={6}
+                                fill="rgba(239, 68, 68, 0.18)"
+                                stroke="rgba(239, 68, 68, 0.55)"
+                                strokeWidth={1}
+                              />
+                              <text
+                                x={-48}
+                                y={13}
+                                textAnchor="middle"
+                                fill="#FCA5A5"
+                                fontSize="10"
+                                fontFamily="JetBrains Mono, monospace"
+                              >
+                                -{lastPt.leakagePct.toFixed(0)}% at {lastPt.hour}h
+                              </text>
+                            </g>
+                          )}
+                        </>
+                      );
+                    })()}
+
                     {/* PeakChart-style Glowing Delay Orb */}
                     <g transform={`translate(${markerX}, ${markerY})`}>
                       <circle r={22} fill="url(#kWhatIfOrbHalo)" />

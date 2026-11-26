@@ -2,10 +2,12 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   Clock,
+  Command,
   Compass,
   Database,
   FolderUp,
   Gauge,
+  Lock,
   LogOut,
   RotateCcw,
   ShieldAlert,
@@ -14,6 +16,7 @@ import {
 import type {
   AuditVerifyResponse,
   CaseLoadResponse,
+  CasePresetSummary,
   Role,
 } from "../../api/types";
 import type { ScreenTab } from "../../hooks/useCaseData";
@@ -37,7 +40,10 @@ interface TopHeaderProps {
   onLoadDemo: () => void;
   onResetCase: () => void;
   presetsCount: number;
+  presets?: CasePresetSummary[];
+  onLoadPreset?: (presetId: string) => void;
   onOpenGuidedDemo: () => void;
+  onOpenCommandPalette?: () => void;
   performanceMode?: boolean;
   onTogglePerformanceMode?: () => void;
 }
@@ -64,7 +70,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onLoadDemo,
   onResetCase,
   presetsCount,
+  presets = [],
+  onLoadPreset,
   onOpenGuidedDemo,
+  onOpenCommandPalette,
   performanceMode = false,
   onTogglePerformanceMode,
 }) => {
@@ -162,6 +171,34 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 <span>Reset Case</span>
               </button>
 
+              {presets.length > 0 && onLoadPreset && (
+                <>
+                  <div className="h-px bg-white/[0.08] my-1" />
+                  <div className="px-3 py-1 text-[11px] font-medium text-[#9FB0C8]">
+                    Quick Scenario Switch
+                  </div>
+                  {presets.slice(0, 4).map((preset) => (
+                    <button
+                      key={preset.preset_id}
+                      type="button"
+                      role="menuitem"
+                      disabled={loading}
+                      data-testid={`scenario-switch-${preset.preset_id}`}
+                      onClick={() => {
+                        setCaseMenuOpen(false);
+                        onLoadPreset(preset.preset_id);
+                      }}
+                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-xs text-[#E8EEF7] hover:bg-white/[0.06] disabled:opacity-50 transition-colors"
+                    >
+                      <span className="truncate">{preset.title}</span>
+                      <span className="text-[10px] font-mono text-[#22D3EE] shrink-0">
+                        {preset.num_accounts}a
+                      </span>
+                    </button>
+                  ))}
+                </>
+              )}
+
               {onTogglePerformanceMode && (
                 <>
                   <div className="h-px bg-white/[0.08] my-1" />
@@ -211,6 +248,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             data-testid="golden-hour-clock"
             className="hidden lg:inline-flex items-center gap-2 rounded-xl bg-[rgba(14,19,30,0.75)] border border-white/[0.08] px-3 py-1.5 text-xs tabular-nums shrink-0"
           >
+            <span
+              aria-hidden="true"
+              className="w-2 h-2 rounded-full bg-[#F59E0B] animate-pulse shrink-0"
+            />
             <Clock className="w-3.5 h-3.5 text-[#22D3EE]" />
             <span className="font-mono font-semibold text-[#E8EEF7]">
               {formatElapsed(nowMs - caseLoadedAtMs)}
@@ -221,13 +262,40 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               <strong className="font-mono text-[#F59E0B]">
                 {formatINR(leakagePerMin)}/min
               </strong>
+              {leakagePerMin > 0 && (
+                <span className="ml-1.5 font-mono text-[11px] text-[#FCA5A5]">
+                  (~{formatINR(Math.max(1, Math.round(leakagePerMin / 60)))}/sec)
+                </span>
+              )}
             </span>
           </div>
         )}
       </div>
 
-      {/* Right: Guided Demo, Hash Chain Verified, User Avatar + Role Badge, Logout */}
-      <div className="flex items-center gap-3 shrink-0">
+      {/* Right: Command Palette, Air-Gapped Pill, Guided Demo, Hash Chain, Role, Logout */}
+      <div className="flex items-center gap-2.5 shrink-0">
+        {onOpenCommandPalette && (
+          <button
+            type="button"
+            data-testid="command-palette-trigger"
+            onClick={onOpenCommandPalette}
+            title="Open Command Palette (Ctrl+K)"
+            className="k-btn-secondary !h-10 !px-3 text-xs hidden sm:inline-flex"
+          >
+            <Command className="w-3.5 h-3.5 text-[#22D3EE]" />
+            <span className="font-mono text-[#9FB0C8]">⌘K</span>
+          </button>
+        )}
+
+        <div
+          data-testid="airgapped-badge"
+          title="100% Air-Gapped: zero external APIs, CDNs, or cloud LLM calls"
+          className="hidden 2xl:inline-flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-medium bg-[#10B981]/10 border border-[#10B981]/30 text-[#6EE7B7]"
+        >
+          <Lock className="w-3.5 h-3.5 shrink-0" />
+          <span>100% Air-Gapped</span>
+        </div>
+
         <button
           type="button"
           onClick={onOpenGuidedDemo}

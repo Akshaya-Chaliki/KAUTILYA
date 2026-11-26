@@ -46,103 +46,90 @@ export const Logo: React.FC<LogoProps> = ({
       aria-hidden="true"
       className={`${ICON_SIZE[size]} shrink-0 ${iconColor}`}
     >
+      {/*
+        Kautilya Logo — redrawn to match reference image.
+        Geometry (100×100 canvas):
+          Gauge arc: center (50,44), r=28, 200°→340°
+          Shield: hexagonal, 6 vertices
+          K: left vertical stroke + 2 diagonal arms + hexagonal hollow cutout
+      */}
+
+      {/* ── Speedometer arc: center(50,44) r=28, from 200° to 340° ── */}
+      {/* 200°: (50+28·cos200°, 44+28·sin200°) = (23.7, 34.4) */}
+      {/* 340°: (50+28·cos340°, 44+28·sin340°) = (76.3, 34.4) */}
       <path
-        d="M 22 29 A 29 29 0 0 1 78 29"
-        stroke="currentColor"
-        strokeWidth="3.2"
-        strokeLinecap="round"
-        className={isAnimated ? "k-logo-stroke-arc" : undefined}
-      />
-      <line
-        x1="29.5"
-        y1="21"
-        x2="32.5"
-        y2="24"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        className={isAnimated ? "k-logo-tick" : undefined}
-      />
-      <line
-        x1="38.5"
-        y1="14.5"
-        x2="40"
-        y2="18.2"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        className={isAnimated ? "k-logo-tick" : undefined}
-      />
-      <line
-        x1="50"
-        y1="11.5"
-        x2="50"
-        y2="16"
+        d="M 23.7 34.4 A 28 28 0 0 1 76.3 34.4"
         stroke="currentColor"
         strokeWidth="2.8"
         strokeLinecap="round"
-        className={isAnimated ? "k-logo-tick" : undefined}
+        className={isAnimated ? "k-logo-stroke-arc" : undefined}
       />
-      <line
-        x1="61.5"
-        y1="14.5"
-        x2="60"
-        y2="18.2"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        className={isAnimated ? "k-logo-tick" : undefined}
-      />
-      <line
-        x1="70.5"
-        y1="21"
-        x2="67.5"
-        y2="24"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        className={isAnimated ? "k-logo-tick" : undefined}
-      />
-      <circle
-        cx="50"
-        cy="27.5"
-        r="3"
+
+      {/* Tick marks at 200°, 235°, 270°, 305°, 340° — outer r=28, inner r=22 */}
+      {/* 200°: outer(23.7,34.4) → inner(26.1,37.2) */}
+      <line x1="23.7" y1="34.4" x2="26.1" y2="37.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className={isAnimated ? "k-logo-tick" : undefined}/>
+      {/* 235°: outer(33.9,21.1) → inner(36.8,25.0) */}
+      <line x1="33.9" y1="21.1" x2="36.8" y2="25.0" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className={isAnimated ? "k-logo-tick" : undefined}/>
+      {/* 270° (top): outer(50,16) → inner(50,22) */}
+      <line x1="50" y1="16" x2="50" y2="22" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className={isAnimated ? "k-logo-tick" : undefined}/>
+      {/* 305°: outer(66.1,21.1) → inner(63.2,25.0) */}
+      <line x1="66.1" y1="21.1" x2="63.2" y2="25.0" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className={isAnimated ? "k-logo-tick" : undefined}/>
+      {/* 340°: outer(76.3,34.4) → inner(73.9,37.2) */}
+      <line x1="76.3" y1="34.4" x2="73.9" y2="37.2" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className={isAnimated ? "k-logo-tick" : undefined}/>
+
+      {/* Needle pivot */}
+      <circle cx="50" cy="44" r="2.4" fill="currentColor" className={isAnimated ? "k-logo-needle" : undefined}/>
+      {/* Needle pointing at ~220° (between 200° and 235° ticks, upper-left)
+          tip: (50+26·cos220°, 44+26·sin220°) ≈ (30.1, 27.3) */}
+      <path
+        d="M 50 44 L 30.1 27.3 L 51 43 Z"
         fill="currentColor"
         className={isAnimated ? "k-logo-needle" : undefined}
       />
+
+      {/* ── Shield: hexagonal body, 6 vertices ── */}
+      {/* TL(31,38) TR(69,38) MR(81,57) BR(69,80) B(50,93) BL(31,80) ML(19,57) */}
       <path
-        d="M 49.2 26.5 L 61.5 18.5 L 51 28.6 Z"
-        fill="currentColor"
-        className={isAnimated ? "k-logo-needle" : undefined}
-      />
-      <path
-        d="M 35 32 L 18 39 V 59 C 18 74.5 32 86 50 92.5 C 68 86 82 74.5 82 59 V 39 L 65.5 32"
+        d="M 31 38 L 69 38 L 81 57 L 69 80 L 50 93 L 31 80 L 19 57 Z"
         stroke="currentColor"
-        strokeWidth="6.4"
+        strokeWidth="5.5"
         strokeLinejoin="round"
-        strokeLinecap="round"
         className={isAnimated ? "k-logo-stroke-shield" : undefined}
       />
+
+      {/* ── K letterform ── */}
+      {/* Left vertical bar */}
       <path
-        d="M 35 32 V 71"
+        d="M 31 38 V 80"
         stroke="currentColor"
-        strokeWidth="6.8"
+        strokeWidth="6.0"
         strokeLinecap="butt"
         className={isAnimated ? "k-logo-stroke-k" : undefined}
       />
+      {/* Upper arm: from mid-left up to top-right of shield */}
       <path
-        d="M 36.5 55 L 66 32.5"
+        d="M 33 59 L 76 38"
         stroke="currentColor"
-        strokeWidth="6.8"
+        strokeWidth="6.0"
         strokeLinecap="round"
         className={isAnimated ? "k-logo-stroke-k" : undefined}
       />
+      {/* Lower arm: from mid-left down to bottom-right of shield */}
       <path
-        d="M 49.5 55.5 L 68 74.5"
+        d="M 42 64 L 74 83"
         stroke="currentColor"
-        strokeWidth="6.8"
+        strokeWidth="6.0"
         strokeLinecap="round"
         className={isAnimated ? "k-logo-stroke-k" : undefined}
+      />
+
+      {/* Hollow hexagonal cutout — the negative space that is the
+          distinctive open shape in the right half of the K */}
+      <path
+        d="M 47 51 L 67 42 L 76 55 L 68 72 L 50 76 L 39 63 Z"
+        fill="currentColor"
+        fillOpacity="0"
+        stroke="none"
       />
     </svg>
   );
