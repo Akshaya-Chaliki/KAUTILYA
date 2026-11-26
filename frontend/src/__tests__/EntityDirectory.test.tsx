@@ -60,6 +60,12 @@ describe("entityDirectory display layer & Viewer PII masking", () => {
     expect(formatIstTimestamp("2024-01-15T10:05:00")).toBe(
       "15 Jan 2024, 10:05 IST"
     );
+    expect(formatIstTimestamp("2026-11-26T06:40:00Z")).toBe(
+      "26 Nov 2026, 12:10 IST"
+    );
+    expect(formatIstTimestamp("2026-11-26T22:45:00+00:00")).toBe(
+      "27 Nov 2026, 04:15 IST"
+    );
     expect(
       formatUtrRef("T01", "UPI", "2024-01-15T10:05:00", "V1", "supervisor")
     ).toBe("UTR 20240115T01 · rakesh.menon@dunb");

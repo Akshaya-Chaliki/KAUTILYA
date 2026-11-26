@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   approveFreeze,
+  coverHoldLegalDirection,
+  extendCaseHold,
   extractApiError,
   generateSyntheticCase,
   getAccountDetail,
   getAgentsTrace,
   getAlerts,
+  getAttribution,
+  generateAttributionReport,
   getCryptoWatchlist,
   getEvidenceAudit,
   getFreezeList,
@@ -25,6 +29,9 @@ import type {
   AccountDetailResponse,
   AgentsTraceResponse,
   AlertsResponse,
+  AttributionMethod,
+  AttributionReportResponse,
+  AttributionResponse,
   AuditVerifyResponse,
   CaseLoadResponse,
   CasePresetSummary,
@@ -52,6 +59,7 @@ export type ScreenTab =
   | "graph"
   | "replay"
   | "freeze"
+  | "refunds"
   | "agents"
   | "evidence"
   | "crypto"
@@ -79,6 +87,17 @@ export interface UseCaseDataResult {
   alerts: AlertsResponse | null;
   graph: GraphResponse | null;
   freezeList: FreezeListResponse | null;
+  attribution: AttributionResponse | null;
+  comparisonAttribution: AttributionResponse | null;
+  attributionMethod: AttributionMethod;
+  attributionLoading: boolean;
+  attributionError: string | null;
+  changeAttributionMethod: (method: AttributionMethod) => Promise<void>;
+  retryAttribution: () => Promise<void>;
+  requestAttributionReport: (
+    victimId: string | null,
+    actor: string
+  ) => Promise<AttributionReportResponse | null>;
   replay: ReplayResponse | null;
   whatIf: WhatIfResponse | null;
   delayHours: number;
@@ -122,6 +141,10 @@ export interface UseCaseDataResult {
     accountId: string,
     investigator: string
   ) => Promise<FreezeApprovalResponse | null>;
+  holdAsOfDate: string;
+  updateHoldAsOfDate: (asOf: string) => Promise<void>;
+  extendHold: (accountId: string, extensionDays: number, actor: string) => Promise<void>;
+  coverHoldLegal: (accountId: string, reference: string, actor: string) => Promise<void>;
 }
 
 export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult {
@@ -144,10 +167,18 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const [graph, setGraph] = useState<GraphResponse | null>(null);
   const [freezeList, setFreezeList] = useState<FreezeListResponse | null>(null);
+  const [attribution, setAttribution] = useState<AttributionResponse | null>(null);
+  const [comparisonAttribution, setComparisonAttribution] =
+    useState<AttributionResponse | null>(null);
+  const [attributionMethod, setAttributionMethod] =
+    useState<AttributionMethod>("traced");
+  const [attributionLoading, setAttributionLoading] = useState(false);
+  const [attributionError, setAttributionError] = useState<string | null>(null);
   const [replay, setReplay] = useState<ReplayResponse | null>(null);
   const [whatIf, setWhatIf] = useState<WhatIfResponse | null>(null);
   const [whatIfCurve, setWhatIfCurve] = useState<WhatIfResponse[]>([]);
   const [delayHours, setDelayHours] = useState<number>(0);
+  const [holdAsOfDate, setHoldAsOfDate] = useState<string>("");
   const [auditStatus, setAuditStatus] = useState<AuditVerifyResponse | null>(null);
 
   const [agentsTrace, setAgentsTrace] = useState<AgentsTraceResponse | null>(null);
@@ -221,10 +252,14 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setCaseLoadedAtMs((prev) => prev ?? Date.now());
       setIngestionReport(report);
 
+      const altMethod: AttributionMethod =
+        attributionMethod === "traced" ? "loss_pro_rata" : "traced";
       const [
         alertsRes,
         graphRes,
         freezeRes,
+        attrRes,
+        attrAltRes,
         replayRes,
         whatIfRes,
         w2,
@@ -238,7 +273,9 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       ] = await Promise.all([
         getAlerts(meta.case_id, targetRole),
         getGraph(meta.case_id, targetRole),
-        getFreezeList(meta.case_id, targetRole),
+        getFreezeList(meta.case_id, targetRole, holdAsOfDate || undefined),
+        getAttribution(meta.case_id, attributionMethod, targetRole),
+        getAttribution(meta.case_id, altMethod, targetRole),
         getReplay(meta.case_id, targetRole),
         getWhatIf(meta.case_id, 0, targetRole),
         getWhatIf(meta.case_id, 2, targetRole),
@@ -261,6 +298,9 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setAlerts(alertsRes);
       setGraph(graphRes);
       setFreezeList(freezeRes);
+      setAttribution(attrRes);
+      setComparisonAttribution(attrAltRes);
+      setAttributionError(null);
       setReplay(replayRes);
       setWhatIf(whatIfRes);
       setWhatIfCurve([whatIfRes, w2, w4, w6, w8]);
@@ -271,7 +311,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setCryptoWatchlist(cryptoRes);
       setLegalRag(legalRes);
     },
-    []
+    [attributionMethod]
   );
 
   // Re-hydrate masked/unmasked API views whenever operator switches role
@@ -566,7 +606,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setLastApproval(approved);
         const [updatedFreeze, auditRes, agentsRes, evidenceRes] =
           await Promise.all([
-            getFreezeList(caseMeta.case_id, role),
+            getFreezeList(caseMeta.case_id, role, holdAsOfDate || undefined),
             verifyAudit(role),
             getAgentsTrace(caseMeta.case_id, role),
             getEvidenceAudit(caseMeta.case_id, role),
@@ -583,7 +623,138 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setApproving(false);
       }
     },
+    [caseMeta, role, holdAsOfDate]
+  );
+
+  const changeAttributionMethod = useCallback(
+    async (method: AttributionMethod) => {
+      setAttributionMethod(method);
+      if (!caseMeta) return;
+      setAttributionLoading(true);
+      setAttributionError(null);
+      const alt: AttributionMethod =
+        method === "traced" ? "loss_pro_rata" : "traced";
+      try {
+        const [activeRes, altRes] = await Promise.all([
+          getAttribution(caseMeta.case_id, method, role),
+          getAttribution(caseMeta.case_id, alt, role),
+        ]);
+        setAttribution(activeRes);
+        setComparisonAttribution(altRes);
+      } catch (err) {
+        setAttributionError(extractApiError(err));
+      } finally {
+        setAttributionLoading(false);
+      }
+    },
     [caseMeta, role]
+  );
+
+  const retryAttribution = useCallback(async () => {
+    await changeAttributionMethod(attributionMethod);
+  }, [changeAttributionMethod, attributionMethod]);
+
+  const updateHoldAsOfDate = useCallback(
+    async (asOf: string) => {
+      setHoldAsOfDate(asOf);
+      if (!caseMeta) return;
+      try {
+        const updatedFreeze = await getFreezeList(
+          caseMeta.case_id,
+          role,
+          asOf || undefined
+        );
+        setFreezeList(updatedFreeze);
+      } catch (err) {
+        setError(extractApiError(err));
+      }
+    },
+    [caseMeta, role]
+  );
+
+  const extendHold = useCallback(
+    async (accountId: string, extensionDays: number, actor: string) => {
+      if (!caseMeta) return;
+      setError(null);
+      try {
+        await extendCaseHold(
+          caseMeta.case_id,
+          accountId,
+          extensionDays,
+          actor,
+          role,
+          holdAsOfDate || undefined
+        );
+        const [updatedFreeze, auditRes, evidenceRes] = await Promise.all([
+          getFreezeList(caseMeta.case_id, role, holdAsOfDate || undefined),
+          verifyAudit(role),
+          getEvidenceAudit(caseMeta.case_id, role),
+        ]);
+        setFreezeList(updatedFreeze);
+        setAuditStatus(auditRes);
+        setEvidenceAudit(evidenceRes);
+      } catch (err) {
+        setError(extractApiError(err));
+      }
+    },
+    [caseMeta, role, holdAsOfDate]
+  );
+
+  const coverHoldLegal = useCallback(
+    async (accountId: string, reference: string, actor: string) => {
+      if (!caseMeta) return;
+      setError(null);
+      try {
+        await coverHoldLegalDirection(
+          caseMeta.case_id,
+          accountId,
+          reference,
+          actor,
+          role,
+          holdAsOfDate || undefined
+        );
+        const [updatedFreeze, auditRes, evidenceRes] = await Promise.all([
+          getFreezeList(caseMeta.case_id, role, holdAsOfDate || undefined),
+          verifyAudit(role),
+          getEvidenceAudit(caseMeta.case_id, role),
+        ]);
+        setFreezeList(updatedFreeze);
+        setAuditStatus(auditRes);
+        setEvidenceAudit(evidenceRes);
+      } catch (err) {
+        setError(extractApiError(err));
+      }
+    },
+    [caseMeta, role, holdAsOfDate]
+  );
+
+  const requestAttributionReport = useCallback(
+    async (
+      victimId: string | null,
+      actor: string
+    ): Promise<AttributionReportResponse | null> => {
+      if (!caseMeta) return null;
+      try {
+        const res = await generateAttributionReport(
+          caseMeta.case_id,
+          attributionMethod,
+          victimId,
+          actor,
+          role
+        );
+        const [auditRes, evidenceRes] = await Promise.all([
+          verifyAudit(role),
+          getEvidenceAudit(caseMeta.case_id, role),
+        ]);
+        setAuditStatus(auditRes);
+        setEvidenceAudit(evidenceRes);
+        return res;
+      } catch (err) {
+        setError(extractApiError(err));
+        return null;
+      }
+    },
+    [caseMeta, attributionMethod, role]
   );
 
   const leakagePerMin = (() => {
@@ -618,6 +789,14 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     alerts,
     graph,
     freezeList,
+    attribution,
+    comparisonAttribution,
+    attributionMethod,
+    attributionLoading,
+    attributionError,
+    changeAttributionMethod,
+    retryAttribution,
+    requestAttributionReport,
     replay,
     whatIf,
     whatIfCurve,
@@ -650,5 +829,9 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
     resetCase,
     refreshAudit,
     submitFreezeApproval,
+    holdAsOfDate,
+    updateHoldAsOfDate,
+    extendHold,
+    coverHoldLegal,
   };
 }

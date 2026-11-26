@@ -31,6 +31,7 @@ import {
   WorkflowStepper,
 } from "./components/layout/WorkspaceChrome";
 import { LegalRagPanel } from "./components/legal/LegalRagPanel";
+import { VictimRefundsPanel } from "./components/recovery/VictimRefundsPanel";
 import { FundTrailReplay } from "./components/replay/FundTrailReplay";
 import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel";
 import { useCaseData, type ScreenTab } from "./hooks/useCaseData";
@@ -73,6 +74,14 @@ export function App(): React.ReactElement {
     alerts,
     graph,
     freezeList,
+    attribution,
+    comparisonAttribution,
+    attributionMethod,
+    attributionLoading,
+    attributionError,
+    changeAttributionMethod,
+    retryAttribution,
+    requestAttributionReport,
     replay,
     whatIf,
     whatIfCurve,
@@ -105,6 +114,10 @@ export function App(): React.ReactElement {
     resetCase,
     refreshAudit,
     submitFreezeApproval,
+    holdAsOfDate,
+    updateHoldAsOfDate,
+    extendHold,
+    coverHoldLegal,
   } = useCaseData("supervisor");
 
   const highRiskCount = useMemo(
@@ -126,9 +139,10 @@ export function App(): React.ReactElement {
       alerts: highRiskCount,
       graph: graph?.nodes.length,
       freeze: freezeList?.freeze_list.length,
+      refunds: attribution?.victims.length,
       crypto: cryptoWatchlist?.matched_count,
     }),
-    [presets.length, highRiskCount, graph?.nodes.length, freezeList?.freeze_list.length, cryptoWatchlist?.matched_count]
+    [presets.length, highRiskCount, graph?.nodes.length, freezeList?.freeze_list.length, attribution?.victims.length, cryptoWatchlist?.matched_count]
   );
 
   const handleLogin = (nextSession: OperatorSession) => {
@@ -406,6 +420,31 @@ export function App(): React.ReactElement {
                           approving={approving}
                           lastApproval={lastApproval}
                           onApproveFreeze={submitFreezeApproval}
+                          holdAsOfDate={holdAsOfDate}
+                          onHoldAsOfChange={(d) => void updateHoldAsOfDate(d)}
+                          onExtendHold={extendHold}
+                          onCoverHoldLegal={coverHoldLegal}
+                          actorName={session.operatorName}
+                          onAuditUpdated={refreshAudit}
+                        />
+                      </div>
+                    )}
+
+                    {activeTab === "refunds" && (attribution || attributionLoading || attributionError) && (
+                      <div key="tab-refunds" className="k-page-enter">
+                        <VictimRefundsPanel
+                          attribution={attribution}
+                          comparisonAttribution={comparisonAttribution}
+                          replay={replay}
+                          method={attributionMethod}
+                          role={role}
+                          loading={attributionLoading}
+                          error={attributionError}
+                          onRetry={() => void retryAttribution()}
+                          onMethodChange={(m) => void changeAttributionMethod(m)}
+                          onGenerateReport={requestAttributionReport}
+                          actorName={session.operatorName}
+                          onAuditUpdated={refreshAudit}
                         />
                       </div>
                     )}
@@ -424,6 +463,8 @@ export function App(): React.ReactElement {
                       <div key="tab-evidence" className="k-page-enter">
                         <EvidenceAuditPanel
                           evidence={evidenceAudit}
+                          role={role}
+                          actorName={session.operatorName}
                           onVerifyChain={refreshAudit}
                         />
                       </div>
@@ -433,7 +474,11 @@ export function App(): React.ReactElement {
                       <div key="tab-crypto" className="k-page-enter">
                         <CryptoWatchlistPanel
                           crypto={cryptoWatchlist}
+                          graph={graph}
+                          replay={replay}
                           role={role}
+                          actorName={session.operatorName}
+                          onAuditUpdated={refreshAudit}
                         />
                       </div>
                     )}

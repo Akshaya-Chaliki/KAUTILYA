@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo } from "react";
-import { Printer, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { FreezeItem, Role } from "../../api/types";
 import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR } from "../../utils/format";
 import { Logo } from "../common/Logo";
+import { ReportPdfActions, ServerQrPreview } from "../common/ReportPdfActions";
 
 interface FreezeLetterModalProps {
   bankName: string;
@@ -11,33 +12,9 @@ interface FreezeLetterModalProps {
   items: FreezeItem[];
   totalHeld: number;
   role: Role;
+  actorName?: string;
+  onAuditUpdated?: () => Promise<void> | void;
   onClose: () => void;
-}
-
-function buildLetterQrCells(seedText: string, size = 13): boolean[][] {
-  let hash = 2166136261;
-  for (let i = 0; i < seedText.length; i += 1) {
-    hash ^= seedText.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const grid: boolean[][] = [];
-  for (let r = 0; r < size; r += 1) {
-    const row: boolean[] = [];
-    for (let c = 0; c < size; c += 1) {
-      const corner =
-        (r < 3 && c < 3) ||
-        (r < 3 && c >= size - 3) ||
-        (r >= size - 3 && c < 3);
-      if (corner) {
-        row.push(true);
-      } else {
-        const bit = ((hash >>> ((r * size + c) % 24)) ^ (r * 7 + c * 13)) & 1;
-        row.push(bit === 1);
-      }
-    }
-    grid.push(row);
-  }
-  return grid;
 }
 
 export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
@@ -46,14 +23,12 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
   items,
   totalHeld,
   role,
+  actorName = "Supervisor",
+  onAuditUpdated,
   onClose,
 }) => {
-  const issuedIso = useMemo(() => new Date().toISOString().slice(0, 19), []);
+  const issuedIso = useMemo(() => new Date().toISOString(), []);
   const issuedIst = useMemo(() => formatIstTimestamp(issuedIso), [issuedIso]);
-  const qrGrid = useMemo(
-    () => buildLetterQrCells(`${caseId}|${bankName}|${totalHeld}`),
-    [caseId, bankName, totalHeld]
-  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -82,7 +57,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
             <div className="h-8 w-px bg-white/[0.1]" />
             <div>
               <div className="text-xs font-medium text-[#22D3EE]">
-                RBI / CERT-In Cyber-Cell Debit Freeze Notice
+                Draft request prepared with KAUTILYA
               </div>
               <h3
                 id="freeze-letter-title"
@@ -102,7 +77,6 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
           </button>
         </div>
 
-        {/* Printable Letter Content */}
         <div className="rounded-xl bg-[#0B0F17] border border-white/[0.06] p-5 space-y-4 text-sm text-[#CBD5E1]">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1 text-xs">
@@ -126,38 +100,26 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                   {formatINR(totalHeld)}
                 </strong>
               </div>
+              <div>
+                <span className="text-[#94A3B8]">Dataset Notice: </span>
+                <span className="font-mono text-[#FCD34D]">SYNTHETIC DEMO DATA</span>
+              </div>
             </div>
 
-            <div className="p-2 rounded-lg bg-white shrink-0">
-              <svg
-                width="76"
-                height="76"
-                viewBox="0 0 13 13"
-                aria-label="Verification QR code for freeze request letter"
-              >
-                {qrGrid.map((row, r) =>
-                  row.map(
-                    (on, c) =>
-                      on && (
-                        <rect
-                          key={`${r}-${c}`}
-                          x={c}
-                          y={r}
-                          width={1}
-                          height={1}
-                          fill="#0B0F17"
-                        />
-                      )
-                  )
-                )}
-              </svg>
-            </div>
+            <ServerQrPreview
+              caseId={caseId}
+              role={role}
+              reportType="freeze_letter"
+              bankName={bankName}
+              size={80}
+              testId="freeze-letter-qr"
+            />
           </div>
 
           <p className="text-xs leading-relaxed text-[#CBD5E1]">
             <strong>Legal Basis:</strong> Pursuant to Section 106 and Section 94
             of the Bharatiya Nagarik Suraksha Sanhita (BNSS, 2023), read with
-            Sections 4 & 5 of the Prevention of Money-Laundering Act (PMLA,
+            Sections 4 &amp; 5 of the Prevention of Money-Laundering Act (PMLA,
             2002) and FIU-IND cyber-fraud reporting directions, please mark an
             immediate debit freeze / lien on the suspected mule/collector
             accounts listed below pending supervisory adjudication.
@@ -202,28 +164,24 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 pt-1">
-          <span className="text-xs text-[#94A3B8]">
-            Generated strictly from API balances and entity directory
-            metadata.
-          </span>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="k-btn-secondary"
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="k-btn-primary px-4"
-            >
-              <Printer className="w-4 h-4" />
-              <span>Print / Save PDF</span>
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <ReportPdfActions
+            caseId={caseId}
+            role={role}
+            actor={actorName}
+            reportType="freeze_letter"
+            bankName={bankName}
+            primaryLabel="Download Draft A4 PDF"
+            primaryTestId="download-freeze-letter-pdf-btn"
+            onAuditUpdated={onAuditUpdated}
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            className="k-btn-secondary"
+          >
+            Close
+          </button>
         </div>
       </div>
     </div>

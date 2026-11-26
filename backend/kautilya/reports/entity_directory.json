@@ -1,0 +1,149 @@
+{
+  "_meta": {
+    "note": "Synthetic demo data. All persons, companies and banks are fictional. Display layer only: node IDs, amounts and graph topology are unchanged.",
+    "version": 1
+  },
+  "V1": {
+    "display_name": "Rakesh Menon",
+    "entity_type": "Victim",
+    "bank_name": "Deccan Union Bank",
+    "masked_account": "XXXX4821",
+    "ifsc_code": "DUNB0001204",
+    "upi_handle": "rakesh.menon@dunb",
+    "city": "Hyderabad",
+    "account_opened": "2014-06-12",
+    "kyc_status": "Full KYC"
+  },
+  "V2": {
+    "display_name": "Sunita Agarwal",
+    "entity_type": "Victim",
+    "bank_name": "Kaveri Co-operative Bank",
+    "masked_account": "XXXX7310",
+    "ifsc_code": "KCOB0000587",
+    "upi_handle": "sunita.agarwal@kcob",
+    "city": "Bengaluru",
+    "account_opened": "2009-03-27",
+    "kyc_status": "Full KYC"
+  },
+  "V3": {
+    "display_name": "Dr. Imran Sheikh",
+    "entity_type": "Victim",
+    "bank_name": "Bharat Nagarik Bank",
+    "masked_account": "XXXX2956",
+    "ifsc_code": "BNGB0002310",
+    "upi_handle": "imran.sheikh@bngb",
+    "city": "Pune",
+    "account_opened": "2012-11-05",
+    "kyc_status": "Full KYC"
+  },
+  "V4": {
+    "display_name": "Lakshmi Narayanan",
+    "entity_type": "Victim",
+    "bank_name": "Deccan Union Bank",
+    "masked_account": "XXXX6043",
+    "ifsc_code": "DUNB0000932",
+    "upi_handle": "lakshmi.n@dunb",
+    "city": "Chennai",
+    "account_opened": "2017-08-19",
+    "kyc_status": "Full KYC"
+  },
+  "V5": {
+    "display_name": "Harpreet Gill",
+    "entity_type": "Victim",
+    "bank_name": "Pragati Small Finance Bank",
+    "masked_account": "XXXX1189",
+    "ifsc_code": "PSFB0000415",
+    "upi_handle": "harpreet.gill@psfb",
+    "city": "Ludhiana",
+    "account_opened": "2015-01-30",
+    "kyc_status": "Full KYC"
+  },
+  "A1": {
+    "display_name": "Rohit K. Yadav",
+    "entity_type": "Mule (individual)",
+    "bank_name": "Pragati Small Finance Bank",
+    "masked_account": "XXXX5527",
+    "ifsc_code": "PSFB0001872",
+    "upi_handle": "rohit.yadav77@psfb",
+    "city": "Lucknow",
+    "account_opened": "2026-09-02",
+    "kyc_status": "Minimum KYC"
+  },
+  "A2": {
+    "display_name": "Mohd. Faizan Ali",
+    "entity_type": "Mule (individual)",
+    "bank_name": "Kaveri Co-operative Bank",
+    "masked_account": "XXXX9034",
+    "ifsc_code": "KCOB0001146",
+    "upi_handle": "faizan.ali21@kcob",
+    "city": "Hyderabad",
+    "account_opened": "2026-08-21",
+    "kyc_status": "Minimum KYC"
+  },
+  "A3": {
+    "display_name": "Pooja S. Rawat",
+    "entity_type": "Mule (individual)",
+    "bank_name": "Bharat Nagarik Bank",
+    "masked_account": "XXXX3378",
+    "ifsc_code": "BNGB0003099",
+    "upi_handle": "pooja.rawat@bngb",
+    "city": "Dehradun",
+    "account_opened": "2026-09-14",
+    "kyc_status": "Minimum KYC"
+  },
+  "A4": {
+    "display_name": "Anil Kumar Meena",
+    "entity_type": "Mule (individual)",
+    "bank_name": "Deccan Union Bank",
+    "masked_account": "XXXX8812",
+    "ifsc_code": "DUNB0002655",
+    "upi_handle": "anil.meena@dunb",
+    "city": "Jaipur",
+    "account_opened": "2026-07-29",
+    "kyc_status": "Minimum KYC"
+  },
+  "CO_X": {
+    "display_name": "Sri Venkata Traders",
+    "entity_type": "Shell company",
+    "bank_name": "Pragati Small Finance Bank",
+    "masked_account": "XXXX0461",
+    "ifsc_code": "PSFB0000902",
+    "upi_handle": "srivenkata.traders@psfb",
+    "city": "Vijayawada",
+    "account_opened": "2026-06-10",
+    "kyc_status": "Current account, KYC pending review"
+  },
+  "CO_Y": {
+    "display_name": "Nexora Global Solutions Pvt Ltd",
+    "entity_type": "Shell company",
+    "bank_name": "Kaveri Co-operative Bank",
+    "masked_account": "XXXX7725",
+    "ifsc_code": "KCOB0002213",
+    "upi_handle": "nexora.global@kcob",
+    "city": "Gurugram",
+    "account_opened": "2026-05-18",
+    "kyc_status": "Current account, KYC pending review"
+  },
+  "Z": {
+    "display_name": "Bluepeak Enterprises",
+    "entity_type": "Collector",
+    "bank_name": "Bharat Nagarik Bank",
+    "masked_account": "XXXX3190",
+    "ifsc_code": "BNGB0001781",
+    "upi_handle": "bluepeak.ent@bngb",
+    "city": "Mumbai",
+    "account_opened": "2026-04-03",
+    "kyc_status": "Current account, KYC pending review"
+  },
+  "OFFRAMP": {
+    "display_name": "CoinHaven Exchange",
+    "entity_type": "Crypto off-ramp",
+    "bank_name": null,
+    "masked_account": null,
+    "ifsc_code": null,
+    "wallet_address": "0x7a3f...c91e",
+    "city": null,
+    "account_opened": null,
+    "kyc_status": "Unverified external wallet"
+  }
+}

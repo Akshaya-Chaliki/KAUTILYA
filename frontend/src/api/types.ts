@@ -148,12 +148,34 @@ export interface FreezeItem {
   priority: number;
 }
 
+export interface HoldDeadlineItem {
+  account_id: string;
+  start_date: string;
+  base_expiry_date: string;
+  expiry_date: string;
+  sho_notice_due_date: string;
+  as_of_date: string;
+  days_remaining: number;
+  days_to_notice: number;
+  extension_days: number;
+  covered_by_legal_direction: boolean;
+  legal_direction_ref: string | null;
+  status:
+    | "active"
+    | "notice due"
+    | "expired"
+    | "extended"
+    | "covered by legal direction"
+    | string;
+}
+
 export interface FreezeListResponse {
   case_id: string;
   total_recoverable: number;
   recovery_share: number;
   freeze_list: FreezeItem[];
   approved_accounts: string[];
+  holds?: HoldDeadlineItem[];
 }
 
 export interface WhatIfResponse {
@@ -382,4 +404,81 @@ export interface GenerateCaseRequest {
   noise_level?: string;
   load_immediately?: boolean;
   include_complaint?: boolean;
+}
+
+export type AttributionMethod = "traced" | "loss_pro_rata";
+
+export interface HoldingAccountShare {
+  account_id: string;
+  amount: number;
+}
+
+export interface VictimAttributionItem {
+  victim_id: string;
+  loss: number;
+  proposed_share: number;
+  share_pct: number;
+  loss_recovery_pct?: number;
+  label: string;
+  holding_accounts: HoldingAccountShare[];
+  paths: string[][];
+}
+
+export interface AttributionResponse {
+  case_id: string;
+  method: AttributionMethod;
+  total_victim_loss: number;
+  total_held: number;
+  unattributed_amount: number;
+  masked: boolean;
+  evidence_hash: string | null;
+  label: string;
+  warnings: string[];
+  victims: VictimAttributionItem[];
+}
+
+export interface AttributionReportResponse {
+  case_id: string;
+  method: AttributionMethod;
+  victim_id: string | null;
+  generated_at: string;
+  actor: string;
+  evidence_hash: string;
+  attribution: AttributionResponse;
+}
+
+export type ReportType =
+  | "freeze_letter"
+  | "refund_attribution"
+  | "crypto_str"
+  | "evidence_dossier";
+
+export interface ReportMetadataResponse {
+  report_number: string;
+  report_type: ReportType;
+  case_id: string;
+  filename: string;
+  generated_at_utc: string;
+  generated_at_ist: string;
+  prepared_by: string;
+  role: string;
+  masked: boolean;
+  signed: boolean;
+  signed_by: string | null;
+  signed_at_ist: string | null;
+  cert_fingerprint: string | null;
+  evidence_hash: string;
+  content_hash: string;
+  pdf_sha256: string;
+  qr_payload: string;
+  qr_svg: string;
+}
+
+export interface ReportSignRequest {
+  report_type: ReportType;
+  actor: string;
+  bank_name?: string;
+  method?: AttributionMethod;
+  victim_id?: string | null;
+  account_id?: string;
 }

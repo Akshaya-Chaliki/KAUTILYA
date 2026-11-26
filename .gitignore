@@ -38,3 +38,10 @@ Thumbs.db
 
 # Docker
 *.log
+
+# PDF signing certificates and keys
+backend/kautilya/reports/certs/
+*.p12
+*.pfx
+*.pem
+*.key

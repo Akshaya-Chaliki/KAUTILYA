@@ -194,6 +194,34 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
     expect(modal).toHaveTextContent("Nexora Global Solutions Pvt Ltd");
     expect(modal).toHaveTextContent("₹4,00,000");
     expect(modal).toHaveTextContent("Section 106");
+    expect(modal).toHaveTextContent("Draft request prepared with KAUTILYA");
+    expect(modal).not.toHaveTextContent("RBI / CERT-In");
+    expect(screen.getByTestId("download-freeze-letter-pdf-btn")).toBeEnabled();
+    expect(screen.getByTestId("approve-sign-pdf-freeze_letter")).toBeEnabled();
+  });
+
+  it("disables Approve & Sign PDF button for viewer and investigator roles", async () => {
+    const user = userEvent.setup();
+    render(
+      <FreezeListPanel
+        freezeList={MOCK_FREEZE}
+        whatIf={MOCK_WHATIF}
+        whatIfCurve={MOCK_CURVE}
+        delayHours={6}
+        onDelayChange={vi.fn()}
+        role="investigator"
+        approving={false}
+        lastApproval={null}
+        onApproveFreeze={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole("switch", { name: /Group by bank/i }));
+    const letterButtons = screen.getAllByRole("button", {
+      name: /Generate freeze request letter/i,
+    });
+    await user.click(letterButtons[0]);
+    expect(screen.getByTestId("approve-sign-pdf-freeze_letter")).toBeDisabled();
   });
 
   it("allows supervisor to open confirmation dialog and call onApproveFreeze", async () => {
@@ -236,5 +264,76 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
         "Inspector_Sharma"
       );
     });
+  });
+
+  it("renders Hold Deadline Clock statuses and triggers Extend +90d / Legal Direction", async () => {
+    const user = userEvent.setup();
+    const onExtendHold = vi.fn().mockResolvedValue(undefined);
+    const onCoverHoldLegal = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <FreezeListPanel
+        freezeList={{
+          ...MOCK_FREEZE,
+          holds: [
+            {
+              account_id: "Z",
+              start_date: "2026-01-01",
+              base_expiry_date: "2026-04-01",
+              expiry_date: "2026-04-01",
+              sho_notice_due_date: "2026-03-17",
+              as_of_date: "2026-03-17",
+              days_remaining: 15,
+              days_to_notice: 0,
+              extension_days: 0,
+              covered_by_legal_direction: false,
+              legal_direction_ref: null,
+              status: "notice due",
+            },
+            {
+              account_id: "CO_Y",
+              start_date: "2026-01-01",
+              base_expiry_date: "2026-04-01",
+              expiry_date: "2026-06-30",
+              sho_notice_due_date: "2026-06-15",
+              as_of_date: "2026-03-20",
+              days_remaining: 102,
+              days_to_notice: 87,
+              extension_days: 90,
+              covered_by_legal_direction: true,
+              legal_direction_ref: "Court Order #102",
+              status: "covered by legal direction",
+            },
+          ],
+        }}
+        whatIf={MOCK_WHATIF}
+        whatIfCurve={MOCK_CURVE}
+        delayHours={6}
+        onDelayChange={vi.fn()}
+        role="supervisor"
+        approving={false}
+        lastApproval={null}
+        onApproveFreeze={vi.fn()}
+        onExtendHold={onExtendHold}
+        onCoverHoldLegal={onCoverHoldLegal}
+      />
+    );
+
+    expect(screen.getByTestId("hold-status-Z")).toHaveTextContent(
+      "notice due"
+    );
+    expect(screen.getByTestId("hold-status-CO_Y")).toHaveTextContent(
+      "covered by legal direction"
+    );
+
+    await user.click(screen.getByTestId("hold-extend-btn-Z"));
+    expect(onExtendHold).toHaveBeenCalledWith("Z", 90, "Inspector_Sharma");
+
+    await user.click(screen.getByTestId("hold-legal-btn-Z"));
+    expect(onCoverHoldLegal).toHaveBeenCalledWith(
+      "Z",
+      "BNSS Sec 106 Order",
+      "Inspector_Sharma"
+    );
   });
 });

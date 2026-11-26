@@ -24,7 +24,7 @@ const STEPPER_STEPS: {
       num: 3,
       label: "Freeze",
       targetTab: "freeze",
-      tabs: ["freeze", "crypto", "copilot"],
+      tabs: ["freeze", "refunds", "crypto", "copilot"],
     },
     {
       num: 4,

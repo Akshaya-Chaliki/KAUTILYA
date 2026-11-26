@@ -6,6 +6,7 @@ import type {
   CopilotQueryResponse,
   CryptoWatchlistResponse,
   EvidenceAuditResponse,
+  GraphResponse,
   LegalRagResponse,
   ReplayResponse,
 } from "../api/types";
@@ -79,12 +80,27 @@ const MOCK_CRYPTO: CryptoWatchlistResponse = {
       matched: true,
       in_case: true,
       inflow_amount: 1_800_000,
-      exchange_name: "CoinDCX / P2P Settlement Escrow",
-      wallet_address: "0x71C...38f98A4",
+      exchange_name: "CoinHaven / P2P Settlement Escrow",
+      wallet_address: "0x71C38f98A4",
       asset: "USDT (TRC-20)",
+      category: "exchange_deposit_gateway",
       risk_level: "CRITICAL",
       notes: "Synthetic exit node",
-      str_snippet: "Terminal fund dissipation detected: Outbound transfer of INR 1,800,000...",
+      str_snippet:
+        "Terminal fund dissipation detected: Outbound transfer of INR 1,800,000...",
+    },
+    {
+      account_id: "LAY_OFF_1",
+      matched: false,
+      in_case: false,
+      inflow_amount: 0,
+      exchange_name: "Vortexa P2P Merchant Node",
+      wallet_address: "0x4b299C12d3",
+      asset: "USDT (ERC-20)",
+      category: "p2p_merchant",
+      risk_level: "CRITICAL",
+      notes: "Passive monitored VASP wallet",
+      str_snippet: null,
     },
   ],
 };
@@ -136,14 +152,97 @@ describe("Screens 6–11 Components", () => {
     );
   });
 
-  it("renders Screen 8 — crypto watchlist matches in INR and STR preview", () => {
-    render(<CryptoWatchlistPanel crypto={MOCK_CRYPTO} role="supervisor" />);
+  it("renders Screen 8 — crypto watchlist summary, search/filter/selection, Draft STR, empty state, and viewer masking", async () => {
+    const user = userEvent.setup();
+    const graphMock: GraphResponse = {
+      case_id: "c1",
+      nodes: [],
+      edges: [],
+      top_collector: "Z",
+      victim_offramp_paths: [["V1", "A1", "CO_X", "Z", "OFFRAMP"]],
+    };
+    const replayMock: ReplayResponse = {
+      case_id: "c1",
+      total_steps: 1,
+      steps: [
+        {
+          step: 1,
+          txn_id: "T14",
+          from_account: "Z",
+          to_account: "OFFRAMP",
+          amount: 1_800_000,
+          timestamp: "2024-01-15T16:30:00",
+          channel: "RTGS",
+          cumulative_balances: { Z: -1_800_000, OFFRAMP: 1_800_000 },
+          active_accounts: ["OFFRAMP", "Z"],
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <CryptoWatchlistPanel
+        crypto={MOCK_CRYPTO}
+        graph={graphMock}
+        replay={replayMock}
+        role="supervisor"
+      />
+    );
+
+    expect(screen.getByTestId("synthetic-watchlist-badge")).toHaveTextContent(
+      /Synthetic watchlist, offline match/i
+    );
+    expect(screen.getByTestId("crypto-kpi-matches")).toHaveTextContent("1");
+    expect(screen.getByTestId("crypto-kpi-amount")).toHaveTextContent(
+      "₹18,00,000"
+    );
+    expect(screen.getByTestId("crypto-kpi-linked")).toHaveTextContent("4");
     expect(screen.getByTestId("crypto-match-OFFRAMP")).toHaveTextContent(
       "₹18,00,000"
+    );
+    expect(screen.getByTestId("crypto-detail-panel")).toHaveTextContent("T14");
+    expect(screen.getByTestId("crypto-str-draft-badge")).toHaveTextContent(
+      "Draft"
     );
     expect(
       screen.getByText(/Terminal fund dissipation detected/i)
     ).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("crypto-match-LAY_OFF_1"));
+    expect(screen.getByTestId("crypto-detail-panel")).toHaveTextContent(
+      "Vortexa P2P Merchant Node"
+    );
+
+    await user.type(screen.getByTestId("crypto-search-input"), "CoinHaven");
+    expect(screen.getByTestId("crypto-match-OFFRAMP")).toBeInTheDocument();
+    expect(screen.queryByTestId("crypto-match-LAY_OFF_1")).toBeNull();
+
+    rerender(
+      <CryptoWatchlistPanel
+        crypto={{
+          case_id: "c1",
+          is_synthetic: true,
+          matched_count: 0,
+          matches: [],
+        }}
+        role="viewer"
+      />
+    );
+    expect(screen.getByTestId("crypto-empty-state")).toBeInTheDocument();
+
+    rerender(
+      <CryptoWatchlistPanel
+        crypto={MOCK_CRYPTO}
+        graph={graphMock}
+        replay={replayMock}
+        role="viewer"
+      />
+    );
+    expect(screen.getByTestId("crypto-detail-panel")).toHaveTextContent(
+      "Masked"
+    );
+    expect(screen.getByTestId("crypto-detail-panel")).not.toHaveTextContent(
+      "0x71C38f98A4"
+    );
   });
 
   it("renders Screen 9 — Copilot accepted query results and write rejection message", async () => {

@@ -241,7 +241,7 @@ class RecoveryAgent(BaseAgent):
 
 class LegalAgent(BaseAgent):
     name = "LegalAgent"
-    role = "Section 91 CrPC freeze orders and FIU STR legal drafting"
+    role = "BNSS 2023 (§106 & §94) freeze requisitions and FIU STR legal drafting"
 
     def execute(self, state: InvestigationState) -> AgentResult:
         if not state.approval_granted:
@@ -257,8 +257,8 @@ class LegalAgent(BaseAgent):
                 clauses.append(str_clause)
             else:
                 clauses.append(
-                    f"Notice under Section 91 CrPC: Account '{aid}' identified as layering mule with high risk score. "
-                    f"Direct debit freeze requested to prevent fund dissipation."
+                    f"Draft requisition under Section 106 & Section 94 BNSS, 2023: Account '{aid}' identified as layering mule with high risk score. "
+                    f"Debit freeze and KYC production requested to prevent fund dissipation."
                 )
 
         state.legal_packet = {
@@ -273,7 +273,7 @@ class LegalAgent(BaseAgent):
         return AgentResult(
             agent_name=self.name,
             status="SUCCESS",
-            summary=f"Generated {len(clauses)} statutory freeze requisitions under Section 91 CrPC",
+            summary=f"Generated {len(clauses)} draft freeze requisitions under BNSS 2023 (§106 & §94)",
             output_data={"notices_count": len(clauses)},
         )
 

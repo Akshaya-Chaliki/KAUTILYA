@@ -165,6 +165,33 @@ class FreezeItem(BaseModel):
     priority: float
 
 
+class HoldDeadlineItem(BaseModel):
+    account_id: str
+    start_date: str
+    base_expiry_date: str
+    expiry_date: str
+    sho_notice_due_date: str
+    as_of_date: str
+    days_remaining: int
+    days_to_notice: int
+    extension_days: int
+    covered_by_legal_direction: bool
+    legal_direction_ref: Optional[str] = None
+    status: str
+
+
+class HoldExtendRequest(BaseModel):
+    extension_days: int = Field(ge=1, le=90)
+    actor: str = "Supervisor"
+    as_of: Optional[str] = None
+
+
+class HoldLegalDirectionRequest(BaseModel):
+    reference: str = Field(min_length=1)
+    actor: str = "Supervisor"
+    as_of: Optional[str] = None
+
+
 class FreezeListResponse(BaseModel):
     """GET /cases/{id}/freeze-list."""
 
@@ -173,6 +200,7 @@ class FreezeListResponse(BaseModel):
     recovery_share: float
     freeze_list: List[FreezeItem]
     approved_accounts: List[str] = Field(default_factory=list)
+    holds: List[HoldDeadlineItem] = Field(default_factory=list)
 
 
 # ── What-if delay simulation ────────────────────────────────────────
@@ -473,5 +501,94 @@ class GenerateCaseRequest(BaseModel):
     noise_level: str = "medium"
     load_immediately: bool = False
     include_complaint: bool = True
+
+
+class HoldingAccountShareOut(BaseModel):
+    account_id: str
+    amount: int
+
+
+class VictimAttributionOut(BaseModel):
+    victim_id: str
+    loss: int
+    proposed_share: int
+    share_pct: float
+    loss_recovery_pct: float = 0.0
+    label: str = "Proposed share, for investigating officer review"
+    holding_accounts: List[HoldingAccountShareOut] = Field(default_factory=list)
+    paths: List[List[str]] = Field(default_factory=list)
+
+
+class AttributionResponse(BaseModel):
+    case_id: str
+    method: str
+    total_victim_loss: int
+    total_held: int
+    unattributed_amount: int
+    masked: bool = False
+    evidence_hash: Optional[str] = None
+    label: str = "Proposed share, for investigating officer review"
+    warnings: List[str] = Field(default_factory=list)
+    victims: List[VictimAttributionOut] = Field(default_factory=list)
+
+
+class AttributionReportRequest(BaseModel):
+    method: str = "traced"
+    victim_id: Optional[str] = None
+    actor: str = "Investigator"
+
+
+class AttributionReportResponse(BaseModel):
+    case_id: str
+    method: str
+    victim_id: Optional[str] = None
+    generated_at: str
+    actor: str
+    evidence_hash: str
+    attribution: AttributionResponse
+
+
+class ReportSignRequest(BaseModel):
+    report_type: str
+    actor: str = "Supervisor"
+    bank_name: Optional[str] = None
+    method: str = "traced"
+    victim_id: Optional[str] = None
+    account_id: Optional[str] = None
+
+
+class ReportMetadataResponse(BaseModel):
+    report_number: str
+    report_type: str
+    case_id: str
+    filename: str
+    generated_at_utc: str
+    generated_at_ist: str
+    prepared_by: str
+    role: str
+    masked: bool
+    signed: bool
+    signed_by: Optional[str] = None
+    signed_at_ist: Optional[str] = None
+    cert_fingerprint: Optional[str] = None
+    evidence_hash: str
+    content_hash: str
+    pdf_sha256: str
+    qr_payload: str
+    qr_svg: str
+
+
+class ReportVerifyResponse(BaseModel):
+    signed: bool
+    valid: bool
+    intact: bool
+    trusted: bool
+    signer_name: Optional[str] = None
+    signer_subject: Optional[str] = None
+    cert_fingerprint: Optional[str] = None
+    reason: Optional[str] = None
+    field_name: Optional[str] = None
+    summary: str
+
 
 

@@ -1,0 +1,313 @@
+import React, { useEffect, useState } from "react";
+import {
+  CheckCircle2,
+  ExternalLink,
+  FileDown,
+  Loader2,
+  Lock,
+  ShieldCheck,
+} from "lucide-react";
+import {
+  extractApiError,
+  fetchReportPdfBlob,
+  fetchSignedReportPdfBlob,
+  getReportQrMetadata,
+  signReportPdf,
+} from "../../api/client";
+import type {
+  AttributionMethod,
+  ReportMetadataResponse,
+  ReportType,
+  Role,
+} from "../../api/types";
+import { canApproveFreezes } from "../../utils/rbac";
+
+function saveBlobAsFile(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function openBlobInTab(blob: Blob): void {
+  const url = URL.createObjectURL(blob);
+  window.open(url, "_blank", "noopener,noreferrer");
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+interface ServerQrPreviewProps {
+  caseId: string;
+  role: Role;
+  reportType: ReportType;
+  bankName?: string;
+  method?: AttributionMethod;
+  victimId?: string | null;
+  accountId?: string;
+  size?: number;
+  testId?: string;
+}
+
+export const ServerQrPreview: React.FC<ServerQrPreviewProps> = ({
+  caseId,
+  role,
+  reportType,
+  bankName,
+  method,
+  victimId,
+  accountId,
+  size = 84,
+  testId,
+}) => {
+  const [meta, setMeta] = useState<ReportMetadataResponse | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getReportQrMetadata(caseId, role, {
+      reportType,
+      bankName,
+      method,
+      victimId,
+      accountId,
+    })
+      .then((res) => {
+        if (active) setMeta(res);
+      })
+      .catch(() => {
+        if (active) setMeta(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [caseId, role, reportType, bankName, method, victimId, accountId]);
+
+  if (!meta?.qr_svg) {
+    return (
+      <div
+        data-testid={testId}
+        style={{ width: size, height: size }}
+        className="rounded-lg bg-white/95 border border-white/20 flex items-center justify-center text-[10px] font-mono text-[#334155] text-center p-1.5"
+      >
+        QR Seal Ready
+      </div>
+    );
+  }
+
+  return (
+    <img
+      data-testid={testId}
+      src={`data:image/svg+xml;utf8,${encodeURIComponent(meta.qr_svg)}`}
+      alt={`Verification QR code ${meta.report_number}`}
+      width={size}
+      height={size}
+      className="rounded-lg bg-white p-1 shrink-0"
+    />
+  );
+};
+
+interface ReportPdfActionsProps {
+  caseId: string;
+  role: Role;
+  actor?: string;
+  reportType: ReportType;
+  bankName?: string;
+  method?: AttributionMethod;
+  victimId?: string | null;
+  accountId?: string;
+  primaryLabel?: string;
+  primaryTestId?: string;
+  compact?: boolean;
+  onAuditUpdated?: () => Promise<void> | void;
+}
+
+export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
+  caseId,
+  role,
+  actor = "Supervisor",
+  reportType,
+  bankName,
+  method,
+  victimId,
+  accountId,
+  primaryLabel = "Download Draft A4 PDF",
+  primaryTestId,
+  compact = false,
+  onAuditUpdated,
+}) => {
+  const [downloading, setDownloading] = useState(false);
+  const [signing, setSigning] = useState(false);
+  const [signedMeta, setSignedMeta] = useState<ReportMetadataResponse | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const isSupervisor = canApproveFreezes(role);
+
+  useEffect(() => {
+    setSignedMeta(null);
+    setErrorMsg(null);
+  }, [caseId, role, reportType, bankName, method, victimId, accountId]);
+
+  const handleDraftPdf = async (download: boolean) => {
+    setDownloading(true);
+    setErrorMsg(null);
+    try {
+      const { blob, filename } = await fetchReportPdfBlob(caseId, role, {
+        reportType,
+        bankName,
+        method,
+        victimId,
+        accountId,
+        actor,
+        download,
+      });
+      if (download) {
+        saveBlobAsFile(blob, filename);
+      } else {
+        openBlobInTab(blob);
+      }
+      await onAuditUpdated?.();
+    } catch (err) {
+      setErrorMsg(extractApiError(err));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  const handleSignPdf = async () => {
+    if (!isSupervisor) return;
+    setSigning(true);
+    setErrorMsg(null);
+    try {
+      const meta = await signReportPdf(caseId, role, {
+        report_type: reportType,
+        actor: actor.trim() || "Supervisor",
+        bank_name: bankName,
+        method,
+        victim_id: victimId,
+        account_id: accountId,
+      });
+      setSignedMeta(meta);
+      const { blob, filename } = await fetchSignedReportPdfBlob(
+        caseId,
+        meta.report_number,
+        role,
+        true
+      );
+      saveBlobAsFile(blob, filename);
+      await onAuditUpdated?.();
+    } catch (err) {
+      setErrorMsg(extractApiError(err));
+    } finally {
+      setSigning(false);
+    }
+  };
+
+  const handleDownloadSigned = async () => {
+    if (!signedMeta) return;
+    setDownloading(true);
+    setErrorMsg(null);
+    try {
+      const { blob, filename } = await fetchSignedReportPdfBlob(
+        caseId,
+        signedMeta.report_number,
+        role,
+        true
+      );
+      saveBlobAsFile(blob, filename);
+    } catch (err) {
+      setErrorMsg(extractApiError(err));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid={primaryTestId}
+          disabled={downloading || signing}
+          onClick={() => void handleDraftPdf(true)}
+          className={`k-btn-primary px-3.5 ${compact ? "!h-9 text-xs" : "text-xs"}`}
+        >
+          {downloading ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <FileDown className="w-3.5 h-3.5" />
+          )}
+          <span>{primaryLabel}</span>
+        </button>
+
+        {!compact && (
+          <button
+            type="button"
+            disabled={downloading || signing}
+            onClick={() => void handleDraftPdf(false)}
+            className="k-btn-secondary !h-9 px-3 text-xs"
+          >
+            <ExternalLink className="w-3.5 h-3.5 text-[#22D3EE]" />
+            <span>Open Draft PDF</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          data-testid={`approve-sign-pdf-${reportType}`}
+          disabled={!isSupervisor || signing || downloading}
+          title={
+            isSupervisor
+              ? "Cryptographically approve and sign A4 PDF using pyHanko PKCS#7"
+              : "Supervisor role required to approve and sign PDFs"
+          }
+          onClick={() => void handleSignPdf()}
+          className={`inline-flex items-center gap-1.5 rounded-xl font-semibold transition-colors !h-9 px-3 text-xs ${
+            isSupervisor
+              ? "bg-[#10B981]/20 border border-[#10B981]/50 text-[#6EE7B7] hover:bg-[#10B981]/30"
+              : "bg-[#1A2233] border border-white/[0.08] text-[#94A3B8] opacity-55 cursor-not-allowed"
+          }`}
+        >
+          {signing ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : isSupervisor ? (
+            <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
+          ) : (
+            <Lock className="w-3.5 h-3.5" />
+          )}
+          <span>{signedMeta ? "Re-sign PDF" : "Approve & Sign PDF"}</span>
+        </button>
+
+        {signedMeta && isSupervisor && (
+          <button
+            type="button"
+            data-testid={`download-signed-pdf-${reportType}`}
+            disabled={downloading}
+            onClick={() => void handleDownloadSigned()}
+            className="k-btn-secondary !h-9 px-3 text-xs border-[#10B981]/40 text-[#6EE7B7]"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
+            <span>Signed PDF</span>
+          </button>
+        )}
+      </div>
+
+      {signedMeta && (
+        <div
+          data-testid={`signed-pdf-status-${reportType}`}
+          className="text-[11px] font-mono text-[#6EE7B7]"
+        >
+          Signed by {signedMeta.signed_by} · {signedMeta.report_number} · Cert{" "}
+          {signedMeta.cert_fingerprint?.slice(0, 12)}...
+        </div>
+      )}
+
+      {errorMsg && (
+        <div role="alert" className="text-xs text-[#FCA5A5]">
+          {errorMsg}
+        </div>
+      )}
+    </div>
+  );
+};

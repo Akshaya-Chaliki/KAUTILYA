@@ -105,6 +105,17 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
     .first()
     .click();
   await expect(page.getByTestId("freeze-letter-modal")).toBeVisible();
+  const [freezeDraftDl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTestId("download-freeze-letter-pdf-btn").click(),
+  ]);
+  expect(freezeDraftDl.suggestedFilename()).toContain(".pdf");
+  const [freezeSignedDl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTestId("approve-sign-pdf-freeze_letter").click(),
+  ]);
+  expect(freezeSignedDl.suggestedFilename()).toContain("_signed.pdf");
+  await expect(page.getByTestId("signed-pdf-status-freeze_letter")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("freeze-letter-modal")).toBeHidden();
   await page.getByRole("switch", { name: /Group by bank/i }).click();
@@ -120,11 +131,53 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
     "Hash Chain Verified"
   );
 
-  // 6. Evidence & Audit: KPI cards hidden, Simulate tampering -> Restore -> Verify chain
+  // 5b. Victim Refunds: verify Traced & Loss pro-rata tables + Officer's Report audit log
+  await page.getByRole("tab", { name: /Victim Refunds/i }).click();
+  await expect(page.getByTestId("attribution-total-held")).toHaveText("₹13,00,000");
+  await expect(page.getByTestId("victim-share-V1")).toHaveText("₹3,24,397");
+  await page.getByTestId("method-btn-loss").click();
+  await expect(page.getByTestId("victim-share-V1")).toHaveText("₹3,35,484");
+  await page.getByTestId("method-btn-traced").click();
+  await page.getByTestId("victim-report-btn-V1").click();
+  await expect(page.getByTestId("victim-officer-report-modal")).toBeVisible();
+  const [victimPdfDl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTestId("print-officer-report-btn").click(),
+  ]);
+  expect(victimPdfDl.suggestedFilename()).toContain(".pdf");
+  await page.getByTestId("victim-report-consolidated-toggle").click();
+  const [consolidatedPdfDl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTestId("print-officer-report-btn").click(),
+  ]);
+  expect(consolidatedPdfDl.suggestedFilename()).toContain("consolidated");
+  await page.getByRole("button", { name: /^Close$/i }).click();
+  await expect(page.getByTestId("victim-officer-report-modal")).toBeHidden();
+
+  // 5c. Crypto Watchlist: verify fictional VASP names and Draft STR PDF download
+  await page.getByRole("tab", { name: /Crypto Watchlist/i }).click();
+  await expect(page.getByTestId("synthetic-watchlist-badge")).toBeVisible();
+  await expect(page.getByTestId("crypto-match-OFFRAMP")).toContainText("CoinHaven");
+  const [strPdfDl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTestId("print-str-btn").click(),
+  ]);
+  expect(strPdfDl.suggestedFilename()).toContain("draft_str");
+
+  // 6. Evidence & Audit: KPI cards hidden, Simulate tampering -> Restore -> Verify chain & Dossier PDF
   await page.getByRole("tab", { name: /Evidence & Audit/i }).click();
   await expect(page.getByTestId("kpi-row")).toBeHidden();
   await expect(page.getByTestId("slim-summary-bar")).toBeHidden();
   await expect(page.getByTestId("evidence-chain-status")).toContainText("INTACT");
+  await page.getByTestId("export-dossier-btn").click();
+  await expect(page.getByTestId("evidence-dossier-modal")).toBeVisible();
+  const [dossierPdfDl] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByTestId("print-dossier-btn").click(),
+  ]);
+  expect(dossierPdfDl.suggestedFilename()).toContain("evidence_dossier");
+  await page.getByRole("button", { name: /^Close$/i }).click();
+  await expect(page.getByTestId("evidence-dossier-modal")).toBeHidden();
   await page.getByTestId("simulate-tampering-btn").click();
   await expect(page.getByTestId("evidence-chain-status")).toContainText("TAMPERED");
   await page.getByTestId("restore-chain-btn").click();

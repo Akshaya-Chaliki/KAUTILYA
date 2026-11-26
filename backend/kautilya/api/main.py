@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import csv
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from functools import lru_cache
 from typing import Any, Dict, List, Optional
 
@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from kautilya.agents.base import CaseStatus
 from kautilya.agents.supervisor import Supervisor
-from kautilya.api.roles import Role, require_supervisor
+from kautilya.api.roles import Role, get_role, mask_account, require_supervisor
 from kautilya.api.schemas import (
     AccountDetailResponse,
     AgentPipelineItem,
@@ -24,6 +24,9 @@ from kautilya.api.schemas import (
     AgentsTraceResponse,
     AlertItem,
     AlertsResponse,
+    AttributionReportRequest,
+    AttributionReportResponse,
+    AttributionResponse,
     AuditBlockItem,
     AuditVerifyResponse,
     CaseLoadResponse,
@@ -40,12 +43,17 @@ from kautilya.api.schemas import (
     FreezeListResponse,
     GraphResponse,
     HealthResponse,
+    HoldDeadlineItem,
+    HoldExtendRequest,
+    HoldLegalDirectionRequest,
+    HoldingAccountShareOut,
     LegalCitation,
     LegalRagResponse,
     MerkleLeafItem,
     ReplayResponse,
     ReplayStep,
     ShapReason,
+    VictimAttributionOut,
     WhatIfResponse,
 )
 from kautilya.audit.log import audit_log
@@ -69,6 +77,8 @@ from kautilya.graph.builder import build_graph
 from kautilya.ingestion.validator import Account, Transaction
 from kautilya.legal_rag.rag import get_legal_rag
 from kautilya.pipeline import run_case
+from kautilya.recovery.attribution import attribute_victim_funds
+from kautilya.recovery.deadlines import evaluate_hold_deadline
 from kautilya.recovery.freeze_list import what_if
 from kautilya.scoring.explain import explain_account
 from kautilya.scoring.ml_models import extract_features, load_models
@@ -92,6 +102,7 @@ app.add_middleware(
 
 _cases: Dict[str, Dict[str, Any]] = {}
 _approvals: List[FreezeApprovalResponse] = []
+_signed_reports: Dict[str, Any] = {}
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -287,6 +298,7 @@ def _register_loaded_case(
         "shap_map": shap_map,
         "victim_offramp_paths": paths,
         "approved_accounts": [],
+        "holds": {},
         "supervisor": supervisor,
         "pre_gate_results": {r.agent_name: r for r in pre_gate_results},
     }
@@ -295,8 +307,10 @@ def _register_loaded_case(
 
 
 from kautilya.api.ingestion_routes import create_ingestion_router  # noqa: E402
+from kautilya.api.report_routes import create_report_router  # noqa: E402
 
 app.include_router(create_ingestion_router(_register_loaded_case))
+app.include_router(create_report_router(_cases, _signed_reports))
 
 
 @app.post("/cases/demo/load", response_model=CaseLoadResponse)
@@ -504,7 +518,11 @@ def get_replay(case_id: str) -> ReplayResponse:
 
 
 @app.get("/cases/{case_id}/freeze-list", response_model=FreezeListResponse)
-def get_freeze_list(case_id: str) -> FreezeListResponse:
+def get_freeze_list(
+    case_id: str,
+    as_of: Optional[str] = Query(default=None),
+    role: Role = Depends(get_role),
+) -> FreezeListResponse:
     """Return the prioritised freeze list for the case."""
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
@@ -512,6 +530,27 @@ def get_freeze_list(case_id: str) -> FreezeListResponse:
     res = case["result"]
     recovery = res["recovery"]
     fl = res["freeze_list"]
+
+    ref_date: Optional[date] = None
+    if as_of:
+        try:
+            ref_date = date.fromisoformat(as_of)
+        except ValueError as exc:
+            raise HTTPException(400, "as_of must be YYYY-MM-DD") from exc
+
+    holds_map = case.get("holds", {})
+    is_viewer = role == Role.VIEWER
+    holds_out: List[HoldDeadlineItem] = []
+    for aid, meta in holds_map.items():
+        status = evaluate_hold_deadline(
+            account_id=mask_account(aid) if is_viewer else aid,
+            start_date=meta["start_date"],
+            as_of=ref_date,
+            extension_days=meta.get("extension_days", 0),
+            covered_by_legal_direction=meta.get("covered_by_legal_direction", False),
+            legal_direction_ref=meta.get("legal_direction_ref"),
+        )
+        holds_out.append(HoldDeadlineItem(**status.__dict__))
 
     items = [
         FreezeItem(
@@ -528,6 +567,7 @@ def get_freeze_list(case_id: str) -> FreezeListResponse:
         recovery_share=round(recovery.recovery_share, 4),
         freeze_list=items,
         approved_accounts=list(case.get("approved_accounts", [])),
+        holds=holds_out,
     )
 
 
@@ -590,6 +630,14 @@ def approve_freeze(
     approved_list = case.setdefault("approved_accounts", [])
     if req.account_id not in approved_list:
         approved_list.append(req.account_id)
+    holds_map = case.setdefault("holds", {})
+    if req.account_id not in holds_map:
+        holds_map[req.account_id] = {
+            "start_date": datetime.fromisoformat(approval.approved_at).date(),
+            "extension_days": 0,
+            "covered_by_legal_direction": False,
+            "legal_direction_ref": None,
+        }
 
     audit_log.log_action(
         action="approve",
@@ -621,7 +669,7 @@ def approve_freeze(
                     notices.append(snippet)
             else:
                 notices.append(
-                    f"Notice under Section 91 CrPC: Account '{aid}' identified as layering mule with high risk score. Direct debit freeze requested to prevent fund dissipation."
+                    f"Draft requisition under Section 106 & Section 94 BNSS, 2023: Account '{aid}' identified as layering mule with high risk score. Debit freeze and KYC production requested to prevent fund dissipation."
                 )
 
         sup.state.legal_packet = {
@@ -667,7 +715,7 @@ def approve_freeze(
         sup.state.agent_trace.append(
             {
                 "agent": "LegalAgent",
-                "role": "Section 91 CrPC freeze orders and FIU STR legal drafting",
+                "role": "BNSS 2023 (§106 & §94) freeze requisitions and FIU STR legal drafting",
                 "action": "legal_drafting_complete",
                 "status": CaseStatus.LEGAL_DRAFTED.value,
                 "timestamp": approval.approved_at,
@@ -686,6 +734,92 @@ def approve_freeze(
         )
 
     return approval
+
+
+@app.post("/cases/{case_id}/holds/{account_id}/extend", response_model=HoldDeadlineItem)
+def extend_case_hold(
+    case_id: str,
+    account_id: str,
+    req: HoldExtendRequest,
+    role: Role = Depends(require_supervisor),
+) -> HoldDeadlineItem:
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    case = _cases[case_id]
+    holds_map = case.get("holds", {})
+    if account_id not in holds_map:
+        raise HTTPException(404, "Approved hold not found for account")
+    meta = holds_map[account_id]
+    new_ext = meta.get("extension_days", 0) + req.extension_days
+    if new_ext > 90:
+        raise HTTPException(400, "Total extension cannot exceed 90 days")
+    ref_date: Optional[date] = None
+    if req.as_of:
+        try:
+            ref_date = date.fromisoformat(req.as_of)
+        except ValueError as exc:
+            raise HTTPException(400, "as_of must be YYYY-MM-DD") from exc
+    meta["extension_days"] = new_ext
+    audit_log.log_action(
+        action="hold_extended",
+        actor=req.actor.strip() or role.value,
+        case_id=case_id,
+        account_id=account_id,
+        model_version="v1.0.0",
+        details={"extension_days": new_ext},
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    st = evaluate_hold_deadline(
+        account_id=account_id,
+        start_date=meta["start_date"],
+        as_of=ref_date,
+        extension_days=meta["extension_days"],
+        covered_by_legal_direction=meta.get("covered_by_legal_direction", False),
+        legal_direction_ref=meta.get("legal_direction_ref"),
+    )
+    return HoldDeadlineItem(**st.__dict__)
+
+
+@app.post("/cases/{case_id}/holds/{account_id}/legal-direction", response_model=HoldDeadlineItem)
+def cover_hold_legal_direction(
+    case_id: str,
+    account_id: str,
+    req: HoldLegalDirectionRequest,
+    role: Role = Depends(require_supervisor),
+) -> HoldDeadlineItem:
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    case = _cases[case_id]
+    holds_map = case.get("holds", {})
+    if account_id not in holds_map:
+        raise HTTPException(404, "Approved hold not found for account")
+    meta = holds_map[account_id]
+    ref_date: Optional[date] = None
+    if req.as_of:
+        try:
+            ref_date = date.fromisoformat(req.as_of)
+        except ValueError as exc:
+            raise HTTPException(400, "as_of must be YYYY-MM-DD") from exc
+    meta["covered_by_legal_direction"] = True
+    meta["legal_direction_ref"] = req.reference.strip()
+    audit_log.log_action(
+        action="hold_legal_direction",
+        actor=req.actor.strip() or role.value,
+        case_id=case_id,
+        account_id=account_id,
+        model_version="v1.0.0",
+        details={"reference": meta["legal_direction_ref"]},
+        timestamp=datetime.now(timezone.utc).isoformat(),
+    )
+    st = evaluate_hold_deadline(
+        account_id=account_id,
+        start_date=meta["start_date"],
+        as_of=ref_date,
+        extension_days=meta.get("extension_days", 0),
+        covered_by_legal_direction=True,
+        legal_direction_ref=meta["legal_direction_ref"],
+    )
+    return HoldDeadlineItem(**st.__dict__)
 
 
 @app.get("/audit/verify", response_model=AuditVerifyResponse)
@@ -753,7 +887,7 @@ def get_agents_trace(case_id: str) -> AgentsTraceResponse:
                         name=ag.name,
                         role=ag.role,
                         status="COMPLETED",
-                        summary=f"Generated {len(clauses)} statutory freeze requisitions under Section 91 CrPC",
+                        summary=f"Generated {len(clauses)} draft freeze requisitions under BNSS 2023 (§106 & §94)",
                         output_data={"notices_count": len(clauses)},
                     )
                 )
@@ -1075,4 +1209,124 @@ def get_case_legal(
         query_used=q_used,
         total_chunks_indexed=len(rag.chunks),
         citations=citations,
+    )
+
+
+def _build_attribution_response(
+    case_id: str,
+    case: Dict[str, Any],
+    method: str,
+    role: Role,
+) -> AttributionResponse:
+    if method not in ("traced", "loss_pro_rata"):
+        raise HTTPException(400, "method must be 'traced' or 'loss_pro_rata'")
+    result = attribute_victim_funds(
+        case["transactions"],
+        case["victims"],
+        case["offramps"],
+        method=method,
+    )
+    is_viewer = role == Role.VIEWER
+    blocks = audit_log.chain.blocks
+    latest_hash = blocks[-1].block_hash if blocks else None
+
+    victims_out: List[VictimAttributionOut] = []
+    for v in result.victims:
+        vid = mask_account(v.victim_id) if is_viewer else v.victim_id
+        holding_out = [
+            HoldingAccountShareOut(
+                account_id=mask_account(h.account_id) if is_viewer else h.account_id,
+                amount=h.amount,
+            )
+            for h in v.holding_accounts
+        ]
+        paths_out = [
+            [mask_account(node) if is_viewer else node for node in path]
+            for path in v.paths
+        ]
+        victims_out.append(
+            VictimAttributionOut(
+                victim_id=vid,
+                loss=v.loss,
+                proposed_share=v.proposed_share,
+                share_pct=v.share_pct,
+                loss_recovery_pct=v.loss_recovery_pct,
+                holding_accounts=holding_out,
+                paths=paths_out,
+            )
+        )
+
+    warnings_out = (
+        ["One or more transfers exceeded known intermediary balances; shortfall treated as unattributed."]
+        if (is_viewer and result.warnings)
+        else result.warnings
+    )
+
+    return AttributionResponse(
+        case_id=case_id,
+        method=result.method,
+        total_victim_loss=result.total_victim_loss,
+        total_held=result.total_held,
+        unattributed_amount=result.unattributed_amount,
+        masked=is_viewer,
+        evidence_hash=latest_hash,
+        warnings=warnings_out,
+        victims=victims_out,
+    )
+
+
+@app.get("/cases/{case_id}/attribution", response_model=AttributionResponse)
+def get_case_attribution(
+    case_id: str,
+    method: str = Query(default="traced"),
+    role: Role = Depends(get_role),
+) -> AttributionResponse:
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    return _build_attribution_response(case_id, _cases[case_id], method, role)
+
+
+@app.post("/cases/{case_id}/attribution/report", response_model=AttributionReportResponse)
+def generate_attribution_report(
+    case_id: str,
+    req: AttributionReportRequest,
+    role: Role = Depends(get_role),
+) -> AttributionReportResponse:
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    case = _cases[case_id]
+    if req.victim_id and req.victim_id not in case["victims"]:
+        raise HTTPException(404, "Victim account not found in case")
+    attr = _build_attribution_response(case_id, case, req.method, role)
+    generated_at = datetime.now(timezone.utc).isoformat()
+    is_viewer = role == Role.VIEWER
+    logged_victim = (
+        mask_account(req.victim_id)
+        if (is_viewer and req.victim_id)
+        else req.victim_id
+    )
+    audit_log.log_action(
+        action="attribution_report",
+        actor=req.actor.strip() or role.value,
+        case_id=case_id,
+        account_id=logged_victim,
+        model_version="v1.0.0",
+        details={
+            "method": req.method,
+            "total_held": attr.total_held,
+            "generated_at": generated_at,
+        },
+        timestamp=generated_at,
+    )
+    blocks = audit_log.chain.blocks
+    latest_hash = blocks[-1].block_hash if blocks else ""
+    attr.evidence_hash = latest_hash
+    return AttributionReportResponse(
+        case_id=case_id,
+        method=req.method,
+        victim_id=logged_victim,
+        generated_at=generated_at,
+        actor=req.actor.strip() or role.value,
+        evidence_hash=latest_hash,
+        attribution=attr,
     )

@@ -20,7 +20,7 @@ def test_match_demo_offramp():
     """Demo off-ramp account must match synthetic exchange gateway."""
     match = crypto_watchlist.match_account("OFFRAMP")
     assert match.matched is True
-    assert "CoinDCX" in match.exchange_name
+    assert "CoinHaven" in match.exchange_name
     assert match.wallet_address == "0x71C...38f98A4"
     assert match.asset == "USDT (TRC-20)"
     assert match.risk_level == "CRITICAL"
@@ -47,7 +47,7 @@ def test_enrich_graph_attributes():
     # OFFRAMP node enriched
     offramp_data = G.nodes["OFFRAMP"]
     assert offramp_data["is_crypto_offramp"] is True
-    assert "CoinDCX" in offramp_data["exchange_name"]
+    assert "CoinHaven" in offramp_data["exchange_name"]
     assert offramp_data["wallet_address"] == "0x71C...38f98A4"
     assert offramp_data["risk_level"] == "CRITICAL"
 
@@ -67,7 +67,7 @@ def test_enrich_alerts():
     assert len(enriched) == 2
     assert enriched[0]["crypto_offramp"]["matched"] is False
     assert enriched[1]["crypto_offramp"]["matched"] is True
-    assert "CoinDCX" in enriched[1]["crypto_offramp"]["exchange_name"]
+    assert "CoinHaven" in enriched[1]["crypto_offramp"]["exchange_name"]
 
 
 def test_generate_str_snippet():
@@ -75,7 +75,7 @@ def test_generate_str_snippet():
     snippet = crypto_watchlist.generate_str_snippet("OFFRAMP", 1_800_000)
     assert snippet is not None
     assert "INR 1,800,000" in snippet
-    assert "CoinDCX" in snippet
+    assert "CoinHaven" in snippet
     assert "0x71C...38f98A4" in snippet
     assert "Virtual Asset Service Provider" in snippet
 

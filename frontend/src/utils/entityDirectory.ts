@@ -129,6 +129,17 @@ const MONTHS = [
 
 export function formatIstTimestamp(isoTs: string): string {
   if (!isoTs) return "—";
+  const hasExplicitTz = /(Z|[+-]\d{2}:?\d{2})$/i.test(isoTs.trim());
+  if (hasExplicitTz) {
+    const parsedMs = Date.parse(isoTs);
+    if (!Number.isNaN(parsedMs)) {
+      const ist = new Date(parsedMs + 330 * 60 * 1000);
+      const mon = MONTHS[ist.getUTCMonth()] ?? String(ist.getUTCMonth() + 1).padStart(2, "0");
+      const hh = String(ist.getUTCHours()).padStart(2, "0");
+      const mm = String(ist.getUTCMinutes()).padStart(2, "0");
+      return `${ist.getUTCDate()} ${mon} ${ist.getUTCFullYear()}, ${hh}:${mm} IST`;
+    }
+  }
   const m = isoTs.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   if (!m) return `${isoTs} IST`;
   const monthIdx = Number(m[2]) - 1;

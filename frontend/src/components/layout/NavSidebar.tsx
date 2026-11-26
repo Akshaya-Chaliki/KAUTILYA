@@ -51,6 +51,7 @@ const NAV_GROUPS: {
     label: "Recover",
     items: [
       { id: "freeze", label: "Freeze & What-If", icon: ShieldBan },
+      { id: "refunds", label: "Victim Refunds", icon: Coins },
       { id: "crypto", label: "Crypto Watchlist", icon: Coins },
       { id: "copilot", label: "Copilot", icon: MessageSquareCode },
     ],

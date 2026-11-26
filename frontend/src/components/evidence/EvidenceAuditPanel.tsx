@@ -1,9 +1,8 @@
-import React, { useMemo, useState } from "react";
+import React, { useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
   FileDown,
-  Printer,
   QrCode,
   RefreshCw,
   RotateCcw,
@@ -11,15 +10,18 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import type { AuditBlockItem, EvidenceAuditResponse } from "../../api/types";
+import type { AuditBlockItem, EvidenceAuditResponse, Role } from "../../api/types";
 import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
 import { CopyHash } from "../common/CopyHash";
 import { Logo } from "../common/Logo";
+import { ReportPdfActions, ServerQrPreview } from "../common/ReportPdfActions";
 import { PageHeader } from "../common/SkeletonLoader";
 import { Tooltip } from "../common/Tooltip";
 
 interface EvidenceAuditPanelProps {
   evidence: EvidenceAuditResponse;
+  role?: Role;
+  actorName?: string;
   onVerifyChain?: () => Promise<void>;
 }
 
@@ -43,41 +45,10 @@ async function sha256Hex(input: string): Promise<string> {
   return (h >>> 0).toString(16).padStart(64, "f");
 }
 
-function buildDeterministicQrCells(hexRoot: string, size = 15): boolean[][] {
-  const bytes: number[] = [];
-  for (let i = 0; i < hexRoot.length; i += 2) {
-    bytes.push(Number.parseInt(hexRoot.slice(i, i + 2), 16) || 0);
-  }
-  const grid: boolean[][] = [];
-  for (let r = 0; r < size; r += 1) {
-    const row: boolean[] = [];
-    for (let c = 0; c < size; c += 1) {
-      const inTopLeft = r < 4 && c < 4;
-      const inTopRight = r < 4 && c >= size - 4;
-      const inBottomLeft = r >= size - 4 && c < 4;
-      if (inTopLeft || inTopRight || inBottomLeft) {
-        const lr = r < 4 ? r : r - (size - 4);
-        const lc = c < 4 ? c : c - (size - 4);
-        row.push(
-          lr === 0 ||
-          lr === 3 ||
-          lc === 0 ||
-          lc === 3 ||
-          (lr === 1 && lc === 1) ||
-          (lr === 2 && lc === 2)
-        );
-      } else {
-        const b = bytes[(r * size + c) % Math.max(1, bytes.length)];
-        row.push(((b >> ((r + c) % 8)) & 1) === 1);
-      }
-    }
-    grid.push(row);
-  }
-  return grid;
-}
-
 export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   evidence,
+  role = "supervisor",
+  actorName,
   onVerifyChain,
 }) => {
   const [verifying, setVerifying] = useState(false);
@@ -95,11 +66,6 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   const displayedBlocks = tamperedCopy ?? evidence.blocks;
   const effectiveValid = tamperedIndex === null && evidence.chain_valid;
   const effectiveBrokenIndex = tamperedIndex ?? evidence.tampered_index;
-
-  const qrGrid = useMemo(
-    () => buildDeterministicQrCells(evidence.merkle_root),
-    [evidence.merkle_root]
-  );
 
   const handleVerify = async () => {
     setVerifying(true);
@@ -335,28 +301,13 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
               }`}
           >
             <div className="p-2.5 rounded-xl bg-white shrink-0">
-              <svg
-                width="105"
-                height="105"
-                viewBox="0 0 15 15"
-                aria-label="Deterministic Merkle QR Seal"
-              >
-                {qrGrid.map((row, r) =>
-                  row.map(
-                    (on, c) =>
-                      on && (
-                        <rect
-                          key={`${r}-${c}`}
-                          x={c}
-                          y={r}
-                          width={1}
-                          height={1}
-                          fill="#0B0F17"
-                        />
-                      )
-                  )
-                )}
-              </svg>
+              <ServerQrPreview
+                caseId={evidence.case_id}
+                role={role}
+                reportType="evidence_dossier"
+                size={105}
+                testId="evidence-merkle-qr"
+              />
             </div>
 
             <div className="min-w-0 space-y-3">
@@ -542,28 +493,13 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
 
             <div className="k-tile p-3.5 flex items-center gap-4">
               <div className="p-2 rounded-lg bg-white shrink-0">
-                <svg
-                  width="76"
-                  height="76"
-                  viewBox="0 0 15 15"
-                  aria-label="Dossier Merkle QR"
-                >
-                  {qrGrid.map((row, r) =>
-                    row.map(
-                      (on, c) =>
-                        on && (
-                          <rect
-                            key={`d-${r}-${c}`}
-                            x={c}
-                            y={r}
-                            width={1}
-                            height={1}
-                            fill="#0B0F17"
-                          />
-                        )
-                    )
-                  )}
-                </svg>
+                <ServerQrPreview
+                  caseId={evidence.case_id}
+                  role={role}
+                  reportType="evidence_dossier"
+                  size={76}
+                  testId="dossier-merkle-qr"
+                />
               </div>
               <div className="min-w-0 space-y-1 text-xs">
                 <div className="font-medium text-[#94A3B8]">
@@ -599,22 +535,22 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/[0.08] print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/[0.08]">
+              <ReportPdfActions
+                caseId={evidence.case_id}
+                role={role}
+                actor={actorName}
+                reportType="evidence_dossier"
+                primaryLabel="Download Draft Dossier PDF"
+                primaryTestId="print-dossier-btn"
+                onAuditUpdated={onVerifyChain}
+              />
               <button
                 type="button"
                 onClick={() => setDossierOpen(false)}
                 className="k-btn-secondary px-4"
               >
                 Close
-              </button>
-              <button
-                type="button"
-                data-testid="print-dossier-btn"
-                onClick={() => window.print()}
-                className="k-btn-primary px-4"
-              >
-                <Printer className="w-4 h-4" />
-                <span>Print / Save PDF</span>
               </button>
             </div>
           </div>

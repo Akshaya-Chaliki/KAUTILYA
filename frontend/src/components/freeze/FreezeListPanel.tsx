@@ -1,17 +1,20 @@
 import React, { useMemo, useState } from "react";
 import {
   Building2,
+  CalendarClock,
   CheckCircle2,
   FileText,
   Loader2,
   Lock,
   MoreHorizontal,
+  Scale,
   ShieldCheck,
 } from "lucide-react";
 import type {
   FreezeApprovalResponse,
   FreezeItem,
   FreezeListResponse,
+  HoldDeadlineItem,
   Role,
   WhatIfResponse,
 } from "../../api/types";
@@ -37,6 +40,27 @@ interface FreezeListPanelProps {
     accountId: string,
     investigator: string
   ) => Promise<FreezeApprovalResponse | null>;
+  holdAsOfDate?: string;
+  onHoldAsOfChange?: (asOf: string) => void;
+  onExtendHold?: (accountId: string, extensionDays: number, actor: string) => Promise<void>;
+  onCoverHoldLegal?: (accountId: string, reference: string, actor: string) => Promise<void>;
+  actorName?: string;
+  onAuditUpdated?: () => Promise<void> | void;
+}
+
+function getHoldBadgeStyle(status: HoldDeadlineItem["status"]): string {
+  switch (status) {
+    case "covered by legal direction":
+      return "bg-[#10B981]/15 text-[#10B981] border-[#10B981]/35";
+    case "extended":
+      return "bg-[#22D3EE]/15 text-[#22D3EE] border-[#22D3EE]/35";
+    case "notice due":
+      return "bg-[#F59E0B]/15 text-[#FCD34D] border-[#F59E0B]/40";
+    case "expired":
+      return "bg-[#EF4444]/15 text-[#FCA5A5] border-[#EF4444]/40";
+    default:
+      return "bg-[#10B981]/12 text-[#6EE7B7] border-[#10B981]/30";
+  }
 }
 
 function getRiskBarColor(risk: number): string {
@@ -62,6 +86,12 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
   approving,
   lastApproval,
   onApproveFreeze,
+  holdAsOfDate = "",
+  onHoldAsOfChange,
+  onExtendHold,
+  onCoverHoldLegal,
+  actorName,
+  onAuditUpdated,
 }) => {
   const isSupervisor = canApproveFreezes(role);
   const [confirmTargets, setConfirmTargets] = useState<FreezeItem[] | null>(
@@ -512,6 +542,149 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         onDelayChange={onDelayChange}
       />
 
+      {/* Hold Deadline Clock (90-day expiry, 15-day SHO notice, +90d extension, legal direction) */}
+      <div
+        data-testid="hold-deadline-clock"
+        className="k-glass-solid p-6 space-y-4 tabular-nums"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-base font-bold text-[#F1F5F9]">
+              <CalendarClock className="w-4 h-4 text-[#22D3EE]" />
+              <span>Hold Deadline Clock</span>
+            </div>
+            <p className="text-xs text-[#94A3B8]">
+              90-day statutory hold window, 15-day SHO notice trigger, optional +90d extension, and legal direction tracking.
+            </p>
+          </div>
+
+          {onHoldAsOfChange && (
+            <label className="inline-flex items-center gap-2 text-xs text-[#94A3B8]">
+              <span>As-of date</span>
+              <input
+                type="date"
+                data-testid="hold-as-of-input"
+                value={holdAsOfDate}
+                onChange={(e) => onHoldAsOfChange(e.target.value)}
+                className="!h-9 !px-2.5 !py-1 !text-xs font-mono rounded-xl bg-[#1A2233] border border-white/[0.1] text-[#E8EEF7]"
+              />
+            </label>
+          )}
+        </div>
+
+        {(freezeList.holds?.length ?? 0) === 0 ? (
+          <div className="k-tile p-4 text-xs text-[#94A3B8]">
+            No approved holds active yet. Approving a freeze starts the 90-day hold clock with a 15-day prior SHO notice trigger.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table
+              data-testid="hold-deadlines-table"
+              className="w-full text-xs text-left"
+            >
+              <thead className="font-semibold text-[#94A3B8] border-b border-white/[0.06]">
+                <tr>
+                  <th className="py-2.5 pr-3">Account</th>
+                  <th className="py-2.5 pr-3">Start</th>
+                  <th className="py-2.5 pr-3">SHO Notice Due (15d prior)</th>
+                  <th className="py-2.5 pr-3">Expiry</th>
+                  <th className="py-2.5 pr-3">Remaining</th>
+                  <th className="py-2.5 pr-3">Status</th>
+                  <th className="py-2.5 text-right">Supervisor Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {(freezeList.holds ?? []).map((h, idx) => (
+                  <tr
+                    key={`${h.account_id}-${idx}`}
+                    data-testid={`hold-row-${h.account_id}`}
+                    className="hover:bg-[#1A2233]/50"
+                  >
+                    <td className="py-3 pr-3 font-mono text-[#F1F5F9]">
+                      {h.account_id.includes("*") || role === "viewer"
+                        ? maskAccountId(h.account_id, role)
+                        : h.account_id}
+                    </td>
+                    <td className="py-3 pr-3 font-mono text-[#CBD5E1]">
+                      {h.start_date}
+                    </td>
+                    <td className="py-3 pr-3 font-mono text-[#FCD34D]">
+                      {h.sho_notice_due_date}
+                    </td>
+                    <td className="py-3 pr-3 font-mono text-[#CBD5E1]">
+                      {h.expiry_date}
+                      {h.extension_days > 0 && (
+                        <span className="ml-1.5 text-[11px] text-[#22D3EE]">
+                          (+{h.extension_days}d)
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 pr-3 font-mono text-[#E2E8F0]">
+                      {h.covered_by_legal_direction
+                        ? h.legal_direction_ref || "Legal direction active"
+                        : `${h.days_remaining}d`}
+                    </td>
+                    <td className="py-3 pr-3">
+                      <span
+                        data-testid={`hold-status-${h.account_id}`}
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-medium ${getHoldBadgeStyle(
+                          h.status
+                        )}`}
+                      >
+                        {h.status}
+                      </span>
+                    </td>
+                    <td className="py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        {onExtendHold && (
+                          <button
+                            type="button"
+                            disabled={
+                              !isSupervisor ||
+                              h.covered_by_legal_direction ||
+                              h.extension_days >= 90
+                            }
+                            data-testid={`hold-extend-btn-${h.account_id}`}
+                            onClick={() =>
+                              void onExtendHold(
+                                h.account_id,
+                                90 - h.extension_days,
+                                investigatorName.trim() || "Supervisor"
+                              )
+                            }
+                            className="k-btn-secondary !h-8 !px-2.5 text-[11px] disabled:opacity-40"
+                          >
+                            Extend +90d
+                          </button>
+                        )}
+                        {onCoverHoldLegal && (
+                          <button
+                            type="button"
+                            disabled={!isSupervisor || h.covered_by_legal_direction}
+                            data-testid={`hold-legal-btn-${h.account_id}`}
+                            onClick={() =>
+                              void onCoverHoldLegal(
+                                h.account_id,
+                                "BNSS Sec 106 Order",
+                                investigatorName.trim() || "Supervisor"
+                              )
+                            }
+                            className="k-btn-secondary !h-8 !px-2.5 text-[11px] disabled:opacity-40"
+                          >
+                            <Scale className="w-3 h-3 text-[#10B981]" />
+                            <span>Legal Direction</span>
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       {/* Printable Freeze Request Letter Modal */}
       {letterTarget && (
         <FreezeLetterModal
@@ -520,6 +693,8 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
           items={letterTarget.items}
           totalHeld={letterTarget.totalHeld}
           role={role}
+          actorName={actorName}
+          onAuditUpdated={onAuditUpdated}
           onClose={() => setLetterTarget(null)}
         />
       )}

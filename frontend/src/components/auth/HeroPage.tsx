@@ -83,7 +83,7 @@ export const HeroPage: React.FC<HeroPageProps> = ({
         <div className="flex items-center gap-3">
           <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#121826]/85 border border-white/[0.08] px-3 py-1.5 text-xs text-[#94A3B8] backdrop-blur-md">
             <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
-            <span>Air-Gapped · RBI / CERT-In Ready</span>
+            <span>Air-Gapped · Offline Cyber-Fraud Desk</span>
           </span>
           <button
             type="button"

@@ -1,3 +1,4 @@
+
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -53,18 +54,19 @@ const SCREEN_COMMANDS: {
   sublabel: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  { tab: "ingest", label: "Ingestion Studio", sublabel: "Upload CSV/PDF or load presets", icon: FolderUp },
-  { tab: "alerts", label: "Alert Queue", sublabel: "High-risk flagged accounts & SHAP", icon: AlertTriangle },
-  { tab: "graph", label: "Money-Flow Graph", sublabel: "Interactive fund flow & node inspector", icon: GitFork },
-  { tab: "replay", label: "Fund-Trail Replay", sublabel: "Chronological hop-by-hop ledger", icon: PlayCircle },
-  { tab: "timeline", label: "Network Timeline", sublabel: "Temporal burst & layering chart", icon: Clock },
-  { tab: "freeze", label: "Freeze & What-If", sublabel: "Golden-Hour freeze & delay simulator", icon: ShieldBan },
-  { tab: "crypto", label: "Crypto Watchlist", sublabel: "Virtual asset & off-ramp indicators", icon: Coins },
-  { tab: "copilot", label: "Investigation Copilot", sublabel: "Natural-language graph & trail Q&A", icon: MessageSquareCode },
-  { tab: "agents", label: "Agent Trace", sublabel: "Multi-agent orchestration timeline", icon: Bot },
-  { tab: "legal", label: "Legal RAG", sublabel: "RBI, PMLA, BNSS & IT Act citations", icon: BookOpen },
-  { tab: "evidence", label: "Evidence & Audit", sublabel: "SHA-256 hash chain & Merkle QR", icon: ShieldCheck },
-];
+    { tab: "ingest", label: "Ingestion Studio", sublabel: "Upload CSV/PDF or load presets", icon: FolderUp },
+    { tab: "alerts", label: "Alert Queue", sublabel: "High-risk flagged accounts & SHAP", icon: AlertTriangle },
+    { tab: "graph", label: "Money-Flow Graph", sublabel: "Interactive fund flow & node inspector", icon: GitFork },
+    { tab: "replay", label: "Fund-Trail Replay", sublabel: "Chronological hop-by-hop ledger", icon: PlayCircle },
+    { tab: "timeline", label: "Network Timeline", sublabel: "Temporal burst & layering chart", icon: Clock },
+    { tab: "freeze", label: "Freeze & What-If", sublabel: "Golden-Hour freeze & delay simulator", icon: ShieldBan },
+    { tab: "refunds", label: "Victim Refunds", sublabel: "Victim-wise traced & loss pro-rata refunds", icon: Coins },
+    { tab: "crypto", label: "Crypto Watchlist", sublabel: "Virtual asset & off-ramp indicators", icon: Coins },
+    { tab: "copilot", label: "Investigation Copilot", sublabel: "Natural-language graph & trail Q&A", icon: MessageSquareCode },
+    { tab: "agents", label: "Agent Trace", sublabel: "Multi-agent orchestration timeline", icon: Bot },
+    { tab: "legal", label: "Legal RAG", sublabel: "BNSS, PMLA, BSA & IT Act citations", icon: BookOpen },
+    { tab: "evidence", label: "Evidence & Audit", sublabel: "SHA-256 hash chain & Merkle QR", icon: ShieldCheck },
+  ];
 
 const ENTITY_IDS = Object.keys(rawDirectory).filter((k) => !k.startsWith("_"));
 
@@ -288,17 +290,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   type="button"
                   onMouseEnter={() => setSelectedIdx(idx)}
                   onClick={item.onSelect}
-                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
-                    active
+                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${active
                       ? "bg-[#22D3EE]/15 border border-[#22D3EE]/45 text-[#E8EEF7]"
                       : "border border-transparent text-[#CBD5E1] hover:bg-white/[0.05]"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${
-                        active ? "text-[#22D3EE]" : "text-[#9FB0C8]"
-                      }`}
+                      className={`w-4 h-4 shrink-0 ${active ? "text-[#22D3EE]" : "text-[#9FB0C8]"
+                        }`}
                     />
                     <div className="min-w-0">
                       <div className="text-sm font-medium truncate">

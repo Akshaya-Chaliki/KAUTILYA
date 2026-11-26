@@ -6,7 +6,7 @@
   "entries": [
     {
       "account_id": "OFFRAMP",
-      "exchange_name": "CoinDCX / P2P Settlement Escrow",
+      "exchange_name": "CoinHaven / P2P Settlement Escrow",
       "wallet_address": "0x71C...38f98A4",
       "asset": "USDT (TRC-20)",
       "category": "exchange_deposit_gateway",
@@ -15,7 +15,7 @@
     },
     {
       "account_id": "LAY_OFF_1",
-      "exchange_name": "Binance P2P Merchant Node",
+      "exchange_name": "Vortexa P2P Merchant Node",
       "wallet_address": "0x4b2...99C12d3",
       "asset": "USDT (ERC-20)",
       "category": "p2p_merchant",
@@ -24,7 +24,7 @@
     },
     {
       "account_id": "LAY_OFF_2",
-      "exchange_name": "WazirX Fast Deposit Gateway",
+      "exchange_name": "IndusSwap Fast Deposit Gateway",
       "wallet_address": "0x8fa...10b42E1",
       "asset": "BTC",
       "category": "exchange_deposit_gateway",
@@ -33,7 +33,7 @@
     },
     {
       "account_id": "CIRC_OFF_1",
-      "exchange_name": "ZebPay Instant Liquidity Node",
+      "exchange_name": "RupeeLedger Instant Liquidity Node",
       "wallet_address": "0x91e...22c77A0",
       "asset": "USDT",
       "category": "exchange_deposit_gateway",
