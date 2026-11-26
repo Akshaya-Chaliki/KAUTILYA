@@ -1,285 +1,273 @@
 ![Kautilya War Room Header](docs/assets/kautilya-header.png)
 
-# Kautilya: On-Premise AI Forensic Copilot for Banking Fraud & Money Layering
+# KAUTILYA — The AI Investigator Copilot for Financial Crime
 
 > **"Follow the money. Explain every step. Require human sign-off before action."**
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-009688.svg)](https://fastapi.tiangolo.com)
-[![Pytest Tests Passing](https://img.shields.io/badge/backend%20tests-243%20passing-brightgreen.svg)](backend/tests/)
-[![Frontend Tests Passing](https://img.shields.io/badge/frontend%20tests-31%20vitest%20%2B%20e2e-brightgreen.svg)](frontend/src/__tests__/)
-[![Architecture](https://img.shields.io/badge/Architecture-CPU%20Only%20%7C%20Air--Gapped-orange.svg)]()
+[![React 18](https://img.shields.io/badge/React-18%20%7C%20TypeScript-61DAFB.svg)](frontend/)
+[![Backend Tests](https://img.shields.io/badge/backend%20tests-243%20passing-brightgreen.svg)](backend/tests/)
+[![Frontend Tests](https://img.shields.io/badge/frontend%20tests-44%20vitest%20%2B%20e2e-brightgreen.svg)](frontend/src/__tests__/)
+[![Architecture](https://img.shields.io/badge/Architecture-CPU%20Only%20%7C%20100%25%20Air--Gapped-orange.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Kautilya** is an enterprise-grade, on-premise forensic investigation copilot engineered for commercial banks, Law Enforcement Agencies (LEAs), and Financial Intelligence Units (FIUs). It traces multi-layered mule account networks, detects circular layering loops and shell holding entities, scores illicit account nodes using explainable machine learning models, enriches off-ramp crypto transfers, and orchestrates actions via an autonomous multi-agent pipeline backed by an immutable SHA-256 cryptographic audit trail.
+**Kautilya** is an on-premise, air-gapped AI forensic investigator copilot built by **Team Clearly Cofused** for Indian cyber-crime units, Law Enforcement Agencies (LEAs), Financial Intelligence Units (FIU-IND), and bank AML/fraud teams. It traces multi-layered mule-account networks from victim complaints to shell companies and crypto off-ramps, explains every suspicion with SHAP attributions and Indian statutory citations, prioritizes **Golden-Hour** fund freezes, and seals every decision in a tamper-evident SHA-256 & Merkle audit chain.
 
 ---
 
-## Key Capabilities
+## Team — Clearly Cofused
 
-1. **Multi-Source Ingestion & NLP Extraction**:
-   - High-throughput CSV parsers for banking accounts and transaction ledgers with row-level validation.
-   - Text-based PDF statement extraction via `pdfplumber` with tabular grid bounding and graceful OCR fallback (`pytesseract`).
-   - Rule- and regex-based complaint narrative entity extractor supporting Indian currency formats (`8,00,000`, `₹4.5 Lakhs`, `Rs. 50,000`), IFSC codes, UTR identifiers, and timestamps.
-2. **Network Intelligence & Entity Resolution**:
-   - Directed multi-graph construction via NetworkX with money-conservation conservation validation.
-   - Exact and fuzzy entity resolution resolving disparate accounts across phone numbers, PAN card numbers, and device hardware hashes into unified actor clusters.
-   - Cycle detection (Johnson's algorithm) identifying circular trading and artificial volume loops.
-   - Louvain community detection isolating autonomous money laundering sub-clusters.
-   - Shell company heuristics flagging dormant accounts with sudden turnover surges.
-3. **Transparent Hybrid ML Risk Scoring**:
-   - **Logistic Base Core**: Glass-box logistic model based on pass-through ratios, velocity, dwell time, and fan-in degree ($b=-4.0, w=[2.5, 1.8, 1.2, 1.0]$).
-   - **Supervised XGBoost**: Gradient-boosted decision trees trained with strict case-disjoint cross-validation preventing data leakage.
-   - **Unsupervised Isolation Forest**: Outlier anomaly detection isolating novel money laundering behaviors.
-   - **SHAP Local Explainability**: TreeExplainer calculating exact percentage contribution per feature for every scored account.
-   - **Calibrated Ensemble Blend**: Constrained convex optimization ($\alpha \cdot R_{\text{LR}} + \beta \cdot R_{\text{XGB}} + \gamma \cdot R_{\text{IF}}$ subject to $\alpha+\beta+\gamma=1$).
-4. **VASP / Crypto Off-Ramp Tracing**:
-   - Matching outbound transfers against a synthetic Virtual Asset Service Provider (VASP) and unhosted crypto wallet watchlist.
-   - Graph node enrichment and automated Suspicious Transaction Report (STR) / Suspicious Activity Report (SAR) narrative synthesis.
-5. **Multi-Agent Pipeline & Trust Layer**:
-   - 7 autonomous forensic agents (Triage, Tracer, Analyst, Entity Resolver, Recovery, Legal, Report) coordinated by a stateful Supervisor.
-   - **Mandatory Human Approval Gate**: Cryptographically blocks all freezing orders, legal disclosures, or external actions until authorized by a credentialed compliance officer.
-   - **SHA-256 Hash Chain**: Tamper-evident immutable ledger recording every pipeline decision, model score, and investigator approval.
-   - Continuous active-learning feedback store with automated regression guard preventing model degradation upon retraining.
-6. **Forensic Replay & Simulation**:
-   - Step-by-step transaction chronological replay matching forensic timelines.
-   - What-if freeze simulator evaluating capital recovery outcomes under variable response latencies.
+| Role | Name |
+| :--- | :--- |
+| **Team Leader** | **D. Manju Mukesh** |
+| **Team Member** | **K. Sravani** |
+| **Team Member** | **Ch. Akshaya** |
+| **Team Member** | **T. Purnima** |
+| **Team Member** | **A. Satya Sumanth** |
+| **Team Member** | **J. Yasaswini** |
 
 ---
 
-## Architecture
+## The Problem & The "Refund Gap"
+
+Cyber-fraud proceeds move through mule accounts, shell companies, and crypto off-ramps within hours (approx. **6 hours** in our canonical scenario), while manual bank statement reconciliation takes **3–7 days**.
+- India reported **₹22,845.73 crore** in cyber-fraud losses in 2024 (up ~206% from ₹7,465.18 crore in 2023) across **36,37,288** incidents.
+- Of roughly **₹8,690 crore** frozen through the golden-hour system, only **₹167 crore (~2%)** has been refunded to victims.
+- **Core Bottleneck:** Not just detection, but tracing cross-bank networks in minutes, prioritizing where funds are still held, and producing court-admissible, tamper-evident evidence.
+
+**Kautilya complements** existing national platforms (NCRP, CFCFRMS, Suspect Registry, MuleHunter.AI) and replaces none.
+
+---
+
+## Complete System Architecture & 10-Step Pipeline
+
+Kautilya follows a 5-layer, 10-step architecture anchored by four strict engineering principles:
+1. **The LLM never produces numbers** — all rupee amounts, balances, timestamps, and scores come deterministically from integer-rupee ledgers and Python formulas.
+2. **Every score is explainable** — rules + classical ML + SHAP feature attributions + statutory Legal RAG citations.
+3. **The human decides** — mandatory Supervisor Approval Gate before any freeze or external action.
+4. **Data stays on-premise** — CPU-only, 100% air-gapped, zero external API or CDN dependencies.
 
 ```mermaid
 flowchart TD
-    subgraph Ingestion["1. Multi-Source Ingestion"]
-        A1["Bank Statements (CSV / PDF)"] --> P1["Parser & Table Extractor"]
-        A2["Victim Complaints (FIR / Text)"] --> P2["Indian Amount & Entity NLP Extractor"]
-        A3["VASP Watchlist"] --> P3["Crypto Endpoint Matcher"]
+    subgraph S1["1. Data Sources & Multi-Modal Ingestion (Steps 1–2)"]
+        D1["Bank Statements (CSV / PDF / OCR)"] --> I1["Parsers & pdfplumber + Tesseract"]
+        D2["Victim Complaints (FIR / Text)"] --> I2["Indian Currency, IFSC & UTR Extractor"]
+        D3["VASP / Crypto Watchlists & KYC"] --> I3["Validation & Money-Conservation Check"]
     end
 
-    subgraph Intelligence["2. Network & Feature Intelligence"]
-        P1 & P2 --> G1["Directed Money-Flow Graph"]
-        G1 --> G2["Entity Resolution (PAN, Phone, Device)"]
-        G1 --> G3["Cycle Detection & Louvain Communities"]
-        G1 --> G4["Behavioural Profiler (PTR, Dwell, Velocity)"]
+    subgraph S2["2. Network & ML Intelligence (Steps 3–6)"]
+        I1 & I2 & I3 --> N1["Directed Money-Flow Graph (NetworkX)"]
+        N1 --> N2["Entity Resolution (Phone, PAN, Device/SIM)"]
+        N1 --> N3["Cycle Detection, PageRank & Betweenness"]
+        N1 --> N4["Behavioural Profiler (PTR, Dwell Time, Fan-In)"]
+        N4 --> M1["Logistic Core + XGBoost + Isolation Forest"]
+        M1 --> M2["SHAP Local Explanations"]
     end
 
-    subgraph Scoring["3. Transparent ML Scoring Engine"]
-        G4 --> S1["Logistic Core (Glass-Box Baseline)"]
-        G4 --> S2["XGBoost (Supervised Multi-Case)"]
-        G4 --> S3["Isolation Forest (Anomaly Detection)"]
-        S1 & S2 & S3 --> S4["Constrained Ensemble Blend"]
-        S4 --> S5["SHAP Local Explanations"]
+    subgraph S3["3. Recovery, Legal RAG & Agents (Steps 7–8)"]
+        M2 & N3 --> R1["Golden-Hour Engine (Held Balances & Freeze Priority)"]
+        R1 --> R2["What-If Delay Simulator (0h–8h Leakage Curve)"]
+        M2 --> L1["TF-IDF Legal RAG (PMLA, BNS, BNSS, IT Act, FIU-IND)"]
+        R1 & L1 --> AG["7 Logged Agents + Supervisor Controller"]
     end
 
-    subgraph Agents["4. Logged Autonomous Agent Pipeline"]
-        S4 & S5 --> AG1["Triage Agent"]
-        AG1 --> AG2["Tracer Agent"]
-        AG2 --> AG3["Analyst Agent"]
-        AG3 --> AG4["Entity Resolver Agent"]
-        AG4 --> AG5["Recovery Agent (Freeze Prioritisation)"]
-        AG5 --> AG6["Legal Agent (PMLA / CrPC Notices)"]
-        AG6 --> AG7["Report Agent (SAR / STR Dossier)"]
-        AG1 & AG2 & AG3 & AG4 & AG5 & AG6 & AG7 <--> SUP["Supervisor Controller"]
-    end
-
-    subgraph Trust["5. Trust Layer & Human-in-the-Loop"]
-        SUP --> HUG{"Human Approval Gate\n(Compliance Officer)"}
-        HUG -- "Approve" --> ACT["Action Execution & Freeze Orders"]
-        HUG -- "Reject / Feedback" --> FB["Feedback Store & Active Retraining"]
-        ACT & HUG & SUP --> HC["SHA-256 Tamper-Evident Hash Chain"]
+    subgraph S4["4. Investigator War Room & Trust Layer (Steps 9–10)"]
+        AG --> HG{"Human Approval Gate\n(Supervisor Clearance)"}
+        HG -- "Approve Freeze" --> HC["SHA-256 Hash Chain + Merkle Root QR"]
+        HG -- "Verified Outcome" --> FB["Feedback Store & Regression-Guarded Retraining"]
     end
 ```
 
+### Layer-to-Pipeline Mapping
+
+| Layer | Pipeline Steps | Core Modules |
+| :--- | :--- | :--- |
+| **Ingestion** | Steps 1–2 | CSV parser, `pdfplumber` PDF extractor + OCR fallback, Indian FIR/complaint extractor, duplicate & money-conservation check |
+| **Intelligence** | Steps 3–7 | Behavioural features (`PTR`, dwell time, fan-in), Rules engine, Logistic core + XGBoost + Isolation Forest + SHAP, PageRank/Betweenness/Cycles, Entity Resolution, Golden-Hour freeze prioritization |
+| **Investigator** | Steps 8–9 | TF-IDF Legal RAG, template-guarded STR & freeze-letter drafting, React 18 War Room (11 screens), allow-listed NL Copilot, SHA-256 + Merkle evidence chain |
+| **Feedback Store** | Step 10 | Verified investigator decisions stored for hold-out validated retraining with regression guard |
+
 ---
 
-## Quick Start: One-Command Run
+## How the 7 Specialized Agents Work Together
 
-To run the entire pipeline end-to-end (synthetic data generation, model training, cross-seed evaluation, sample PDF creation, full test suite, and launch the forensic dashboard):
+Kautilya orchestrates **7 specialized agents** under a stateful **Supervisor Controller** (`backend/kautilya/agents/`). Every agent only accesses the tools scoped to its role, and every step/tool call is logged to the immutable audit trail before pausing at the **Human Supervisor Gate**.
 
-### Windows (PowerShell)
+```mermaid
+flowchart LR
+    T["1. Triage\n(Ingest & Classify)"] --> TR["2. Tracer\n(Graph & Collectors)"]
+    TR --> AN["3. Analyst\n(ML + SHAP Scoring)"]
+    AN --> ER["4. Entity Resolver\n(Device / SIM / KYC)"]
+    ER --> LG["5. Legal\n(PMLA / BNS / IT Act RAG)"]
+    LG --> RC["6. Recovery\n(Freeze Priority & What-If)"]
+    RC --> RP["7. Report\n(STR & Freeze Letters)"]
+    RP --> HS{{"Human Supervisor Gate\nApprove · Reject · Request Info"}}
+```
+
+| Order | Agent | Responsibility | Scoped Tools |
+| :--- | :--- | :--- | :--- |
+| **1** | **Triage** | Parses statements & complaints, classifies typology, runs conservation check | Ingestion parsers, validator |
+| **2** | **Tracer** | Builds directed money-flow graph, traces hops, identifies central collector (`Z`) | NetworkX graph, PageRank, betweenness |
+| **3** | **Analyst** | Evaluates hard rules + hybrid ML ensemble (`LR + XGB + IF`) + SHAP | Scoring engine, TreeExplainer |
+| **4** | **Entity Resolver** | Links disparate mule accounts across phones, PANs, devices, SIMs, shell directors | Fuzzy matcher, bipartite device graph |
+| **5** | **Legal** | Grounds findings in Indian statutes (`PMLA 2002`, `BNS`, `BNSS`, `IT Act 2000`, `FIU-IND`) | TF-IDF Legal RAG retriever |
+| **6** | **Recovery** | Computes running balances, Golden-Hour freeze priority (`B × S / 100`), delay leakage | Balance tracker, What-If simulator |
+| **7** | **Report** | Compiles freeze request letters, STR/SAR narrative, and Merkle evidence bundle | TemplateDrafter, hash chain, Merkle tree |
+| **Gate** | **Human Supervisor** | Mandatory sign-off (`POST /freeze/approve`); nothing is frozen without supervisor approval | RBAC clearance (`supervisor`), SHA-256 audit log |
+
+---
+
+## Prototype Built (End-to-End Working System)
+
+### 1. Canonical Demo Case ("Operation Golden Hour")
+- **Topology:** `13` accounts (`5` victims `V1–V5`, `4` mules `A1–A4`, `2` layering companies `CO_X`, `CO_Y`, `1` central collector `Z` / *Bluepeak Enterprises*, `1` crypto off-ramp `OFFRAMP`), `14` transactions.
+- **Money Conservation:** `₹31,00,000` victim inflow = `₹18,00,000` sent to crypto off-ramp + **`₹13,00,000` (`41.9%`) still recoverable** across 6 flagged accounts (`Z`, `CO_Y`, `CO_X`, `A1`, `A3`, `A4`).
+- **Top Flagged Mule:** `A1` (*Rohit K. Yadav*) — Risk `96.1`, Pass-Through Ratio `0.968`.
+
+### 2. Backend Engine (`backend/kautilya/` — FastAPI + Python 3.11+)
+- **20+ REST API Endpoints:** Case loading, 11 ready-to-load presets (`demo_case`, 8 generated typology bundles under `data/sample/test_cases/`, 2 PDF/FIR presets), multi-modal upload (`POST /cases/upload`), 10-typology on-demand synthetic generator (`POST /cases/generate`), alerts, graph, node forensic detail, chronological replay, what-if simulator, supervisor-gated freeze approval, 7-agent trace, evidence Merkle/QR, crypto watchlist, allow-listed NL Copilot, and Legal RAG.
+- **Strict Integer Rupee Math:** Zero floating-point drift in ledger balances or conservation checks.
+- **243 Pytest Tests Passing** across unit, formula, conservation, ML, graph, agent, trust, ingestion, and API suites.
+
+### 3. React 18 War Room Frontend (`frontend/` — TypeScript + Vite + Tailwind + Cytoscape.js)
+- **Entry & Branding:**
+  - **Hero Video Showcase (`HeroPage.tsx`)** with Enter War Room & 1-click Quick Demo launch.
+  - **Minimal RBAC Login Gate (`LoginPage.tsx`)** with segmented roles (`Supervisor` / `Investigator` / `Viewer`), permission hints, and Quick Demo login.
+  - **Glassmorphism Design System + Performance Mode (`usePerformanceMode`)** with automatic FPS guard, `prefers-reduced-transparency` fallbacks, and manual toggle.
+  - **Single-Source Branding (`Logo.tsx`, `logo.svg`)** featuring the Kautilya hexagonal shield + speedometer dial mark.
+- **11 Interactive Investigation Screens:**
+  1. **Ingestion Studio (`IngestionStudio.tsx`)**: Searchable/filterable 11-case vault, multi-modal CSV/PDF/FIR upload with row-level error diagnostics, and 10-typology synthetic generator.
+  2. **Alert Queue (`AlertQueue.tsx`)**: Ranked alerts defaulting to High Risk, plain-English explanations, sticky XAI Spotlight, and SHAP attribution bars.
+  3. **Money-Flow Graph & 3-Column Node Inspector (`MoneyFlowGraph.tsx`, `NodeInspector.tsx`)**: Cytoscape SVG entity-card nodes, barycenter crossing-free lanes, animated flow trails, minimap, and a wide `90vw` focus-trapped 3-column forensic modal (`<EntitySnapshot />`, `<FlagReasoning />`, `<LegalCitations />`).
+  4. **Fund-Trail Replay (`FundTrailReplay.tsx`)**: Step/speed (`0.5x`/`1x`/`2x`) transport, live SVG path map, UTR + IST transfer ledger, and cumulative balances.
+  5. **Freeze & What-If Simulator (`FreezeListPanel.tsx`, `WhatIfPanel.tsx`, `FreezeLetterModal.tsx`)**: Manual vs. Kautilya hero comparison, `PeakChart` + glowing monotone cubic spline decay curve with cliff callouts, **Group by Bank** toggle, printable **Freeze Request Letter** modal with QR, and Supervisor-only **Approve All Freezes**.
+  6. **Agent Trace (`AgentPipelinePanel.tsx`)**: 7-agent pipeline telemetry, step logs, and Human Approval Gate status.
+  7. **Evidence & Audit (`EvidenceAuditPanel.tsx`)**: Immutable SHA-256 ledger, `8...6` copyable hashes, Merkle Root QR seal, client-side **Simulate Tampering / Restore**, and one-click **Export Court Dossier** modal (`Print / Save PDF`).
+  8. **Crypto Watchlist (`CryptoWatchlistPanel.tsx`)**: Synthetic VASP/wallet matches and STR narrative previews.
+  9. **Investigation Copilot (`CopilotPanel.tsx`)**: Allow-listed natural-language Q&A supporting both node IDs (`Z`) and entity display names (`Bluepeak Enterprises`), matched nodes, and query history.
+  10. **Legal RAG (`LegalRagPanel.tsx`)**: Retrieved `PMLA`, `BNS`, `BNSS`, `IT Act`, and `FIU-IND` statutory chunks.
+  11. **Network Timeline (`NetworkTimelinePanel.tsx`)**: Temporal burst & layering slider.
+- **War Room Productivity Upgrades:**
+  - **`Cmd+K` / `Ctrl+K` Command Palette (`CommandPalette.tsx`)** to jump to screens, search entities, switch scenarios, or toggle modes.
+  - **Live Golden-Hour Clock (`TopHeader.tsx`)** showing elapsed time since case ingest, `₹/min` + `~₹/sec` leakage ticker, **`100% Air-Gapped`** badge, and **Quick Scenario Switch** menu.
+  - **30-Second Guided Demo (`GuidedDemoOverlay.tsx`)** with offline `window.speechSynthesis` voice narration toggle.
+  - **Realistic Synthetic Display Layer (`entity_directory.json`)** with fictional Indian people/companies/banks, masked accounts (`XXXX4821`), IFSCs, UPI handles, UTR refs, IST timestamps, and Viewer PII redaction.
+
+---
+
+## Mathematical Foundations & Verified Evaluation Metrics
+
+- **Money Conservation:** $\sum_{v \in V} \text{in}_v = \sum_{o \in O} \text{out}_o + \sum_{a \in A} B_a$ (`₹31,00,000 = ₹18,00,000 + ₹13,00,000`)
+- **Behavioural Features:** $\text{PTR}_a = O_a / I_a$, speed score $s_a = e^{-d_a / 120}$, fan-in $f_a = \min(n_{\text{unrelated}} / 5, 1)$
+- **Hybrid Risk Score:** $S_a = \alpha R_a^{\text{LR}} + \beta R_a^{\text{XGB}} + \gamma R_a^{\text{IF}}$ ($\alpha + \beta + \gamma = 1$) with SHAP attribution $\phi_j$
+- **Freeze Priority:** $P_a = B_a \times (S_a / 100)$ (`Z`: `4,50,000 × 0.94 = ₹4,23,000`)
+- **Hash Chain:** $H_i = \text{SHA-256}(H_{i-1} \parallel \text{digest}(e_i) \parallel t_i)$
+
+| Metric | Target | Measured Benchmark (`docs/evaluation_results.md`) | Status |
+| :--- | :--- | :--- | :--- |
+| **Precision** | > 85.0% | **98.21% ± 2.25%** (95% CI: 95.83% – 100.0%) | PASS |
+| **Recall** | > 90.0% | **100.00% ± 0.00%** (95% CI: 100.0% – 100.0%) | PASS |
+| **False Positive Rate (FPR)** | < 5.0% | **0.10% ± 0.13%** (95% CI: 0.00% – 0.23%) | PASS |
+| **F1-Score** | — | **0.9908 ± 0.0118** | PASS |
+| **ROC-AUC** | — | **0.9995 ± 0.0006** | PASS |
+| **Recoverable Amount Error** | < 5.0% | **0.00%** | PASS |
+
+---
+
+## Quick Start & Verification
+
+### 1. Run Locally (Development)
 ```powershell
-powershell scripts/demo.ps1
-```
-
-### Linux / macOS
-```bash
-chmod +x scripts/demo.sh
-./scripts/demo.sh
-```
-
-### Via Makefile
-```bash
-make demo
-```
-
-The script runs the complete test suite (222 passing unit and integration tests) and launches the interactive dashboard at `http://localhost:8501`.
-
----
-
-## Installation & Setup
-
-### Prerequisites
-- Python 3.11+
-- Node.js 20+ (Optional, for upcoming React production frontend)
-- Git
-
-### 1. Clone & Set Up Virtual Environment
-
-```bash
-git clone https://github.com/your-org/kautilya.git
-cd Kautilya
-
-# Create and activate Python virtual environment
-python -m venv venv
-# On Linux / macOS:
-source venv/bin/activate
-# On Windows:
-.\venv\Scripts\Activate.ps1
-
-# Install pinned dependencies
-pip install -r backend/requirements.txt
-```
-
-### 2. Standalone Service Execution
-
-#### Start FastAPI Backend Engine:
-```bash
+# Terminal 1 — FastAPI Backend (http://127.0.0.1:8000)
 cd backend
-uvicorn kautilya.api.main:app --reload --host 0.0.0.0 --port 8000
-```
-Swagger UI interactive API documentation will be available at `http://localhost:8000/docs`.
+pip install -r requirements.txt
+python -m uvicorn kautilya.api.main:app --host 127.0.0.1 --port 8000
 
-#### Start Production React 18 + Cytoscape.js Frontend (Recommended):
-```bash
+# Terminal 2 — React 18 War Room Frontend (http://127.0.0.1:5173)
 cd frontend
 npm install
-npm run dev      # Vite dev server on http://localhost:5173 (proxies /api -> :8000)
-# Tests:
-npm test         # Vitest + React Testing Library unit/component suite
-npm run test:e2e # Playwright end-to-end smoke test
+npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-#### Start Streamlit Forensic Fallback Dashboard:
-```bash
-cd streamlit_fallback
-streamlit run app.py
-```
-Open `http://localhost:8501` to view the Streamlit fallback workspace.
-
-### 3. Docker Deployment (Containerized)
-
-Kautilya includes production Docker configurations for fully containerized, air-gapped CPU deployments:
-
-```bash
+### 2. Run via Docker Compose
+```powershell
 docker compose up --build
 ```
-- **Backend API**: `http://localhost:8000`
-- **Production React Frontend (nginx)**: `http://localhost:8080` (`5173` in local Vite dev mode)
-- **Streamlit Fallback**: `http://localhost:8501`
+- Production UI (Nginx): `http://localhost:8080`
+- FastAPI Backend: `http://localhost:8000`
+
+### 3. Run All Tests
+```powershell
+# Backend Pytest (243 tests)
+python -m pytest backend/tests/ -q
+
+# Frontend Vitest (11 files, 44 tests) & Production Build
+cd frontend
+npx vitest run
+npm run build
+
+# Chrome Playwright E2E Smoke Test
+npx playwright test --reporter=list
+```
 
 ---
 
-## CPU-Only Architecture & Air-Gapped Operation
-
-Kautilya is explicitly architected to operate on **commodity enterprise CPU infrastructure** without external network dependencies or GPU hardware:
-
-- **Zero GPU Dependency**: XGBoost and Isolation Forest models leverage OpenMP CPU parallelism. Model scoring takes under 15 milliseconds for networks of 2,000+ accounts.
-- **Fast Local Explainability**: Tree-based SHAP computations run using optimized C++ TreeExplainer algorithms directly in RAM.
-- **Integer Arithmetic for Financial Integrity**: All transaction quantities, balances, and recoverable allocations are computed strictly in **integer Indian rupees (`int`)**, eliminating floating-point rounding errors.
-- **Air-Gapped & Secure**: No external API keys or cloud calls are executed at runtime. All telemetry, model artifacts, and audit trails reside locally.
-
----
-
-## Benchmark Evaluation Results
-
-Kautilya's models are evaluated across **5 independent generator seeds** and case-disjoint splits to guarantee zero data leakage between training and testing sets.
-
-| Metric | Target | Measured Result | Status |
-| :--- | :---: | :---: | :---: |
-| **Precision** | > 85.0% | **98.21% ± 2.25%** (95% CI: 95.83% - 100.0%) | **PASS** |
-| **Recall** | > 90.0% | **100.00% ± 0.00%** (95% CI: 100.0% - 100.0%) | **PASS** |
-| **False Positive Rate (FPR)** | < 5.0% | **0.10% ± 0.13%** (95% CI: 0.00% - 0.23%) | **PASS** |
-| **F1-Score** | - | **0.9908 ± 0.0118** | **PASS** |
-| **ROC-AUC** | - | **0.9995 ± 0.0006** | **PASS** |
-| **Recoverable Amount Error** | < 5.0% | **0.00%** (Verified on clean & noisy test typologies) | **PASS** |
-
-Detailed cross-seed metrics, confusion matrices, and rule precision logs are documented in [`docs/evaluation_results.md`](docs/evaluation_results.md).
-
----
-
-## System Components & Directory Layout
+## Repository Structure
 
 ```
 Kautilya/
 ├── backend/
 │   ├── kautilya/
-│   │   ├── agents/          # 7 Logged Autonomous Agents + Supervisor Controller
-│   │   ├── api/             # FastAPI REST endpoints (/cases, /alerts, /freeze, /graph)
-│   │   ├── copilot/         # Natural-language copilot (keyword/intent graph queries)
-│   │   ├── crypto/          # Synthetic VASP watchlist & crypto off-ramp tracing
-│   │   ├── datagen/         # Synthetic data generator (layering, circular, fan-in/out, UPI)
-│   │   ├── entities/        # Entity resolution (PAN, phone, device, SIM bipartite)
-│   │   ├── evaluation/      # Multi-seed evaluation, bootstrap CIs, validation tuning
-│   │   ├── evidence/        # Merkle tree evidence bundles & SHA-256 hash chain
-│   │   ├── features/        # Graph & behavioural feature extractors (PTR, velocity)
-│   │   ├── federated/       # Federated learning simulation (FedAvg) & GNN comparison
-│   │   ├── feedback/        # Active learning feedback store
-│   │   ├── graph/           # NetworkX multigraph, cycle detection, Louvain clustering
-│   │   ├── ingestion/       # CSV & PDF statement parsers + Indian complaint NLP
-│   │   ├── network/         # Entity resolution (PAN, phone, device hash) & memory
-│   │   ├── recovery/        # Held-balance calculation, freeze prioritisation & what-if
-│   │   ├── scoring/         # Logistic core, XGBoost, Isolation Forest, SHAP explainability
-│   │   ├── trust/           # SHA-256 hash chain, audit log, active retraining guard
-│   │   ├── config.py        # Central configuration & tunable hyperparameters
-│   │   └── formulas.py      # Mathematical implementations verified against project spec
-│   ├── scripts/             # Training, PDF generation, and retraining utilities
-│   ├── tests/               # 222 comprehensive unit, regression, and gate tests
-│   └── requirements.txt     # Pinned Python package dependencies
+│   │   ├── agents/          # 7 Specialized Agents + Supervisor Controller
+│   │   ├── api/             # FastAPI REST endpoints (main.py, ingestion_routes.py, schemas.py)
+│   │   ├── audit/           # Append-only audit logging
+│   │   ├── copilot/         # Allow-listed NL graph query engine
+│   │   ├── crypto/          # Synthetic VASP watchlist & STR narrative generator
+│   │   ├── datagen/         # Synthetic 10-typology fraud case generator
+│   │   ├── drafting/        # Template-guarded report & notice drafter
+│   │   ├── entities/        # Entity resolution (PAN, phone, device/SIM, shell companies)
+│   │   ├── evaluation/      # Cross-seed evaluation & bootstrap CIs
+│   │   ├── evidence/        # SHA-256 hash chain & Merkle tree sealer
+│   │   ├── features/        # Behavioural & graph feature extractors
+│   │   ├── federated/       # FedAvg simulation & GNN vs XGBoost comparison
+│   │   ├── feedback/        # Active-learning feedback store
+│   │   ├── graph/           # NetworkX multigraph, cycles, PageRank, betweenness
+│   │   ├── ingestion/       # CSV, pdfplumber PDF + OCR, Indian FIR extractors
+│   │   ├── legal_rag/       # TF-IDF statutory retriever (PMLA, BNS, BNSS, IT Act)
+│   │   ├── recovery/        # Running balances, freeze prioritisation & what-if simulator
+│   │   └── scoring/         # Logistic core, XGBoost, Isolation Forest, SHAP, rules
+│   ├── models/              # Trained joblib artifacts
+│   └── tests/               # 243 Pytest unit & integration tests
 ├── data/
-│   ├── sample/              # Ground-truth demo case CSVs and sample statement PDFs
-│   └── synthetic/           # Generated synthetic datasets (accounts, txns, labels)
-├── docker/
-│   ├── Dockerfile.backend   # Multi-stage CPU Dockerfile for FastAPI engine
-│   └── Dockerfile.streamlit # Container definition for Streamlit dashboard
-├── docs/                    # Architectural specs, evaluation results, audit reports
-├── scripts/
-│   ├── demo.sh              # One-command demo execution script (Linux/macOS)
-│   └── demo.ps1             # One-command demo execution script (Windows PowerShell)
-├── streamlit_fallback/      # Interactive Streamlit forensic investigation workspace
-├── docker-compose.yml       # Production Docker Compose orchestration
-├── Makefile                 # Make automation targets
-└── README.md                # Comprehensive documentation
+│   └── sample/              # Canonical demo CSVs + 8 pre-built test_cases/ bundles
+├── docker/                  # Dockerfile.backend, Dockerfile.frontend, Dockerfile.streamlit, nginx.conf
+├── docs/                    # KAUTILYA_PROJECT_REPORT.md, STATUS.md, evaluation_results.md
+├── frontend/
+│   ├── e2e/                 # Playwright end-to-end smoke test
+│   └── src/
+│       ├── __tests__/       # 11 Vitest suites (44 tests)
+│       ├── api/             # Typed FastAPI client & TypeScript schemas
+│       ├── assets/          # Single-source logo.svg
+│       ├── components/      # 11 War Room screens + CommandPalette, PeakChart, GlassBackdrop
+│       ├── data/            # entity_directory.json (synthetic display layer)
+│       ├── hooks/           # useCaseData.ts
+│       ├── styles/          # tokens.css
+│       └── utils/           # format.ts, rbac.ts, entityDirectory.ts, performanceMode.ts
+├── scripts/                 # One-command demo & verification scripts
+├── docker-compose.yml
+└── README.md
 ```
 
 ---
 
-## Limitations & Current Assumptions
+## Synthetic Data & Preserved Stubs
 
-1. **Synthetic VASP Watchlist**: Crypto off-ramp tracking currently references an onboarded synthetic registry of exchange deposit addresses and unhosted wallets (`backend/kautilya/crypto/watchlist.json`).
-2. **Text-Based Statement PDFs**: Native PDF extraction expects structured tabular text. Scanned raster PDFs are routed through the Tesseract OCR fallback engine, which requires Tesseract system binaries installed on the host.
-3. **English Complaint Texts (Stubs Note)**: The complaint NLP entity extractor currently processes English-language cybercrime narratives and FIR statements. Multi-lingual extraction (**Hindi and Telugu**) and on-premise **Ollama / Mistral-7B legal drafting** (`OllamaDrafter` stub raising `NotConfigured`) remain deferred to the Dec 18 release; deterministic `TemplateDrafter` handles all legal notices offline without LLM numerical generation.
-4. **Deterministic Money Rules**: Financial calculations strictly forbid non-deterministic LLM generation; financial numbers are always retrieved directly from transactional databases.
-
----
-
-## Roadmap: Dec 18 Release
-
-The upcoming release expands Kautilya's multi-modal capabilities while strictly preserving the air-gapped CPU architecture:
-
-- [ ] **On-Premise Local LLM Legal Drafting (Ollama / Mistral-7B)**:
-  - Automated drafting of section 91/102 CrPC notices, FIU-IND Suspicious Transaction Reports (STRs), and bank lien requests.
-  - Template-guarded prompting where all monetary amounts, account numbers, and timestamps are injected from verified database records.
-  - Pre-configured service block ready in `docker-compose.yml`.
-- [ ] **Multi-Lingual Complaint Extraction**:
-  - Native NLP support for Indian regional complaint narratives in Hindi and Telugu.
-- [ ] **Graph Neural Network (GNN) Topology Embeddings**:
-  - Integration of lightweight PyTorch Geometric GraphSAGE embeddings for structural anomaly classification across multi-hop subgraphs.
-- [ ] **Production React 18 + Cytoscape.js Frontend**:
-  - Full-featured React dashboard with interactive canvas zooming, real-time node dragging, and multi-filter investigation panels.
+- **Synthetic Data Disclaimer:** All individuals, companies, banks, account numbers, IFSC codes, UPI handles, UTR references, and crypto wallet addresses in the demo are 100% synthetic.
+- **Preserved Stubs:** `OllamaDrafter` (`NotConfigured` fallback to deterministic `TemplateDrafter`) and Hindi/Telugu complaint NLP extraction remain stubbed for a future milestone; the entire shipped pipeline executes deterministically offline on CPU.
 
 ---
 
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.
