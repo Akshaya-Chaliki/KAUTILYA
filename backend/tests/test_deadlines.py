@@ -92,24 +92,27 @@ def test_hold_extension_and_legal_direction_boundaries() -> None:
 
 
 def test_hold_deadline_api_endpoints_rbac_and_audit() -> None:
+    from tests.auth_helpers import create_and_login_client
+
     audit_log.clear()
-    client = TestClient(app)
-    load_resp = client.post("/cases/demo/load")
+    sup = create_and_login_client(role="supervisor")
+    viewer = create_and_login_client(role="viewer")
+    inv = create_and_login_client(role="investigator")
+
+    load_resp = sup.post("/cases/demo/load")
     assert load_resp.status_code == 200
     case_id = load_resp.json()["case_id"]
 
-    app_resp = client.post(
+    app_resp = sup.post(
         "/freeze/approve",
         json={"case_id": case_id, "account_id": "Z", "investigator": "Sup_A"},
-        headers={"X-Kautilya-Role": "supervisor"},
     )
     assert app_resp.status_code == 200
     start_str = app_resp.json()["approved_at"][:10]
     start_d = date.fromisoformat(start_str)
 
-    fl_day75 = client.get(
+    fl_day75 = sup.get(
         f"/cases/{case_id}/freeze-list?as_of={(start_d + timedelta(days=75)).isoformat()}",
-        headers={"X-Kautilya-Role": "supervisor"},
     )
     assert fl_day75.status_code == 200
     holds = fl_day75.json()["holds"]
@@ -117,38 +120,32 @@ def test_hold_deadline_api_endpoints_rbac_and_audit() -> None:
     assert holds[0]["account_id"] == "Z"
     assert holds[0]["status"] == STATUS_NOTICE_DUE
 
-    viewer_fl = client.get(
-        f"/cases/{case_id}/freeze-list",
-        headers={"X-Kautilya-Role": "viewer"},
-    )
+    viewer_fl = viewer.get(f"/cases/{case_id}/freeze-list")
     assert viewer_fl.status_code == 200
     assert viewer_fl.json()["holds"][0]["account_id"] == "*"
 
-    inv_ext = client.post(
+    inv_ext = inv.post(
         f"/cases/{case_id}/holds/Z/extend",
         json={"extension_days": 90, "actor": "Inv_B"},
-        headers={"X-Kautilya-Role": "investigator"},
     )
     assert inv_ext.status_code == 403
 
     before = len(audit_log.records)
-    sup_ext = client.post(
+    sup_ext = sup.post(
         f"/cases/{case_id}/holds/Z/extend",
         json={
             "extension_days": 90,
             "actor": "Sup_A",
             "as_of": (start_d + timedelta(days=80)).isoformat(),
         },
-        headers={"X-Kautilya-Role": "supervisor"},
     )
     assert sup_ext.status_code == 200
     assert sup_ext.json()["status"] == STATUS_EXTENDED
     assert len(audit_log.records) == before + 1
 
-    sup_cov = client.post(
+    sup_cov = sup.post(
         f"/cases/{case_id}/holds/Z/legal-direction",
         json={"reference": "BNSS Sec 106 Order #44", "actor": "Sup_A"},
-        headers={"X-Kautilya-Role": "supervisor"},
     )
     assert sup_cov.status_code == 200
     assert sup_cov.json()["status"] == STATUS_COVERED

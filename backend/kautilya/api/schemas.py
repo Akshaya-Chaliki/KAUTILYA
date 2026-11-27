@@ -591,4 +591,42 @@ class ReportVerifyResponse(BaseModel):
     summary: str
 
 
+class LoginPasswordRequest(BaseModel):
+    username: str
+    password: str
+
+
+class LoginPasswordResponse(BaseModel):
+    pending_token: str
+    requires_enrollment: bool
+    expires_in: int
+
+
+class PendingTokenRequest(BaseModel):
+    pending_token: str
+
+
+class EnrollmentStartResponse(BaseModel):
+    qr_data_uri: str
+    provisioning_uri: str
+    manual_key: str
+    username: str
+    issuer: str
+
+
+class TotpVerifyRequest(BaseModel):
+    pending_token: str
+    code: str
+
+
+class AuthSessionResponse(BaseModel):
+    username: str
+    display_name: str
+    badge_id: str
+    role: str
+    expires_at: str
+    csrf_token: str
+
+
+
 

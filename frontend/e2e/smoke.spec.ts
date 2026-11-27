@@ -1,22 +1,68 @@
+import { execFileSync } from "node:child_process";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload -> demo -> drawer -> copilot -> freeze -> evidence", async ({
   page,
 }) => {
+  test.setTimeout(90_000);
+  const backendDir = path.resolve(process.cwd(), "..", "backend");
+  const uname = `e2e_sup_${Date.now()}`;
+  const upass = "StrongE2EPass#2026";
+  execFileSync("python", ["-m", "kautilya.auth.cli", "init-keys"], {
+    cwd: backendDir,
+    stdio: "inherit",
+  });
+  execFileSync(
+    "python",
+    [
+      "-m",
+      "kautilya.auth.cli",
+      "create-user",
+      "--username",
+      uname,
+      "--role",
+      "supervisor",
+      "--display-name",
+      "SP. Arjun Verma",
+      "--badge-id",
+      "SUP-IN-01",
+      "--password",
+      upass,
+    ],
+    { cwd: backendDir, stdio: "inherit" }
+  );
+
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
 
-  // 0a. Landing Hero Page with /hero-kautilya.mp4 centerpiece -> Enter War Room
   await expect(page.getByTestId("hero-page")).toBeVisible();
   await expect(page.getByTestId("hero-video")).toBeVisible();
   await page.getByTestId("hero-enter-btn").click();
 
-  // 0b. Quick demo sign in via minimal Operator Login Gate
   await expect(page.getByTestId("login-page")).toBeVisible();
   await expect(page.getByTestId("login-card")).toBeVisible();
-  await expect(page.getByTestId("role-segmented-control")).toBeVisible();
+  await expect(page.getByTestId("role-segmented-control")).toBeHidden();
   await expect(page.getByTestId("kautilya-logo")).toBeVisible();
-  await page.getByTestId("quick-login-supervisor").click();
+
+  await page.getByTestId("login-username-input").fill(uname);
+  await page.getByTestId("login-password-input").fill(upass);
+  await page.getByTestId("login-password-submit").click();
+
+  await expect(page.getByTestId("totp-qr-image")).toBeVisible();
+  await page.getByTestId("totp-manual-key-btn").click();
+  const manualSecret = (await page.getByTestId("totp-manual-key").innerText()).trim();
+  const otp = execFileSync(
+    "python",
+    ["-c", `import pyotp; print(pyotp.TOTP("${manualSecret}").now())`],
+    { cwd: backendDir }
+  )
+    .toString()
+    .trim();
+
+  await page.getByTestId("totp-code-input").fill(otp);
+  await page.getByTestId("totp-submit-btn").click();
+  await expect(page.getByTestId("signed-in-role-badge")).toHaveText("supervisor");
 
   // 1. Open Ingestion via Case dropdown menu, verify Case Vault & upload custom CSV
   await page.getByRole("button", { name: /^Case$/i }).click();
@@ -192,7 +238,11 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await page.getByTestId("performance-mode-toggle").click();
   await expect(page.locator("html")).not.toHaveClass(/k-perf-mode/);
 
-  // 8. Launch Guided Demo overlay from Header
+  // 8. Launch Guided Demo overlay from Header, then Sign Out
   await page.getByRole("button", { name: /Guided Demo/i }).click();
   await expect(page.getByTestId("guided-demo-overlay")).toBeVisible();
+  await page.getByRole("button", { name: /Close Guided Demo/i }).click();
+  await expect(page.getByTestId("guided-demo-overlay")).toBeHidden();
+  await page.getByRole("button", { name: /Sign Out/i }).click();
+  await expect(page.getByTestId("login-page")).toBeVisible();
 });

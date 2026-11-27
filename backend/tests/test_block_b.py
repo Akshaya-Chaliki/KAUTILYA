@@ -6,7 +6,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kautilya.api.main import app
-from kautilya.api.roles import Role, get_role, mask_account, mask_pan, mask_phone
+from kautilya.api.roles import mask_account, mask_pan, mask_phone
+from tests.auth_helpers import create_and_login_client
 from kautilya.evidence.merkle import (
     MerkleTree,
     build_merkle_tree,
@@ -107,67 +108,66 @@ class TestMerkleTree:
 
 # ── Roles & access control ──────────────────────────────────────────
 
-client = TestClient(app)
+@pytest.fixture()
+def sup_client():
+    return create_and_login_client(role="supervisor")
 
 
 @pytest.fixture()
-def case_id() -> str:
-    r = client.post("/cases/demo/load")
+def case_id(sup_client) -> str:
+    r = sup_client.post("/cases/demo/load")
     return r.json()["case_id"]
 
 
 class TestRoles:
-    def test_supervisor_can_approve(self, case_id):
-        r = client.post(
+    def test_supervisor_can_approve(self, sup_client, case_id):
+        r = sup_client.post(
             "/freeze/approve",
             json={"case_id": case_id, "account_id": "Z", "investigator": "sup1"},
-            headers={"X-Kautilya-Role": "supervisor"},
         )
         assert r.status_code == 200
 
     def test_investigator_gets_403(self, case_id):
-        r = client.post(
+        inv = create_and_login_client(role="investigator")
+        r = inv.post(
             "/freeze/approve",
             json={"case_id": case_id, "account_id": "Z", "investigator": "inv1"},
-            headers={"X-Kautilya-Role": "investigator"},
         )
         assert r.status_code == 403
 
     def test_viewer_gets_403(self, case_id):
-        r = client.post(
+        viewer = create_and_login_client(role="viewer")
+        r = viewer.post(
             "/freeze/approve",
             json={"case_id": case_id, "account_id": "Z", "investigator": "v1"},
-            headers={"X-Kautilya-Role": "viewer"},
         )
         assert r.status_code == 403
 
-    def test_missing_header_defaults_viewer_403(self, case_id):
-        r = client.post(
+    def test_unauthenticated_gets_401(self, case_id):
+        anon = TestClient(app)
+        r = anon.post(
             "/freeze/approve",
             json={"case_id": case_id, "account_id": "Z", "investigator": "anon"},
         )
-        assert r.status_code == 403
+        assert r.status_code == 401
 
-    def test_unknown_role_defaults_viewer_403(self, case_id):
-        r = client.post(
+    def test_spoofed_role_header_ignored_for_viewer(self, case_id):
+        viewer = create_and_login_client(role="viewer")
+        r = viewer.post(
             "/freeze/approve",
             json={"case_id": case_id, "account_id": "Z", "investigator": "x"},
-            headers={"X-Kautilya-Role": "admin"},
+            headers={"X-Kautilya-Role": "supervisor"},
         )
         assert r.status_code == 403
 
 
 class TestGetRole:
-    def test_none_header(self):
-        assert get_role(None) == Role.VIEWER
-
-    def test_valid_roles(self):
-        assert get_role("supervisor") == Role.SUPERVISOR
-        assert get_role("INVESTIGATOR") == Role.INVESTIGATOR
-        assert get_role("Viewer") == Role.VIEWER
-
-    def test_unknown_falls_back(self):
-        assert get_role("root") == Role.VIEWER
+    def test_session_role_comes_from_authenticated_user(self):
+        for rname in ("viewer", "investigator", "supervisor"):
+            c = create_and_login_client(role=rname)
+            me = c.get("/auth/me", headers={"X-Kautilya-Role": "supervisor"})
+            assert me.status_code == 200
+            assert me.json()["role"] == rname
 
 
 # ── Masking ──────────────────────────────────────────────────────────

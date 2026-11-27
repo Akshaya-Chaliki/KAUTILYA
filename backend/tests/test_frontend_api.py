@@ -1,10 +1,19 @@
 """Tests for read-only API endpoints powering React frontend Screens 1-11."""
 
+import pytest
 from fastapi.testclient import TestClient
 
 from kautilya.api.main import app
+from tests.auth_helpers import create_and_login_client
 
-client = TestClient(app)
+client: TestClient
+
+
+@pytest.fixture(autouse=True)
+def _login_client():
+    global client
+    client = create_and_login_client(role="supervisor")
+    yield
 
 
 def _load_case() -> str:
@@ -107,7 +116,6 @@ class TestWhatIfAndAuditVerify:
         r_app = client.post(
             "/freeze/approve",
             json={"case_id": cid, "account_id": "Z", "investigator": "Supervisor_1"},
-            headers={"X-Kautilya-Role": "supervisor"},
         )
         assert r_app.status_code == 200
 
@@ -143,7 +151,6 @@ class TestScreens6To10Routes:
         r_app = client.post(
             "/freeze/approve",
             json={"case_id": cid, "account_id": "Z", "investigator": "Inspector_Sharma"},
-            headers={"X-Kautilya-Role": "supervisor"},
         )
         assert r_app.status_code == 200
 

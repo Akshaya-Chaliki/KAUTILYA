@@ -8,6 +8,7 @@ import {
   ShieldBan,
   X,
 } from "lucide-react";
+import { fetchCurrentSession, logoutSession, setUnauthorizedHandler } from "./api/client";
 import { AgentPipelinePanel } from "./components/agents/AgentPipelinePanel";
 import { AlertQueue } from "./components/alerts/AlertQueue";
 import { HeroPage, shouldSkipHero } from "./components/auth/HeroPage";
@@ -40,9 +41,46 @@ import { usePerformanceMode } from "./utils/performanceMode";
 export function App(): React.ReactElement {
   const [showHero, setShowHero] = useState<boolean>(() => !shouldSkipHero());
   const [session, setSession] = useState<OperatorSession | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(true);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [guidedOpen, setGuidedOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const { performanceMode, togglePerformanceMode } = usePerformanceMode();
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setSession(null);
+      setShowHero(false);
+      setGuidedOpen(false);
+      setCommandOpen(false);
+      setSessionNotice("Your session expired or was revoked. Please sign in again.");
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetchCurrentSession()
+      .then((res) => {
+        if (!active) return;
+        setSession({
+          username: res.username,
+          operatorName: res.display_name || res.username,
+          badgeId: res.badge_id,
+          role: res.role,
+          loggedInAt: new Date().toISOString(),
+          expiresAt: res.expires_at,
+        });
+        setShowHero(false);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!session) return;
@@ -58,7 +96,6 @@ export function App(): React.ReactElement {
 
   const {
     role,
-    setRole,
     activeTab,
     setActiveTab,
     caseMeta,
@@ -118,7 +155,7 @@ export function App(): React.ReactElement {
     updateHoldAsOfDate,
     extendHold,
     coverHoldLegal,
-  } = useCaseData("supervisor");
+  } = useCaseData(session?.role ?? "viewer", Boolean(session));
 
   const highRiskCount = useMemo(
     () => alerts?.alerts.filter((a) => a.risk_level === "HIGH").length ?? 0,
@@ -146,13 +183,16 @@ export function App(): React.ReactElement {
   );
 
   const handleLogin = (nextSession: OperatorSession) => {
+    setSessionNotice(null);
     setSession(nextSession);
-    setRole(nextSession.role);
   };
 
   const handleLogout = () => {
+    void logoutSession().catch(() => {});
+    setSessionNotice(null);
     setSession(null);
     setGuidedOpen(false);
+    setCommandOpen(false);
   };
 
   const handleInspectAccount = (accountId: string) => {
@@ -160,16 +200,16 @@ export function App(): React.ReactElement {
     setActiveTab("graph");
   };
 
-  if (showHero && !session) {
+  if (authChecking) {
     return (
-      <HeroPage
-        onEnterLogin={() => setShowHero(false)}
-        onQuickDemo={(demoSession) => {
-          setShowHero(false);
-          handleLogin(demoSession);
-        }}
-      />
+      <div className="min-h-screen bg-[#0B0F17] text-[#E8EEF7] flex items-center justify-center">
+        <span className="text-xs text-[#94A3B8]">Checking session...</span>
+      </div>
     );
+  }
+
+  if (showHero && !session) {
+    return <HeroPage onEnterLogin={() => setShowHero(false)} />;
   }
 
   if (!session) {
@@ -177,6 +217,7 @@ export function App(): React.ReactElement {
       <LoginPage
         onLogin={handleLogin}
         onBackToHero={() => setShowHero(true)}
+        notice={sessionNotice}
       />
     );
   }
@@ -201,7 +242,6 @@ export function App(): React.ReactElement {
       <TopHeader
         session={session}
         role={role}
-        onRoleChange={setRole}
         onLogout={handleLogout}
         onTabChange={setActiveTab}
         caseMeta={caseMeta}

@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   approveFreeze,
   coverHoldLegalDirection,
   extendCaseHold,
   extractApiError,
+  generateAttributionReport,
   generateSyntheticCase,
   getAccountDetail,
   getAgentsTrace,
   getAlerts,
   getAttribution,
-  generateAttributionReport,
   getCryptoWatchlist,
   getEvidenceAudit,
   getFreezeList,
@@ -69,7 +69,6 @@ export type ScreenTab =
 
 export interface UseCaseDataResult {
   role: Role;
-  setRole: (role: Role) => void;
   activeTab: ScreenTab;
   setActiveTab: (tab: ScreenTab) => void;
   caseMeta: CaseLoadResponse | null;
@@ -147,8 +146,11 @@ export interface UseCaseDataResult {
   coverHoldLegal: (accountId: string, reference: string, actor: string) => Promise<void>;
 }
 
-export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult {
-  const [role, setRoleState] = useState<Role>(() => normalizeRole(initialRole));
+export function useCaseData(
+  serverRole: Role = "viewer",
+  authenticated = false
+): UseCaseDataResult {
+  const role = normalizeRole(serverRole);
   const [activeTab, setActiveTab] = useState<ScreenTab>("alerts");
 
   const [caseMeta, setCaseMeta] = useState<CaseLoadResponse | null>(null);
@@ -204,46 +206,69 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
   const [lastApproval, setLastApproval] =
     useState<FreezeApprovalResponse | null>(null);
 
-  const lastRoleRef = useRef<Role>(role);
-
-  const setRole = useCallback((nextRole: Role) => {
-    setRoleState(normalizeRole(nextRole));
-  }, []);
-
   const clearError = useCallback(() => setError(null), []);
 
   const refreshAudit = useCallback(async () => {
+    if (!authenticated) return;
     try {
-      const status = await verifyAudit(role);
+      const status = await verifyAudit();
       setAuditStatus(status);
     } catch (err) {
       setError(extractApiError(err));
     }
-  }, [role]);
+  }, [authenticated]);
 
   const refreshPresets = useCallback(async () => {
+    if (!authenticated) return;
     setPresetsLoading(true);
     try {
-      const res = await listPresets(role);
+      const res = await listPresets();
       setPresets(res.presets);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
       setPresetsLoading(false);
     }
-  }, [role]);
+  }, [authenticated]);
 
   useEffect(() => {
+    if (!authenticated) {
+      setCaseMeta(null);
+      setCaseTitle("No Case Loaded");
+      setCaseSourceSummary("Standby");
+      setCaseLoadedAtMs(null);
+      setIngestionReport(null);
+      setPresets([]);
+      setGeneratedBundle(null);
+      setAlerts(null);
+      setGraph(null);
+      setFreezeList(null);
+      setAttribution(null);
+      setComparisonAttribution(null);
+      setReplay(null);
+      setWhatIf(null);
+      setWhatIfCurve([]);
+      setAuditStatus(null);
+      setAgentsTrace(null);
+      setEvidenceAudit(null);
+      setCryptoWatchlist(null);
+      setCopilotResult(null);
+      setLegalRag(null);
+      setSelectedAccountId(null);
+      setSelectedAccountDetail(null);
+      setLastApproval(null);
+      setError(null);
+      return;
+    }
     void refreshAudit();
     void refreshPresets();
-  }, [refreshAudit, refreshPresets]);
+  }, [authenticated, refreshAudit, refreshPresets]);
 
   const hydrateCase = useCallback(
     async (
       meta: CaseLoadResponse,
       title: string,
       sourceSummary: string,
-      targetRole: Role,
       report: CustomUploadResponse | null
     ) => {
       setCaseMeta(meta);
@@ -271,27 +296,26 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         evidenceRes,
         cryptoRes,
       ] = await Promise.all([
-        getAlerts(meta.case_id, targetRole),
-        getGraph(meta.case_id, targetRole),
-        getFreezeList(meta.case_id, targetRole, holdAsOfDate || undefined),
-        getAttribution(meta.case_id, attributionMethod, targetRole),
-        getAttribution(meta.case_id, altMethod, targetRole),
-        getReplay(meta.case_id, targetRole),
-        getWhatIf(meta.case_id, 0, targetRole),
-        getWhatIf(meta.case_id, 2, targetRole),
-        getWhatIf(meta.case_id, 4, targetRole),
-        getWhatIf(meta.case_id, 6, targetRole),
-        getWhatIf(meta.case_id, 8, targetRole),
-        verifyAudit(targetRole),
-        getAgentsTrace(meta.case_id, targetRole),
-        getEvidenceAudit(meta.case_id, targetRole),
-        getCryptoWatchlist(meta.case_id, targetRole),
+        getAlerts(meta.case_id),
+        getGraph(meta.case_id),
+        getFreezeList(meta.case_id, holdAsOfDate || undefined),
+        getAttribution(meta.case_id, attributionMethod),
+        getAttribution(meta.case_id, altMethod),
+        getReplay(meta.case_id),
+        getWhatIf(meta.case_id, 0),
+        getWhatIf(meta.case_id, 2),
+        getWhatIf(meta.case_id, 4),
+        getWhatIf(meta.case_id, 6),
+        getWhatIf(meta.case_id, 8),
+        verifyAudit(),
+        getAgentsTrace(meta.case_id),
+        getEvidenceAudit(meta.case_id),
+        getCryptoWatchlist(meta.case_id),
       ]);
 
       const topAlertAccount = alertsRes.alerts[0]?.account_id;
       const legalRes = await getLegalRag(
         meta.case_id,
-        targetRole,
         topAlertAccount ? { accountId: topAlertAccount } : undefined
       );
 
@@ -311,44 +335,8 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setCryptoWatchlist(cryptoRes);
       setLegalRag(legalRes);
     },
-    [attributionMethod]
+    [attributionMethod, holdAsOfDate]
   );
-
-  // Re-hydrate masked/unmasked API views whenever operator switches role
-  useEffect(() => {
-    if (lastRoleRef.current === role) return;
-    lastRoleRef.current = role;
-    if (!caseMeta) return;
-    void (async () => {
-      try {
-        await hydrateCase(
-          caseMeta,
-          caseTitle,
-          caseSourceSummary,
-          role,
-          ingestionReport
-        );
-        if (selectedAccountId) {
-          const detail = await getAccountDetail(
-            caseMeta.case_id,
-            selectedAccountId,
-            role
-          );
-          setSelectedAccountDetail(detail);
-        }
-      } catch (err) {
-        setError(extractApiError(err));
-      }
-    })();
-  }, [
-    role,
-    caseMeta,
-    caseTitle,
-    caseSourceSummary,
-    ingestionReport,
-    selectedAccountId,
-    hydrateCase,
-  ]);
 
   const resetSelectionState = () => {
     setCaseLoadedAtMs(Date.now());
@@ -364,12 +352,11 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setError(null);
       resetSelectionState();
       try {
-        const loaded = await loadDemoCase(role);
+        const loaded = await loadDemoCase();
         await hydrateCase(
           loaded,
           "Operation Golden Hour (Canonical Demo)",
           "Canonical Sample Ledger",
-          role,
           null
         );
         if (navigateToTab) setActiveTab(navigateToTab);
@@ -379,7 +366,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setLoading(false);
       }
     },
-    [role, hydrateCase]
+    [hydrateCase]
   );
 
   const loadPreset = useCallback(
@@ -391,7 +378,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setError(null);
       resetSelectionState();
       try {
-        const res = await loadPresetCase(presetId, role);
+        const res = await loadPresetCase(presetId);
         await hydrateCase(
           {
             case_id: res.case_id,
@@ -400,7 +387,6 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
           },
           res.case_name,
           res.source_summary,
-          role,
           res
         );
         if (navigateToTab) setActiveTab(navigateToTab);
@@ -412,7 +398,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setLoading(false);
       }
     },
-    [role, hydrateCase]
+    [hydrateCase]
   );
 
   const uploadCase = useCallback(
@@ -424,7 +410,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setError(null);
       resetSelectionState();
       try {
-        const res = await uploadCustomCase(payload, role);
+        const res = await uploadCustomCase(payload);
         await hydrateCase(
           {
             case_id: res.case_id,
@@ -433,7 +419,6 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
           },
           res.case_name,
           res.source_summary,
-          role,
           res
         );
         if (navigateToTab) setActiveTab(navigateToTab);
@@ -445,7 +430,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setLoading(false);
       }
     },
-    [role, hydrateCase]
+    [hydrateCase]
   );
 
   const generateCase = useCallback(
@@ -453,7 +438,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setGenerating(true);
       setError(null);
       try {
-        const bundle = await generateSyntheticCase(payload, role);
+        const bundle = await generateSyntheticCase(payload);
         setGeneratedBundle(bundle);
         if (payload.load_immediately && bundle.loaded_case) {
           resetSelectionState();
@@ -465,7 +450,6 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
             },
             bundle.loaded_case.case_name,
             bundle.loaded_case.source_summary,
-            role,
             bundle.loaded_case
           );
         }
@@ -477,20 +461,20 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setGenerating(false);
       }
     },
-    [role, hydrateCase]
+    [hydrateCase]
   );
 
   const fetchPresetFiles = useCallback(
     async (presetId: string): Promise<PresetFilesResponse | null> => {
       setError(null);
       try {
-        return await getPresetFiles(presetId, role);
+        return await getPresetFiles(presetId);
       } catch (err) {
         setError(extractApiError(err));
         return null;
       }
     },
-    [role]
+    []
   );
 
   const resetCase = useCallback(async () => {
@@ -508,7 +492,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setAccountDetailLoading(true);
       setError(null);
       try {
-        const detail = await getAccountDetail(caseMeta.case_id, accountId, role);
+        const detail = await getAccountDetail(caseMeta.case_id, accountId);
         setSelectedAccountDetail(detail);
       } catch (err) {
         setError(extractApiError(err));
@@ -516,7 +500,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setAccountDetailLoading(false);
       }
     },
-    [caseMeta, role]
+    [caseMeta]
   );
 
   const updateDelayHours = useCallback(
@@ -524,13 +508,13 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setDelayHours(hours);
       if (!caseMeta) return;
       try {
-        const res = await getWhatIf(caseMeta.case_id, hours, role);
+        const res = await getWhatIf(caseMeta.case_id, hours);
         setWhatIf(res);
       } catch (err) {
         setError(extractApiError(err));
       }
     },
-    [caseMeta, role]
+    [caseMeta]
   );
 
   const executeCopilot = useCallback(
@@ -539,7 +523,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setCopilotLoading(true);
       setError(null);
       try {
-        const res = await runCopilotQuery(caseMeta.case_id, query, role);
+        const res = await runCopilotQuery(caseMeta.case_id, query);
         setCopilotResult(res);
         return res;
       } catch (err) {
@@ -549,7 +533,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setCopilotLoading(false);
       }
     },
-    [caseMeta, role]
+    [caseMeta]
   );
 
   const fetchLegalForAccount = useCallback(
@@ -558,7 +542,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setLegalLoading(true);
       setError(null);
       try {
-        const res = await getLegalRag(caseMeta.case_id, role, { accountId });
+        const res = await getLegalRag(caseMeta.case_id, { accountId });
         setLegalRag(res);
       } catch (err) {
         setError(extractApiError(err));
@@ -566,7 +550,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setLegalLoading(false);
       }
     },
-    [caseMeta, role]
+    [caseMeta]
   );
 
   const searchLegalQuery = useCallback(
@@ -575,7 +559,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setLegalLoading(true);
       setError(null);
       try {
-        const res = await getLegalRag(caseMeta.case_id, role, { query });
+        const res = await getLegalRag(caseMeta.case_id, { query });
         setLegalRag(res);
       } catch (err) {
         setError(extractApiError(err));
@@ -583,7 +567,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setLegalLoading(false);
       }
     },
-    [caseMeta, role]
+    [caseMeta]
   );
 
   const submitFreezeApproval = useCallback(
@@ -595,21 +579,18 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       setApproving(true);
       setError(null);
       try {
-        const approved = await approveFreeze(
-          {
-            case_id: caseMeta.case_id,
-            account_id: accountId,
-            investigator,
-          },
-          role
-        );
+        const approved = await approveFreeze({
+          case_id: caseMeta.case_id,
+          account_id: accountId,
+          investigator,
+        });
         setLastApproval(approved);
         const [updatedFreeze, auditRes, agentsRes, evidenceRes] =
           await Promise.all([
-            getFreezeList(caseMeta.case_id, role, holdAsOfDate || undefined),
-            verifyAudit(role),
-            getAgentsTrace(caseMeta.case_id, role),
-            getEvidenceAudit(caseMeta.case_id, role),
+            getFreezeList(caseMeta.case_id, holdAsOfDate || undefined),
+            verifyAudit(),
+            getAgentsTrace(caseMeta.case_id),
+            getEvidenceAudit(caseMeta.case_id),
           ]);
         setFreezeList(updatedFreeze);
         setAuditStatus(auditRes);
@@ -623,7 +604,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setApproving(false);
       }
     },
-    [caseMeta, role, holdAsOfDate]
+    [caseMeta, holdAsOfDate]
   );
 
   const changeAttributionMethod = useCallback(
@@ -636,8 +617,8 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         method === "traced" ? "loss_pro_rata" : "traced";
       try {
         const [activeRes, altRes] = await Promise.all([
-          getAttribution(caseMeta.case_id, method, role),
-          getAttribution(caseMeta.case_id, alt, role),
+          getAttribution(caseMeta.case_id, method),
+          getAttribution(caseMeta.case_id, alt),
         ]);
         setAttribution(activeRes);
         setComparisonAttribution(altRes);
@@ -647,7 +628,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setAttributionLoading(false);
       }
     },
-    [caseMeta, role]
+    [caseMeta]
   );
 
   const retryAttribution = useCallback(async () => {
@@ -661,7 +642,6 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
       try {
         const updatedFreeze = await getFreezeList(
           caseMeta.case_id,
-          role,
           asOf || undefined
         );
         setFreezeList(updatedFreeze);
@@ -669,7 +649,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setError(extractApiError(err));
       }
     },
-    [caseMeta, role]
+    [caseMeta]
   );
 
   const extendHold = useCallback(
@@ -682,13 +662,12 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
           accountId,
           extensionDays,
           actor,
-          role,
           holdAsOfDate || undefined
         );
         const [updatedFreeze, auditRes, evidenceRes] = await Promise.all([
-          getFreezeList(caseMeta.case_id, role, holdAsOfDate || undefined),
-          verifyAudit(role),
-          getEvidenceAudit(caseMeta.case_id, role),
+          getFreezeList(caseMeta.case_id, holdAsOfDate || undefined),
+          verifyAudit(),
+          getEvidenceAudit(caseMeta.case_id),
         ]);
         setFreezeList(updatedFreeze);
         setAuditStatus(auditRes);
@@ -697,7 +676,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setError(extractApiError(err));
       }
     },
-    [caseMeta, role, holdAsOfDate]
+    [caseMeta, holdAsOfDate]
   );
 
   const coverHoldLegal = useCallback(
@@ -710,13 +689,12 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
           accountId,
           reference,
           actor,
-          role,
           holdAsOfDate || undefined
         );
         const [updatedFreeze, auditRes, evidenceRes] = await Promise.all([
-          getFreezeList(caseMeta.case_id, role, holdAsOfDate || undefined),
-          verifyAudit(role),
-          getEvidenceAudit(caseMeta.case_id, role),
+          getFreezeList(caseMeta.case_id, holdAsOfDate || undefined),
+          verifyAudit(),
+          getEvidenceAudit(caseMeta.case_id),
         ]);
         setFreezeList(updatedFreeze);
         setAuditStatus(auditRes);
@@ -725,7 +703,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         setError(extractApiError(err));
       }
     },
-    [caseMeta, role, holdAsOfDate]
+    [caseMeta, holdAsOfDate]
   );
 
   const requestAttributionReport = useCallback(
@@ -739,12 +717,11 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
           caseMeta.case_id,
           attributionMethod,
           victimId,
-          actor,
-          role
+          actor
         );
         const [auditRes, evidenceRes] = await Promise.all([
-          verifyAudit(role),
-          getEvidenceAudit(caseMeta.case_id, role),
+          verifyAudit(),
+          getEvidenceAudit(caseMeta.case_id),
         ]);
         setAuditStatus(auditRes);
         setEvidenceAudit(evidenceRes);
@@ -754,7 +731,7 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
         return null;
       }
     },
-    [caseMeta, attributionMethod, role]
+    [caseMeta, attributionMethod]
   );
 
   const leakagePerMin = (() => {
@@ -771,7 +748,6 @@ export function useCaseData(initialRole: Role = "supervisor"): UseCaseDataResult
 
   return {
     role,
-    setRole,
     activeTab,
     setActiveTab,
     caseMeta,

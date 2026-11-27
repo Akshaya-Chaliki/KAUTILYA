@@ -12,9 +12,13 @@ services:
       - "8000:8000"
     environment:
       - PYTHONUNBUFFERED=1
+      - KAUTILYA_TOTP_KEY=${KAUTILYA_TOTP_KEY:-}
+      - KAUTILYA_JWT_SECRET=${KAUTILYA_JWT_SECRET:-}
+      - KAUTILYA_AUTH_DB=/app/auth/kautilya_auth.sqlite3
     volumes:
       - ./data:/app/data
       - ./backend/models:/app/models
+      - ./auth_data:/app/auth
     restart: unless-stopped
 
   # 2. Production React 18 Frontend (nginx serving built bundle on :8080, proxies /api -> backend:8000;

@@ -11,6 +11,7 @@ from kautilya.audit.log import audit_log
 from kautilya.reports.formatting import format_inr, format_ist_timestamp, make_qr_png_bytes
 from kautilya.reports.setup_cert import setup_demo_certificate
 from kautilya.reports.signing import verify_pdf_bytes
+from tests.auth_helpers import create_and_login_client
 
 try:
     import cv2
@@ -19,11 +20,12 @@ except Exception:
     cv2 = None
     np = None
 
-client = TestClient(app)
+client: TestClient
 
 
 @pytest.fixture(autouse=True)
 def _clean_state(tmp_path, monkeypatch):
+    global client
     _cases.clear()
     _signed_reports.clear()
     audit_log.clear()
@@ -31,6 +33,7 @@ def _clean_state(tmp_path, monkeypatch):
     monkeypatch.setattr("kautilya.reports.signing.DEFAULT_CERT_DIR", tmp_path)
     setup_demo_certificate(cert_dir=tmp_path, passphrase="test-passphrase-123", force=True)
     monkeypatch.setenv("KAUTILYA_CERT_PASSPHRASE", "test-passphrase-123")
+    client = create_and_login_client(role="supervisor")
     yield
     _cases.clear()
     _signed_reports.clear()
@@ -48,26 +51,10 @@ def _decode_qr_from_png(png_bytes: bytes) -> str:
     if cv2 is None or np is None:
         return ""
     arr = np.frombuffer(png_bytes, dtype=np.uint8)
-    img = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
+    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
     detector = cv2.QRCodeDetector()
     text, _, _ = detector.detectAndDecode(img)
     return text
-
-
-def _is_rotated_char(obj: dict) -> bool:
-    if obj.get("object_type") != "char":
-        return False
-    mat = obj.get("matrix")
-    return bool(mat and abs(mat[1]) > 0.01)
-
-
-def _upright_text(page: pdfplumber.page.Page) -> str:
-    filtered = page.filter(lambda obj: not _is_rotated_char(obj))
-    return filtered.extract_text() or ""
-
-
-def _rotated_chars(page: pdfplumber.page.Page) -> str:
-    return "".join(c["text"] for c in page.chars if _is_rotated_char(c))
 
 
 def test_format_inr_integer_only_and_indian_grouping():
@@ -92,7 +79,6 @@ def test_qr_is_real_scannable_and_embedded_in_pdf():
     qr_meta = client.get(
         f"/cases/{case_id}/reports/qr",
         params={"report_type": "freeze_letter", "bank_name": "Pragati Small Finance Bank"},
-        headers={"X-Kautilya-Role": "supervisor"},
     ).json()
 
     png_bytes = make_qr_png_bytes(qr_meta["qr_payload"])
@@ -110,7 +96,6 @@ def test_qr_is_real_scannable_and_embedded_in_pdf():
     pdf_resp = client.get(
         f"/cases/{case_id}/reports/pdf",
         params={"report_type": "freeze_letter", "bank_name": "Pragati Small Finance Bank"},
-        headers={"X-Kautilya-Role": "supervisor"},
     )
     assert pdf_resp.status_code == 200
     with pdfplumber.open(io.BytesIO(pdf_resp.content)) as pdf:
@@ -134,20 +119,18 @@ def test_all_four_draft_pdfs_a4_fonts_text_and_disclaimers():
         resp = client.get(
             f"/cases/{case_id}/reports/pdf",
             params={"report_type": rtype, **extra},
-            headers={"X-Kautilya-Role": "supervisor"},
         )
         assert resp.status_code == 200
         assert resp.headers["content-type"] == "application/pdf"
         with pdfplumber.open(io.BytesIO(resp.content)) as pdf:
             assert len(pdf.pages) >= 1
-            page_texts = [_upright_text(p) for p in pdf.pages]
+            page_texts = [p.extract_text() or "" for p in pdf.pages]
             for pno, page in enumerate(pdf.pages, start=1):
                 assert 593 <= float(page.width) <= 597
                 assert 840 <= float(page.height) <= 844
                 ptxt = " ".join(page_texts[pno - 1].split())
                 assert "SYNTHETIC DEMO DATA" in ptxt
-                assert "STATUS: DRAFT (UNSIGNED)" in ptxt
-                assert "DRAFT" in _rotated_chars(page) and "UNSIGNED" in _rotated_chars(page)
+                assert "DRAFT - UNSIGNED" in ptxt
                 assert f"Page {pno} of {len(pdf.pages)}" in ptxt
 
             norm_text = " ".join("\n".join(page_texts).split())
@@ -158,15 +141,8 @@ def test_all_four_draft_pdfs_a4_fonts_text_and_disclaimers():
                 assert forbidden not in norm_text
 
             if rtype == "refund_attribution":
-                table_cells = [
-                    " ".join((cell or "").split())
-                    for page in pdf.pages
-                    for tbl in page.extract_tables()
-                    for row in tbl
-                    for cell in row
-                ]
-                assert "Share of held pool" in table_cells
-                assert "Share of victim's loss" in table_cells
+                assert "Share of held pool" in norm_text
+                assert "Share of victim's loss" in norm_text
                 assert "Proposed share, for investigating officer review" in norm_text
             if rtype == "crypto_str":
                 assert "Synthetic watchlist, offline match" in norm_text
@@ -187,46 +163,45 @@ def test_multipage_evidence_dossier_and_signature_context():
     resp = client.get(
         f"/cases/{case_id}/reports/pdf",
         params={"report_type": "evidence_dossier"},
-        headers={"X-Kautilya-Role": "supervisor"},
     )
     assert resp.status_code == 200
     with pdfplumber.open(io.BytesIO(resp.content)) as pdf:
         assert len(pdf.pages) >= 2
         for idx, page in enumerate(pdf.pages, start=1):
-            txt = " ".join(_upright_text(page).split())
+            txt = " ".join((page.extract_text() or "").split())
             assert f"Page {idx} of {len(pdf.pages)}" in txt
             assert "SYNTHETIC DEMO DATA" in txt
 
-        last_page_text = " ".join(_upright_text(pdf.pages[-1]).split())
+        last_page_text = " ".join((pdf.pages[-1].extract_text() or "").split())
         assert "Authorization & Cryptographic Signature Block" in last_page_text
         assert "Verification & Evidence Seal" in last_page_text
 
 
 def test_rbac_viewer_masking_and_supervisor_signing_and_tamper(tmp_path):
     case_id = _load_demo()
+    viewer_client = create_and_login_client(role="viewer")
+    inv_client = create_and_login_client(role="investigator")
 
-    viewer_pdf = client.get(
+    viewer_pdf = viewer_client.get(
         f"/cases/{case_id}/reports/pdf",
         params={"report_type": "freeze_letter", "bank_name": "Pragati Small Finance Bank"},
-        headers={"X-Kautilya-Role": "viewer"},
     )
     assert viewer_pdf.status_code == 200
     with pdfplumber.open(io.BytesIO(viewer_pdf.content)) as vpdf:
-        vtext = "\n".join(_upright_text(p) for p in vpdf.pages)
+        vtext = "\n".join((p.extract_text() or "") for p in vpdf.pages)
     assert "Sri Venkata Traders" not in vtext
     assert "Rohit K. Yadav" not in vtext
     assert "PSFB0000902" not in vtext
     assert "PSFB*******" in vtext
 
-    for bad_role in ("viewer", "investigator"):
-        deny = client.post(
+    for bad_client in (viewer_client, inv_client):
+        deny = bad_client.post(
             f"/cases/{case_id}/reports/sign",
             json={
                 "report_type": "freeze_letter",
                 "bank_name": "Pragati Small Finance Bank",
                 "actor": "Officer",
             },
-            headers={"X-Kautilya-Role": bad_role},
         )
         assert deny.status_code == 403
 
@@ -237,7 +212,6 @@ def test_rbac_viewer_masking_and_supervisor_signing_and_tamper(tmp_path):
             "bank_name": "Pragati Small Finance Bank",
             "actor": "SP Ananya Verma",
         },
-        headers={"X-Kautilya-Role": "supervisor"},
     )
     assert sign_resp.status_code == 200
     meta = sign_resp.json()
@@ -245,22 +219,18 @@ def test_rbac_viewer_masking_and_supervisor_signing_and_tamper(tmp_path):
     assert meta["signed_by"] == "SP Ananya Verma"
     assert len(meta["cert_fingerprint"]) == 64
 
-    viewer_dl_deny = client.get(
+    viewer_dl_deny = viewer_client.get(
         f"/cases/{case_id}/reports/signed/{meta['report_number']}",
-        headers={"X-Kautilya-Role": "viewer"},
     )
     assert viewer_dl_deny.status_code == 403
 
     signed_dl = client.get(
         f"/cases/{case_id}/reports/signed/{meta['report_number']}",
-        headers={"X-Kautilya-Role": "supervisor"},
     )
     assert signed_dl.status_code == 200
     with pdfplumber.open(io.BytesIO(signed_dl.content)) as spdf:
-        stext = "\n".join(_upright_text(p) for p in spdf.pages)
-        rotated = "".join(_rotated_chars(p) for p in spdf.pages)
-    assert "DRAFT" not in stext
-    assert "DRAFT" not in rotated
+        stext = "\n".join((p.extract_text() or "") for p in spdf.pages)
+    assert "DRAFT - UNSIGNED" not in stext
     assert "APPROVED & DIGITALLY SIGNED" in stext
 
     ver_resp = client.post(

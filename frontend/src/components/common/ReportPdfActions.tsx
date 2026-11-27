@@ -66,7 +66,7 @@ export const ServerQrPreview: React.FC<ServerQrPreviewProps> = ({
 
   useEffect(() => {
     let active = true;
-    void getReportQrMetadata(caseId, role, {
+    void getReportQrMetadata(caseId, {
       reportType,
       bankName,
       method,
@@ -153,7 +153,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
     setDownloading(true);
     setErrorMsg(null);
     try {
-      const { blob, filename } = await fetchReportPdfBlob(caseId, role, {
+      const { blob, filename } = await fetchReportPdfBlob(caseId, {
         reportType,
         bankName,
         method,
@@ -180,7 +180,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
     setSigning(true);
     setErrorMsg(null);
     try {
-      const meta = await signReportPdf(caseId, role, {
+      const meta = await signReportPdf(caseId, {
         report_type: reportType,
         actor: actor.trim() || "Supervisor",
         bank_name: bankName,
@@ -192,7 +192,6 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
       const { blob, filename } = await fetchSignedReportPdfBlob(
         caseId,
         meta.report_number,
-        role,
         true
       );
       saveBlobAsFile(blob, filename);
@@ -212,7 +211,6 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
       const { blob, filename } = await fetchSignedReportPdfBlob(
         caseId,
         signedMeta.report_number,
-        role,
         true
       );
       saveBlobAsFile(blob, filename);

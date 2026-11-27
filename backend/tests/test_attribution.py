@@ -104,26 +104,25 @@ def test_zero_held_balance() -> None:
 
 
 def test_attribution_api_viewer_masking_and_report_audit_log() -> None:
+    from tests.auth_helpers import create_and_login_client
+
     audit_log.clear()
-    client = TestClient(app)
-    load_resp = client.post("/cases/demo/load")
+    sup = create_and_login_client(role="supervisor")
+    viewer = create_and_login_client(role="viewer")
+    inv = create_and_login_client(role="investigator")
+
+    load_resp = sup.post("/cases/demo/load")
     assert load_resp.status_code == 200
     case_id = load_resp.json()["case_id"]
 
-    sup_resp = client.get(
-        f"/cases/{case_id}/attribution?method=traced",
-        headers={"X-Kautilya-Role": "supervisor"},
-    )
+    sup_resp = sup.get(f"/cases/{case_id}/attribution?method=traced")
     assert sup_resp.status_code == 200
     sup_data = sup_resp.json()
     assert sup_data["total_held"] == 1300000
     assert sup_data["masked"] is False
     assert [v["victim_id"] for v in sup_data["victims"]] == ["V1", "V2", "V3", "V4", "V5"]
 
-    viewer_resp = client.get(
-        f"/cases/{case_id}/attribution?method=traced",
-        headers={"X-Kautilya-Role": "viewer"},
-    )
+    viewer_resp = viewer.get(f"/cases/{case_id}/attribution?method=traced")
     assert viewer_resp.status_code == 200
     viewer_data = viewer_resp.json()
     assert viewer_data["masked"] is True
@@ -133,10 +132,9 @@ def test_attribution_api_viewer_masking_and_report_audit_log() -> None:
             assert "*" in h["account_id"]
 
     before_count = len(audit_log.records)
-    rep_resp = client.post(
+    rep_resp = inv.post(
         f"/cases/{case_id}/attribution/report",
         json={"method": "traced", "victim_id": "V1", "actor": "Officer_Rao"},
-        headers={"X-Kautilya-Role": "investigator"},
     )
     assert rep_resp.status_code == 200
     rep_data = rep_resp.json()

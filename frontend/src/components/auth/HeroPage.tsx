@@ -1,11 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowRight, Play, RotateCcw, ShieldCheck } from "lucide-react";
-import type { OperatorSession } from "./LoginPage";
+import { ArrowRight, RotateCcw, ShieldCheck } from "lucide-react";
 import { Logo } from "../common/Logo";
 
 interface HeroPageProps {
   onEnterLogin: () => void;
-  onQuickDemo: (session: OperatorSession) => void;
 }
 
 export function shouldSkipHero(): boolean {
@@ -18,10 +16,7 @@ export function shouldSkipHero(): boolean {
   return false;
 }
 
-export const HeroPage: React.FC<HeroPageProps> = ({
-  onEnterLogin,
-  onQuickDemo,
-}) => {
+export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [videoEnded, setVideoEnded] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
@@ -43,18 +38,7 @@ export const HeroPage: React.FC<HeroPageProps> = ({
     if (!vid) return;
     setVideoEnded(false);
     vid.currentTime = 0;
-    void vid.play().catch(() => {
-      // Ignore autoplay promise rejections in restricted contexts
-    });
-  };
-
-  const handleLaunchSupervisorDemo = () => {
-    onQuickDemo({
-      operatorName: "SP. Arjun Verma",
-      badgeId: "SUP-IN-01",
-      role: "supervisor",
-      loggedInAt: new Date().toISOString(),
-    });
+    void vid.play().catch(() => {});
   };
 
   return (
@@ -62,7 +46,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({
       data-testid="hero-page"
       className="relative min-h-screen w-full overflow-hidden bg-[#0A111D] text-[#F1F5F9] flex flex-col justify-between"
     >
-      {/* Architectural Blueprint Background & Ambient Glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0"
@@ -76,7 +59,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({
         }}
       />
 
-      {/* Minimal Top Bar */}
       <header className="relative z-20 w-full max-w-[1440px] mx-auto px-6 py-5 flex items-center justify-between gap-4">
         <Logo variant="lockup" size="sm" />
 
@@ -95,7 +77,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({
         </div>
       </header>
 
-      {/* Centerpiece Video Hero Stage */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-2">
         <div className="relative w-full max-w-[960px] aspect-video flex items-center justify-center">
           {reducedMotion || videoFailed ? (
@@ -106,7 +87,7 @@ export const HeroPage: React.FC<HeroPageProps> = ({
               <Logo variant="animated" size="xl" />
               <div className="space-y-1.5">
                 <p className="text-xs uppercase tracking-[0.26em] text-[#94A3B8]">
-                  The AI Investigator Copilot
+                  Offline Forensic Workbench
                 </p>
                 <h1 className="text-5xl sm:text-6xl font-serif tracking-tight text-[#F1F5F9]">
                   Kautilya
@@ -147,7 +128,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({
         </div>
       </main>
 
-      {/* Bottom Action Dock */}
       <footer className="relative z-20 w-full max-w-[1440px] mx-auto px-6 pb-8 pt-2 flex flex-col items-center gap-4 text-center">
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-[#94A3B8]">
           <span className="rounded-full bg-[#121826]/80 border border-white/[0.06] px-3 py-1">
@@ -157,7 +137,7 @@ export const HeroPage: React.FC<HeroPageProps> = ({
             Tamper-Evident SHA-256 Chain
           </span>
           <span className="rounded-full bg-[#121826]/80 border border-white/[0.06] px-3 py-1">
-            Deterministic Graph Copilot
+            Offline TOTP Authentication
           </span>
         </div>
 
@@ -170,16 +150,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({
           >
             <span>Enter War Room</span>
             <ArrowRight className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            data-testid="hero-quick-demo-btn"
-            onClick={handleLaunchSupervisorDemo}
-            className="k-btn-secondary h-11 px-5 text-sm"
-          >
-            <Play className="w-4 h-4 text-[#22D3EE]" />
-            <span>Quick Demo (Supervisor)</span>
           </button>
         </div>
 

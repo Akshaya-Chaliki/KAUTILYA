@@ -45,3 +45,10 @@ backend/kautilya/reports/certs/
 *.pfx
 *.pem
 *.key
+
+# Auth database and runtime secrets
+auth_data/
+*.sqlite
+*.sqlite3
+*.db
+.kautilya_secrets/

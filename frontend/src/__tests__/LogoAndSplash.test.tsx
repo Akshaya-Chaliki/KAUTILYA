@@ -68,26 +68,18 @@ describe("SplashScreen entrance animation and skip flags", () => {
 });
 
 describe("HeroPage landing showcase", () => {
-  it("renders hero video and handles Enter War Room and Quick Demo actions", async () => {
+  it("renders hero video and handles Enter War Room without role bypass", async () => {
     const onEnterLogin = vi.fn();
-    const onQuickDemo = vi.fn();
-    render(<HeroPage onEnterLogin={onEnterLogin} onQuickDemo={onQuickDemo} />);
+    render(<HeroPage onEnterLogin={onEnterLogin} />);
 
     expect(screen.getByTestId("hero-page")).toBeInTheDocument();
     const video = screen.getByTestId("hero-video") as HTMLVideoElement;
     expect(video.getAttribute("src")).toBe("/hero-kautilya.mp4");
+    expect(screen.queryByTestId("hero-quick-demo-btn")).not.toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(screen.getByTestId("hero-enter-btn"));
     expect(onEnterLogin).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByTestId("hero-quick-demo-btn"));
-    expect(onQuickDemo).toHaveBeenCalledWith(
-      expect.objectContaining({
-        role: "supervisor",
-        badgeId: "SUP-IN-01",
-      })
-    );
     expect(shouldSkipHero()).toBe(false);
   });
 });

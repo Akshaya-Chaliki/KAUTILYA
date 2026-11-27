@@ -203,7 +203,9 @@ def test_retrain_succeeds_and_saves_when_metrics_pass(tmp_path):
 
 def test_api_freeze_approve_writes_audit_log():
     """POST /freeze/approve must append an entry to the audit log with valid hash chain."""
-    client = TestClient(app)
+    from tests.auth_helpers import create_and_login_client
+
+    client = create_and_login_client(role="supervisor")
 
     # 1. Load demo case
     resp_load = client.post("/cases/demo/load")
@@ -219,8 +221,7 @@ def test_api_freeze_approve_writes_audit_log():
         "account_id": "Z",
         "investigator": "Officer_Sharma",
     }
-    resp_approve = client.post("/freeze/approve", json=approve_payload,
-                               headers={"X-Kautilya-Role": "supervisor"})
+    resp_approve = client.post("/freeze/approve", json=approve_payload)
     assert resp_approve.status_code == 200
     data = resp_approve.json()
     assert data["account_id"] == "Z"

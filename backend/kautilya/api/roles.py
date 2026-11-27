@@ -1,21 +1,19 @@
-"""Role-based access control for the Kautilya API.
-
-Three roles:
-- **viewer**: read-only, sees masked account numbers / phones.
-- **investigator**: read + alert triage, cannot approve freezes.
-- **supervisor**: full access, can approve freezes.
-
-The role is passed in the ``X-Kautilya-Role`` header.  Missing or
-unrecognised values default to ``viewer`` (least privilege).
-"""
-
 from __future__ import annotations
 
 import enum
 import re
+import secrets
 from typing import Optional
 
-from fastapi import Header, HTTPException
+from fastapi import Cookie, Depends, HTTPException, Request
+
+from kautilya.auth.config import (
+    CSRF_COOKIE_NAME,
+    CSRF_HEADER_NAME,
+    SESSION_COOKIE_NAME,
+    AuthConfigError,
+)
+from kautilya.auth.service import AuthError, AuthenticatedUser, get_auth_service
 
 
 class Role(str, enum.Enum):
@@ -24,58 +22,56 @@ class Role(str, enum.Enum):
     SUPERVISOR = "supervisor"
 
 
-# ── FastAPI dependency ───────────────────────────────────────────────
-
-
-def get_role(x_kautilya_role: Optional[str] = Header(default=None)) -> Role:
-    """Extract the caller's role from the request header.
-
-    Defaults to ``viewer`` when the header is absent or unrecognised.
-    """
-    if x_kautilya_role is None:
-        return Role.VIEWER
+def get_current_user(
+    session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE_NAME),
+) -> AuthenticatedUser:
     try:
-        return Role(x_kautilya_role.lower())
-    except ValueError:
-        return Role.VIEWER
+        return get_auth_service().authenticate_session(session_token)
+    except AuthConfigError as exc:
+        raise HTTPException(503, "Offline authentication keys are not configured.") from exc
+    except AuthError as exc:
+        raise HTTPException(exc.status_code, exc.detail) from exc
+
+
+def get_role(user: AuthenticatedUser = Depends(get_current_user)) -> Role:
+    return Role(user.role)
+
+
+def require_csrf(
+    request: Request,
+    user: AuthenticatedUser = Depends(get_current_user),
+    csrf_cookie: Optional[str] = Cookie(default=None, alias=CSRF_COOKIE_NAME),
+) -> AuthenticatedUser:
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        header_token = request.headers.get(CSRF_HEADER_NAME, "")
+        if (
+            not header_token
+            or not csrf_cookie
+            or not secrets.compare_digest(header_token, user.csrf_token)
+            or not secrets.compare_digest(csrf_cookie, user.csrf_token)
+        ):
+            raise HTTPException(status_code=403, detail="CSRF validation failed.")
+    return user
 
 
 def require_supervisor(
-    x_kautilya_role: Optional[str] = Header(default=None),
-) -> Role:
-    """Dependency that rejects non-supervisor callers with 403."""
-    role = get_role(x_kautilya_role)
-    if role != Role.SUPERVISOR:
+    user: AuthenticatedUser = Depends(require_csrf),
+) -> AuthenticatedUser:
+    if Role(user.role) != Role.SUPERVISOR:
         raise HTTPException(
             status_code=403,
-            detail="Only a supervisor may approve freeze orders",
+            detail="Only a supervisor may perform this action",
         )
-    return role
-
-
-# ── Masking utilities ────────────────────────────────────────────────
+    return user
 
 
 def mask_account(account_id: str) -> str:
-    """Mask an account ID: show only the last 4 characters.
-
-    >>> mask_account("1234567890")
-    '******7890'
-    >>> mask_account("AB")
-    '**'
-    """
     if len(account_id) <= 4:
         return "*" * len(account_id)
     return "*" * (len(account_id) - 4) + account_id[-4:]
 
 
 def mask_phone(phone: Optional[str]) -> Optional[str]:
-    """Mask a phone number: show only the last 4 digits.
-
-    >>> mask_phone("+919876543210")
-    '*********3210'
-    >>> mask_phone(None)
-    """
     if phone is None:
         return None
     if len(phone) <= 4:
@@ -87,11 +83,6 @@ _PAN_RE = re.compile(r"[A-Z]{5}\d{4}[A-Z]")
 
 
 def mask_pan(pan: Optional[str]) -> Optional[str]:
-    """Mask a PAN (Permanent Account Number).
-
-    >>> mask_pan("ABCDE1234F")
-    'XXXXX1234X'
-    """
     if pan is None:
         return None
     if _PAN_RE.fullmatch(pan):

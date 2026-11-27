@@ -5,12 +5,21 @@ from __future__ import annotations
 import base64
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
 from kautilya.api.main import app
 from kautilya.ingestion.extractor import SAMPLE_COMPLAINT_1_DIGITAL_ARREST
+from tests.auth_helpers import create_and_login_client
 
-client = TestClient(app)
+client: TestClient
+
+
+@pytest.fixture(autouse=True)
+def _login_client():
+    global client
+    client = create_and_login_client(role="supervisor")
+    yield
 
 _SAMPLE_DIR = Path(__file__).resolve().parents[2] / "data" / "sample"
 

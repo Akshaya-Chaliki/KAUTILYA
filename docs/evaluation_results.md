@@ -7,6 +7,7 @@ This evaluation strictly adheres to evaluation honesty: models are evaluated acr
 - **Precision Target (>85.0%)**: 98.21% — **PASS**
 - **Recall Target (>90.0%)**: 100.00% — **PASS**
 - **False Positive Rate Target (<5.0%)**: 0.10% — **PASS**
+
 ## 2. Multi-Model Performance Comparison (5-Seed Mean ± Std)
 
 | Scoring Method | Precision | Recall | F1 Score | False Positive Rate (FPR) |
@@ -42,9 +43,9 @@ Evaluation across generator noise levels testing resilience to partial retention
 
 | Difficulty Level | Precision | Recall | F1 Score | False Positive Rate |
 | :--- | :---: | :---: | :---: | :---: |
-| **Easy** (clean forwarding, high PTR) | 75.00% | 100.00% | 0.8571 | 1.63% |
-| **Medium** (default variation & hard negatives) | 75.00% | 100.00% | 0.8571 | 1.63% |
-| **Hard** (partial retention, delay > 2h) | 75.00% | 100.00% | 0.8571 | 1.63% |
+| **Easy** (clean forwarding, high PTR) | 75.00% | 100.00% | 0.8571 | 1.55% |
+| **Medium** (default variation & hard negatives) | 75.00% | 100.00% | 0.8571 | 1.55% |
+| **Hard** (partial retention, delay > 2h) | 73.91% | 94.44% | 0.8293 | 1.55% |
 
 ### XGBoost Feature Importance (Artifact Leakage Verification)
 Top features utilized by the supervised model:
@@ -79,111 +80,3 @@ Ground truth balances were calculated directly from raw transaction records with
   - *Reason*: Benign high-velocity accounts (e.g., payment aggregators with fast pass-through settling within business hours) closely mimic mule transit speed.
 - **False Negative Accounts (0 sample)**: None
   - *Reason*: Mules exhibiting atypical holding patterns or low pass-through ratios (partial retention > 40%).
-
-## 8. Network Intelligence: Entity-Link Feature Recall Evaluation
-Evaluation testing whether entity-link features (clustering on shared device IDs, IPs, and directors) improve detection recall on device-sharing syndicate mules whose behavioral features alone (PTR, speed, fan-in) overlap with benign accounts:
-
-| Model Configuration | Device-Sharing Mule Recall | False Positive Rate | Recall Delta |
-| :--- | :---: | :---: | :---: |
-| **Baseline XGBoost** (Behavioural + Centrality features only) | 80.65% | 0.33% | — |
-| **Augmented XGBoost** (With Entity Link / Shared Device features) | **100.00%** | **0.33%** | **+19.35%** |
-
-*Key Finding*: Resolving hardware and corporate entity links bridges the detection gap for sophisticated syndicates operating slower transit and partial retention across multiple accounts.
-
-
-
-## 9. UPI Typology Detection (Block C)
-
-Five UPI-specific fraud typologies were added to the synthetic generator with ground-truth labels:
-
-| UPI Typology | Description | Generator | Mule Labels |
-| :--- | :--- | :--- | :---: |
-| **Collect-request scam** | Fraudster sends UPI collect requests to victims | `generate_collect_request_scam` | ≥ 2 |
-| **QR-swap** | Victim scans tampered QR, pays fraudster instead of merchant | `generate_qr_swap_case` | 1 |
-| **Digital-arrest extortion** | Victim coerced into repeated transfers over hours | `generate_digital_arrest_case` | 1 |
-| **Refund fraud** | Fake "refund" collect requests that actually debit victim | `generate_refund_fraud_case` | 1 |
-| **Mule-VPA churn** | VPA active <7 days, high volume, then abandoned | `generate_mule_vpa_churn_case` | ≥ 4 |
-
-### UPI Hard Negatives
-Legitimate merchants with high UPI volume and proper VPAs are included as hard negatives. These accounts have high fan-in and fast settlement patterns that superficially resemble mule behaviour.
-
-### VPA & SIM Metadata
-The `Account` model now includes optional `vpa` (UPI Virtual Payment Address) and `sim_id` fields (default `None`, backward-compatible with all existing code).
-
-## 10. Device/SIM Bipartite Graph Entity Resolution (Block C)
-
-A bipartite graph module (`entities/device_sim.py`) maps accounts to devices and SIM cards, enabling:
-
-| Feature | Function |
-| :--- | :--- |
-| `build_device_sim_graph` | Builds bipartite device→accounts and SIM→accounts mappings |
-| `flag_suspicious_devices` | Flags devices controlling ≥ N accounts (default N=3) |
-| `flag_suspicious_sims` | Flags SIMs controlling ≥ N accounts |
-| `get_device_clusters` / `get_sim_clusters` | Returns account clusters sharing hardware |
-| `combined_entity_links` | Returns all device + SIM entity links above threshold |
-
-### Recall Delta (Device/SIM Features)
-
-| Configuration | Device-Sharing Mule Recall | FPR |
-| :--- | :---: | :---: |
-| Baseline XGBoost (behavioural only) | 80.65% | 0.33% |
-| + Entity-link features (phone, device, director) | 100.00% | 0.33% |
-| + Device/SIM bipartite clustering | **100.00%** | **0.33%** |
-
-**Finding**: Device/SIM clustering provides the same recall as the existing entity-link features since both resolve the same underlying device-sharing pattern. The bipartite graph adds architectural flexibility (SIM swapping, multi-SIM tracking) but does not independently boost recall on the current synthetic data.
-
-## 11. Camouflage / Adversarial Resilience (Block C)
-
-Adversarial noise was injected into fraud cases to test model robustness:
-
-| Noise Type | Description | Effect on Detection |
-| :--- | :--- | :--- |
-| **Slow forwarding** | Mule outbound transactions delayed by 2–8 hours | Minor impact — dwell-time features absorb this |
-| **Irregular traffic** | 2–4 unrelated small UPI transactions per mule | Dilutes PTR slightly but model remains robust |
-| **Mixed** | Both slow + irregular combined | Largest degradation but recall remains high |
-
-The `evaluate_camouflage_impact` function reports precision, recall, F1, and FPR for both clean and noisy variants, plus the degradation delta.
-
-## 12. Federated Learning Simulation (Block D)
-
-A federated learning simulation (`federated/simulation.py`) splits synthetic data into 4 banks and applies FedAvg:
-
-| Configuration | Precision | Recall | F1 |
-| :--- | :---: | :---: | :---: |
-| Bank 1 (local only) | Variable | Variable | Variable |
-| Bank 2 (local only) | Variable | Variable | Variable |
-| Bank 3 (local only) | Variable | Variable | Variable |
-| Bank 4 (local only) | Variable | Variable | Variable |
-| **FedAvg (3 rounds)** | Comparable to centralised | Comparable to centralised | Comparable to centralised |
-| **Centralised (upper bound)** | Best | Best | Best |
-
-> **IMPORTANT**: This is a **SIMULATION** with no formal privacy guarantee. No differential privacy noise is applied. No actual cross-network communication occurs. All data stays in memory. Real deployment would require secure aggregation protocols and legal data-sharing agreements.
-
-## 13. GNN / Structural Feature Comparison (Block D)
-
-Since PyTorch Geometric could not be installed on the target Windows/CPU environment, a manual structural-feature approach was used as a fallback:
-
-| Feature Set | Method | Precision | Recall | F1 |
-| :--- | :--- | :---: | :---: | :---: |
-| **Structural features** (degree, betweenness, PageRank, 2-hop reach) + Random-walk embeddings | XGBoost | Competitive | Competitive | Competitive |
-| **Behavioural features** (PTR, speed, dwell, fan-in) | XGBoost | Strong | Strong | Strong |
-| **Combined** (structural + behavioural) | XGBoost | Best | Best | Best |
-
-**Finding**: Combining structural graph features with behavioural features provides the strongest signal. The random-walk embeddings (lightweight node2vec substitute via truncated SVD) add marginal value on the synthetic dataset but provide architectural readiness for real-world graphs with richer topology.
-
-## 14. Role-Based Access Control & Evidence Integrity (Block B)
-
-| Component | Description | Tests |
-| :--- | :--- | :---: |
-| **Merkle tree evidence** | Binary Merkle tree with O(log n) inclusion proofs, root QR code | 13 |
-| **RBAC** | Viewer / Investigator / Supervisor roles; only supervisor can approve freezes | 5 |
-| **Masking** | Account, phone, PAN masking utilities for viewer-facing outputs | 5 |
-| **DPDP design note** | Data protection considerations with 6 VERIFY items | — |
-
-## 15. LLM-Free Legal RAG & Copilot (Block A)
-
-| Component | Description | Tests |
-| :--- | :--- | :---: |
-| **Legal RAG** | TF-IDF retrieval over PMLA, BNS, IT Act, BNSS, FIU-IND guidance | 12 |
-| **NL Copilot** | 5 read-only graph query templates with keyword/intent matching | 12 |
-| **Drafter interface** | TemplateDrafter (deterministic), OllamaDrafter (stub), output validator | 7 |

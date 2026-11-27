@@ -1,60 +1,57 @@
 import React, { useEffect, useState } from "react";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
-import type { Role } from "../../api/types";
+import { ArrowLeft, Eye, EyeOff, KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import {
+  confirmTotpEnrollment,
+  extractApiError,
+  loginWithPassword,
+  startTotpEnrollment,
+  verifyTotpCode,
+} from "../../api/client";
+import type { AuthSessionResponse, EnrollmentStartResponse, Role } from "../../api/types";
 import { GlassBackdrop } from "../common/GlassBackdrop";
 import { Logo } from "../common/Logo";
 
 export interface OperatorSession {
+  username: string;
   operatorName: string;
   badgeId: string;
   role: Role;
   loggedInAt: string;
+  expiresAt: string;
 }
 
 interface LoginPageProps {
   onLogin: (session: OperatorSession) => void;
   onBackToHero?: () => void;
+  notice?: string | null;
 }
 
-const ROLE_OPTIONS: {
-  role: Role;
-  label: string;
-  badgePrefix: string;
-  defaultName: string;
-  hint: string;
-}[] = [
-  {
-    role: "supervisor",
-    label: "Supervisor",
-    badgePrefix: "SUP-IN-01",
-    defaultName: "SP. Arjun Verma",
-    hint: "Unmasked PII, full forensics, and legal authority to approve debit freezes.",
-  },
-  {
-    role: "investigator",
-    label: "Investigator",
-    badgePrefix: "INV-CYB-14",
-    defaultName: "Insp. Priya Nair",
-    hint: "Full account tracing, SHAP, and Legal RAG; supervisor required for freezes.",
-  },
-  {
-    role: "viewer",
-    label: "Viewer",
-    badgePrefix: "AUD-EXT-09",
-    defaultName: "Observer Audit Desk",
-    hint: "Account IDs and customer names masked to initials and last 4 digits only.",
-  },
-];
+type LoginStep = "password" | "enroll" | "totp";
+
+function toOperatorSession(res: AuthSessionResponse): OperatorSession {
+  return {
+    username: res.username,
+    operatorName: res.display_name || res.username,
+    badgeId: res.badge_id,
+    role: res.role,
+    loggedInAt: new Date().toISOString(),
+    expiresAt: res.expires_at,
+  };
+}
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   onLogin,
   onBackToHero,
+  notice = null,
 }) => {
-  const [selectedRole, setSelectedRole] = useState<Role>("supervisor");
-  const [operatorName, setOperatorName] = useState<string>("SP. Arjun Verma");
-  const [badgeId, setBadgeId] = useState<string>("SUP-IN-01");
-  const [passkey, setPasskey] = useState<string>("KAUTILYA-2026");
-  const [showPasskey, setShowPasskey] = useState(false);
+  const [step, setStep] = useState<LoginStep>("password");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [pendingToken, setPendingToken] = useState<string | null>(null);
+  const [enrollData, setEnrollData] = useState<EnrollmentStartResponse | null>(null);
+  const [showManualKey, setShowManualKey] = useState(false);
+  const [totpCode, setTotpCode] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -68,9 +65,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
-  const currentRoleMeta =
-    ROLE_OPTIONS.find((r) => r.role === selectedRole) ?? ROLE_OPTIONS[0];
-
   const triggerError = (msg: string) => {
     setFormError(msg);
     setShaking(false);
@@ -80,50 +74,69 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     window.setTimeout(() => setShaking(false), 220);
   };
 
-  const handleSelectRole = (nextRole: Role) => {
-    setSelectedRole(nextRole);
-    const meta = ROLE_OPTIONS.find((c) => c.role === nextRole);
-    if (meta) {
-      setOperatorName(meta.defaultName);
-      setBadgeId(meta.badgePrefix);
-    }
+  const resetToPasswordStep = () => {
+    setStep("password");
+    setPendingToken(null);
+    setEnrollData(null);
+    setShowManualKey(false);
+    setTotpCode("");
+    setPassword("");
     setFormError(null);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanName = operatorName.trim();
-    const cleanBadge = badgeId.trim();
-    if (!cleanName || !cleanBadge) {
-      triggerError(
-        "Operator name and badge ID are required for audit logging."
-      );
-      return;
-    }
-    if (passkey.trim().length < 4) {
-      triggerError("Token key must be at least 4 characters.");
+    const cleanUser = username.trim();
+    if (!cleanUser || !password) {
+      triggerError("Username and password are required.");
       return;
     }
     setSubmitting(true);
-    onLogin({
-      operatorName: cleanName,
-      badgeId: cleanBadge,
-      role: selectedRole,
-      loggedInAt: new Date().toISOString(),
-    });
+    setFormError(null);
+    try {
+      const res = await loginWithPassword(cleanUser, password);
+      setPendingToken(res.pending_token);
+      setPassword("");
+      setTotpCode("");
+      if (res.requires_enrollment) {
+        const enroll = await startTotpEnrollment(res.pending_token);
+        setEnrollData(enroll);
+        setStep("enroll");
+      } else {
+        setEnrollData(null);
+        setStep("totp");
+      }
+    } catch (err) {
+      triggerError(extractApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleQuickDemoLogin = (opt: (typeof ROLE_OPTIONS)[number]) => {
-    setSelectedRole(opt.role);
-    setOperatorName(opt.defaultName);
-    setBadgeId(opt.badgePrefix);
-    setPasskey("KAUTILYA-2026");
-    onLogin({
-      operatorName: opt.defaultName,
-      badgeId: opt.badgePrefix,
-      role: opt.role,
-      loggedInAt: new Date().toISOString(),
-    });
+  const handleTotpSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pendingToken) {
+      resetToPasswordStep();
+      return;
+    }
+    const cleanCode = totpCode.trim();
+    if (!/^\d{6}$/.test(cleanCode)) {
+      triggerError("Enter the 6-digit authenticator code.");
+      return;
+    }
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      const sessionRes =
+        step === "enroll"
+          ? await confirmTotpEnrollment(pendingToken, cleanCode)
+          : await verifyTotpCode(pendingToken, cleanCode);
+      onLogin(toOperatorSession(sessionRes));
+    } catch (err) {
+      triggerError(extractApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -132,7 +145,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       className="relative min-h-screen overflow-hidden bg-[#0B0F17] text-[#E8EEF7] flex items-center justify-center p-6"
     >
       <GlassBackdrop paused={tabHidden} />
-      {/* Faint Drifting Network SVG Background (opacity <= 0.14, paused when tab hidden) */}
       <svg
         aria-hidden="true"
         viewBox="0 0 1200 800"
@@ -173,7 +185,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         </g>
       </svg>
 
-      {/* Centered 400px Glass-3 Minimal Login Card */}
       <main
         data-testid="login-card"
         className={`relative z-10 w-full max-w-[400px] k-glass-3 p-6 space-y-5 k-page-enter ${
@@ -183,9 +194,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-2">
             <Logo variant="lockup" size="md" />
-            <p className="text-sm text-[#94A3B8]">Sign in to the war room</p>
+            <p className="text-sm text-[#94A3B8]">
+              {step === "password" && "Sign in with local operator credentials"}
+              {step === "enroll" && "Set up offline authenticator app (shown once)"}
+              {step === "totp" && "Enter 6-digit authenticator verification code"}
+            </p>
           </div>
-          {onBackToHero && (
+          {onBackToHero && step === "password" && (
             <button
               type="button"
               onClick={onBackToHero}
@@ -196,156 +211,189 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* 3-Option Segmented Role Control */}
-          <div className="space-y-1.5">
-            <span className="block text-xs font-medium text-[#CBD5E1]">
-              Role clearance
-            </span>
-            <div
-              role="radiogroup"
-              aria-label="Operator clearance role"
-              data-testid="role-segmented-control"
-              className="grid grid-cols-3 rounded-xl bg-[#0B0F17] border border-white/[0.06] p-1 gap-1"
-            >
-              {ROLE_OPTIONS.map((opt) => {
-                const active = selectedRole === opt.role;
-                return (
-                  <button
-                    key={opt.role}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    data-testid={`role-segment-${opt.role}`}
-                    onClick={() => handleSelectRole(opt.role)}
-                    className={`h-9 rounded-lg text-xs font-semibold transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
-                      active
-                        ? "bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/50"
-                        : "text-[#94A3B8] hover:text-[#F1F5F9] border border-transparent"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-            <p
-              data-testid="role-permission-hint"
-              className="text-xs text-[#94A3B8] leading-snug pt-0.5"
-            >
-              {currentRoleMeta.hint}
-            </p>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="login-operator-name"
-              className="block text-sm font-medium text-[#CBD5E1]"
-            >
-              Operator name
-            </label>
-            <input
-              id="login-operator-name"
-              type="text"
-              value={operatorName}
-              onChange={(e) => setOperatorName(e.target.value)}
-              placeholder="Enter operator name"
-              className="w-full h-10 px-3"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="login-badge-id"
-              className="block text-sm font-medium text-[#CBD5E1]"
-            >
-              Badge ID
-            </label>
-            <input
-              id="login-badge-id"
-              type="text"
-              value={badgeId}
-              onChange={(e) => setBadgeId(e.target.value)}
-              placeholder="e.g. SUP-IN-01"
-              className="w-full h-10 px-3 font-mono"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="login-passkey"
-              className="block text-sm font-medium text-[#CBD5E1]"
-            >
-              Token key
-            </label>
-            <div className="relative">
-              <input
-                id="login-passkey"
-                type={showPasskey ? "text" : "password"}
-                value={passkey}
-                onChange={(e) => setPasskey(e.target.value)}
-                placeholder="Enter offline token key"
-                className="w-full h-10 pl-3 pr-10 font-mono"
-              />
-              <button
-                type="button"
-                aria-label="Toggle token key visibility"
-                onClick={() => setShowPasskey((v) => !v)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#94A3B8] hover:text-[#22D3EE] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
-              >
-                {showPasskey ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
-                  <Eye className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/45 px-3.5 py-2.5 text-xs text-[#FCA5A5]"
-            >
-              {formError}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full k-btn-primary"
+        {notice && !formError && step === "password" && (
+          <div
+            data-testid="login-notice-banner"
+            className="rounded-xl bg-[#F59E0B]/15 border border-[#F59E0B]/40 px-3.5 py-2.5 text-xs text-[#FDE68A]"
           >
-            {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            <span>Sign in</span>
-          </button>
-        </form>
+            {notice}
+          </div>
+        )}
 
-        {/* Small Text-Link Quick Demo Login Row */}
-        <div className="pt-1 text-center space-y-2">
-          <div className="text-xs text-[#94A3B8]">
-            Quick demo login:{" "}
-            {ROLE_OPTIONS.map((opt, idx) => (
-              <React.Fragment key={opt.role}>
-                {idx > 0 && <span className="text-[#64748B] mx-1.5">·</span>}
+        {step === "password" && (
+          <form onSubmit={handlePasswordSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="login-username"
+                className="block text-sm font-medium text-[#CBD5E1]"
+              >
+                Username
+              </label>
+              <input
+                id="login-username"
+                data-testid="login-username-input"
+                type="text"
+                autoComplete="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Enter username"
+                className="w-full h-10 px-3 font-mono"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="login-password"
+                className="block text-sm font-medium text-[#CBD5E1]"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <input
+                  id="login-password"
+                  data-testid="login-password-input"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  className="w-full h-10 pl-3 pr-10"
+                />
                 <button
                   type="button"
-                  data-testid={`quick-login-${opt.role}`}
-                  onClick={() => handleQuickDemoLogin(opt)}
-                  className="text-xs font-medium text-[#22D3EE] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] rounded"
+                  aria-label="Toggle password visibility"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[#94A3B8] hover:text-[#22D3EE] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
                 >
-                  {opt.label}
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
                 </button>
-              </React.Fragment>
-            ))}
-          </div>
+              </div>
+            </div>
 
-          <div
-            data-testid="login-footer-line"
-            className="pt-3 border-t border-white/[0.06] text-xs text-[#94A3B8]"
-          >
-            Offline · Air-gapped · Synthetic demo data
-          </div>
+            {formError && (
+              <div
+                role="alert"
+                data-testid="login-error-alert"
+                className="rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/45 px-3.5 py-2.5 text-xs text-[#FCA5A5]"
+              >
+                {formError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              data-testid="login-password-submit"
+              disabled={submitting}
+              className="w-full k-btn-primary"
+            >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>Continue</span>
+            </button>
+          </form>
+        )}
+
+        {(step === "enroll" || step === "totp") && (
+          <form onSubmit={handleTotpSubmit} className="space-y-4">
+            {step === "enroll" && enrollData && (
+              <div className="space-y-3 rounded-xl bg-[#0B0F17]/90 border border-white/[0.08] p-4">
+                <div className="flex items-center gap-2 text-xs text-[#6EE7B7] font-medium">
+                  <ShieldCheck className="w-4 h-4 shrink-0" />
+                  <span>Scan once with your offline authenticator app</span>
+                </div>
+                <div className="flex justify-center bg-white p-3 rounded-lg">
+                  <img
+                    data-testid="totp-qr-image"
+                    src={enrollData.qr_data_uri}
+                    alt="Authenticator setup QR code"
+                    className="w-40 h-40 object-contain"
+                  />
+                </div>
+                <button
+                  type="button"
+                  data-testid="totp-manual-key-btn"
+                  onClick={() => setShowManualKey((v) => !v)}
+                  className="text-xs text-[#22D3EE] hover:underline flex items-center gap-1.5"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{showManualKey ? "Hide setup key" : "Can't scan? Show setup key once"}</span>
+                </button>
+                {showManualKey && (
+                  <p
+                    data-testid="totp-manual-key"
+                    className="text-xs font-mono text-[#E8EEF7] bg-white/[0.04] border border-white/[0.08] rounded px-2.5 py-1.5 break-all select-all"
+                  >
+                    {enrollData.manual_key}
+                  </p>
+                )}
+                <p className="text-[11px] text-[#94A3B8] leading-relaxed">
+                  Ensure both this machine and your phone use accurate local time. This QR will not be shown again after activation.
+                </p>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="totp-code-input"
+                className="block text-sm font-medium text-[#CBD5E1]"
+              >
+                6-digit authenticator code
+              </label>
+              <input
+                id="totp-code-input"
+                data-testid="totp-code-input"
+                type="text"
+                inputMode="numeric"
+                pattern="\d{6}"
+                maxLength={6}
+                autoComplete="one-time-code"
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="000000"
+                className="w-full h-11 px-3 font-mono text-lg tracking-[0.35em] text-center"
+              />
+            </div>
+
+            {formError && (
+              <div
+                role="alert"
+                data-testid="login-error-alert"
+                className="rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/45 px-3.5 py-2.5 text-xs text-[#FCA5A5]"
+              >
+                {formError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              data-testid="totp-submit-btn"
+              disabled={submitting}
+              className="w-full k-btn-primary"
+            >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>{step === "enroll" ? "Activate & Sign in" : "Verify & Sign in"}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="login-back-btn"
+              onClick={resetToPasswordStep}
+              className="w-full k-btn-ghost text-xs text-[#94A3B8] flex items-center justify-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Use a different account</span>
+            </button>
+          </form>
+        )}
+
+        <div
+          data-testid="login-footer-line"
+          className="pt-3 border-t border-white/[0.06] text-xs text-[#94A3B8] text-center"
+        >
+          Offline · TOTP 2FA · Synthetic demo data
         </div>
       </main>
     </div>

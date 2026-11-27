@@ -16,8 +16,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./backend/
 COPY data/ ./data/
 
-RUN mkdir -p /app/certs
+RUN mkdir -p /app/certs /app/auth
 ENV KAUTILYA_CERT_DIR=/app/certs
+ENV KAUTILYA_AUTH_DIR=/app/auth
 
 WORKDIR /app/backend
 EXPOSE 8000

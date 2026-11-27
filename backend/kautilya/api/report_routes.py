@@ -6,7 +6,8 @@ from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 
-from kautilya.api.roles import Role, get_role, require_supervisor
+from kautilya.api.roles import Role, get_current_user, require_csrf, require_supervisor
+from kautilya.auth.service import AuthenticatedUser
 from kautilya.api.schemas import (
     ReportMetadataResponse,
     ReportSignRequest,
@@ -39,12 +40,13 @@ def create_report_router(
         victim_id: Optional[str] = Query(default=None),
         account_id: Optional[str] = Query(default=None),
         actor: str = Query(default=""),
-        role: Role = Depends(get_role),
+        user: AuthenticatedUser = Depends(get_current_user),
     ) -> ReportMetadataResponse:
         if case_id not in cases_store:
             raise HTTPException(404, "Case not found")
+        role = Role(user.role)
         case = cases_store[case_id]
-        actor_name = actor.strip() or role.value
+        actor_name = actor.strip() or user.display_name or role.value
         gen_utc = datetime.now(timezone.utc).isoformat()
         gen_ist = format_ist_timestamp(gen_utc)
         try:
@@ -103,17 +105,19 @@ def create_report_router(
         account_id: Optional[str] = Query(default=None),
         actor: str = Query(default=""),
         download: bool = Query(default=True),
-        role: Role = Depends(get_role),
+        user: AuthenticatedUser = Depends(get_current_user),
     ) -> Response:
         if case_id not in cases_store:
             raise HTTPException(404, "Case not found")
+        role = Role(user.role)
+        actor_name = actor.strip() or user.display_name
         try:
             res = generate_report_pdf(
                 report_type=report_type,
                 case_id=case_id,
                 case=cases_store[case_id],
                 role=role,
-                actor=actor,
+                actor=actor_name,
                 bank_name=bank_name,
                 method=method,
                 victim_id=victim_id,
@@ -142,17 +146,19 @@ def create_report_router(
     def approve_and_sign_report(
         case_id: str,
         req: ReportSignRequest,
-        role: Role = Depends(require_supervisor),
+        user: AuthenticatedUser = Depends(require_supervisor),
     ) -> ReportMetadataResponse:
         if case_id not in cases_store:
             raise HTTPException(404, "Case not found")
+        role = Role(user.role)
+        actor_name = req.actor.strip() or user.display_name
         try:
             res = generate_report_pdf(
                 report_type=req.report_type,
                 case_id=case_id,
                 case=cases_store[case_id],
                 role=role,
-                actor=req.actor,
+                actor=actor_name,
                 bank_name=req.bank_name,
                 method=req.method,
                 victim_id=req.victim_id,
@@ -174,8 +180,9 @@ def create_report_router(
         case_id: str,
         report_number: str,
         download: bool = Query(default=True),
-        role: Role = Depends(get_role),
+        user: AuthenticatedUser = Depends(get_current_user),
     ) -> Response:
+        role = Role(user.role)
         if role == Role.VIEWER:
             raise HTTPException(
                 403,
@@ -201,7 +208,10 @@ def create_report_router(
         )
 
     @router.post("/reports/verify", response_model=ReportVerifyResponse)
-    async def verify_pdf_signature_endpoint(request: Request) -> ReportVerifyResponse:
+    async def verify_pdf_signature_endpoint(
+        request: Request,
+        user: AuthenticatedUser = Depends(require_csrf),
+    ) -> ReportVerifyResponse:
         raw_body = await request.body()
         if not raw_body:
             raise HTTPException(400, "Empty request body")

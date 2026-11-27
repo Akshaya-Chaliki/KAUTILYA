@@ -28,7 +28,6 @@ import { Tooltip } from "../common/Tooltip";
 interface TopHeaderProps {
   session: OperatorSession;
   role: Role;
-  onRoleChange: (role: Role) => void;
   onLogout: () => void;
   onTabChange: (tab: ScreenTab) => void;
   caseMeta: CaseLoadResponse | null;
@@ -58,7 +57,6 @@ function formatElapsed(ms: number): string {
 export const TopHeader: React.FC<TopHeaderProps> = ({
   session,
   role,
-  onRoleChange,
   onLogout,
   onTabChange,
   caseMeta,
@@ -323,24 +321,22 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         </Tooltip>
 
-        <div className="h-10 flex items-center gap-2.5 rounded-xl bg-[rgba(14,19,30,0.75)] border border-white/[0.08] pl-2 pr-2.5">
+        <div className="h-10 flex items-center gap-2.5 rounded-xl bg-[rgba(14,19,30,0.75)] border border-white/[0.08] pl-2 pr-3">
           <div className="h-7 w-7 rounded-lg bg-[#22D3EE]/15 border border-[#22D3EE]/35 text-[#22D3EE] font-bold text-xs flex items-center justify-center shrink-0">
             {initials || "OP"}
           </div>
-          <span className="text-sm font-medium text-[#E8EEF7] hidden xl:inline max-w-[120px] truncate">
+          <span
+            data-testid="signed-in-user-name"
+            className="text-sm font-medium text-[#E8EEF7] hidden xl:inline max-w-[140px] truncate"
+          >
             {session.operatorName}
           </span>
-          <select
-            id="role-selector"
-            aria-label="Active Role"
-            value={role}
-            onChange={(e) => onRoleChange(e.target.value as Role)}
-            className="!h-7 !px-2 !py-0 !text-xs font-medium !bg-[#0B0F17]/90 !border-white/[0.1] !text-[#22D3EE] rounded-lg"
+          <span
+            data-testid="signed-in-role-badge"
+            className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-[#22D3EE]/10 border border-[#22D3EE]/35 text-[#22D3EE] capitalize"
           >
-            <option value="supervisor">Supervisor</option>
-            <option value="investigator">Investigator</option>
-            <option value="viewer">Viewer</option>
-          </select>
+            {role}
+          </span>
         </div>
 
         <button

@@ -8,6 +8,10 @@
 
 ## Table of Contents
 
+
+
+
+
 1. [What Kautilya Is & The Problem in One Real Story](#1-what-kautilya-is--the-problem-in-one-real-story)
 2. [End-to-End Walkthrough: "Operation Golden Hour"](#2-end-to-end-walkthrough-operation-golden-hour)
 3. [System Workflow & Human Decision Sequence](#3-system-workflow--human-decision-sequence)
@@ -131,20 +135,20 @@ Notice the money trail total: the 14 transactions sum to **₹1,00,00,000** in g
 9. **Refund Attribution (`GET /cases/{id}/attribution?method=traced` — Screen 6: Victim Refunds)**
    - Exact hop-by-hop pro-rata flow splitting preserves exact rupee conservation (`sum(shares) == ₹13,00,000`) and lets officers compare **Traced pro-rata** vs. **Loss pro-rata** with per-victim deltas.
 
-10. **Hold Deadlines (`GET /cases/{id}/holds`, `POST .../extend`, `POST .../legal-direction` — Screen 5)**
+10. **Hold Deadlines (`GET /cases/{id}/freeze-list`, `POST /cases/{id}/holds/{aid}/extend`, `POST .../legal-direction` — Screen 5)**
     - Tracks a **90-day** statutory hold window (`HOLD_DAYS = 90`), triggers `notice due` **15 days** before expiry (`SHO_NOTICE_LEAD_DAYS = 15`), and allows supervisors to record up to `+90` extension days (`MAX_EXTENSION_DAYS = 90`) or mark an account `"covered by legal direction"`. (`VERIFY WITH A LEGAL SOURCE`)
 
-11. **Crypto Watchlist (`GET /cases/{id}/crypto-watchlist` — Screen 9: Crypto Watchlist)**
+11. **Crypto Watchlist (`GET /cases/{id}/crypto` — Screen 9: Crypto Watchlist)**
     - Flags `Z -> OFFRAMP` (`CoinHaven Exchange`, `0x71C...38f98A4`, USDT TRC-20, risk `CRITICAL`) with full path trace (`V1..V5 -> ... -> Z -> OFFRAMP`) and a draft Suspicious Transaction Report (STR).
 
-12. **Legal Retrieval & Offline Copilot (`GET /legal-rag`, `POST /cases/{id}/copilot` — Screens 10, 11)**
-    - `LegalRAG` searches local text files in `data/legal/` via `TfidfVectorizer` (zero internet/LLM); `Copilot` answers structured investigative queries via deterministic regex/keyword intent matching.
+12. **Legal Retrieval & Offline Copilot (`GET /cases/{id}/legal`, `POST /cases/{id}/copilot` — Screens 10, 11)**
+    - `LegalRAG` searches local text files in `data/legal/` via `TfidfVectorizer` (zero internet/LLM); `Copilot` answers structured graph questions (such as *"Who is the top collector?"* or *"Who sent money to Z?"*) using 5 deterministic regex/keyword intents.
 
-13. **7-Agent Pipeline & Human Approval (`POST /cases/{id}/freeze/approve` — Screens 5 & 7)**
-    - Agents 1–5 (`Triage -> Tracer -> Analyst -> EntityResolver -> Recovery`) run up to `AWAITING_APPROVAL`. Only a **`supervisor`** can click **Approve All Freezes**, unlocking Agents 6–7 (`LegalAgent -> ReportAgent`) and committing the approval block to the SHA-256 audit chain.
+13. **7-Agent Pipeline & Human Approval (`POST /freeze/approve` — Screens 5 & 7)**
+    - Agents 1–5 (`Triage -> Tracer -> Analyst -> EntityResolver -> Recovery`) run up to `AWAITING_APPROVAL`. Only an authenticated **`supervisor`** can click **Approve All Freezes**, unlocking Agents 6–7 (`LegalAgent -> ReportAgent`) and committing the approval block to the SHA-256 audit chain.
 
-14. **Audit Hash Chain, Merkle Root, A4 PDFs & Digital Signing (`GET /cases/{id}/reports/pdf`, `POST /cases/{id}/reports/sign` — Screens 5, 6, 8, 9)**
-    - Generates A4 ReportLab PDFs with selectable text, `₹` symbol (`DejaVuSans`), IST timestamps, QR verification block (`case_id`, `report_number`, `content_hash`), and optional **pyHanko** RSA-2048 PKCS#7 digital signature (restricted to `supervisor`).
+14. **Audit Hash Chain, Merkle Root, A4 PDFs & Digital Signing (`GET /cases/{id}/evidence`, `GET /audit/verify`, `GET /cases/{id}/reports/pdf`, `POST /cases/{id}/reports/sign` — Screens 5, 6, 8, 9)**
+    - Verifies the SHA-256 chain + Merkle root (with UI-level tamper/restore demonstration), generates A4 ReportLab PDFs with selectable text, `₹` symbol (`DejaVuSans`), IST timestamps, QR verification block (`case_id`, `report_number`, `content_hash`), and optional **pyHanko** RSA-2048 PKCS#7 digital signature (restricted to `supervisor`).
 
 ---
 
@@ -198,15 +202,15 @@ flowchart TD
 
 | Step | Screen / Tab | Human Action | Role Required | What System Does |
 |---|---|---|---|---|
-| 1 | Login Page (`LoginPage.tsx`) | Select role (`Supervisor`, `Investigator`, `Viewer`), badge ID, name; click login | Any | Sets `X-Kautilya-Role` header for all API calls |
-| 2 | Screen 1 — Ingestion Studio | Click **Load Canonical Demo**, pick from 11 presets, generate synthetic typology, or upload CSV/PDF/complaint | Any (`viewer` sees masked accounts) | Runs parser, conservation check, scoring, graph, and Agents 1–5 up to gate |
+| 1 | Hero & Login Page (`HeroPage.tsx`, `LoginPage.tsx`) | Enter CLI-provisioned username & password; on first sign-in scan one-time offline QR code; enter 6-digit TOTP authenticator code | Any registered local user (`viewer`, `investigator`, `supervisor`) | Verifies Argon2id password + Fernet-encrypted TOTP (`±1` step drift, replay-guarded), sets 15m `HttpOnly` `SameSite=Strict` cookie + `kautilya_csrf` token (`X-Kautilya-Role` is ignored) |
+| 2 | Screen 1 — Ingestion Studio | Click **Load Demo Case**, pick from 11 presets, generate synthetic typology, or upload CSV/PDF/complaint | Any (`viewer` sees masked accounts) | Runs parser, conservation check, scoring, graph, and Agents 1–5 up to gate |
 | 3 | Screen 2 — Alert Queue | Inspect high-risk accounts, view 3-column `NodeInspector` (Evidence -> Reasoning -> Law) | Any | Displays rule flags, feature ratios, optional SHAP breakdown (`use_ml=True`), legal citations |
 | 4 | Screens 3, 4, 12 — Graph, Replay, Timeline | Explore node paths, scrub hop-by-hop replay, inspect network timeline & PageRank | Any | Computes shortest paths to off-ramps and temporal inflow/outflow replay |
-| 5 | Screen 9 — Crypto Watchlist | Review off-ramp matches, copy wallet hash (disabled for `viewer`), inspect Draft STR | `investigator` / `supervisor` for copy/unmasked | Matches VASP registry and downloads A4 Crypto STR draft PDF |
+| 5 | Screen 9 — Crypto Watchlist | Review off-ramp matches, copy wallet hash (disabled for `viewer`), inspect Draft STR | `investigator` / `supervisor` for copy/unmasked | Matches VASP registry via `/cases/{id}/crypto` and downloads A4 Crypto STR draft PDF |
 | 6 | Screen 6 — Victim Refunds | Toggle `Traced pro-rata` vs `Loss pro-rata`, inspect victim path hops, download attribution PDF | `investigator` / `supervisor` for unmasked/PDF | Runs exact `Fraction` allocation and returns per-victim or consolidated PDF |
-| 7 | Screens 10, 11 — Copilot & Legal RAG | Ask investigation question or search statutes (`BNSS`, `BNS`, `PMLA`, `IT Act`, `FIU`) | Any | Executes deterministic query templates and TF-IDF legal chunk search |
-| 8 | Screen 5 — Freeze & Hold Timer | Adjust delay simulator (`What-If`), review per-bank Freeze Letters, approve freezes | **`supervisor` only** for approval, signing & hold extension | Releases approval gate (`Agents 6–7`), appends audit block, creates signed A4 Freeze Letter |
-| 9 | Screen 8 — Evidence & Audit | Verify SHA-256 hash chain, simulate tamper/restore (test verification), download Evidence Dossier | **`supervisor`** to sign dossier; any to inspect masked/verify | Verifies `H_i = SHA256(H_{i-1} + digest(e_i) + t_i)` and Merkle root |
+| 7 | Screens 10, 11 — Copilot & Legal RAG | Ask one of 5 graph queries or search statutes (`BNSS`, `BNS`, `PMLA`, `IT Act`, `FIU`) | Any | Executes 5 allow-listed graph intents (`POST .../copilot`) and TF-IDF legal search (`GET .../legal`) |
+| 8 | Screen 5 — Freeze & Hold Timer | Adjust delay simulator (`What-If`), review per-bank Freeze Letters, approve freezes | **`supervisor` only** for approval, signing & hold extension | Releases approval gate (`POST /freeze/approve`, Agents 6–7), appends audit block, creates signed A4 Freeze Letter |
+| 9 | Screen 8 — Evidence & Audit | Verify SHA-256 hash chain, toggle UI tamper/restore check, download Evidence Dossier | **`supervisor`** to sign dossier; any to inspect masked/verify | Verifies `H_i = SHA256(H_{i-1} + digest(e_i) + t_i)` via `GET /audit/verify` and Merkle root via `GET .../evidence` |
 
 **Key takeaway:** No computer model in Kautilya can freeze a bank account—execution halts unconditionally at Step 8 until an authenticated **`supervisor`** records approval.
 
@@ -340,7 +344,7 @@ Every implemented feature is documented below using the standard 8-part template
 - **What it does:** Excludes victims, off-ramps, and already-empty accounts (`A2 = ₹0`), ranks remaining positive-balance accounts by `priority = held_balance × risk_score / 100`, groups them by bank, and displays a strict approval barrier. No freeze order, statutory notice, or signed requisition is finalized without Supervisor confirmation.
 - **Why it matters:** When police have only minutes before banking cutoffs, freezing a ₹4,00,000 shell company saves 8× more victim money than chasing a ₹50,000 tier-1 mule first; the gate prevents automated false-positive freezes.
 - **Real-world example:** Operation Golden Hour queue order: `CO_Y` (`317,255.56`, ₹4L), `CO_X` (`242,168.45`, ₹3L), `Z` (`217,831.90`, ₹4.5L), `A1` (`48,049.82`, ₹50k), `A3` (`45,542.99`, ₹50k), `A4` (`45,079.81`, ₹50k) — totaling **₹13,00,000** across 4 banks.
-- **How it works (Technical detail):** [`recovery/balances.py`](../backend/kautilya/recovery/balances.py) calculates positive intermediary balances; `compute_freeze_list()` in [`recovery/freeze_list.py`](../backend/kautilya/recovery/freeze_list.py) sorts descending by `balance * risk_score / 100`. Approval endpoint `POST /cases/{case_id}/freeze/approve` enforces `Depends(require_supervisor)` ([`api/roles.py`](../backend/kautilya/api/roles.py)), transitions `Supervisor` through `APPROVED -> LEGAL_DRAFTED -> CLOSED`, and logs to `audit_log`.
+- **How it works (Technical detail):** [`recovery/balances.py`](../backend/kautilya/recovery/balances.py) calculates positive intermediary balances; `compute_freeze_list()` in [`recovery/freeze_list.py`](../backend/kautilya/recovery/freeze_list.py) sorts descending by `balance * risk_score / 100`. Approval endpoint `POST /freeze/approve` enforces `Depends(require_supervisor)` ([`api/roles.py`](../backend/kautilya/api/roles.py)), transitions `Supervisor` through `APPROVED -> LEGAL_DRAFTED -> CLOSED`, and logs to `audit_log`.
 - **Inputs and outputs:** *Input:* Held balances, account risk scores, Supervisor actor ID + selected account IDs. *Output:* Ordered `FreezeItem[]` queue and `FreezeApprovalResponse`.
 - **Safety and limits:** Notice that collector `Z` ranks **3rd** (not 1st!) under default LR scoring because its `48.41` risk score pulls its priority (`217,831.90`) below `CO_Y` (`317,255.56`) and `CO_X` (`242,168.45`). (Older docs/mocks claimed `Z` was 1st with risk `94.0`; see [Section 12](#12-corrections-found-docs-vs-actual-code).)
 - **Proof:** `backend/tests/test_freeze_list.py`, `backend/tests/test_agents.py`, `frontend/src/__tests__/FreezeAndAlerts.test.tsx`.
@@ -379,7 +383,7 @@ Every implemented feature is documented below using the standard 8-part template
 - **What it does:** Screen 6 answers within seconds: *"How much is held, and how should it be divided among victims?"* It offers two transparent allocation methods: **Traced pro-rata** (traces exact victim rupees hop-by-hop through time order so victims whose path escaped to crypto don't unfairly dilute victims whose mule still holds cash) and **Loss pro-rata** (splits held pool proportionally by original loss). Every victim share is labeled **"Proposed share, for investigating officer review"** and shows both **"Share of held pool"** and **"Share of victim's loss"**.
 - **Why it matters:** Multiple victims losing different amounts often collide inside shared mule/shell accounts (`A1` holds `V1 + V2`; `Z` holds `A2 + CO_X + CO_Y`). Hand division triggers disputes in magistrate refund proceedings unless every rupee sums cleanly and shows its exact transfer path.
 - **Real-world example:** On Operation Golden Hour (`₹13,00,000` held): under `Traced pro-rata`, `V1=₹3,24,397`, `V2=₹3,04,122`, `V3=₹2,00,000`, `V4=₹2,68,518`, `V5=₹2,02,963` (sum = **₹13,00,000**). Under `Loss pro-rata`, `V3` would get `+₹51,613` more (`₹2,51,613`) at the expense of `V4` and `V5`, even though `A2` (`V3`'s mule) drained `100%` of its `₹6,00,000` inflow onward to `CO_X` and `Z` (`33.33%` traced survival vs `V5`'s `50.74%`).
-- **How it works (Technical detail):** `attribute_victim_funds()` in [`recovery/attribution.py`](../backend/kautilya/recovery/attribution.py) maintains exact Python `fractions.Fraction` ownership vectors per account in chronological transaction order (`_sort_key`), splitting proportional debits from an account's current victim-mix pool (`pool_snapshot[v] / total_pool`). Fractional rupees are converted to integer rupees using `largest_remainder_round()` (Hamilton method), guaranteeing `sum(shares) == total_held` exactly.
+- **How it works (Technical detail):** `attribute_victim_funds()` in [`recovery/attribution.py`](../backend/kautilya/recovery/attribution.py) maintains exact ownership ratios using Python `fractions.Fraction` (which stores exact numerator/denominator pairs like `800000/1550000` instead of imprecise decimal floats) per account in chronological transaction order (`_sort_key`), splitting proportional debits from an account's current victim-mix pool (`pool_snapshot[v] / total_pool`). Leftover fractional rupees are then turned into whole rupees via **largest-remainder rounding** (`largest_remainder_round`, also known as Hamilton's method: give each victim the whole-rupee floor of their exact share first, then award `₹1` each to the victims with the largest leftover fractions until `sum(shares) == total_held` exactly).
 - **Inputs and outputs:** *Input:* `transactions`, `victims`, `offramps`, `method` (`"traced"` or `"loss_pro_rata"`). *Output:* `AttributionResult` with per-victim losses, proposed shares, percentages, per-holding-account breakdown, paths, warnings (e.g., non-victim deposits creating `unattributed_amount`), plus PDF report generation.
 - **Safety and limits:** If an intermediary account mixes non-victim funds ("commingled clean funds"), non-victim contributions are tracked in `unattributed_amount` and surfaced as explicit warnings rather than silently given to victims. Traced attribution is purely chronological FIFO/pool-mix proportional, not legal LIFO/FIFO tracing doctrine—**`VERIFY WITH A LEGAL SOURCE`** (magistrate order required for final disbursement).
 - **Proof:** `backend/tests/test_attribution.py`, `frontend/src/__tests__/VictimRefunds.test.tsx`.
@@ -431,7 +435,7 @@ Every implemented feature is documented below using the standard 8-part template
 - **What it does:** Officers can query statutes by natural phrasing (e.g., *"bank account debit freeze power"* or *"crypto suspicious transaction reporting"*) or inspect legal grounds linked to a specific flagged account (`AccountDetailPanel` / Screen 11). It returns exact section headings, source document names, text excerpts, and relevance scores.
 - **Why it matters:** Gives cyber investigators instant reference text inside an air-gapped police station without leaking sensitive case queries to external web search engines.
 - **Real-world example:** Querying for freeze authority returns chunks from local files covering `BNSS 2023` (`Section 106` seizure / `Section 94` summons to produce documents), `PMLA 2002`, `BNS 2023`, `IT Act 2000`, and `FIU-IND` guidance.
-- **How it works (Technical detail):** [`legal_rag/rag.py`](../backend/kautilya/legal_rag/rag.py) reads `.txt` files from `data/legal/` (`bnss_2023.txt`, `bns_2023.txt`, `pmla_2002.txt`, `it_act_2000.txt`, `fiu_ind_guidance.txt`), chunks them at section regex headers, and builds a `scikit-learn` `TfidfVectorizer` index returning top-`k` cosine-similarity matches (`GET /legal-rag`).
+- **How it works (Technical detail):** [`legal_rag/rag.py`](../backend/kautilya/legal_rag/rag.py) reads `.txt` files from `data/legal/` (`bnss_2023.txt`, `bns_2023.txt`, `pmla_2002.txt`, `it_act_2000.txt`, `fiu_ind_guidance.txt`), chunks them at section regex headers, and builds a `scikit-learn` `TfidfVectorizer` index returning top-`k` cosine-similarity matches (`GET /cases/{case_id}/legal`).
 - **Inputs and outputs:** *Input:* Query text (`q`) and `top_k`. *Output:* `LegalRagResponse` with `LegalCitation[]` (`document`, `section`, `excerpt`, `score`).
 - **Safety and limits:** As noted in [`data/legal/README.md`](../data/legal/README.md) and [`CLAIMS_VS_BUILT.md`](../docs/CLAIMS_VS_BUILT.md), the local `.txt` files are **hand-authored statutory summaries** rather than certified official Gazette PDFs—every statutory citation and interpretation is marked **`VERIFY WITH A LEGAL SOURCE`**. Also uses lexical TF-IDF, not dense semantic embeddings, so exact keywords outperform synonyms.
 - **Proof:** `backend/tests/test_block_a.py`, `backend/tests/test_frontend_api.py`, `frontend/src/__tests__/Screens6To11.test.tsx`.
@@ -440,13 +444,13 @@ Every implemented feature is documented below using the standard 8-part template
 
 ### Feature 17: Natural-Language Investigation Copilot
 
-- **Name and one-line purpose:** Deterministic Question Engine — translates five common investigator questions into live graph, scoring, freeze, recovery, or crypto queries using safe fixed templates.
-- **What it does:** On Screen 10 (`CopilotPanel.tsx`), officers can type plain English questions like *"Who is the top collector?"*, *"Why was A1 flagged?"*, *"Show freeze priority"*, *"How much is recoverable?"*, or *"Any crypto off-ramps?"*, see the exact structured query plan generated, and read an answer grounded 100% in live case outputs.
-- **Why it matters:** Non-technical police officers get quick direct answers without learning API endpoints or switching across 6 screens.
-- **Real-world example:** Asking `"Why was A1 flagged?"` returns A1's live `96.1` score, `HIGH` tier, and exact fired rules (`many_to_one`, `fast_forwarding`, `high_pass_through`), citing `AccountFeatures` directly.
-- **How it works (Technical detail):** [`copilot/query_engine.py`](../backend/kautilya/copilot/query_engine.py) compiles regex/keyword patterns into a `QueryPlan` (five structured intents: collector, account explanation, freeze priority, recovery summary, crypto off-ramps) and populates answers strictly from live computed `case["result"]` objects. Exposed via `POST /cases/{case_id}/copilot`.
-- **Inputs and outputs:** *Input:* Natural-language `question` string. *Output:* `CopilotQueryResponse(intent, query_plan, answer, facts_used)`.
-- **Safety and limits:** Uses **zero LLMs**—cannot hold open-ended multi-turn conversations or synthesize novel legal prose outside its 5 hardcoded query intents. Any question outside those intents falls back cleanly to a case summary/unsupported-intent guide instead of hallucinating.
+- **Name and one-line purpose:** Deterministic Question Engine — translates five allow-listed graph/entity questions into read-only queries using safe keyword rules without an LLM.
+- **What it does:** On Screen 10 (`CopilotPanel.tsx`), officers can type plain-English questions matching one of 5 supported read-only intents: `senders_to_node` (e.g., *"Who sent money to Z?"*), `accounts_connected_to` (*"Accounts connected to A1"*), `shared_directors` (*"Accounts with shared director"*), `shared_devices` (*"Accounts using shared device"*), and `top_collectors` (*"Who is the top collector?"*). It previews the generated query plan description, highlights matching nodes (`highlight_nodes`), and displays results grounded strictly in live case graph data. Write commands or unsupported questions are explicitly rejected (`accepted = false`).
+- **Why it matters:** Non-technical police officers get quick direct answers without learning API endpoints or switching across 6 screens, while strict allow-listing guarantees zero SQL/prompt injection or hallucinated numbers.
+- **Real-world example:** Asking `"Who sent money to Z?"` resolves intent `senders_to_node` (`node = "Z"`) and returns `A2` (`₹1,00,000`), `CO_X` (`₹12,00,000`), and `CO_Y` (`₹9,50,000`) directly from `case["nx_graph"]`. Asking `"Why was A1 flagged?"` or `"Freeze Z now"` is safely rejected (`accepted = false`) with `rejection_reason`.
+- **How it works (Technical detail):** [`copilot/query_engine.py`](../backend/kautilya/copilot/query_engine.py) compiles keyword triggers (`INTENTS`) into a `QueryPlan` over the five allow-listed read-only intents (`senders_to_node`, `accounts_connected_to`, `shared_directors`, `shared_devices`, `top_collectors`) and executes deterministic graph traversal (`execute_query`) over `case["nx_graph"]`. Exposed via `POST /cases/{case_id}/copilot` (`main.py`); `viewer` receives `data={"masked": True}` and masked `highlight_nodes`.
+- **Inputs and outputs:** *Input:* Natural-language `query` string. *Output:* `CopilotQueryResponse(case_id, query, accepted, intent, description, parameters, rejection_reason, data, highlight_nodes, error)`.
+- **Safety and limits:** Uses **zero LLMs**—cannot explain ML SHAP weights or synthesize open-ended legal prose outside its 5 hardcoded graph intents (`senders_to_node`, `accounts_connected_to`, `shared_directors`, `shared_devices`, `top_collectors`). Any request outside those 5 intents returns `accepted=False`.
 - **Proof:** `backend/tests/test_block_a.py`, `backend/tests/test_frontend_api.py`, `frontend/src/__tests__/Screens6To11.test.tsx`.
 
 ---
@@ -466,14 +470,14 @@ Every implemented feature is documented below using the standard 8-part template
 
 ### Feature 19: Tamper-Evident SHA-256 Audit Hash Chain & Tamper Simulation
 
-- **Name and one-line purpose:** Append-Only Forensic Log — seals every load, approval, report download, hold extension, and query into a linked SHA-256 chain where editing past logs breaks verification instantly.
-- **What it does:** Every investigation action creates an immutable block hashed together with the previous block's hash (`H_i = SHA256(H_{i-1} + digest(e_i) + t_i)`). On Screen 8 (`EvidenceAuditPanel.tsx`), officers can inspect every logged block, click **Verify Integrity**, or demonstrate a **Simulate Tamper / Restore** check showing the exact broken block index if any historical log were altered.
+- **Name and one-line purpose:** Append-Only Forensic Log — seals every load, login/auth event, approval, report download, and hold extension into a linked SHA-256 chain where editing past logs breaks verification instantly.
+- **What it does:** Every investigation or authentication action creates an immutable block hashed together with the previous block's hash (`H_i = SHA256(H_{i-1} + digest(e_i) + t_i)`). On Screen 8 (`EvidenceAuditPanel.tsx`), officers can inspect every logged block, click **Verify chain** (`GET /audit/verify`), or click **Simulate Tampering / Restore Chain** in the UI to see how altering one field flags `TAMPERED` immediately.
 - **Why it matters:** Defense counsel can challenge digital logs in court (`Section 63 BSA / Section 65B IT Act` principles—`VERIFY WITH A LEGAL SOURCE`); chained hashes prove no officer edited timestamps or freeze approvals afterward.
-- **Real-world example:** Approving freezes for Golden Hour creates an `"approve"` block linking back to `"demo_load"` with `prev_hash = genesis 64 zeros` -> `block_hash`. Running `/audit/tamper` alters a block in memory so `/audit/verify` flags `valid: false` at the exact corrupted index until restored.
-- **How it works (Technical detail):** [`evidence/hash_chain.py`](../backend/kautilya/evidence/hash_chain.py) builds deterministic canonical JSON digests (`sort_keys=True`), wrapped by [`audit/log.py`](../backend/kautilya/audit/log.py) (`AuditLog`). Exposed via `/audit/verify`, `/audit/tamper`, `/audit/restore`, and `/cases/{id}/evidence-audit` in `main.py`.
-- **Inputs and outputs:** *Input:* Action type, actor, case ID, details payload. *Output:* `EvidenceBlock[]` chain and `AuditVerifyResponse(valid, corrupted_index)`.
-- **Safety and limits:** Audit logs live **in process memory** (`audit_log = AuditLog()`), meaning restarting the FastAPI server clears the chain unless exported into signed PDFs or evidence dossiers first. Tamper simulation endpoint exists specifically for demo verification (`_cases` / `audit_log` isolation).
-- **Proof:** `backend/tests/test_trust_layer.py`, `backend/tests/test_api.py`, `frontend/src/__tests__/Screens6To11.test.tsx`.
+- **Real-world example:** Approving freezes for Golden Hour creates an `"approve"` block linking back to earlier `"auth_*"` and `"demo_load"` blocks starting from the genesis 64-zero hash -> `block_hash`. Real integrity checks run at `GET /audit/verify` and `GET /cases/{id}/evidence`, while Screen 8's tamper toggle demonstrates mismatch detection locally in the React client without mutating backend records.
+- **How it works (Technical detail):** [`evidence/hash_chain.py`](../backend/kautilya/evidence/hash_chain.py) builds deterministic canonical JSON digests (`sort_keys=True`), wrapped by [`audit/log.py`](../backend/kautilya/audit/log.py) (`AuditLog`). Exposed via `GET /audit/verify` and `GET /cases/{id}/evidence` in [`api/main.py`](../backend/kautilya/api/main.py); UI tamper preview state is managed client-side in `EvidenceAuditPanel.tsx`.
+- **Inputs and outputs:** *Input:* Action type, actor, case ID, details payload (never passwords, TOTP secrets, or 6-digit codes). *Output:* `EvidenceBlock[]` chain and `AuditVerifyResponse(valid, tampered_index, total_blocks)`.
+- **Safety and limits:** Audit logs live **in process memory** (`audit_log = AuditLog()`), meaning restarting the FastAPI server clears the chain unless exported into signed PDFs or evidence dossiers first.
+- **Proof:** `backend/tests/test_trust_layer.py`, `backend/tests/test_auth.py`, `backend/tests/test_api.py`, `frontend/src/__tests__/Screens6To11.test.tsx`.
 
 ---
 
@@ -490,16 +494,16 @@ Every implemented feature is documented below using the standard 8-part template
 
 ---
 
-### Feature 21: Role-Based Access Control (RBAC) & Server-Side PII Masking
+### Feature 21: Offline Two-Step TOTP Authentication, Session RBAC, CSRF & Server-Side PII Masking
 
-- **Name and one-line purpose:** Least-Privilege Data Guard — hides personal customer names, full account IDs, UPAs, and copy/approve/sign buttons from `viewer` accounts directly on the backend.
-- **What it does:** Supports three roles sent in the `X-Kautilya-Role` HTTP header (missing/unknown defaults safely to **`viewer`**): **`viewer`** (sees masked IDs like `****5527` and masked initials like `R. K. Y.`, cannot copy sensitive IDs/wallets, cannot download unmasked signed PDFs), **`investigator`** (full forensic tracing, drafting previews, unmasked CSV/draft PDF access, cannot approve freezes or sign PDFs), and **`supervisor`** (full access including approving freezes, extending holds, and applying PKCS#7 digital signatures).
-- **Why it matters:** Prevents junior staff or external auditors from accidentally leaking victim/suspect PII or executing unapproved bank freeze orders.
-- **Real-world example:** Under `viewer`, `A1` (`Rohit K. Yadav`, `rohit.yadav77@psfb`) renders in both UI and PDF exports as `****A1` / `R. K. Y.` (`masked=true`), and `POST /cases/{id}/freeze/approve` or `/reports/sign` returns HTTP `403 Forbidden`. Attempting `GET /cases/{id}/reports/signed/{report_no}` as `viewer` returns `403`.
-- **How it works (Technical detail):** [`api/roles.py`](../backend/kautilya/api/roles.py) provides `get_role()`, `require_supervisor()`, and `mask_account()`. [`reports/formatting.py`](../backend/kautilya/reports/formatting.py) adds `mask_initials()` and `resolve_entity(account_id, is_viewer)`. Applied across all routes in `main.py` and `report_routes.py`, mirrored cleanly in `frontend/src/utils/rbac.ts`.
-- **Inputs and outputs:** *Input:* HTTP header `X-Kautilya-Role`. *Output:* Enforced 200/403 responses and server-redacted strings.
-- **Safety and limits:** Uses a hackathon-demo header + local role selector (`LoginPage.tsx` passkey `KAUTILYA-2026` client-side) rather than enterprise OAuth2/JWT/SAML or police SSO—header trust assumes a local/internal workstation boundary (`Planned` for production deployment).
-- **Proof:** `backend/tests/test_trust_layer.py`, `backend/tests/test_reports.py`, `frontend/src/__tests__/rbac.test.ts`, `frontend/src/__tests__/FreezeAndAlerts.test.tsx`, `frontend/src/__tests__/VictimRefunds.test.tsx`.
+- **Name and one-line purpose:** Offline 2FA & Least-Privilege Guard — verifies local operator passwords plus authenticator-app 6-digit TOTP codes completely offline, binds roles strictly to server sessions (`HttpOnly` cookies + CSRF), and redacts PII for `viewer` accounts.
+- **What it does:** Replaces client header trust with real two-step authentication that works with zero internet. Local operators are created strictly via CLI (`python -m kautilya.auth.cli create-user`, zero public sign-up and zero default passwords). Step 1 checks an Argon2id password hash and issues a single-use `pending` token (`5 min`); first-time login shows an offline QR code once and activates 2FA only after verifying a valid 6-digit code (`±1` 30s drift step, anti-replay protected, temporary 15-minute lockout after 5 failures). Step 2 exchanges the code for a 15-minute `HttpOnly`, `SameSite=Strict` session cookie plus double-submit CSRF protection. Every API route except `/health` and login/enrolment requires a valid active session, `X-Kautilya-Role` headers are completely ignored, and `viewer` accounts receive masked IDs, phones, PANs, and initials in both JSON and PDF downloads.
+- **Why it matters:** Prevents spoofed role headers, browser CSRF attacks, stale sessions, unauthorized freezes, and accidental leakage of victim/suspect PII to audit observers in an offline police cyber station.
+- **Real-world example:** If an observer signs in as `viewer` and sends a spoofed `X-Kautilya-Role: supervisor` header, `/freeze/approve` and `/cases/{id}/reports/sign` still return HTTP `403`, `/cases/{id}/alerts` renders `A1` (`Rohit K. Yadav`) as `****A1` / `R. K. Y.` (`masked=true`), and `POST /auth/logout` revokes the cookie server-side immediately.
+- **How it works (Technical detail):** [`auth/config.py`](../backend/kautilya/auth/config.py), [`auth/crypto.py`](../backend/kautilya/auth/crypto.py), [`auth/store.py`](../backend/kautilya/auth/store.py), [`auth/service.py`](../backend/kautilya/auth/service.py), [`auth/cli.py`](../backend/kautilya/auth/cli.py), and [`api/auth_routes.py`](../backend/kautilya/api/auth_routes.py) use `argon2-cffi`, `cryptography.fernet.Fernet` (keys supplied outside git in `auth_data/.totp.key` & `.jwt.key` or `KAUTILYA_TOTP_KEY`/`KAUTILYA_JWT_SECRET`), `PyJWT`, `pyotp`, and `qrcode`. [`api/roles.py`](../backend/kautilya/api/roles.py) enforces `get_current_user()`, `require_csrf()` (`X-CSRF-Token` == `kautilya_csrf` == session DB token), `require_supervisor()`, and `mask_account()`/`mask_phone()`/`mask_pan()`, while [`reports/formatting.py`](../backend/kautilya/reports/formatting.py) applies `mask_initials()`. Frontend transport uses `withCredentials: true` + CSRF interceptor in [`api/client.ts`](../frontend/src/api/client.ts).
+- **Inputs and outputs:** *Input:* Username, password, 6-digit TOTP code (plus `kautilya_session` HttpOnly cookie & `X-CSRF-Token` header on mutating routes). *Output:* `AuthSessionResponse`, 200/401/403/423 enforcement, and server-masked responses/PDFs.
+- **Safety and limits:** Requires the server host clock and phone authenticator clock to remain accurate within **±30 seconds** (`TOTP_VALID_WINDOW = 1`). Lost phones/lockouts require local CLI admin commands (`reset-totp`, `unlock-user`). Still a standalone local workstation identity store (no enterprise LDAP/SAML SSO yet — `Planned`).
+- **Proof:** `backend/tests/test_auth.py`, `backend/tests/test_trust_layer.py`, `backend/tests/test_reports.py`, `frontend/src/__tests__/LoginAndUpload.test.tsx`, `frontend/src/__tests__/AppShell.test.tsx`, `frontend/src/__tests__/rbac.test.ts`, `frontend/e2e/smoke.spec.ts`.
 
 ---
 
@@ -511,7 +515,7 @@ Every implemented feature is documented below using the standard 8-part template
 - **Real-world example:** Generating the Pragati Small Finance Bank Freeze Request Letter for Golden Hour combines `CO_X` (`₹3,00,000`) and `A1` (`₹50,000`) into a clean per-bank table totaling `₹3,50,000`, marked `Draft request prepared with KAUTILYA` (never falsely branded as RBI or CERT-In) with an embedded QR code encoding `case_id`, `report_number`, and `content_hash`.
 - **How it works (Technical detail):** [`reports/pdf_builder.py`](../backend/kautilya/reports/pdf_builder.py) uses ReportLab (`SimpleDocTemplate` + `_NumberedCanvas`), embeds `DejaVuSans` / `DejaVuSansMono` TTFs (`reports/fonts/`), sets `repeatRows=1` + `NOSPLIT` + `KeepTogether` around the signature block. [`reports/formatting.py`](../backend/kautilya/reports/formatting.py) formats Indian integer grouping (`format_inr`), converts UTC->`Asia/Kolkata` (`format_ist_timestamp`), and generates QR PNG/SVG bytes via `qrcode`. Routes live in [`api/report_routes.py`](../backend/kautilya/api/report_routes.py).
 - **Inputs and outputs:** *Input:* `report_type`, `case_id`, filter params (`bank_name`, `method`, `victim_id`, `account_id`), caller role. *Output:* Binary A4 PDF (`application/pdf`) + SHA-256 headers + QR preview JSON.
-- **Safety and limits:** Currently, `2` tests in `backend/tests/test_reports.py` fail (`test_all_four_draft_pdfs_a4_fonts_text_and_disclaimers` and `test_multipage_evidence_dossier_and_signature_context`) because `pdfplumber` text extraction does not pick up the rotated `"DRAFT - UNSIGNED"` diagonal watermark string cleanly on the draft header assertion and multi-page layout cell wrapping splits `"Verification & Evidence Seal"` across lines—see [Section 6](#6-evaluation-results--where-the-system-is-weak).
+- **Safety and limits:** Currently, `1` pre-existing test in `backend/tests/test_reports.py` fails (`test_all_four_draft_pdfs_a4_fonts_text_and_disclaimers`) because `pdfplumber` text extraction does not pick up the rotated `"DRAFT - UNSIGNED"` diagonal watermark text cleanly on page parsing; `test_multipage_evidence_dossier_and_signature_context` passes—see [Section 6](#6-evaluation-results--where-the-system-is-weak).
 - **Proof:** `backend/tests/test_reports.py`, `backend/kautilya/reports/service.py`.
 
 ---
@@ -555,16 +559,41 @@ Every implemented feature is documented below using the standard 8-part template
 
 ---
 
-### Feature 26: Operator Workspace Chrome, Command Palette, & Performance Mode
+### Feature 26: Operator Workspace Chrome, Command Palette, Performance Mode & All 12 War Room Screens
 
-- **Name and one-line purpose:** 12-Screen React Investigator UI — delivers keyboard navigation (`Ctrl/Cmd+K`), glassmorphism/reduced-transparency toggle, and an alternate Streamlit backup UI.
-- **What it does:** Wraps all 12 screens behind a role-selecting login screen and guided demo tour (`HeroPage`, `LoginPage`, `TopHeader`, `WorkflowStepper`, `KpiRow`, `NavSidebar`), adds instant `Ctrl/Cmd+K` Command Palette account jumping, switches between full glass effects and accessible high-speed **Performance Mode**, and includes a simplified backup Streamlit script (`streamlit_fallback/app.py`).
-- **Why it matters:** Cyber desks run on varied hardware (including low-RAM terminals where heavy CSS backdrop-blur lags); Performance Mode preserves 100% of functionality cleanly.
-- **Real-world example:** Pressing `Ctrl+K` and typing `"Bluepeak"` or `"Z"` jumps directly to Collector `Z`'s full 3-column forensic inspector.
-- **How it works (Technical detail):** [`frontend/src/App.tsx`](../frontend/src/App.tsx) coordinates state via [`frontend/src/hooks/useCaseData.ts`](../frontend/src/hooks/useCaseData.ts) across 12 `ScreenTab` views (`ingest`, `alerts`, `graph`, `replay`, `freeze`, `refunds`, `agents`, `evidence`, `crypto`, `copilot`, `legal`, `timeline`). Tokens live in `tokens.css`; Performance Mode in `utils/performanceMode.ts`.
-- **Inputs and outputs:** *Input:* Keyboard shortcuts, screen clicks, theme toggles. *Output:* Responsive dark-glass workstation UI or reduced-transparency layout.
-- **Safety and limits:** Streamlit fallback covers core case loading/demo inspection only, not the full 12-screen redesigned React UX (such as the redesigned Victim Refunds, Crypto Watchlist, or PDF signing workflows).
-- **Proof:** `frontend/src/__tests__/AppShell.test.tsx`, `frontend/src/__tests__/WowFeatures.test.tsx`, `frontend/src/__tests__/LogoAndSplash.test.tsx`, `frontend/e2e/smoke.spec.ts`.
+- **Name and one-line purpose:** 12-Screen React Investigator UI — delivers two-step offline TOTP sign-in, keyboard navigation (`Ctrl/Cmd+K`), glassmorphism/reduced-transparency toggle, and an alternate Streamlit backup UI.
+- **What it does:** Opens with `HeroPage` and a two-step offline TOTP `LoginPage` (no role selector or demo bypass), then displays a signed-in user/role badge (`TopHeader`), 4-step progress bar (`WorkflowStepper`: `1 Ingest -> 2 Trace -> 3 Freeze -> 4 Audit`), `KpiRow`, `NavSidebar`, `Ctrl/Cmd+K` Command Palette, Guided Demo tour, live Golden-Hour leakage clock, and **Performance Mode**. Inside the workspace are **12 full screens**:
+  1. `Ingestion Studio` (11 presets, CSV/PDF/FIR upload, synthetic generator)
+  2. `Alert Queue` (+ 3-column `NodeInspector`)
+  3. `Money-Flow Graph` (Cytoscape network & paths)
+  4. `Fund-Trail Replay` (chronological transfer DVR)
+  5. `Freeze & What-If` (priority freeze queue, bank grouping, What-If delay curves, 90-day hold clock, Freeze Letters & approval)
+  6. `Victim Refunds` (3-column `Traced` vs `Loss` pro-rata attribution & PDF)
+  7. `Agent Pipeline` (7-agent execution log & gate)
+  8. `Evidence & Audit` (SHA-256 chain, Merkle root, tamper/restore demo, Dossier PDF)
+  9. `Crypto Watchlist` (4 synthetic VASPs, upstream path, Draft STR & PDF)
+  10. `Copilot` (5 allow-listed graph query intents)
+  11. `Legal RAG` (TF-IDF local statute search)
+  12. `Network Timeline` (temporal bursts & centrality leaderboard)
+- **Why it matters:** Cyber desks run on varied hardware (including low-RAM terminals where heavy CSS backdrop-blur lags); Performance Mode preserves 100% of functionality cleanly while isolating every investigation phase into focused screens.
+- **Real-world example:** Pressing `Ctrl+K` and typing `"Bluepeak"` or `"Z"` jumps directly to Collector `Z`'s full 3-column forensic inspector; toggling Performance Mode adds `.k-perf-mode` on `<html>`.
+- **How it works (Technical detail):** [`frontend/src/App.tsx`](../frontend/src/App.tsx) manages `/auth/me` session verification, `401` expiry redirect notices, `/auth/logout`, and [`frontend/src/hooks/useCaseData.ts`](../frontend/src/hooks/useCaseData.ts) across all 12 `ScreenTab` views (`ingest`, `alerts`, `graph`, `replay`, `freeze`, `refunds`, `agents`, `evidence`, `crypto`, `copilot`, `legal`, `timeline`). Tokens live in `tokens.css`; Performance Mode in [`utils/performanceMode.ts`](../frontend/src/utils/performanceMode.ts) skips auto-FPS triggers under unit tests and `navigator.webdriver`.
+- **Inputs and outputs:** *Input:* Operator login, keyboard shortcuts, screen clicks, theme toggles. *Output:* Responsive dark-glass workstation UI or reduced-transparency layout.
+- **Safety and limits:** Streamlit fallback (`streamlit_fallback/app.py`) covers core case loading/demo inspection only, not the full 12-screen redesigned React UX or two-step TOTP login shell.
+- **Proof:** `frontend/src/__tests__/AppShell.test.tsx`, `frontend/src/__tests__/WowFeatures.test.tsx`, `frontend/src/__tests__/LogoAndSplash.test.tsx`, `frontend/src/__tests__/LoginAndUpload.test.tsx`, `frontend/e2e/smoke.spec.ts`.
+
+---
+
+### Feature 27: Docker Compose Stack, GitHub CI & Demo Scripts
+
+- **Name and one-line purpose:** Containerized Deployment, Automated Testing & Scripts — packages the FastAPI backend, Nginx-proxied React frontend, and Streamlit dashboard into offline containers alongside GitHub CI checks and local runner scripts.
+- **What it does:** Lets teams spin up the full CPU-only stack with `docker compose up --build` (mounting external `auth_data/` keys/DB cleanly and stripping any client `X-Kautilya-Role` header in Nginx), runs GitHub Actions checks across Python `3.11/3.12/3.13`, and provides `Makefile`, `scripts/demo.sh`, and `scripts/demo.ps1` convenience runners.
+- **Why it matters:** Ensures repeatable deployment in isolated on-premise cyber lab servers without manual dependency wrangling.
+- **Real-world example:** `docker-compose.yml` mounts `./data:/app/data`, `./backend/models:/app/models`, and `./auth_data:/app/auth`, injects optional `KAUTILYA_TOTP_KEY` and `KAUTILYA_JWT_SECRET`, serves React via Nginx on port `8080` (`proxy_pass` to backend `:8000` with `X-Forwarded-Proto`), and exposes FastAPI on `:8000` and Streamlit on `:8501`.
+- **How it works (Technical detail):** [`docker/Dockerfile.backend`](../docker/Dockerfile.backend), [`docker/Dockerfile.frontend`](../docker/Dockerfile.frontend), [`docker/Dockerfile.streamlit`](../docker/Dockerfile.streamlit), [`docker/nginx.conf`](../docker/nginx.conf), [`docker-compose.yml`](../docker-compose.yml), and [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (`ruff check backend/kautilya/ --select E,F,W --ignore E501` + `pytest backend/tests/`). Automation helpers live in [`Makefile`](../Makefile), [`scripts/demo.sh`](../scripts/demo.sh), and [`scripts/demo.ps1`](../scripts/demo.ps1).
+- **Inputs and outputs:** *Input:* Repo source, `auth_data/` keys/certs, Docker engine or CI runner. *Output:* Running multi-service containers or pass/fail CI reports.
+- **Safety and limits:** GitHub CI currently runs backend Ruff lint + pytest only (does not run frontend Vitest or Playwright E2E). Older convenience scripts (`Makefile`, `scripts/demo.sh`, `scripts/demo.ps1`) invoke `python -m evaluation.evaluate` instead of `python -m kautilya.evaluation.evaluate` and launch Streamlit rather than the React War Room—see [Section 12](#12-corrections-found-docs-vs-actual-code).
+- **Proof:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`docker-compose.yml`](../docker-compose.yml), [`docker/nginx.conf`](../docker/nginx.conf).
 
 **Key takeaway:** Every active screen is powered by deterministic, inspectable math or local indexed rules—with zero external cloud APIs and mandatory human gating on freezes and signatures.
 
@@ -619,7 +648,7 @@ We benchmarked both runtime **LR-Only** (`use_ml=False`, the current live API de
 1. **Camouflage on Layering (`clean`, `slow`, `irregular`, `mixed`):** Across 5 seeds on layering evasion tests (`camouflage.py`), ML Blend retained **100% Precision, 100% Recall (`32 TP, 0 FN, 0 FP`)** across all four noise profiles; however, slower multi-day camouflage on unseen UPI structures remains dependent on retraining XGBoost with UPI classes included.
 2. **Unseen UPI Distribution Gap in ML Model:** Because `train_models.py` trained `xgboost_model.joblib` on the 5 baseline `typologies.py` datasets rather than `upi_typologies.py`, turning on ML lowers `upi_collect` recall from `100%` to `80%`, while leaving ML off (`use_ml=False`, live default) misses slow layering collectors like `Z` (`score = 48.41 < 50.0`) and gives a `2.92%` hard-negative FPR.
 3. **Evaluation Balance-Check Mismatch (`metrics.json:419–441`):** Three layering evaluation runs (`case_layering_002`, `007`, `008`) show **177.66%–273.19% error** on `independent_held_balances_check`, because the evaluation script ([`evaluate.py`](../backend/kautilya/evaluation/evaluate.py)) compared **mule-only** positive balances against `compute_freeze_list` across **all flagged/collector accounts**—a test-script definition mismatch, NOT a bug in runtime `recovery_summary`.
-4. **Live Backend Test Failures (`258 passed, 2 failed` out of `260` pytest tests):** Currently two tests in [`backend/tests/test_reports.py`](../backend/tests/test_reports.py) fail (`test_all_four_draft_pdfs_a4_fonts_text_and_disclaimers` and `test_multipage_evidence_dossier_and_signature_context`) due to rotated watermark / multi-line cell text-extraction assertions in `pdfplumber` against recent PDF chrome layout changes.
+4. **Live Backend Test Failures (`262 passed, 1 failed` out of `263` pytest tests):** Currently `1` pre-existing test in [`backend/tests/test_reports.py`](../backend/tests/test_reports.py) fails (`test_all_four_draft_pdfs_a4_fonts_text_and_disclaimers`) due to rotated watermark extraction in `pdfplumber` not reading `"DRAFT - UNSIGNED"` cleanly. All auth, RBAC, scoring, graph, attribution, conservation, deadline, and multi-page signing tests pass.
 
 **Key takeaway:** Hybrid ML eliminates false positives (`0.10%` FPR vs `2.92%` LR / `84.25%` rules) and catches slow layering (`100%`), *provided* it is retrained to include new UPI scam classes; today's live API defaults to LR-only.
 
@@ -627,11 +656,12 @@ We benchmarked both runtime **LR-Only** (`use_ml=False`, the current live API de
 
 ## 7. User Roles & Permissions
 
-Enforced on the backend via HTTP header `X-Kautilya-Role` ([`api/roles.py`](../backend/kautilya/api/roles.py), [`api/report_routes.py`](../backend/kautilya/api/report_routes.py), [`api/main.py`](../backend/kautilya/api/main.py); defaults to `viewer` if omitted or unrecognized):
+Enforced on the backend strictly via the server-verified `kautilya_session` HttpOnly cookie + CSRF token ([`api/roles.py`](../backend/kautilya/api/roles.py), [`api/auth_routes.py`](../backend/kautilya/api/auth_routes.py), [`api/report_routes.py`](../backend/kautilya/api/report_routes.py), [`api/main.py`](../backend/kautilya/api/main.py)). Any `X-Kautilya-Role` header is ignored, and unauthenticated callers receive `401` on all endpoints except `/health` and `/auth/{login,enroll/*,verify-totp}`:
 
 | Capability / Action | `viewer` (Observer / Audit Desk) | `investigator` (Cyber Cell Officer) | `supervisor` (Senior Authorizing Officer) |
 |---|---|---|---|
-| **Account IDs & Victim Names** | Masked (`****5527`, `R. K. Y.`) | Full unmasked IDs & names | Full unmasked IDs & names |
+| **Authentication Required** | CLI account + Argon2 password + TOTP | CLI account + Argon2 password + TOTP | CLI account + Argon2 password + TOTP |
+| **Account IDs, Phones, PANs & Victim Names** | Masked (`****5527`, `R. K. Y.`) | Full unmasked IDs & names | Full unmasked IDs & names |
 | **Load Demo / Presets / Upload Statements** | Yes (receives masked view) | Yes | Yes |
 | **Inspect Graph, Replay, Alerts, SHAP, Legal RAG, Copilot** | Yes (masked PII) | Yes | Yes |
 | **Copy Entity IDs & Crypto Wallet Hashes in UI** | Disabled | Allowed | Allowed |
@@ -640,7 +670,7 @@ Enforced on the backend via HTTP header `X-Kautilya-Role` ([`api/roles.py`](../b
 | **Extend Hold (+90d) or Attach Legal Direction** | Blocked (`403`) | Blocked (`403`) | **Allowed** |
 | **Sign A4 PDFs with PKCS#7 (`/reports/sign`)** | Blocked (`403`) | Blocked (`403`) | **Allowed** |
 | **Download Signed Unmasked PDF (`/reports/signed/{no}`)** | Blocked (`403`) | **Allowed** | **Allowed** |
-| **Simulate Tamper / Audit Restore** | Allowed (demo UI) | Allowed | Allowed |
+| **Verify SHA-256 Chain (`/audit/verify`) & Tamper UI Toggle** | Allowed | Allowed | Allowed |
 
 **Key takeaway:** PII redaction happens **on the server** before JSON or PDF bytes leave FastAPI, so simply modifying browser CSS cannot expose victim names to a `viewer`.
 
@@ -658,25 +688,27 @@ Enforced on the backend via HTTP header `X-Kautilya-Role` ([`api/roles.py`](../b
 | Freeze Priority Queue, What-If Delay Simulator, Hold Deadlines | **Built** (`Hold days` marked `VERIFY`) | [`recovery/freeze_list.py`](../backend/kautilya/recovery/freeze_list.py), [`deadlines.py`](../backend/kautilya/recovery/deadlines.py) |
 | Victim Refund Attribution (Exact `Fraction`, Traced vs. Loss) | **Built** | [`recovery/attribution.py`](../backend/kautilya/recovery/attribution.py), `VictimRefundsPanel.tsx` |
 | Crypto Watchlist & Draft STR Preview | **Built** (`4` synthetic VASPs) | [`crypto/matcher.py`](../backend/kautilya/crypto/matcher.py), [`watchlist.json`](../backend/kautilya/crypto/watchlist.json) |
-| 7-Agent Supervisor Gate & RBAC Server Masking | **Built** (`X-Kautilya-Role` header) | [`agents/supervisor.py`](../backend/kautilya/agents/supervisor.py), [`api/roles.py`](../backend/kautilya/api/roles.py) |
-| Offline A4 ReportLab PDFs + pyHanko PKCS#7 Signing & Verify | **Built** (`2` pdfplumber test assertions currently failing) | [`reports/`](../backend/kautilya/reports), `test_reports.py` |
+| 7-Agent Supervisor Gate, Server RBAC & PII Masking | **Built** (Session-bound roles) | [`agents/supervisor.py`](../backend/kautilya/agents/supervisor.py), [`api/roles.py`](../backend/kautilya/api/roles.py), `test_auth.py` |
+| Offline Two-Step TOTP Auth, CSRF Cookies & CLI User Admin | **Built** (SQLite + Argon2 + Fernet + PyJWT) | [`auth/`](../backend/kautilya/auth), [`api/auth_routes.py`](../backend/kautilya/api/auth_routes.py), `test_auth.py`, `smoke.spec.ts` |
+| Offline A4 ReportLab PDFs + pyHanko PKCS#7 Signing & Verify | **Built** (`1` pre-existing pdfplumber test failing) | [`reports/`](../backend/kautilya/reports), `test_reports.py` |
 | SHA-256 Audit Hash Chain & Merkle Tree + CLI Verifier | **Built** | [`evidence/`](../backend/kautilya/evidence), `backend/scripts/verify_bundle.py` |
 | Offline Legal RAG (`TfidfVectorizer`) & Copilot (5 intents) | **Built** | [`legal_rag/rag.py`](../backend/kautilya/legal_rag/rag.py), [`copilot/query_engine.py`](../backend/kautilya/copilot/query_engine.py) |
+| Docker Compose Stack & GitHub Actions Backend CI | **Built** | [`docker-compose.yml`](../docker-compose.yml), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) |
 | Federated Cross-Bank Sim & GNN Comparison | **Partial** (Research / CLI only, no UI or Diff-Privacy noise) | [`federated/`](../backend/kautilya/federated), `test_block_d.py` |
 | Auto-Retrain Drift Pipeline | **Partial** (CLI script only) | [`scoring/retrain.py`](../backend/kautilya/scoring/retrain.py), `backend/scripts/retrain.py` |
-| Persistent Database (PostgreSQL / SQLite storage) | **Planned** (currently in-memory `_cases` dict) | Comment in [`api/main.py`](../backend/kautilya/api/main.py) |
+| Persistent Case Database (PostgreSQL / SQLite case storage) | **Planned** (auth persists in SQLite; `_cases` still in RAM) | Comment in [`api/main.py`](../backend/kautilya/api/main.py) |
 | Local Ollama / Mistral Narrative Drafting | **Planned** (`OllamaDrafter` raises `NotConfigured`) | [`llm/base.py`](../backend/kautilya/llm/base.py), [`drafting/llm_client.py`](../backend/kautilya/drafting/llm_client.py) |
 | Real Bank CBS / I4C / NPCI API Integration & Live Blockchain Trace | **Planned** (explicitly outside offline hackathon scope) | [`docs/CLAIMS_VS_BUILT.md`](../docs/CLAIMS_VS_BUILT.md) |
 | DPDP Section 8(7) Automated Erasure & eMudhra/CCA Signing Certs | **Planned** (`VERIFY WITH A LEGAL SOURCE`) | [`docs/DPDP_DESIGN_NOTE.md`](../docs/DPDP_DESIGN_NOTE.md), [`reports/setup_cert.py`](../backend/kautilya/reports/setup_cert.py) |
 
-**Key takeaway:** Every core investigation workflow—ingestion, scoring, graph, freezes, refunds, crypto watchlist, audit chain, and signed A4 PDFs—is built and runnable offline today; database persistence, live LLMs, and real banking APIs are **Planned**.
+**Key takeaway:** Every core security, forensics, scoring, graph, freeze, attribution, crypto watchlist, audit chain, and signed A4 PDF feature runs offline today (`auth` persists in SQLite); database persistence for loaded cases, live LLMs, and bank/blockchain APIs remain **Planned**.
 
 ---
 
 ## 9. Limitations & Honest Caveats
 
-- **In-Memory Case & Audit Storage:** FastAPI keeps loaded cases (`_cases`), signed PDFs (`_signed_reports`), and the audit hash chain (`audit_log`) in RAM (`main.py`). Stopping or restarting the backend clears active cases and log blocks unless PDFs were downloaded first.
-- **Demo-Grade Authentication:** RBAC trusts the `X-Kautilya-Role` header and uses a fixed client-side demo passkey (`KAUTILYA-2026` in `LoginPage.tsx`), suitable for isolated workstation demos—not public internet exposure.
+- **In-Memory Case & Audit Storage:** Operator users, lockouts, and active sessions persist in `auth_data/kautilya_auth.sqlite3`, whereas loaded cases (`_cases`), signed PDFs (`_signed_reports`), and the audit hash chain (`audit_log`) remain in FastAPI RAM (`main.py`). Stopping or restarting the backend clears active cases and log blocks unless PDFs were downloaded first.
+- **Standalone Local Auth Store & Clock Requirement:** Offline TOTP 2FA validates strictly against a local SQLite database (`auth/cli.py`) rather than an institutional LDAP/SAML/police SSO directory (`Planned`), and requires host computer and authenticator clocks to match within `±30 seconds`.
 - **No OCR for Scanned Images:** `pdfplumber` reads selectable digital PDFs cleanly but cannot extract text from photographed or scanned-as-image passbooks.
 - **Synthetic Watchlist & Entity Directory:** The 4 VASP entries (`CoinHaven`, `Vortexa`, `IndusSwap`, `RupeeLedger`) and 13 Golden Hour bank names (`Deccan Union Bank`, `Pragati Small Finance Bank`, `Kaveri Co-operative Bank`, `Bharat Nagarik Bank`) are fictional; only exact ID matches fire (`account_id`), not fuzzy VPA/address matching.
 - **Legal Caveats Requiring Verification (`VERIFY WITH A LEGAL SOURCE`):**
@@ -732,8 +764,8 @@ Enforced on the backend via HTTP header `X-Kautilya-Role` ([`api/roles.py`](../b
    UTC timestamps were previously stamped with an `"IST"` string without timezone conversion; `format_ist_timestamp()` (`reports/formatting.py`) now converts explicitly using `ZoneInfo("Asia/Kolkata")` and is verified by `test_ist_timestamp_and_qr_payload_content`.
 10. **Q: How does an officer know whether legal citations like BNSS §106 or the 90-day hold timer are reliable?**
     Every report carries the header `Draft request prepared with KAUTILYA` (never impersonating RBI or CERT-In), legal texts in `data/legal/` are disclosed as summaries, and every uncertain legal item is flagged `VERIFY WITH A LEGAL SOURCE` for officer/prosecutor verification.
-11. **Q: How does RBAC stop a Viewer from inspecting full names via API or Downloads?**
-    `X-Kautilya-Role: viewer` enforces server-side masking (`****5527`, `R. K. Y.`) across API JSON responses *and* generated draft PDFs, disables UI copy actions, and returns HTTP `403` on freeze approval, hold extensions, signing, and signed-PDF downloads.
+11. **Q: How does RBAC stop a Viewer from spoofing a Supervisor role or inspecting full names via API or Downloads?**
+    All trust in client headers (`X-Kautilya-Role`) has been removed (`roles.py`). Every request requires an authenticated `HttpOnly`, `SameSite=Strict` session cookie plus double-submit CSRF validation on mutating routes (`POST /auth/login` -> 6-digit TOTP -> `kautilya_session`), assigning role solely from the server DB. For `viewer`, FastAPI enforces server-side masking (`****5527`, `R. K. Y.`) across API JSON responses and generated draft PDFs, disables copy UI controls, and returns HTTP `403` on freeze approvals, hold extensions, signing, and signed-PDF downloads (`test_auth.py`).
 12. **Q: What happens when bank statements contain corrupted rows or informal FIR complaints?**
     `parse_statement_pdf()` and CSV parsers record failing lines into `parse_errors` while keeping valid transfers intact; `extract_from_complaint()` flags uncertain dates/amounts (`flagged_for_human=True`) for officer review.
 13. **Q: Can fraudsters fool the system by slowing transfers down or splitting payments ("camouflage")?**
@@ -747,28 +779,30 @@ Enforced on the backend via HTTP header `X-Kautilya-Role` ([`api/roles.py`](../b
 
 ## 12. Corrections Found (Docs vs. Actual Code)
 
-Auditing older project documentation against the live code, data, and runtime execution surfaced **10 factual discrepancies**:
+Auditing project documentation and earlier snapshots against the live code, data, and runtime verification surfaced **12 factual discrepancies**:
 
 | Area | Claim in Earlier Docs / UI Mocks | Actual Code / Live Run Truth | Source Location |
 |---|---|---|---|
-| **1. Test Counts** | `README.md` / `STATUS.md`: `243` backend tests, `44` or `31` Vitest tests (`demo.sh`: `116`) | **`260` backend pytest tests** across `26` files (`258 passed, 2 failed` in `test_reports.py` right now), **`49` frontend Vitest tests** across `12` files (`49 passed`), **`1` Playwright E2E spec** | `backend/tests/`, `frontend/src/__tests__/`, `frontend/e2e/smoke.spec.ts` |
+| **1. Test Counts** | `README.md` / `STATUS.md`: `243` backend tests (`27` files), `44` or `31` Vitest tests (`demo.sh`: `116`); earlier draft noted `260`/`49`/`2` fails | **`263` backend pytest tests** across `26` files (`262 passed, 1 pre-existing failure` in `test_reports.py`), **`50` frontend Vitest tests** across `12` files (`50 passed`), **`1` Playwright E2E spec (`1 passed`)** | [`backend/tests/`](../backend/tests), [`frontend/src/__tests__/`](../frontend/src/__tests__), [`smoke.spec.ts`](../frontend/e2e/smoke.spec.ts) |
 | **2. Blend Weights (Shipped vs. Tuned vs. Default)** | `STATUS.md`: `α=0.3333, β=0.6667, γ=0.0000`; `CLAIMS_VS_BUILT.md`: `γ → 0.0` | `config.py` / `models/metadata.json` ship **`0.25, 0.55, 0.20`** (`pipeline.py` fallback `0.30, 0.50, 0.20`); 5-seed validation in `evaluation/metrics.json` actually tuned **`γ = 0.55 to 0.70`**; and live `/cases/demo/load` passes **`use_ml=False` (100% LR)**! | [`config.py:39`](../backend/kautilya/config.py), [`metrics.json`](../backend/evaluation/metrics.json), [`main.py:275`](../backend/kautilya/api/main.py) |
 | **3. Freeze-Priority Order & `Z`'s Risk Score** | `README.md` & mock UI test: `Z` has risk `94.0` (`priority 4,23,000`) and order **`Z, CO_Y, CO_X, A1, A3, A4`** | Live backend (`use_ml=False`, `priority = balance × risk / 100`) ranks **`CO_Y (317,255.56) -> CO_X (242,168.45) -> Z (217,831.90, risk 48.41 MEDIUM) -> A1 -> A3 -> A4`** | [`freeze_list.py`](../backend/kautilya/recovery/freeze_list.py), live `/cases/{id}/freeze-list` |
 | **4. What-If 6-Hour Delay Leak** | `README.md`: implies `6.0 hours` shows partial leakage | Because `T01=10:05` and `T14=16:30` (`385 min = 6.42 h`), `what_if(6.0h)` returns **`₹31,00,000`**; the drop to **`₹13,00,000`** happens at **`delay_hours >= 6.42` (`6.5h`)** | [`freeze_list.py`](../backend/kautilya/recovery/freeze_list.py), live `/cases/{id}/what-if` |
 | **5. Node & Edge Count** | `13 nodes, 14 edges` (plus one earlier report listed `6` high-risk accounts + `Z` inconsistently) | Confirmed **`13 nodes, 14 edges`** (`5` victims, `4` mules, `2` companies, `1` collector `Z`, `1` `OFFRAMP`). Under `use_ml=False`, **`6` accounts score HIGH (`A1–A4`, `CO_X`, `CO_Y`)**, `Z` scores `MEDIUM` (`48.41`) | [`accounts.csv`](../data/sample/accounts.csv), [`transactions.csv`](../data/sample/transactions.csv) |
 | **6. Agent Execution Order** | `README.md` diagram places `Legal (5) -> Recovery (6) -> Report (7) -> Gate` | Actual `Supervisor` runs `Triage (1) -> Tracer (2) -> Analyst (3) -> EntityResolver (4) -> Recovery (5) -> GATE -> Legal (6) -> Report (7)` | [`agents/supervisor.py:56–74`](../backend/kautilya/agents/supervisor.py) |
 | **7. LLM Usage ("AI Copilot")** | Project titles/commented Ollama compose service imply live AI LLM generation | **Zero LLMs used at runtime:** `OllamaDrafter` raises `NotConfigured`, `drafting/llm_client.py` is 1 comment line, Copilot uses regex intents, Legal RAG uses `TfidfVectorizer` | [`llm/base.py`](../backend/kautilya/llm/base.py), [`copilot/query_engine.py`](../backend/kautilya/copilot/query_engine.py) |
-| **8. Screens, Law Citations, & Watchlist Names** | Older docs cite `11` screens, `Section 91 CrPC`, and real exchanges (`Binance`, `WazirX`, `ZebPay`) | Repo now has **`12` screens** (adds Victim Refunds), **`BNSS 2023 (§106 & §94)`** wording, and strictly **fictional VASPs** (`CoinHaven`, `Vortexa`, `IndusSwap`, `RupeeLedger`) | [`useCaseData.ts:56–68`](../frontend/src/hooks/useCaseData.ts), [`watchlist.json`](../backend/kautilya/crypto/watchlist.json) |
-| **9. Recoverable Balance Benchmark Error** | `README.md` & `STATUS.md`: report `0.00%` balance error | Actual [`evaluation/metrics.json:419–441`](../backend/evaluation/metrics.json) shows **`177.66%–273.19%` error** on `case_layering_002/007/008` due to `evaluate.py` comparing mule-only vs all-account freeze sums | [`evaluation/evaluate.py:251–262`](../backend/kautilya/evaluation/evaluate.py) |
-| **10. Broken Eval Command & Missing Ruff/CI Scope** | `Makefile`, `demo.sh`, `demo.ps1` run `python -m evaluation.evaluate`; `ci.yml` mentions global lint | `python -m evaluation.evaluate` fails from `backend/`; working invocation is **`python -m kautilya.evaluation.evaluate`**. Note also `.github/workflows/ci.yml` covers backend tests only, not Vitest/Playwright | [`Makefile`](../Makefile), [`scripts/demo.sh`](../scripts/demo.sh), [`scripts/demo.ps1`](../scripts/demo.ps1) |
+| **8. Copilot Allowed Intents** | Earlier draft described `"collector, account explanation, freeze priority, recovery summary, crypto off-ramps"` & `Why was A1 flagged?` | Actual `copilot/query_engine.py` allows **only 5 graph intents**: `senders_to_node`, `accounts_connected_to`, `shared_directors`, `shared_devices`, `top_collectors` | [`copilot/query_engine.py:39–70`](../backend/kautilya/copilot/query_engine.py) |
+| **9. Screens, Law Citations, & Watchlist Names** | Older docs cite `11` screens, `Section 91 CrPC`, and real exchanges (`Binance`, `WazirX`, `ZebPay`) | Repo now has **`12` screens** (adds Victim Refunds), **`BNSS 2023 (§106 & §94)`** wording, and strictly **fictional VASPs** (`CoinHaven`, `Vortexa`, `IndusSwap`, `RupeeLedger`) | [`useCaseData.ts:56–68`](../frontend/src/hooks/useCaseData.ts), [`watchlist.json`](../backend/kautilya/crypto/watchlist.json) |
+| **10. Auth & Exact API Routes** | Earlier docs/draft cited `X-Kautilya-Role` header, `KAUTILYA-2026` passkey, `/cases/{id}/freeze/approve`, `/crypto-watchlist`, `/legal-rag`, `/audit/tamper` | Replaced with **offline TOTP 2FA + `HttpOnly` cookie + CSRF (`auth_routes.py`, `roles.py`)**. Live routes are **`POST /freeze/approve`**, **`GET /cases/{id}/crypto`**, **`GET /cases/{id}/legal`**, **`GET /cases/{id}/evidence`**; tamper demo is frontend-only UI state | [`auth_routes.py`](../backend/kautilya/api/auth_routes.py), [`roles.py`](../backend/kautilya/api/roles.py), [`main.py`](../backend/kautilya/api/main.py) |
+| **11. Recoverable Balance Benchmark Error** | `README.md` & `STATUS.md`: report `0.00%` balance error | Actual [`evaluation/metrics.json:419–441`](../backend/evaluation/metrics.json) shows **`177.66%–273.19%` error** on `case_layering_002/007/008` due to `evaluate.py` comparing mule-only vs all-account freeze sums | [`evaluation/evaluate.py:251–262`](../backend/kautilya/evaluation/evaluate.py) |
+| **12. Broken Eval Command & Missing Ruff/CI Scope** | `Makefile`, `demo.sh`, `demo.ps1` run `python -m evaluation.evaluate`; `ci.yml` mentions global lint | `python -m evaluation.evaluate` fails from `backend/`; working invocation is **`python -m kautilya.evaluation.evaluate`**. `.github/workflows/ci.yml` covers backend lint + pytest only, not Vitest/Playwright | [`Makefile`](../Makefile), [`scripts/demo.sh`](../scripts/demo.sh), [`scripts/demo.ps1`](../scripts/demo.ps1) |
 
-**Key takeaway:** Every headline number in this document was re-verified directly against live code, files, and tests—superseding earlier documentation drafts where they drifted.
+**Key takeaway:** Every headline number and API route in this document was re-verified directly against live code, files, and tests—superseding earlier documentation drafts where they drifted.
 
 ---
 
 ## 13. How to Run Kautilya & Reproduce Metrics
 
-### 1. First-Time Setup & Offline Signing Key
+### 1. First-Time Setup, Signing Key, Auth Keys & Operator Creation
 
 ```powershell
 # Backend dependencies (from repo root)
@@ -778,10 +812,25 @@ pip install -r requirements.txt
 # Generate local self-signed PKCS#12 demo certificate (required to sign PDFs)
 python -m kautilya.reports.setup_cert
 
+# Initialize external TOTP encryption & JWT signing keys (stored outside git in auth_data/)
+python -m kautilya.auth.cli init-keys
+
+# Create local operators cleanly with strong passwords (no public sign-up, no default passwords)
+python -m kautilya.auth.cli create-user --username sp_verma --role supervisor --display-name "SP. Arjun Verma" --badge-id "SUP-IN-01"
+python -m kautilya.auth.cli create-user --username insp_nair --role investigator --display-name "Insp. Priya Nair" --badge-id "INV-CYB-14"
+python -m kautilya.auth.cli create-user --username audit_desk --role viewer --display-name "Observer Audit Desk" --badge-id "AUD-EXT-09"
+
+# Admin recovery commands if an authenticator is lost or 5-attempt lockout occurs:
+python -m kautilya.auth.cli reset-totp --username insp_nair
+python -m kautilya.auth.cli unlock-user --username insp_nair
+
 # Frontend dependencies
 cd ..\frontend
 npm install
 ```
+
+> **Clock Accuracy Required for Offline TOTP:** TOTP 6-digit codes accept **±1 time step (±30 seconds)** of clock drift (`TOTP_VALID_WINDOW = 1`). Ensure both the server/computer clock and authenticator phone clock are accurate (e.g., via local NTP) before enrolling or logging in.  
+> **Optional External Key Env Vars:** `KAUTILYA_TOTP_KEY`, `KAUTILYA_JWT_SECRET`, `KAUTILYA_AUTH_DB`, and `KAUTILYA_COOKIE_SECURE=1` (when terminating TLS/HTTPS).
 
 ### 2. Run the Application Locally (Two Terminals)
 
@@ -795,46 +844,50 @@ cd frontend
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
-Open `http://127.0.0.1:5173`, pick any role on `LoginPage` (`SP. Arjun Verma` / passkey `KAUTILYA-2026` for Supervisor), and load **Operation Golden Hour**.
+Open `http://127.0.0.1:5173`, sign in with your CLI-created username and password, scan the one-time QR code into an offline authenticator app (first login only), enter the 6-digit code, and load **Operation Golden Hour**.
 
-*(Optional alternate Streamlit demo UI: `cd backend && streamlit run ../streamlit_fallback/app.py`.)*
+*(Optional alternate Streamlit demo UI: `cd backend && streamlit run ../streamlit_fallback/app.py`; or containerized stack: `docker compose up --build`.)*
 
 ### 3. Run Tests & Reproduce Headline Benchmarks
 
 ```powershell
-# Backend unit & API suite (260 tests; note 2 test_reports.py tests currently fail — see Section 6)
+# Backend unit & API suite (263 tests across 26 files; 262 passed, 1 pre-existing test_reports.py failure)
 cd backend
 python -m pytest -q
 
 # Reproduce 5-seed evaluation benchmark (use full kautilya.evaluation.evaluate module path)
 python -m kautilya.evaluation.evaluate
 
-# Frontend Vitest suite (49 tests across 12 files)
+# Frontend Vitest suite (50 tests across 12 files) & production build
 cd ..\frontend
 npx vitest run --reporter=basic
+npm run build
 
-# Optional end-to-end Playwright smoke check (with backend + frontend running)
-npx playwright test
+# End-to-end Playwright smoke check (with backend + frontend running; provisions CLI user + completes QR/TOTP enrolment)
+npx playwright test --reporter=list
 ```
 
 ---
 
 ## 14. Screenshot & Visual Asset Status
 
-Only one image asset currently exists inside `docs/` (`docs/assets/kautilya-header.png`, linked at the top of this guide). The `docs/screenshots/` directory does not exist in the repository yet. To keep links valid, missing screen captures are listed below rather than broken image links:
+All UI and PDF screenshots have been captured from the live KAUTILYA stack (`1440×900` headless Chrome) and stored inside [`docs/screenshots/`](screenshots/):
 
-- **Present in `docs/`:** `docs/assets/kautilya-header.png`
-- **Missing (`docs/screenshots/` not yet populated):**
-  - `docs/screenshots/01-hero-and-login.png` (HeroPage & Role Login)
-  - `docs/screenshots/02-ingestion-studio.png` (Screen 1 — CSV/PDF/Complaint Upload & Presets)
-  - `docs/screenshots/03-alert-queue-inspector.png` (Screen 2 — 3-Column `NodeInspector`)
-  - `docs/screenshots/04-money-flow-graph.png` (Screen 3 — 13-Node Cytoscape Graph)
-  - `docs/screenshots/05-fund-trail-replay.png` (Screen 4 — Hop-by-Hop DVR Replay)
-  - `docs/screenshots/06-freeze-and-what-if.png` (Screen 5 — Priority Freeze Queue, What-If Curve & Hold Clock)
-  - `docs/screenshots/07-victim-refunds.png` (Screen 6 — 3-Column Traced vs Loss Pro-Rata)
-  - `docs/screenshots/08-agents-pipeline.png` (Screen 7 — 7-Agent Trace & Approval Gate)
-  - `docs/screenshots/09-evidence-audit.png` (Screen 8 — SHA-256 Chain & Merkle Root)
-  - `docs/screenshots/10-crypto-watchlist.png` (Screen 9 — CoinHaven Off-Ramp & Draft STR)
-  - `docs/screenshots/11-copilot-and-legal-rag.png` (Screens 10 & 11 — Deterministic Query & Statute Search)
-  - `docs/screenshots/12-network-timeline.png` (Screen 12 — Network Timeline & Metrics)
-  - `docs/screenshots/13-a4-signed-pdf-sample.png` (Signed A4 ReportLab PDF with QR & pyHanko Seal)
+- **Header Banner (`docs/assets/`):** `docs/assets/kautilya-header.png`
+- **Captured Screens (`docs/screenshots/`):**
+  - `docs/screenshots/00-hero-page.png` — HeroPage landing screen (`Enter War Room`)
+  - `docs/screenshots/01-hero-and-login.png` — Two-step LoginPage (username + password, zero role picker)
+  - `docs/screenshots/01b-totp-enrolment.png` — First-time Offline Authenticator QR & Base32 Setup Key
+  - `docs/screenshots/02-ingestion-studio.png` — Screen 1: Ingestion Studio (11 Presets, Upload & Generator)
+  - `docs/screenshots/03-alert-queue-inspector.png` — Screen 2: Ranked Alert Queue & Scoring Badges
+  - `docs/screenshots/04-money-flow-graph.png` — Screen 3: 13-Node Cytoscape Money-Flow Graph
+  - `docs/screenshots/05-fund-trail-replay.png` — Screen 4: Hop-by-Hop Chronological Fund-Trail Replay
+  - `docs/screenshots/06-freeze-and-what-if.png` — Screen 5: Freeze Queue (Grouped by Bank) & What-If Simulator
+  - `docs/screenshots/07-victim-refunds.png` — Screen 6: 3-Column Victim Refunds (`Traced` vs `Loss`)
+  - `docs/screenshots/08-agents-pipeline.png` — Screen 7: 7-Agent Trace & Supervisor Approval Gate
+  - `docs/screenshots/09-evidence-audit.png` — Screen 8: SHA-256 Audit Hash Chain & Merkle Root
+  - `docs/screenshots/10-crypto-watchlist.png` — Screen 9: Crypto Watchlist (`CoinHaven`) & Draft STR
+  - `docs/screenshots/11-copilot-and-legal-rag.png` — Screen 10: Deterministic 5-Intent Graph Copilot
+  - `docs/screenshots/11b-legal-rag.png` — Screen 11: Offline TF-IDF Legal RAG
+  - `docs/screenshots/12-network-timeline.png` — Screen 12: Network Timeline & Centrality
+  - `docs/screenshots/13-a4-signed-pdf-sample.png` — Signed A4 ReportLab Freeze Letter PDF with QR & pyHanko Seal

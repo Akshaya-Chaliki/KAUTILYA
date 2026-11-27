@@ -78,13 +78,14 @@ describe("Hackathon Wow Features", () => {
     render(
       <TopHeader
         session={{
+          username: "rao",
           operatorName: "Inspector Rao",
           badgeId: "IN-901",
           role: "supervisor",
           loggedInAt: "2024-01-15T10:00:00Z",
+          expiresAt: "2024-01-15T10:15:00Z",
         }}
         role="supervisor"
-        onRoleChange={vi.fn()}
         onLogout={vi.fn()}
         onTabChange={vi.fn()}
         caseMeta={{

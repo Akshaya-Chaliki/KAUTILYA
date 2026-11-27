@@ -7,8 +7,8 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.104+-009688.svg)](https://fastapi.tiangolo.com)
 [![React 18](https://img.shields.io/badge/React-18%20%7C%20TypeScript-61DAFB.svg)](frontend/)
-[![Backend Tests](https://img.shields.io/badge/backend%20pytest-258%2F260%20passing-yellow.svg)](backend/tests/)
-[![Frontend Tests](https://img.shields.io/badge/frontend%20vitest-49%2F49%20passing-brightgreen.svg)](frontend/src/__tests__/)
+[![Backend Tests](https://img.shields.io/badge/backend%20pytest-262%2F263%20passing-yellow.svg)](backend/tests/)
+[![Frontend Tests](https://img.shields.io/badge/frontend%20vitest-50%2F50%20passing-brightgreen.svg)](frontend/src/__tests__/)
 [![Architecture](https://img.shields.io/badge/Architecture-CPU%20Only%20%7C%20100%25%20Air--Gapped-orange.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -86,7 +86,7 @@ flowchart LR
 | **3** | **AnalystAgent** | Computes behavioural features, risk score, and rule flags | `features/behaviour.py`, `scoring/` |
 | **4** | **EntityResolverAgent** | Clusters shared phone/device/IP/VPA/director links and shell anomalies | `entities/resolution.py`, `shell_company.py` |
 | **5** | **RecoveryAgent** | Ranks freeze candidates (`balance × risk / 100`) and halts at `AWAITING_APPROVAL` | `recovery/freeze_list.py` |
-| **Gate** | **Human Supervisor** | Mandatory `POST /cases/{id}/freeze/approve` (`X-Kautilya-Role: supervisor`) | `api/roles.py`, `audit/log.py` |
+| **Gate** | **Human Supervisor** | Mandatory `POST /freeze/approve` (Session role: `supervisor`) | `api/roles.py`, `audit/log.py` |
 | **6** | **LegalAgent** | Drafts BNSS 2023 (§106 & §94) requisitions and FIU STR snippets (`VERIFY`) | `agents/agents.py` |
 | **7** | **ReportAgent** | Compiles forensic summary and marks investigation closed | `agents/agents.py`, `reports/` |
 
@@ -109,10 +109,10 @@ flowchart LR
 - **Ingestion & Presets:** 11 catalog presets (`demo_case`, 8 typology bundles, clean & noisy statement PDFs + FIR complaint), `pdfplumber` table parser with row-level errors, Indian currency/FIR regex extractor (`extractor.py`), and 10-typology synthetic generator (`POST /cases/generate`).
 - **A4 Offline PDF & Cryptographic Signing (`reports/`):** 4 ReportLab A4 reports (**Freeze Request Letter** per bank, **Refund Attribution Report**, **Crypto Draft STR**, **Evidence & Audit Dossier**) featuring `DejaVuSans` `₹` glyphs, `Asia/Kolkata` IST timestamps, QR payload verification seals, server-enforced `viewer` PII masking, and **pyHanko** RSA-2048 PKCS#7 signatures (`POST /cases/{id}/reports/sign`, `POST /reports/verify`).
 - **Recovery & Trust:** Hold deadline tracker (`90d` window / `15d` SHO alert — `VERIFY`), What-If delay curve (`what_if()`), append-only SHA-256 audit hash chain, Merkle tree bundler + CLI verifier (`backend/scripts/verify_bundle.py`), TF-IDF Legal RAG, and 5-intent regex Copilot.
-- **260 Pytest Tests** across `26` test files (`258 passed, 2 failed` in `test_reports.py` under current `pdfplumber` rotated-watermark/cell assertions).
+- **263 Pytest Tests** across `27` test files (`262 passed, 1 pre-existing failure` in `test_reports.py` under rotated-watermark extraction).
 
 ### 3. React 18 War Room Frontend (`frontend/` — TypeScript + Vite + Tailwind + Cytoscape.js)
-- **Entry, RBAC & Chrome:** `HeroPage.tsx`, role-gated `LoginPage.tsx` (`Supervisor` / `Investigator` / `Viewer` via `X-Kautilya-Role`), Glassmorphism + `usePerformanceMode` (`prefers-reduced-transparency` fallback), `Ctrl/Cmd+K` Command Palette, live Golden-Hour leakage ticker, and Guided Demo tour.
+- **Entry, Offline 2FA RBAC & Chrome:** `HeroPage.tsx`, two-step password + offline TOTP `LoginPage.tsx` (one-time QR enrolment + 6-digit code, 5-attempt temporary lockout, HttpOnly `SameSite=Strict` 15-min cookie session, double-submit CSRF token, and server-verified roles with no client role picker), Glassmorphism + `usePerformanceMode` (`prefers-reduced-transparency` fallback), `Ctrl/Cmd+K` Command Palette, live Golden-Hour leakage ticker, and Guided Demo tour.
 - **12 Interactive Investigation Screens:**
   1. **Ingestion Studio (`IngestionStudio.tsx`)**: 11-preset vault, CSV/PDF/FIR upload, row diagnostics, and synthetic generator.
   2. **Alert Queue (`AlertQueue.tsx` & `NodeInspector.tsx`)**: Ranked account alerts, rule flags, SHAP attributions, and 3-column inspector.
@@ -126,6 +126,32 @@ flowchart LR
   10. **Investigation Copilot (`CopilotPanel.tsx`)**: Template/regex Q&A over live case state (no external or local LLM).
   11. **Legal RAG (`LegalRagPanel.tsx`)**: Offline TF-IDF retrieval over 5 statutory text summaries (`BNSS`, `BNS`, `PMLA`, `IT Act`, `FIU-IND`).
   12. **Network Timeline (`NetworkTimelinePanel.tsx`)**: Temporal transfer bursts and centrality leaderboard.
+
+---
+
+## War Room Screenshots (`docs/screenshots/`)
+
+Captured from the live React 18 War Room + FastAPI stack (`1440×900`, synthetic *Operation Golden Hour* data):
+
+### Offline Two-Step TOTP Login & QR Enrolment
+| Hero Landing | Operator Password Gate | One-Time Offline TOTP QR Enrolment |
+| :---: | :---: | :---: |
+| ![Hero Page](docs/screenshots/00-hero-page.png) | ![Operator Login](docs/screenshots/01-hero-and-login.png) | ![Offline TOTP QR Enrolment](docs/screenshots/01b-totp-enrolment.png) |
+
+### Intake, Tracing & Graph Replay
+| Screen 1 — Ingestion Studio | Screen 2 — Alert Queue | Screen 3 — Money-Flow Graph | Screen 4 — Fund-Trail Replay |
+| :---: | :---: | :---: | :---: |
+| ![Ingestion Studio](docs/screenshots/02-ingestion-studio.png) | ![Alert Queue](docs/screenshots/03-alert-queue-inspector.png) | ![Money-Flow Graph](docs/screenshots/04-money-flow-graph.png) | ![Fund-Trail Replay](docs/screenshots/05-fund-trail-replay.png) |
+
+### Recovery, Attribution, Crypto Watchlist & Copilot
+| Screen 5 — Freeze & What-If | Screen 6 — Victim Refunds | Screen 9 — Crypto Watchlist | Screen 10 — Graph Copilot |
+| :---: | :---: | :---: | :---: |
+| ![Freeze & What-If](docs/screenshots/06-freeze-and-what-if.png) | ![Victim Refunds](docs/screenshots/07-victim-refunds.png) | ![Crypto Watchlist](docs/screenshots/10-crypto-watchlist.png) | ![Graph Copilot](docs/screenshots/11-copilot-and-legal-rag.png) |
+
+### Governance, Audit Trail, Timeline & Signed A4 PDF
+| Screen 7 — Agent Trace | Screen 8 — Evidence & Audit | Screen 11 & 12 — Legal RAG / Timeline | Signed A4 Freeze Letter PDF |
+| :---: | :---: | :---: | :---: |
+| ![Agent Pipeline](docs/screenshots/08-agents-pipeline.png) | ![Evidence & Audit](docs/screenshots/09-evidence-audit.png) | ![Legal RAG](docs/screenshots/11b-legal-rag.png) ![Network Timeline](docs/screenshots/12-network-timeline.png) | ![Signed A4 Freeze PDF](docs/screenshots/13-a4-signed-pdf-sample.png) |
 
 ---
 
@@ -154,17 +180,32 @@ flowchart LR
 
 ## Quick Start & Verification
 
-### 1. Setup & Local Signing Certificate
+### 1. Setup Keys, Local Signing Certificate, & Operator Users
 ```powershell
 # Backend setup + RSA-2048 self-signed PKCS#12 demo certificate (required for PDF signing)
 cd backend
 pip install -r requirements.txt
 python -m kautilya.reports.setup_cert
 
+# Generate offline TOTP encryption key & JWT signing secret (kept outside repo in auth_data/)
+python -m kautilya.auth.cli init-keys
+
+# Create local operators cleanly with a strong password (no default passwords exist)
+python -m kautilya.auth.cli create-user --username sp_verma --role supervisor --display-name "SP. Arjun Verma" --badge-id "SUP-IN-01"
+python -m kautilya.auth.cli create-user --username insp_nair --role investigator --display-name "Insp. Priya Nair" --badge-id "INV-CYB-14"
+python -m kautilya.auth.cli create-user --username audit_desk --role viewer --display-name "Observer Audit Desk" --badge-id "AUD-EXT-09"
+
+# Recovery commands if an operator loses their authenticator app or hits the 5-failure lockout
+python -m kautilya.auth.cli reset-totp --username insp_nair
+python -m kautilya.auth.cli unlock-user --username insp_nair
+
 # Frontend setup
 cd ..\frontend
 npm install
 ```
+
+> **Clock Accuracy (Required for Offline TOTP):** TOTP 6-digit codes allow only **±1 time step (±30 seconds)** of clock drift (`valid_window=1`). Keep both the host computer clock and the phone/authenticator device clock synchronized (for example via local NTP or accurate system time) before enrolling or signing in.
+> **Environment Keys (Optional Override):** Instead of `auth_data/.totp.key` and `auth_data/.jwt.key`, you may supply `KAUTILYA_TOTP_KEY` (Fernet key), `KAUTILYA_JWT_SECRET` (32+ chars), and `KAUTILYA_AUTH_DB` externally (`KAUTILYA_COOKIE_SECURE=1` when terminating HTTPS).
 
 ### 2. Run Locally
 ```powershell
@@ -181,14 +222,14 @@ npm run dev -- --host 127.0.0.1 --port 5173
 
 ### 3. Run Tests & Reproduce Benchmarks
 ```powershell
-# Backend Pytest (260 tests across 26 files; note 2 test_reports.py assertions currently fail)
+# Backend Pytest (263 tests across 26 files; note 1 pre-existing test_reports.py assertion currently fails)
 cd backend
 python -m pytest -q
 
 # Reproduce 5-seed evaluation benchmark (run from backend/ with full module path)
 python -m kautilya.evaluation.evaluate
 
-# Frontend Vitest (12 files, 49 tests) & Production Build
+# Frontend Vitest (12 files, 50 tests) & Production Build
 cd ..\frontend
 npx vitest run --reporter=basic
 npm run build
@@ -206,8 +247,9 @@ Kautilya/
 ├── backend/
 │   ├── kautilya/
 │   │   ├── agents/          # 7 Specialized Agents + Supervisor Gate Controller
-│   │   ├── api/             # FastAPI routes (main.py, ingestion_routes.py, report_routes.py, roles.py, schemas.py)
+│   │   ├── api/             # FastAPI routes (main.py, auth_routes.py, ingestion_routes.py, report_routes.py, roles.py, schemas.py)
 │   │   ├── audit/           # Append-only audit log
+│   │   ├── auth/            # Argon2id passwords, Fernet-encrypted TOTP, 15m JWT cookies, CSRF & admin CLI
 │   │   ├── copilot/         # Deterministic 5-intent regex/template Copilot
 │   │   ├── crypto/          # Synthetic VASP watchlist (4 fictional entries) & matcher
 │   │   ├── datagen/         # 10-typology fraud generators + camouflage + hard negatives
@@ -227,17 +269,17 @@ Kautilya/
 │   │   └── scoring/         # Logistic core, XGBoost, Isolation Forest, SHAP explainer, rules, retrain guard
 │   ├── models/              # Pre-trained joblib artifacts & metadata.json
 │   ├── scripts/             # train_models.py, retrain.py, verify_bundle.py, generate_sample_pdfs.py
-│   └── tests/               # 26 Pytest files (260 tests)
+│   └── tests/               # 26 Pytest files (263 tests)
 ├── data/
 │   ├── legal/               # 5 synthetic statutory summary .txt files
 │   ├── sample/              # Operation Golden Hour CSVs, PDFs, & 8 test_cases/ bundles
 │   └── synthetic/           # Multi-seed synthetic benchmark files
 ├── docker/                  # Dockerfiles & Nginx config
-├── docs/                    # KAUTILYA_FEATURES_AND_WORKFLOW.md, evaluation_results.md, DPDP_DESIGN_NOTE.md, etc.
+├── docs/                    # KAUTILYA_FEATURES_AND_WORKFLOW.md, screenshots/, evaluation_results.md, DPDP_DESIGN_NOTE.md, etc.
 ├── frontend/
 │   ├── e2e/                 # Playwright smoke test (1 spec)
 │   └── src/
-│       ├── __tests__/       # 12 Vitest suites (49 tests)
+│       ├── __tests__/       # 12 Vitest suites (50 tests)
 │       ├── api/             # Typed API client & TypeScript schemas
 │       ├── assets/          # Brand logo SVG & media
 │       ├── components/      # 12 War Room screens + Inspector, CommandPalette, PeakChart, GlassBackdrop

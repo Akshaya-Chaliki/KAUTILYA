@@ -56,7 +56,8 @@ export function usePerformanceMode(): {
   useEffect(() => {
     const isTest =
       (import.meta as unknown as { env?: Record<string, string> }).env?.MODE ===
-      "test";
+        "test" ||
+      (typeof navigator !== "undefined" && navigator.webdriver === true);
     if (isTest || performanceMode || typeof window === "undefined") return;
 
     let frames = 0;

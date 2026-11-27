@@ -12,7 +12,10 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import numpy as np
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+
+from kautilya.api.roles import Role, get_current_user, mask_account, mask_phone, require_csrf
+from kautilya.auth.service import AuthenticatedUser
 
 from kautilya.api.schemas import (
     CasePresetSummary,
@@ -435,68 +438,95 @@ def _ingest_payload(
     )
 
 
-def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str, Any]]]) -> APIRouter:
-    """Create APIRouter exposing custom upload, preset catalog, and synthetic generator routes."""
-    router = APIRouter(tags=["ingestion"])
+def _mask_upload_response(resp: CustomUploadResponse) -> CustomUploadResponse:
+    if resp.top_collector:
+        resp.top_collector = mask_account(resp.top_collector)
+    if resp.extracted_complaint:
+        ec = resp.extracted_complaint
+        ec.victim_accounts = [mask_account(v) for v in ec.victim_accounts]
+        ec.suspect_accounts = [mask_account(s) for s in ec.suspect_accounts]
+        ec.phone_numbers = [mask_phone(p) or "" for p in ec.phone_numbers]
+        for t in ec.extracted_transactions:
+            t.from_account = mask_account(t.from_account)
+            t.to_account = mask_account(t.to_account)
+    return resp
 
-    @router.get("/cases/presets", response_model=PresetsListResponse)
-    def list_presets() -> PresetsListResponse:
-        """List all pre-generated multi-typology and PDF/complaint test cases."""
-        return PresetsListResponse(presets=_load_preset_catalog())
 
-    @router.get("/cases/presets/{preset_id}/files", response_model=PresetFilesResponse)
-    def get_preset_files(preset_id: str) -> PresetFilesResponse:
-        """Return raw CSV / PDF base64 / complaint text for a built-in test case."""
-        if preset_id == "demo_case":
-            return PresetFilesResponse(
-                preset_id="demo_case",
-                title="Operation Golden Hour (Canonical Demo)",
-                typology="layering",
-                accounts_csv=(_SAMPLE_DIR / "accounts.csv").read_text(encoding="utf-8"),
-                transactions_csv=(_SAMPLE_DIR / "transactions.csv").read_text(encoding="utf-8"),
-                complaint_text=None,
-                statement_pdf_base64=None,
-            )
-
-        if preset_id in ("pdf_clean_statement", "pdf_noisy_complaint"):
-            pdf_name = "statement_demo.pdf" if preset_id == "pdf_clean_statement" else "statement_noisy.pdf"
-            pdf_path = _SAMPLE_DIR / pdf_name
-            if not pdf_path.exists():
-                raise HTTPException(status_code=404, detail=f"Preset PDF {pdf_name} not found")
-            pdf_b64 = base64.b64encode(pdf_path.read_bytes()).decode("ascii")
-            return PresetFilesResponse(
-                preset_id=preset_id,
-                title=pdf_name,
-                typology="pdf_ingestion" if preset_id == "pdf_clean_statement" else "pdf_plus_complaint",
-                accounts_csv=(_SAMPLE_DIR / "accounts.csv").read_text(encoding="utf-8"),
-                transactions_csv="",
-                complaint_text=(
-                    SAMPLE_COMPLAINT_1_DIGITAL_ARREST
-                    if preset_id == "pdf_noisy_complaint"
-                    else None
-                ),
-                statement_pdf_base64=pdf_b64,
-            )
-
-        cdir = _TEST_CASES_DIR / preset_id
-        if not cdir.exists() or not (cdir / "manifest.json").exists():
-            raise HTTPException(status_code=404, detail=f"Preset {preset_id!r} not found")
-        meta = json.loads((cdir / "manifest.json").read_text(encoding="utf-8"))
-        complaint_path = cdir / "complaint.txt"
+def _get_preset_files_raw(preset_id: str) -> PresetFilesResponse:
+    if preset_id == "demo_case":
         return PresetFilesResponse(
-            preset_id=preset_id,
-            title=meta["title"],
-            typology=meta["typology"],
-            accounts_csv=(cdir / "accounts.csv").read_text(encoding="utf-8"),
-            transactions_csv=(cdir / "transactions.csv").read_text(encoding="utf-8"),
-            complaint_text=complaint_path.read_text(encoding="utf-8") if complaint_path.exists() else None,
+            preset_id="demo_case",
+            title="Operation Golden Hour (Canonical Demo)",
+            typology="layering",
+            accounts_csv=(_SAMPLE_DIR / "accounts.csv").read_text(encoding="utf-8"),
+            transactions_csv=(_SAMPLE_DIR / "transactions.csv").read_text(encoding="utf-8"),
+            complaint_text=None,
             statement_pdf_base64=None,
         )
 
+    if preset_id in ("pdf_clean_statement", "pdf_noisy_complaint"):
+        pdf_name = "statement_demo.pdf" if preset_id == "pdf_clean_statement" else "statement_noisy.pdf"
+        pdf_path = _SAMPLE_DIR / pdf_name
+        if not pdf_path.exists():
+            raise HTTPException(status_code=404, detail=f"Preset PDF {pdf_name} not found")
+        pdf_b64 = base64.b64encode(pdf_path.read_bytes()).decode("ascii")
+        return PresetFilesResponse(
+            preset_id=preset_id,
+            title=pdf_name,
+            typology="pdf_ingestion" if preset_id == "pdf_clean_statement" else "pdf_plus_complaint",
+            accounts_csv=(_SAMPLE_DIR / "accounts.csv").read_text(encoding="utf-8"),
+            transactions_csv="",
+            complaint_text=(
+                SAMPLE_COMPLAINT_1_DIGITAL_ARREST
+                if preset_id == "pdf_noisy_complaint"
+                else None
+            ),
+            statement_pdf_base64=pdf_b64,
+        )
+
+    cdir = _TEST_CASES_DIR / preset_id
+    if not cdir.exists() or not (cdir / "manifest.json").exists():
+        raise HTTPException(status_code=404, detail=f"Preset {preset_id!r} not found")
+    meta = json.loads((cdir / "manifest.json").read_text(encoding="utf-8"))
+    complaint_path = cdir / "complaint.txt"
+    return PresetFilesResponse(
+        preset_id=preset_id,
+        title=meta["title"],
+        typology=meta["typology"],
+        accounts_csv=(cdir / "accounts.csv").read_text(encoding="utf-8"),
+        transactions_csv=(cdir / "transactions.csv").read_text(encoding="utf-8"),
+        complaint_text=complaint_path.read_text(encoding="utf-8") if complaint_path.exists() else None,
+        statement_pdf_base64=None,
+    )
+
+
+def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str, Any]]]) -> APIRouter:
+    router = APIRouter(tags=["ingestion"])
+
+    @router.get("/cases/presets", response_model=PresetsListResponse)
+    def list_presets(user: AuthenticatedUser = Depends(get_current_user)) -> PresetsListResponse:
+        presets = _load_preset_catalog()
+        if Role(user.role) == Role.VIEWER:
+            for p in presets:
+                if p.top_collector:
+                    p.top_collector = mask_account(p.top_collector)
+        return PresetsListResponse(presets=presets)
+
+    @router.get("/cases/presets/{preset_id}/files", response_model=PresetFilesResponse)
+    def get_preset_files(
+        preset_id: str,
+        user: AuthenticatedUser = Depends(get_current_user),
+    ) -> PresetFilesResponse:
+        if Role(user.role) == Role.VIEWER:
+            raise HTTPException(403, "Viewer role may not download unmasked source files.")
+        return _get_preset_files_raw(preset_id)
+
     @router.post("/cases/presets/{preset_id}/load", response_model=CustomUploadResponse)
-    def load_preset_case(preset_id: str) -> CustomUploadResponse:
-        """Load any test case bundle through real CSV/PDF/complaint ingestion into the active workspace."""
-        files = get_preset_files(preset_id)
+    def load_preset_case(
+        preset_id: str,
+        user: AuthenticatedUser = Depends(require_csrf),
+    ) -> CustomUploadResponse:
+        files = _get_preset_files_raw(preset_id)
         req = CustomUploadRequest(
             case_name=files.title,
             accounts_csv_text=files.accounts_csv,
@@ -505,15 +535,22 @@ def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str,
             complaint_text=files.complaint_text,
             auto_generate_accounts=True,
         )
-        return _ingest_payload(req, register_case_fn)
+        resp = _ingest_payload(req, register_case_fn)
+        return _mask_upload_response(resp) if Role(user.role) == Role.VIEWER else resp
 
     @router.post("/cases/upload", response_model=CustomUploadResponse)
-    def upload_custom_case(req: CustomUploadRequest) -> CustomUploadResponse:
-        """Ingest custom CSVs, bank statement PDF (base64), and/or English complaint narrative."""
-        return _ingest_payload(req, register_case_fn)
+    def upload_custom_case(
+        req: CustomUploadRequest,
+        user: AuthenticatedUser = Depends(require_csrf),
+    ) -> CustomUploadResponse:
+        resp = _ingest_payload(req, register_case_fn)
+        return _mask_upload_response(resp) if Role(user.role) == Role.VIEWER else resp
 
     @router.post("/cases/generate", response_model=PresetFilesResponse)
-    def generate_synthetic_case(req: GenerateCaseRequest) -> PresetFilesResponse:
+    def generate_synthetic_case(
+        req: GenerateCaseRequest,
+        user: AuthenticatedUser = Depends(require_csrf),
+    ) -> PresetFilesResponse:
         """Synthesize a reproducible fraud test case on demand across 10 typologies."""
         rng = np.random.default_rng(req.seed)
         base_time = datetime(2025, 3, 1, 10, 0, 0)
@@ -569,12 +606,14 @@ def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str,
                 register_case_fn,
             )
 
+        if loaded_resp and Role(user.role) == Role.VIEWER:
+            loaded_resp = _mask_upload_response(loaded_resp)
         return PresetFilesResponse(
             preset_id=f"gen_{req.typology}_{req.seed}",
             title=f"Generated {req.typology.replace('_', ' ').title()} (Seed {req.seed})",
             typology=req.typology,
-            accounts_csv=accounts_csv,
-            transactions_csv=transactions_csv,
+            accounts_csv="" if Role(user.role) == Role.VIEWER else accounts_csv,
+            transactions_csv="" if Role(user.role) == Role.VIEWER else transactions_csv,
             complaint_text=complaint,
             statement_pdf_base64=None,
             loaded_case=loaded_resp,

@@ -7,10 +7,13 @@ and writes sample CSVs so the API can load them.
 from __future__ import annotations
 
 import csv
+import secrets
 from pathlib import Path
 
 import pytest
+from cryptography.fernet import Fernet
 
+from kautilya.auth.service import _cached_auth_service
 from kautilya.ingestion.validator import Transaction
 
 FIXED_DATE = "2024-01-15"
@@ -61,6 +64,18 @@ def _ensure_sample_csvs() -> None:
         w.writerow(["txn_id", "from_account", "to_account",
                      "amount", "timestamp", "channel"])
         w.writerows(RAW_TXNS)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_auth_env(tmp_path_factory, monkeypatch):
+    auth_dir = tmp_path_factory.mktemp("auth_store")
+    monkeypatch.setenv("KAUTILYA_AUTH_DIR", str(auth_dir))
+    monkeypatch.setenv("KAUTILYA_AUTH_DB", str(auth_dir / "auth.sqlite3"))
+    monkeypatch.setenv("KAUTILYA_TOTP_KEY", Fernet.generate_key().decode("utf-8"))
+    monkeypatch.setenv("KAUTILYA_JWT_SECRET", secrets.token_urlsafe(48))
+    _cached_auth_service.cache_clear()
+    yield
+    _cached_auth_service.cache_clear()
 
 
 # ── Reusable fixtures ───────────────────────────────────────────────

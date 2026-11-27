@@ -482,3 +482,26 @@ export interface ReportSignRequest {
   victim_id?: string | null;
   account_id?: string;
 }
+
+export interface LoginPasswordResponse {
+  pending_token: string;
+  requires_enrollment: boolean;
+  expires_in: number;
+}
+
+export interface EnrollmentStartResponse {
+  qr_data_uri: string;
+  provisioning_uri: string;
+  manual_key: string;
+  username: string;
+  issuer: string;
+}
+
+export interface AuthSessionResponse {
+  username: string;
+  display_name: string;
+  badge_id: string;
+  role: Role;
+  expires_at: string;
+  csrf_token: string;
+}

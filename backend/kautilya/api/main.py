@@ -16,7 +16,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from kautilya.agents.base import CaseStatus
 from kautilya.agents.supervisor import Supervisor
-from kautilya.api.roles import Role, get_role, mask_account, require_supervisor
+from kautilya.api.roles import (
+    Role,
+    get_current_user,
+    mask_account,
+    require_csrf,
+    require_supervisor,
+)
+from kautilya.auth.service import AuthenticatedUser
 from kautilya.api.schemas import (
     AccountDetailResponse,
     AgentPipelineItem,
@@ -90,12 +97,22 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "http://localhost:5175",
+        "http://127.0.0.1:5175",
         "http://localhost:8080",
         "http://127.0.0.1:8080",
     ],
     allow_credentials=True,
-    allow_methods=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
+    expose_headers=[
+        "Content-Disposition",
+        "X-Report-Number",
+        "X-Pdf-Sha256",
+        "X-Evidence-Hash",
+        "X-Report-Signed",
+        "X-Cert-Fingerprint",
+    ],
 )
 
 # ── In-memory stores ────────────────────────────────────────────────
@@ -306,16 +323,32 @@ def _register_loaded_case(
     return case_id, entry
 
 
+def _viewer_node_map(account_ids: List[str]) -> Dict[str, str]:
+    mapping: Dict[str, str] = {}
+    used: Dict[str, int] = {}
+    for aid in sorted(set(account_ids)):
+        masked = mask_account(aid)
+        count = used.get(masked, 0) + 1
+        used[masked] = count
+        mapping[aid] = masked if count == 1 else f"{masked}#{count}"
+    return mapping
+
+
+def _redact_text_id(text: str, raw_id: str, masked_id: str) -> str:
+    return text.replace(raw_id, masked_id) if raw_id and raw_id in text else text
+
+
+from kautilya.api.auth_routes import create_auth_router  # noqa: E402
 from kautilya.api.ingestion_routes import create_ingestion_router  # noqa: E402
 from kautilya.api.report_routes import create_report_router  # noqa: E402
 
+app.include_router(create_auth_router())
 app.include_router(create_ingestion_router(_register_loaded_case))
 app.include_router(create_report_router(_cases, _signed_reports))
 
 
 @app.post("/cases/demo/load", response_model=CaseLoadResponse)
-def load_demo() -> CaseLoadResponse:
-    """Load the sample case, run the pipeline, return a case_id."""
+def load_demo(user: AuthenticatedUser = Depends(require_csrf)) -> CaseLoadResponse:
     accounts, txns, acct_types, victims, offramps = _load_sample_data()
     case_id, _ = _register_loaded_case(accounts, txns, acct_types, victims, offramps)
     return CaseLoadResponse(
@@ -326,10 +359,13 @@ def load_demo() -> CaseLoadResponse:
 
 
 @app.get("/cases/{case_id}/alerts", response_model=AlertsResponse)
-def get_alerts(case_id: str) -> AlertsResponse:
-    """Return risk-sorted alerts for the case."""
+def get_alerts(
+    case_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> AlertsResponse:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     case = _cases[case_id]
     res = case["result"]
     acct_types = case["account_types"]
@@ -341,13 +377,21 @@ def get_alerts(case_id: str) -> AlertsResponse:
         res["scores"].items(), key=lambda x: x[1], reverse=True
     ):
         flags = res["rule_flags"].get(aid, [])
-        rules_dicts = [{"name": f.name, "reason": f.reason} for f in flags]
+        masked_id = mask_account(aid) if is_viewer else aid
+        rules_dicts = [
+            {
+                "name": f.name,
+                "reason": _redact_text_id(f.reason, aid, masked_id) if is_viewer else f.reason,
+            }
+            for f in flags
+        ]
         role = acct_types.get(aid, "unknown")
         feat = features.get(aid)
         rounded_score = round(score, 2)
+        raw_alert_text = _build_alert_text(aid, role, rounded_score, rules_dicts)
         alerts.append(
             AlertItem(
-                account_id=aid,
+                account_id=masked_id,
                 risk_score=rounded_score,
                 rules=rules_dicts,
                 role=role,
@@ -358,7 +402,7 @@ def get_alerts(case_id: str) -> AlertsResponse:
                 if feat and feat.dwell_minutes is not None
                 else None,
                 risk_level=_risk_level(rounded_score),
-                alert_text=_build_alert_text(aid, role, rounded_score, rules_dicts),
+                alert_text=_redact_text_id(raw_alert_text, aid, masked_id) if is_viewer else raw_alert_text,
                 shap_reasons=shap_map.get(aid, []),
             )
         )
@@ -366,10 +410,13 @@ def get_alerts(case_id: str) -> AlertsResponse:
 
 
 @app.get("/cases/{case_id}/graph", response_model=GraphResponse)
-def get_graph(case_id: str) -> GraphResponse:
-    """Return nodes + edges in Cytoscape.js-compatible JSON."""
+def get_graph(
+    case_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> GraphResponse:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     case = _cases[case_id]
     res = case["result"]
     txns = case["transactions"]
@@ -388,14 +435,21 @@ def get_graph(case_id: str) -> GraphResponse:
         seen.add(t.from_account)
         seen.add(t.to_account)
 
+    id_map = _viewer_node_map(list(seen)) if is_viewer else {aid: aid for aid in seen}
+
     nodes: List[CytoscapeNode] = []
     for aid in sorted(seen):
         feat = features.get(aid)
         cm = crypto_matches.get(aid)
+        cm_dump = cm.model_dump() if cm and cm.matched else None
+        if cm_dump and is_viewer:
+            cm_dump["account_id"] = mask_account(aid)
+            if cm_dump.get("wallet_address"):
+                cm_dump["wallet_address"] = mask_account(str(cm_dump["wallet_address"]))
         nodes.append(
             CytoscapeNode(
                 data={
-                    "id": aid,
+                    "id": id_map[aid],
                     "type": acct_types.get(aid, "unknown"),
                     "risk_score": round(scores.get(aid, 0.0), 2),
                     "inflow": feat.inflow if feat else 0,
@@ -408,7 +462,7 @@ def get_graph(case_id: str) -> GraphResponse:
                     "is_top_collector": aid == top_col,
                     "pagerank": round(pagerank.get(aid, 0.0), 4),
                     "betweenness": round(betweenness_map.get(aid, 0.0), 4),
-                    "crypto_offramp": cm.model_dump() if cm and cm.matched else None,
+                    "crypto_offramp": cm_dump,
                 }
             )
         )
@@ -417,8 +471,8 @@ def get_graph(case_id: str) -> GraphResponse:
         CytoscapeEdge(
             data={
                 "id": t.txn_id,
-                "source": t.from_account,
-                "target": t.to_account,
+                "source": id_map.get(t.from_account, t.from_account),
+                "target": id_map.get(t.to_account, t.to_account),
                 "amount": t.amount,
                 "timestamp": t.timestamp,
                 "channel": t.channel,
@@ -426,20 +480,28 @@ def get_graph(case_id: str) -> GraphResponse:
         )
         for t in txns
     ]
+    paths_out = [
+        [id_map.get(n, mask_account(n)) for n in p] if is_viewer else p
+        for p in case.get("victim_offramp_paths", [])
+    ]
     return GraphResponse(
         case_id=case_id,
         nodes=nodes,
         edges=edges,
-        top_collector=top_col,
-        victim_offramp_paths=case.get("victim_offramp_paths", []),
+        top_collector=id_map.get(top_col, mask_account(top_col)) if (is_viewer and top_col) else top_col,
+        victim_offramp_paths=paths_out,
     )
 
 
 @app.get("/cases/{case_id}/accounts/{account_id}", response_model=AccountDetailResponse)
-def get_account_detail(case_id: str, account_id: str) -> AccountDetailResponse:
-    """Return full forensic details, SHAP reasons, and LegalRAG citations for one account."""
+def get_account_detail(
+    case_id: str,
+    account_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> AccountDetailResponse:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     case = _cases[case_id]
     res = case["result"]
     features = res["features"]
@@ -449,15 +511,26 @@ def get_account_detail(case_id: str, account_id: str) -> AccountDetailResponse:
     feat = features[account_id]
     score = round(res["scores"].get(account_id, 0.0), 2)
     role = case["account_types"].get(account_id, "unknown")
+    masked_id = mask_account(account_id) if is_viewer else account_id
     flags = res["rule_flags"].get(account_id, [])
-    rules_dicts = [{"name": f.name, "reason": f.reason} for f in flags]
+    rules_dicts = [
+        {
+            "name": f.name,
+            "reason": _redact_text_id(f.reason, account_id, masked_id) if is_viewer else f.reason,
+        }
+        for f in flags
+    ]
     cm = res.get("crypto_matches", {}).get(account_id)
     cm_dict = cm.model_dump() if cm and cm.matched else None
+    if cm_dict and is_viewer:
+        cm_dict["account_id"] = masked_id
+        if cm_dict.get("wallet_address"):
+            cm_dict["wallet_address"] = mask_account(str(cm_dict["wallet_address"]))
     _, citations = _get_legal_citations_for_account(role, rules_dicts, bool(cm_dict))
 
     return AccountDetailResponse(
         case_id=case_id,
-        account_id=account_id,
+        account_id=masked_id,
         role=role,
         balance=res["recovery"].balances.get(account_id, 0),
         inflow=feat.inflow,
@@ -480,28 +553,35 @@ def get_account_detail(case_id: str, account_id: str) -> AccountDetailResponse:
 
 
 @app.get("/cases/{case_id}/replay", response_model=ReplayResponse)
-def get_replay(case_id: str) -> ReplayResponse:
-    """Return chronologically sorted transaction steps with integer-rupee balances."""
+def get_replay(
+    case_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> ReplayResponse:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     txns: List[Transaction] = _cases[case_id]["transactions"]
     sorted_txns = sorted(txns, key=lambda t: (t.timestamp, t.txn_id))
+    all_accts = [t.from_account for t in sorted_txns] + [t.to_account for t in sorted_txns]
+    id_map = _viewer_node_map(all_accts) if is_viewer else {a: a for a in set(all_accts)}
 
     bal: Dict[str, int] = {}
     active: set[str] = set()
     steps: List[ReplayStep] = []
 
     for idx, t in enumerate(sorted_txns, start=1):
-        bal[t.from_account] = bal.get(t.from_account, 0) - t.amount
-        bal[t.to_account] = bal.get(t.to_account, 0) + t.amount
-        active.add(t.from_account)
-        active.add(t.to_account)
+        src = id_map.get(t.from_account, t.from_account)
+        dst = id_map.get(t.to_account, t.to_account)
+        bal[src] = bal.get(src, 0) - t.amount
+        bal[dst] = bal.get(dst, 0) + t.amount
+        active.add(src)
+        active.add(dst)
         steps.append(
             ReplayStep(
                 step=idx,
                 txn_id=t.txn_id,
-                from_account=t.from_account,
-                to_account=t.to_account,
+                from_account=src,
+                to_account=dst,
                 amount=t.amount,
                 timestamp=t.timestamp,
                 channel=t.channel,
@@ -521,9 +601,8 @@ def get_replay(case_id: str) -> ReplayResponse:
 def get_freeze_list(
     case_id: str,
     as_of: Optional[str] = Query(default=None),
-    role: Role = Depends(get_role),
+    user: AuthenticatedUser = Depends(get_current_user),
 ) -> FreezeListResponse:
-    """Return the prioritised freeze list for the case."""
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
     case = _cases[case_id]
@@ -539,7 +618,7 @@ def get_freeze_list(
             raise HTTPException(400, "as_of must be YYYY-MM-DD") from exc
 
     holds_map = case.get("holds", {})
-    is_viewer = role == Role.VIEWER
+    is_viewer = Role(user.role) == Role.VIEWER
     holds_out: List[HoldDeadlineItem] = []
     for aid, meta in holds_map.items():
         status = evaluate_hold_deadline(
@@ -554,19 +633,23 @@ def get_freeze_list(
 
     items = [
         FreezeItem(
-            account_id=e.account_id,
+            account_id=mask_account(e.account_id) if is_viewer else e.account_id,
             balance=e.balance,
             risk=round(e.risk, 2),
             priority=round(e.priority, 2),
         )
         for e in fl
     ]
+    approved = [
+        mask_account(a) if is_viewer else a
+        for a in case.get("approved_accounts", [])
+    ]
     return FreezeListResponse(
         case_id=case_id,
         total_recoverable=recovery.total_recoverable,
         recovery_share=round(recovery.recovery_share, 4),
         freeze_list=items,
-        approved_accounts=list(case.get("approved_accounts", [])),
+        approved_accounts=approved,
         holds=holds_out,
     )
 
@@ -576,10 +659,11 @@ def get_what_if(
     case_id: str,
     delay_hours: float = Query(default=0.0, ge=0.0, le=24.0),
     accounts: Optional[str] = Query(default=None),
+    user: AuthenticatedUser = Depends(get_current_user),
 ) -> WhatIfResponse:
-    """Simulate freeze delay in hours using existing integer-rupee what_if logic."""
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     case = _cases[case_id]
     res = case["result"]
 
@@ -603,7 +687,7 @@ def get_what_if(
         case_id=case_id,
         delay_hours=delay_hours,
         delay_minutes=delay_minutes,
-        freeze_accounts=freeze_accounts,
+        freeze_accounts=[mask_account(a) for a in freeze_accounts] if is_viewer else freeze_accounts,
         immediate_recoverable=immediate,
         delayed_recoverable=delayed,
         leakage=leakage,
@@ -614,15 +698,15 @@ def get_what_if(
 @app.post("/freeze/approve", response_model=FreezeApprovalResponse)
 def approve_freeze(
     req: FreezeApprovalRequest,
-    role: Role = Depends(require_supervisor),
+    user: AuthenticatedUser = Depends(require_supervisor),
 ) -> FreezeApprovalResponse:
-    """Record an investigator's approval (does NOT trigger a real action)."""
     if req.case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    actor_name = req.investigator.strip() or user.display_name
     approval = FreezeApprovalResponse(
         case_id=req.case_id,
         account_id=req.account_id,
-        investigator=req.investigator,
+        investigator=actor_name,
         approved_at=datetime.now(timezone.utc).isoformat(),
     )
     _approvals.append(approval)
@@ -641,19 +725,18 @@ def approve_freeze(
 
     audit_log.log_action(
         action="approve",
-        actor=req.investigator,
+        actor=actor_name,
         case_id=req.case_id,
         account_id=req.account_id,
         model_version="v1.0.0",
-        details={"approved_at": approval.approved_at},
+        details={"approved_at": approval.approved_at, "username": user.username},
         timestamp=approval.approved_at,
     )
 
-    # Sync Supervisor state in memory without duplicating audit_log rows
     sup: Optional[Supervisor] = case.get("supervisor")
     if sup is not None:
         sup.state.approval_granted = True
-        sup.state.approved_by = req.investigator
+        sup.state.approved_by = actor_name
         sup.state.approval_timestamp = approval.approved_at
         sup.state.approved_accounts = list(approved_list)
         sup.state.status = CaseStatus.CLOSED
@@ -741,7 +824,7 @@ def extend_case_hold(
     case_id: str,
     account_id: str,
     req: HoldExtendRequest,
-    role: Role = Depends(require_supervisor),
+    user: AuthenticatedUser = Depends(require_supervisor),
 ) -> HoldDeadlineItem:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
@@ -760,13 +843,14 @@ def extend_case_hold(
         except ValueError as exc:
             raise HTTPException(400, "as_of must be YYYY-MM-DD") from exc
     meta["extension_days"] = new_ext
+    actor_name = req.actor.strip() or user.display_name
     audit_log.log_action(
         action="hold_extended",
-        actor=req.actor.strip() or role.value,
+        actor=actor_name,
         case_id=case_id,
         account_id=account_id,
         model_version="v1.0.0",
-        details={"extension_days": new_ext},
+        details={"extension_days": new_ext, "username": user.username},
         timestamp=datetime.now(timezone.utc).isoformat(),
     )
     st = evaluate_hold_deadline(
@@ -785,7 +869,7 @@ def cover_hold_legal_direction(
     case_id: str,
     account_id: str,
     req: HoldLegalDirectionRequest,
-    role: Role = Depends(require_supervisor),
+    user: AuthenticatedUser = Depends(require_supervisor),
 ) -> HoldDeadlineItem:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
@@ -802,13 +886,14 @@ def cover_hold_legal_direction(
             raise HTTPException(400, "as_of must be YYYY-MM-DD") from exc
     meta["covered_by_legal_direction"] = True
     meta["legal_direction_ref"] = req.reference.strip()
+    actor_name = req.actor.strip() or user.display_name
     audit_log.log_action(
         action="hold_legal_direction",
-        actor=req.actor.strip() or role.value,
+        actor=actor_name,
         case_id=case_id,
         account_id=account_id,
         model_version="v1.0.0",
-        details={"reference": meta["legal_direction_ref"]},
+        details={"reference": meta["legal_direction_ref"], "username": user.username},
         timestamp=datetime.now(timezone.utc).isoformat(),
     )
     st = evaluate_hold_deadline(
@@ -823,8 +908,9 @@ def cover_hold_legal_direction(
 
 
 @app.get("/audit/verify", response_model=AuditVerifyResponse)
-def verify_audit() -> AuditVerifyResponse:
-    """Verify SHA-256 hash chain integrity across the global audit log."""
+def verify_audit(
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> AuditVerifyResponse:
     tampered = audit_log.verify_integrity()
     blocks = audit_log.chain.blocks
     latest_hash = blocks[-1].block_hash if blocks else None
@@ -836,14 +922,14 @@ def verify_audit() -> AuditVerifyResponse:
     )
 
 
-# ── Screen 6: Multi-Agent Trace ─────────────────────────────────────
-
-
 @app.get("/cases/{case_id}/agents", response_model=AgentsTraceResponse)
-def get_agents_trace(case_id: str) -> AgentsTraceResponse:
-    """Return all 7 forensic agents in order, step logs, and human gate state."""
+def get_agents_trace(
+    case_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> AgentsTraceResponse:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     case = _cases[case_id]
     sup: Supervisor = case["supervisor"]
     state = sup.state
@@ -868,6 +954,11 @@ def get_agents_trace(case_id: str) -> AgentsTraceResponse:
                 if order == 5 and not state.approval_granted
                 else "COMPLETED"
             )
+            out_data = dict(res.output_data) if res else {}
+            if is_viewer and "freeze_recommendations" in out_data:
+                out_data["freeze_recommendations"] = [
+                    mask_account(str(a)) for a in out_data["freeze_recommendations"]
+                ]
             agents_out.append(
                 AgentPipelineItem(
                     order=order,
@@ -875,7 +966,7 @@ def get_agents_trace(case_id: str) -> AgentsTraceResponse:
                     role=ag.role,
                     status=st,
                     summary=res.summary if res else f"{ag.name} executed",
-                    output_data=res.output_data if res else {},
+                    output_data=out_data,
                 )
             )
         elif order == 6:
@@ -904,6 +995,20 @@ def get_agents_trace(case_id: str) -> AgentsTraceResponse:
                 )
         else:
             if state.approval_granted:
+                report_data = dict(state.final_report) if state.final_report else {}
+                if is_viewer and report_data:
+                    if report_data.get("top_collector"):
+                        report_data["top_collector"] = mask_account(
+                            str(report_data["top_collector"])
+                        )
+                    report_data["approved_freezes"] = [
+                        mask_account(str(a))
+                        for a in report_data.get("approved_freezes", [])
+                    ]
+                    report_data["crypto_offramps"] = [
+                        mask_account(str(a))
+                        for a in report_data.get("crypto_offramps", [])
+                    ]
                 agents_out.append(
                     AgentPipelineItem(
                         order=7,
@@ -911,7 +1016,7 @@ def get_agents_trace(case_id: str) -> AgentsTraceResponse:
                         role=ag.role,
                         status="COMPLETED",
                         summary="Forensic case dossier compiled and sealed with SHA-256 hash chain.",
-                        output_data=state.final_report,
+                        output_data=report_data,
                     )
                 )
             else:
@@ -933,10 +1038,21 @@ def get_agents_trace(case_id: str) -> AgentsTraceResponse:
             action=e.get("action", ""),
             status=e.get("status", ""),
             timestamp=e.get("timestamp", ""),
-            details=e.get("details", {}),
+            details={} if is_viewer else e.get("details", {}),
         )
         for e in state.agent_trace
     ]
+
+    approved_accts = [
+        mask_account(a) if is_viewer else a for a in state.approved_accounts
+    ]
+    final_rep = dict(state.final_report) if state.final_report else None
+    if is_viewer and final_rep:
+        if final_rep.get("top_collector"):
+            final_rep["top_collector"] = mask_account(str(final_rep["top_collector"]))
+        final_rep["approved_freezes"] = [
+            mask_account(str(a)) for a in final_rep.get("approved_freezes", [])
+        ]
 
     return AgentsTraceResponse(
         case_id=case_id,
@@ -944,11 +1060,13 @@ def get_agents_trace(case_id: str) -> AgentsTraceResponse:
         approval_granted=state.approval_granted,
         approved_by=state.approved_by,
         approval_timestamp=state.approval_timestamp,
-        approved_accounts=list(state.approved_accounts),
+        approved_accounts=approved_accts,
         agents=agents_out,
         step_logs=logs,
-        legal_notices=list(state.legal_packet.get("statutory_notices", [])),
-        final_report=state.final_report if state.final_report else None,
+        legal_notices=[]
+        if is_viewer
+        else list(state.legal_packet.get("statutory_notices", [])),
+        final_report=final_rep,
     )
 
 
@@ -956,10 +1074,13 @@ def get_agents_trace(case_id: str) -> AgentsTraceResponse:
 
 
 @app.get("/cases/{case_id}/evidence", response_model=EvidenceAuditResponse)
-def get_case_evidence(case_id: str) -> EvidenceAuditResponse:
-    """Return SHA-256 audit hash chain, Merkle tree evidence bundle, QR data, and tamper verification."""
+def get_case_evidence(
+    case_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> EvidenceAuditResponse:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     case = _cases[case_id]
     res = case["result"]
 
@@ -1001,7 +1122,6 @@ def get_case_evidence(case_id: str) -> EvidenceAuditResponse:
     bundle_valid = verify_bundle(tree, evidence_items) is None
     qr_data = generate_qr_data(tree)
 
-    # Non-destructive self-check verifying Merkle tamper detection on an in-memory copy
     tampered_copy = [dict(it) for it in evidence_items]
     tampered_copy[0]["victim_outflow"] = -1
     tamper_detected_idx = verify_bundle(tree, tampered_copy)
@@ -1013,7 +1133,15 @@ def get_case_evidence(case_id: str) -> EvidenceAuditResponse:
 
     tampered = audit_log.verify_integrity()
     raw_blocks = audit_log.chain.to_list()
-    blocks = [AuditBlockItem(**b) for b in raw_blocks]
+    blocks: List[AuditBlockItem] = []
+    for b in raw_blocks:
+        if is_viewer and isinstance(b.get("payload"), dict):
+            payload = dict(b["payload"])
+            if payload.get("account_id"):
+                payload["account_id"] = mask_account(str(payload["account_id"]))
+            blocks.append(AuditBlockItem(**{**b, "payload": payload}))
+        else:
+            blocks.append(AuditBlockItem(**b))
 
     tree_dict = tree.to_dict()
     leaves = [MerkleLeafItem(**lf) for lf in tree_dict["leaves"]]
@@ -1033,14 +1161,14 @@ def get_case_evidence(case_id: str) -> EvidenceAuditResponse:
     )
 
 
-# ── Screen 8: Crypto Watchlist ──────────────────────────────────────
-
-
 @app.get("/cases/{case_id}/crypto", response_model=CryptoWatchlistResponse)
-def get_case_crypto(case_id: str) -> CryptoWatchlistResponse:
-    """Return synthetic crypto off-ramp watchlist matches and STR narrative snippets."""
+def get_case_crypto(
+    case_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> CryptoWatchlistResponse:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     case = _cases[case_id]
     res = case["result"]
     features = res["features"]
@@ -1055,36 +1183,45 @@ def get_case_crypto(case_id: str) -> CryptoWatchlistResponse:
         seen_ids.add(aid)
         feat = features.get(aid)
         inflow_amt = feat.inflow if feat else 0
+        wallet = (
+            mask_account(match.wallet_address)
+            if (is_viewer and match.wallet_address)
+            else match.wallet_address
+        )
         items.append(
             CryptoWatchlistItem(
-                account_id=aid,
+                account_id=mask_account(aid) if is_viewer else aid,
                 matched=True,
                 in_case=True,
                 inflow_amount=inflow_amt,
                 exchange_name=match.exchange_name,
-                wallet_address=match.wallet_address,
+                wallet_address=wallet,
                 asset=match.asset,
                 category=match.category,
                 risk_level=match.risk_level,
                 notes=match.notes,
-                str_snippet=crypto_watchlist.generate_str_snippet(aid, inflow_amt),
+                str_snippet=None
+                if is_viewer
+                else crypto_watchlist.generate_str_snippet(aid, inflow_amt),
             )
         )
 
     matched_count = len(items)
 
-    # Also list remaining monitored synthetic watchlist entries for visibility
     for aid, entry in sorted(crypto_watchlist.entries.items()):
         if aid in seen_ids:
             continue
+        raw_wallet = entry.get("wallet_address")
         items.append(
             CryptoWatchlistItem(
-                account_id=aid,
+                account_id=mask_account(aid) if is_viewer else aid,
                 matched=False,
                 in_case=False,
                 inflow_amount=0,
                 exchange_name=entry.get("exchange_name"),
-                wallet_address=entry.get("wallet_address"),
+                wallet_address=mask_account(str(raw_wallet))
+                if (is_viewer and raw_wallet)
+                else raw_wallet,
                 asset=entry.get("asset"),
                 category=entry.get("category"),
                 risk_level=entry.get("risk_level"),
@@ -1101,17 +1238,15 @@ def get_case_crypto(case_id: str) -> CryptoWatchlistResponse:
     )
 
 
-# ── Screen 9: Natural-Language Copilot (Read-Only) ──────────────────
-
-
 @app.post("/cases/{case_id}/copilot", response_model=CopilotQueryResponse)
 def run_copilot_query(
     case_id: str,
     req: CopilotQueryRequest,
+    user: AuthenticatedUser = Depends(require_csrf),
 ) -> CopilotQueryResponse:
-    """Execute an allow-listed read-only NL query over the case graph."""
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     case = _cases[case_id]
     plan = build_query_plan(req.query)
 
@@ -1147,8 +1282,9 @@ def run_copilot_query(
             if isinstance(accts, list):
                 highlight.extend(str(x) for x in accts)
 
-    # Deduplicate preserving order
     highlight_unique = list(dict.fromkeys(highlight))
+    if is_viewer:
+        highlight_unique = [mask_account(x) for x in highlight_unique]
 
     return CopilotQueryResponse(
         case_id=case_id,
@@ -1158,13 +1294,10 @@ def run_copilot_query(
         description=plan.description,
         parameters=plan.parameters,
         rejection_reason=None,
-        data=res.data,
+        data={"masked": True} if is_viewer else res.data,
         highlight_nodes=highlight_unique,
         error=res.error,
     )
-
-
-# ── Screen 10: Legal RAG Panel (Read-Only) ──────────────────────────
 
 
 @app.get("/cases/{case_id}/legal", response_model=LegalRagResponse)
@@ -1173,10 +1306,11 @@ def get_case_legal(
     account_id: Optional[str] = Query(default=None),
     query: Optional[str] = Query(default=None),
     top_k: int = Query(default=5, ge=1, le=10),
+    user: AuthenticatedUser = Depends(get_current_user),
 ) -> LegalRagResponse:
-    """Retrieve statute sections from data/legal/ via TF-IDF LegalRAG."""
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
+    is_viewer = Role(user.role) == Role.VIEWER
     case = _cases[case_id]
     res = case["result"]
     rag = get_legal_rag()
@@ -1205,7 +1339,7 @@ def get_case_legal(
 
     return LegalRagResponse(
         case_id=case_id,
-        account_id=account_id,
+        account_id=mask_account(account_id) if (is_viewer and account_id) else account_id,
         query_used=q_used,
         total_chunks_indexed=len(rag.chunks),
         citations=citations,
@@ -1279,24 +1413,25 @@ def _build_attribution_response(
 def get_case_attribution(
     case_id: str,
     method: str = Query(default="traced"),
-    role: Role = Depends(get_role),
+    user: AuthenticatedUser = Depends(get_current_user),
 ) -> AttributionResponse:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
-    return _build_attribution_response(case_id, _cases[case_id], method, role)
+    return _build_attribution_response(case_id, _cases[case_id], method, Role(user.role))
 
 
 @app.post("/cases/{case_id}/attribution/report", response_model=AttributionReportResponse)
 def generate_attribution_report(
     case_id: str,
     req: AttributionReportRequest,
-    role: Role = Depends(get_role),
+    user: AuthenticatedUser = Depends(require_csrf),
 ) -> AttributionReportResponse:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
     case = _cases[case_id]
     if req.victim_id and req.victim_id not in case["victims"]:
         raise HTTPException(404, "Victim account not found in case")
+    role = Role(user.role)
     attr = _build_attribution_response(case_id, case, req.method, role)
     generated_at = datetime.now(timezone.utc).isoformat()
     is_viewer = role == Role.VIEWER
@@ -1305,9 +1440,10 @@ def generate_attribution_report(
         if (is_viewer and req.victim_id)
         else req.victim_id
     )
+    actor_name = req.actor.strip() or user.display_name
     audit_log.log_action(
         action="attribution_report",
-        actor=req.actor.strip() or role.value,
+        actor=actor_name,
         case_id=case_id,
         account_id=logged_victim,
         model_version="v1.0.0",
@@ -1315,6 +1451,7 @@ def generate_attribution_report(
             "method": req.method,
             "total_held": attr.total_held,
             "generated_at": generated_at,
+            "username": user.username,
         },
         timestamp=generated_at,
     )
@@ -1326,7 +1463,7 @@ def generate_attribution_report(
         method=req.method,
         victim_id=logged_victim,
         generated_at=generated_at,
-        actor=req.actor.strip() or role.value,
+        actor=actor_name,
         evidence_hash=latest_hash,
         attribution=attr,
     )

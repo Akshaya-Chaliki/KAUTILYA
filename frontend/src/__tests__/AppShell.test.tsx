@@ -7,8 +7,7 @@ import { TopHeader } from "../components/layout/TopHeader";
 import { KpiRow, WorkflowStepper } from "../components/layout/WorkspaceChrome";
 
 describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Sidebar)", () => {
-  it("displays hash-chain verified badge, Case menu actions, 4 KPI cards, and viewer masking", async () => {
-    const onRoleChange = vi.fn();
+  it("displays hash-chain verified badge, Case menu actions, 4 KPI cards, and viewer masking without role picker", async () => {
     const onLoadDemo = vi.fn();
     const onResetCase = vi.fn();
     const onLogout = vi.fn();
@@ -21,13 +20,14 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
         <GlassBackdrop />
         <TopHeader
           session={{
+            username: "observer_1",
             operatorName: "Observer Desk",
             badgeId: "AUD-EXT-09",
             role: "viewer",
             loggedInAt: "2025-02-15T10:00:00Z",
+            expiresAt: "2025-02-15T10:15:00Z",
           }}
           role="viewer"
-          onRoleChange={onRoleChange}
           onLogout={onLogout}
           onTabChange={onTabChange}
           caseMeta={{
@@ -115,9 +115,15 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
     expect(screen.getByTestId("kpi-high-risk")).toHaveTextContent("4");
     expect(screen.getByTestId("nav-badge-alerts")).toHaveTextContent("4");
 
+    expect(screen.getByTestId("signed-in-user-name")).toHaveTextContent(
+      "Observer Desk"
+    );
+    expect(screen.getByTestId("signed-in-role-badge")).toHaveTextContent(
+      "viewer"
+    );
+    expect(screen.queryByLabelText("Active Role")).not.toBeInTheDocument();
+
     const user = userEvent.setup();
-    await user.selectOptions(screen.getByLabelText("Active Role"), "supervisor");
-    expect(onRoleChange).toHaveBeenCalledWith("supervisor");
 
     // Case dropdown menu triggers Load Demo Case and Reset Case
     await user.click(screen.getByRole("button", { name: /^Case$/i }));
