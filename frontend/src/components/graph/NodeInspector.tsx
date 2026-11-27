@@ -111,7 +111,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
                 </span>
                 {isTopCollector && (
                   <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#22D3EE]/15 text-[#22D3EE]">
-                    Top Collector
+                    Suspected Collector
                   </span>
                 )}
               </div>

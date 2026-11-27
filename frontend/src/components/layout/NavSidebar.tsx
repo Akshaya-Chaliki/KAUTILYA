@@ -34,7 +34,7 @@ const NAV_GROUPS: {
   {
     id: "intake",
     label: "Intake",
-    items: [{ id: "ingest", label: "Ingestion", icon: FolderUp }],
+    items: [{ id: "ingest", label: "Cases & Intake", icon: FolderUp }],
   },
   {
     id: "investigate",

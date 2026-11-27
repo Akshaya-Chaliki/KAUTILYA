@@ -198,7 +198,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
                   </div>
                 </div>
                 <div className="rounded-lg bg-obsidian-950 border border-chrome-600/35 p-3">
-                  <div className="text-chrome-400">Top Collector</div>
+                  <div className="text-chrome-400">Suspected Collector</div>
                   <div className="font-mono font-bold text-chrome-100 mt-0.5">
                     {maskAccountId(
                       String(agentsTrace.final_report.top_collector ?? "—"),

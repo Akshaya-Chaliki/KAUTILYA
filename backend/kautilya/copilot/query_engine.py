@@ -62,7 +62,7 @@ INTENTS = {
         "optional_params": ["node"],
     },
     "top_collectors": {
-        "keywords": ["top collector", "biggest collector", "highest inflow", "most money received"],
+        "keywords": ["top collector", "suspected collector", "biggest collector", "highest inflow", "most money received"],
         "description": "List the top accounts by total inflow (weighted in-degree).",
         "params": [],
         "optional_params": ["top_k"],

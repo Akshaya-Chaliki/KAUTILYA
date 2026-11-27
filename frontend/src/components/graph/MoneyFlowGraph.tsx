@@ -395,7 +395,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
           Money-Flow Graph
         </h1>
         <p className="text-sm text-[#94A3B8]">
-          Interactive fund-trail map tracing victim inflows across mules and shell entities to the collector hub.
+          Interactive fund-trail map tracing victim inflows across mules and shell entities to the suspected collector hub.
         </p>
       </div>
 
@@ -429,7 +429,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444] inline-block" />
-                <span>High Risk / Collector</span>
+                <span>High Risk / Suspected Collector</span>
               </span>
             </div>
           </div>

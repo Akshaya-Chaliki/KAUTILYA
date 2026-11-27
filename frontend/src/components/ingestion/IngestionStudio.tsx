@@ -2,6 +2,8 @@ import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Database,
   Download,
   FileSpreadsheet,
@@ -10,9 +12,11 @@ import {
   Loader2,
   Play,
   Search,
+  ShieldCheck,
   Sparkles,
   Star,
   Upload,
+  XCircle,
 } from "lucide-react";
 import type {
   CasePresetSummary,
@@ -103,6 +107,133 @@ function readFileAsBase64(file: File): Promise<string> {
   });
 }
 
+function isSupportedCsvFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  return name.endsWith(".csv") || name.endsWith(".txt") || file.type === "text/csv";
+}
+
+function isSupportedPdfFile(file: File, dataUrl: string): boolean {
+  const name = file.name.toLowerCase();
+  if (!name.endsWith(".pdf") && file.type !== "application/pdf") {
+    return false;
+  }
+  const b64 = dataUrl.includes(",") ? dataUrl.split(",", 2)[1] : dataUrl;
+  // Base64 of "%PDF-" always starts with "JVBERi0"
+  return b64.startsWith("JVBERi0");
+}
+
+interface PreFlightValidationSummary {
+  rowCount: number;
+  missingHeaderCols: string[];
+  missingTimestampRows: number;
+  duplicateTxnIds: string[];
+  invalidAmountRows: number;
+  unrecognizedAccountIds: string[];
+  accountsProvided: boolean;
+  issueCount: number;
+}
+
+function analyzeCsvPreFlight(
+  txnsCsv: string,
+  accountsCsv: string
+): PreFlightValidationSummary | null {
+  const rawLines = txnsCsv
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (rawLines.length === 0) return null;
+
+  const header = rawLines[0].split(",").map((c) => c.trim().toLowerCase());
+  const required = [
+    "txn_id",
+    "from_account",
+    "to_account",
+    "amount",
+    "timestamp",
+    "channel",
+  ];
+  const missingHeaderCols = required.filter((col) => !header.includes(col));
+
+  const idxTxn = header.indexOf("txn_id");
+  const idxFrom = header.indexOf("from_account");
+  const idxTo = header.indexOf("to_account");
+  const idxAmt = header.indexOf("amount");
+  const idxTs = header.indexOf("timestamp");
+
+  const knownAccounts = new Set<string>();
+  const acctLines = accountsCsv
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const accountsProvided = acctLines.length > 1;
+  if (accountsProvided) {
+    const acctHeader = acctLines[0].split(",").map((c) => c.trim().toLowerCase());
+    const idxAcctId = acctHeader.indexOf("account_id");
+    if (idxAcctId >= 0) {
+      for (let i = 1; i < acctLines.length; i += 1) {
+        const cols = acctLines[i].split(",");
+        const id = (cols[idxAcctId] ?? "").trim();
+        if (id) knownAccounts.add(id);
+      }
+    }
+  }
+
+  const seenIds = new Set<string>();
+  const duplicateTxnIds: string[] = [];
+  const unrecognizedSet = new Set<string>();
+  let missingTimestampRows = 0;
+  let invalidAmountRows = 0;
+
+  for (let i = 1; i < rawLines.length; i += 1) {
+    const cols = rawLines[i].split(",").map((c) => c.trim());
+    const txnId = idxTxn >= 0 ? (cols[idxTxn] ?? "") : "";
+    const fromAcc = idxFrom >= 0 ? (cols[idxFrom] ?? "") : "";
+    const toAcc = idxTo >= 0 ? (cols[idxTo] ?? "") : "";
+    const amtRaw = idxAmt >= 0 ? (cols[idxAmt] ?? "") : "";
+    const ts = idxTs >= 0 ? (cols[idxTs] ?? "") : "";
+
+    if (txnId) {
+      if (seenIds.has(txnId)) {
+        if (!duplicateTxnIds.includes(txnId)) duplicateTxnIds.push(txnId);
+      } else {
+        seenIds.add(txnId);
+      }
+    }
+    if (idxTs >= 0 && !ts) {
+      missingTimestampRows += 1;
+    }
+    if (idxAmt >= 0) {
+      const parsedAmt = Number(amtRaw);
+      if (!amtRaw || Number.isNaN(parsedAmt) || parsedAmt <= 0) {
+        invalidAmountRows += 1;
+      }
+    }
+    if (accountsProvided) {
+      if (fromAcc && !knownAccounts.has(fromAcc)) unrecognizedSet.add(fromAcc);
+      if (toAcc && !knownAccounts.has(toAcc)) unrecognizedSet.add(toAcc);
+    }
+  }
+
+  const unrecognizedAccountIds = Array.from(unrecognizedSet).sort();
+  const issueCount =
+    missingHeaderCols.length +
+    missingTimestampRows +
+    duplicateTxnIds.length +
+    invalidAmountRows +
+    unrecognizedAccountIds.length;
+
+  return {
+    rowCount: Math.max(0, rawLines.length - 1),
+    missingHeaderCols,
+    missingTimestampRows,
+    duplicateTxnIds,
+    invalidAmountRows,
+    unrecognizedAccountIds,
+    accountsProvided,
+    issueCount,
+  };
+}
+
 export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   role,
   presets,
@@ -134,6 +265,13 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   const [pdfFileName, setPdfFileName] = useState<string | null>(null);
   const [complaintText, setComplaintText] = useState("");
   const [useOcr, setUseOcr] = useState(false);
+  const [uploadFormatError, setUploadFormatError] = useState<string | null>(null);
+  const [showParseErrorRows, setShowParseErrorRows] = useState(false);
+
+  const preFlight = useMemo(
+    () => analyzeCsvPreFlight(txnsCsv, accountsCsv),
+    [txnsCsv, accountsCsv]
+  );
 
   // Generator State
   const [genTypology, setGenTypology] = useState("layering");
@@ -183,8 +321,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   return (
     <div data-testid="ingestion-studio" className="space-y-6">
       <PageHeader
-        title="Ingestion & Case Vault"
-        description="Load pre-built fraud typologies, upload custom bank CSVs or statement PDFs, or generate synthetic laundering rings."
+        title="Cases & Data Intake"
+        description="Open pre-built demo cases, import your own bank CSVs or statement PDFs, or generate synthetic laundering rings for testing."
         actions={
           <div
             role="tablist"
@@ -194,17 +332,17 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             {[
               {
                 id: "presets" as const,
-                label: `Case Vault (${presets.length})`,
+                label: `Demo Cases (${presets.length})`,
                 icon: Database,
               },
               {
                 id: "upload" as const,
-                label: "Custom File Upload",
+                label: "Import Case Data",
                 icon: Upload,
               },
               {
                 id: "generator" as const,
-                label: "Synthetic Generator",
+                label: "Demo Tools",
                 icon: FlaskConical,
               },
             ].map((item) => {
@@ -231,70 +369,249 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         }
       />
 
-      {/* Single Slim Success Bar */}
-      {ingestionReport && (
-        <div
-          data-testid="ingestion-report-banner"
-          className="rounded-2xl bg-[#10B981]/10 border border-[#10B981]/40 px-6 py-4 space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" />
-              <div className="text-sm text-[#F1F5F9]">
-                <span className="font-semibold">
-                  Loaded {ingestionReport.case_name}
-                </span>
-                <span className="text-[#CBD5E1] font-mono ml-2">
-                  · {ingestionReport.num_accounts} accounts ·{" "}
-                  {ingestionReport.num_transactions} txns ·{" "}
-                  {formatINR(ingestionReport.recoverable_amount)} held
+      {/* Slim Summary + Data Quality Validation Panel */}
+      {ingestionReport && (() => {
+        const duplicatesRemoved = ingestionReport.duplicates_removed ?? 0;
+        const duplicateIds = ingestionReport.duplicate_txn_ids ?? [];
+        const unrecognizedAccounts = ingestionReport.unrecognized_accounts ?? [];
+        const invalidAccountTypes = ingestionReport.invalid_account_types ?? [];
+        const conservation = ingestionReport.conservation_check ?? null;
+        const hasConservationIssue = conservation ? !conservation.conserved : false;
+        const hasComplaintFlag = Boolean(
+          ingestionReport.extracted_complaint?.flagged_for_human
+        );
+        const totalWarnings =
+          ingestionReport.parse_errors.length +
+          duplicatesRemoved +
+          (hasConservationIssue ? 1 : 0) +
+          unrecognizedAccounts.length +
+          invalidAccountTypes.length +
+          (ingestionReport.account_types_inferred ? 1 : 0) +
+          (hasComplaintFlag ? 1 : 0);
+
+        return (
+          <div
+            data-testid="ingestion-report-banner"
+            className={`rounded-2xl border px-6 py-4 space-y-4 ${
+              totalWarnings > 0
+                ? "bg-[#F59E0B]/10 border-[#F59E0B]/40"
+                : "bg-[#10B981]/10 border-[#10B981]/40"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                {totalWarnings > 0 ? (
+                  <AlertTriangle className="w-5 h-5 text-[#F59E0B] shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" />
+                )}
+                <div className="text-sm text-[#F1F5F9]">
+                  <span className="font-semibold">
+                    Opened {ingestionReport.case_name}
+                  </span>
+                  <span className="text-[#CBD5E1] font-mono ml-2">
+                    · {ingestionReport.num_accounts} accounts ·{" "}
+                    {ingestionReport.num_transactions} txns ·{" "}
+                    {formatINR(ingestionReport.recoverable_amount)} traced remaining
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onGoToGraph}
+                className="k-btn-primary shrink-0"
+              >
+                Open Money-Flow Graph
+              </button>
+            </div>
+
+            {/* Data Quality Validation Scorecard (before investigator acts on results) */}
+            <div
+              data-testid="data-quality-report"
+              className="rounded-xl bg-[#0B0F17]/90 border border-[#263045] p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">
+                  <ShieldCheck className="w-4 h-4 text-[#22D3EE]" />
+                  <span>Data-Quality Validation Report</span>
+                </div>
+                <span
+                  className={`text-xs font-medium px-2.5 py-0.5 rounded-full border ${
+                    totalWarnings > 0
+                      ? "bg-[#F59E0B]/15 text-[#FCD34D] border-[#F59E0B]/40"
+                      : "bg-[#10B981]/15 text-[#34D399] border-[#10B981]/40"
+                  }`}
+                >
+                  {totalWarnings > 0
+                    ? "Review flagged items before freezing"
+                    : "All validation checks passed"}
                 </span>
               </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
+                {/* 1. Schema & Row Errors (missing timestamps, bad amounts, etc.) */}
+                <div className="rounded-lg bg-[#121826] border border-[#263045] p-3 space-y-1">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span>Schema &amp; Row Parsing</span>
+                    {ingestionReport.parse_errors.length === 0 ? (
+                      <span className="text-[#10B981] font-semibold">Clean</span>
+                    ) : (
+                      <span className="text-[#F59E0B] font-semibold">
+                        {ingestionReport.parse_errors.length} flagged
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[#E2E8F0]">
+                    {ingestionReport.parse_errors.length === 0
+                      ? "All transaction rows, timestamps, and rupee amounts parsed cleanly."
+                      : `First issue (line ${ingestionReport.parse_errors[0]?.line_number}): ${ingestionReport.parse_errors[0]?.reason}`}
+                  </div>
+                  {ingestionReport.parse_errors.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowParseErrorRows((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[11px] font-medium text-[#22D3EE] hover:underline pt-1"
+                    >
+                      {showParseErrorRows ? (
+                        <>
+                          <ChevronUp className="w-3.5 h-3.5" />
+                          <span>Hide flagged rows</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronDown className="w-3.5 h-3.5" />
+                          <span>
+                            Inspect {ingestionReport.parse_errors.length} flagged row(s)
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+
+                {/* 2. Duplicate Records */}
+                <div className="rounded-lg bg-[#121826] border border-[#263045] p-3 space-y-1">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span>Duplicate Records</span>
+                    {duplicatesRemoved === 0 ? (
+                      <span className="text-[#10B981] font-semibold">0 removed</span>
+                    ) : (
+                      <span className="text-[#F59E0B] font-semibold">
+                        {duplicatesRemoved} removed
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[#E2E8F0]">
+                    {duplicatesRemoved === 0
+                      ? "No duplicate transaction IDs detected."
+                      : `Dropped duplicate txn_id(s): ${duplicateIds.slice(0, 4).join(", ")}${duplicateIds.length > 4 ? "…" : ""}`}
+                  </div>
+                </div>
+
+                {/* 3. Balance Conservation */}
+                <div className="rounded-lg bg-[#121826] border border-[#263045] p-3 space-y-1">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span>Balance Conservation</span>
+                    {!conservation ? (
+                      <span className="text-[#94A3B8] font-semibold">Summary</span>
+                    ) : conservation.conserved ? (
+                      <span className="text-[#10B981] font-semibold">Balanced</span>
+                    ) : (
+                      <span className="text-[#EF4444] font-semibold">Inconsistent</span>
+                    )}
+                  </div>
+                  <div className="text-[#E2E8F0]">
+                    {!conservation
+                      ? `Traced remaining balance: ${formatINR(ingestionReport.recoverable_amount)}.`
+                      : conservation.conserved
+                        ? `Outflow ${formatINR(conservation.victim_outflow)} = Exit ${formatINR(conservation.offramp_inflow)} + Held ${formatINR(conservation.intermediary_balances)}`
+                        : `Discrepancy of ${formatINR(Math.abs(conservation.discrepancy))}: Victim Outflow (${formatINR(conservation.victim_outflow)}) != Exit + Held (${formatINR(conservation.offramp_inflow + conservation.intermediary_balances)}).`}
+                  </div>
+                </div>
+
+                {/* 4. Account Identifiers */}
+                <div className="rounded-lg bg-[#121826] border border-[#263045] p-3 space-y-1">
+                  <div className="flex items-center justify-between text-[#94A3B8]">
+                    <span>Account Identifiers</span>
+                    {!ingestionReport.account_types_inferred &&
+                    unrecognizedAccounts.length === 0 &&
+                    invalidAccountTypes.length === 0 ? (
+                      <span className="text-[#10B981] font-semibold">Verified</span>
+                    ) : (
+                      <span className="text-[#F59E0B] font-semibold">Review</span>
+                    )}
+                  </div>
+                  <div className="text-[#E2E8F0]">
+                    {unrecognizedAccounts.length > 0
+                      ? `${unrecognizedAccounts.length} unrecognized account ID(s) in transactions auto-classified: ${unrecognizedAccounts.slice(0, 3).join(", ")}${unrecognizedAccounts.length > 3 ? "…" : ""}`
+                      : invalidAccountTypes.length > 0
+                        ? `Unrecognized account type tag(s): ${invalidAccountTypes.slice(0, 3).join(", ")}`
+                        : ingestionReport.account_types_inferred
+                          ? "No accounts registry CSV provided; account roles were auto-inferred from transfer flows."
+                          : "All transaction account IDs matched the supplied accounts registry."}
+                  </div>
+                </div>
+              </div>
+
+              {showParseErrorRows && ingestionReport.parse_errors.length > 0 && (
+                <div className="overflow-x-auto rounded-lg border border-[#263045] bg-[#121826]">
+                  <table className="w-full text-left text-xs font-mono">
+                    <thead className="text-[#94A3B8] border-b border-[#263045]">
+                      <tr>
+                        <th className="py-2 px-3">Source</th>
+                        <th className="py-2 px-3">Line</th>
+                        <th className="py-2 px-3">Reason</th>
+                        <th className="py-2 px-3">Raw Data</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#263045] text-[#CBD5E1]">
+                      {ingestionReport.parse_errors.map((err, i) => (
+                        <tr key={`${err.file}-${err.line_number}-${i}`}>
+                          <td className="py-1.5 px-3">{err.file}</td>
+                          <td className="py-1.5 px-3">{err.line_number}</td>
+                          <td className="py-1.5 px-3 text-[#FCD34D]">{err.reason}</td>
+                          <td className="py-1.5 px-3 truncate max-w-[320px]">{err.raw_line}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {ingestionReport.extracted_complaint && (
+                <div className="flex flex-wrap items-center gap-4 text-xs text-[#CBD5E1] pt-2 border-t border-[#263045]">
+                  <span>
+                    FIR Amounts:{" "}
+                    <strong className="font-mono text-[#F1F5F9]">
+                      {ingestionReport.extracted_complaint.amounts
+                        .map((a) => formatINR(a))
+                        .join(", ") || "—"}
+                    </strong>
+                  </span>
+                  <span>
+                    Suspects:{" "}
+                    <strong className="font-mono text-[#F1F5F9]">
+                      {ingestionReport.extracted_complaint.suspect_accounts
+                        .map((s) => maskAccountId(s, role))
+                        .join(", ") || "—"}
+                    </strong>
+                  </span>
+                  {ingestionReport.extracted_complaint.flagged_for_human && (
+                    <span className="text-[#FCD34D]">
+                      Complaint ambiguity:{" "}
+                      {ingestionReport.extracted_complaint.ambiguity_reasons.join(
+                        "; "
+                      )}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={onGoToGraph}
-              className="k-btn-primary shrink-0"
-            >
-              Open Money-Flow Graph
-            </button>
           </div>
+        );
+      })()}
 
-          {ingestionReport.parse_errors.length > 0 && (
-            <div className="flex items-start gap-2 text-xs text-[#F59E0B] pt-2 border-t border-[#10B981]/25">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>
-                {ingestionReport.parse_errors.length} malformed row(s) flagged
-                during parsing (first: {ingestionReport.parse_errors[0]?.reason}
-                ).
-              </span>
-            </div>
-          )}
-
-          {ingestionReport.extracted_complaint && (
-            <div className="flex flex-wrap gap-4 text-xs text-[#CBD5E1] pt-2 border-t border-[#10B981]/25">
-              <span>
-                FIR Amounts:{" "}
-                <strong className="font-mono text-[#F1F5F9]">
-                  {ingestionReport.extracted_complaint.amounts
-                    .map((a) => formatINR(a))
-                    .join(", ") || "—"}
-                </strong>
-              </span>
-              <span>
-                Suspects:{" "}
-                <strong className="font-mono text-[#F1F5F9]">
-                  {ingestionReport.extracted_complaint.suspect_accounts
-                    .map((s) => maskAccountId(s, role))
-                    .join(", ") || "—"}
-                </strong>
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB 1: Test Case Vault */}
+      {/* TAB 1: Demo Cases */}
       {studioTab === "presets" && (
         <div className="space-y-4">
           {/* Search + Filter Chips */}
@@ -342,7 +659,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             </div>
           ) : visiblePresets.length === 0 ? (
             <div className="k-card text-center py-12 text-sm text-[#94A3B8]">
-              No test cases match your search filter. Clear the search box or
+              No demo cases match your search filter. Clear the search box or
               switch filter chips.
             </div>
           ) : (
@@ -354,8 +671,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     <div
                       key={p.preset_id}
                       data-testid={`preset-card-${p.preset_id}`}
-                      className={`k-card flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-[#22D3EE]/50 ${isDemo ? "border-[#22D3EE]/50" : ""
-                        }`}
+                      className={`k-card flex flex-col justify-between gap-4 transition-colors duration-150 hover:border-[#22D3EE]/50 ${
+                        isDemo
+                          ? "md:col-span-2 xl:col-span-3 border-2 border-[#22D3EE]/60 bg-gradient-to-r from-[#121826] via-[#132033] to-[#121826]"
+                          : ""
+                      }`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -368,9 +688,9 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           </span>
                           <div className="flex items-center gap-1.5">
                             {isDemo && (
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#22D3EE]/15 text-[#22D3EE] border border-[#22D3EE]/40">
+                              <span className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-0.5 rounded-full bg-[#22D3EE]/20 text-[#22D3EE] border border-[#22D3EE]/50">
                                 <Star className="w-3 h-3" />
-                                <span>Recommended</span>
+                                <span>Recommended Starting Case</span>
                               </span>
                             )}
                             {p.has_pdf && (
@@ -400,7 +720,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                         <div className="grid grid-cols-3 gap-3 text-sm tabular-nums">
                           <div>
                             <div className="text-xs text-[#94A3B8]">
-                              Nodes / Edges
+                              Accounts / Txns
                             </div>
                             <div className="font-mono font-semibold text-[#F1F5F9]">
                               {p.num_accounts} / {p.num_transactions}
@@ -408,7 +728,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           </div>
                           <div>
                             <div className="text-xs text-[#94A3B8]">
-                              Held Amount
+                              Traced Remaining
                             </div>
                             <div className="font-mono font-semibold text-[#10B981]">
                               {formatINR(p.recoverable_amount)}
@@ -416,7 +736,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           </div>
                           <div>
                             <div className="text-xs text-[#94A3B8]">
-                              Collector
+                              Suspected Collector
                             </div>
                             <div className="font-medium text-[#F1F5F9] truncate">
                               {p.top_collector
@@ -442,7 +762,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             className="k-btn-primary flex-1"
                           >
                             <Play className="w-4 h-4" />
-                            <span>Load Case</span>
+                            <span>Open Case</span>
                           </button>
                           <button
                             type="button"
@@ -526,7 +846,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         </div>
       )}
 
-      {/* TAB 2: Multi-Modal Custom Ingestion Upload */}
+      {/* TAB 2: Import Case Data */}
       {studioTab === "upload" && (
         <form onSubmit={handleUploadSubmit} className="k-card space-y-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -550,7 +870,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             <button
               type="button"
               onClick={() => {
-                setCaseName("Sample Shell Syndicate (Apex Collector)");
+                setUploadFormatError(null);
+                setCaseName("Sample Shell Syndicate (COL_APEX)");
                 setTxnsCsv(SAMPLE_CUSTOM_TXNS);
               }}
               className="k-btn-secondary"
@@ -558,6 +879,17 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               Fill Sample CSV Ledger
             </button>
           </div>
+
+          {uploadFormatError && (
+            <div
+              role="alert"
+              data-testid="upload-format-error"
+              className="rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 px-4 py-3 flex items-center gap-2.5 text-xs text-[#FCA5A5]"
+            >
+              <XCircle className="w-4 h-4 text-[#EF4444] shrink-0" />
+              <span>{uploadFormatError}</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="rounded-2xl bg-[#0B0F17] border border-[#263045] p-4 space-y-3">
@@ -574,7 +906,16 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     className="hidden"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
-                      if (file) setTxnsCsv(await readFileAsText(file));
+                      if (!file) return;
+                      if (!isSupportedCsvFile(file)) {
+                        setUploadFormatError(
+                          `Unsupported file format '${file.name}'. Transactions upload requires a UTF-8 .csv file.`
+                        );
+                        e.target.value = "";
+                        return;
+                      }
+                      setUploadFormatError(null);
+                      setTxnsCsv(await readFileAsText(file));
                     }}
                   />
                 </label>
@@ -603,7 +944,16 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     className="hidden"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
-                      if (file) setAccountsCsv(await readFileAsText(file));
+                      if (!file) return;
+                      if (!isSupportedCsvFile(file)) {
+                        setUploadFormatError(
+                          `Unsupported file format '${file.name}'. Accounts registry upload requires a UTF-8 .csv file.`
+                        );
+                        e.target.value = "";
+                        return;
+                      }
+                      setUploadFormatError(null);
+                      setAccountsCsv(await readFileAsText(file));
                     }}
                   />
                 </label>
@@ -650,10 +1000,18 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                   className="hidden"
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
-                    if (file) {
-                      setPdfFileName(file.name);
-                      setPdfBase64(await readFileAsBase64(file));
+                    if (!file) return;
+                    const dataUrl = await readFileAsBase64(file);
+                    if (!isSupportedPdfFile(file, dataUrl)) {
+                      setUploadFormatError(
+                        `Unsupported file format '${file.name}'. Bank Statement upload requires a valid .pdf document.`
+                      );
+                      e.target.value = "";
+                      return;
                     }
+                    setUploadFormatError(null);
+                    setPdfFileName(file.name);
+                    setPdfBase64(dataUrl);
                   }}
                 />
               </label>
@@ -674,6 +1032,59 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               />
             </div>
           </div>
+
+          {preFlight && (
+            <div
+              data-testid="preflight-quality-panel"
+              className={`rounded-xl border px-4 py-3 text-xs space-y-2 ${
+                preFlight.issueCount > 0
+                  ? "bg-[#F59E0B]/10 border-[#F59E0B]/40 text-[#FCD34D]"
+                  : "bg-[#10B981]/10 border-[#10B981]/40 text-[#34D399]"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                <span>
+                  Pre-Import Data Check ({preFlight.rowCount} transaction row
+                  {preFlight.rowCount === 1 ? "" : "s"})
+                </span>
+                <span>
+                  {preFlight.issueCount === 0
+                    ? "Ready to analyze"
+                    : `${preFlight.issueCount} potential issue(s) detected`}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#CBD5E1]">
+                {preFlight.missingHeaderCols.length > 0 && (
+                  <span className="text-[#FCD34D]">
+                    Missing columns: {preFlight.missingHeaderCols.join(", ")}
+                  </span>
+                )}
+                <span>
+                  Missing timestamps:{" "}
+                  <strong className="font-mono">
+                    {preFlight.missingTimestampRows}
+                  </strong>
+                </span>
+                <span>
+                  Duplicate txn IDs:{" "}
+                  <strong className="font-mono">
+                    {preFlight.duplicateTxnIds.length}
+                  </strong>
+                </span>
+                <span>
+                  Invalid amounts:{" "}
+                  <strong className="font-mono">
+                    {preFlight.invalidAmountRows}
+                  </strong>
+                </span>
+                <span>
+                  {preFlight.accountsProvided
+                    ? `Unrecognized account IDs: ${preFlight.unrecognizedAccountIds.length}`
+                    : "Account roles: auto-inferred"}
+                </span>
+              </div>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[#263045]">
             <span className="text-xs text-[#94A3B8]">
@@ -696,7 +1107,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         </form>
       )}
 
-      {/* TAB 3: Synthetic Generator */}
+      {/* TAB 3: Demo Tools — Synthetic Generator */}
       {studioTab === "generator" && (
         <div className="k-card space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
@@ -806,7 +1217,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                 ) : (
                   <Play className="w-4 h-4" />
                 )}
-                <span>Synthesize & Load Case</span>
+                <span>Synthesize &amp; Open Case</span>
               </button>
             </div>
           </div>
@@ -820,7 +1231,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                   </div>
                   {generatedBundle.loaded_case && (
                     <div className="text-xs font-mono text-[#10B981]">
-                      Loaded · Held:{" "}
+                      Opened · Traced Remaining:{" "}
                       {formatINR(generatedBundle.loaded_case.recoverable_amount)}{" "}
                       (
                       {formatSharePercent(

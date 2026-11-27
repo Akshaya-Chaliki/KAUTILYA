@@ -588,7 +588,7 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                       {selectedMatch.in_case
                         ? `Issue preservation & KYC disclosure request to ${
                             selectedMatch.exchange_name || "VASP compliance"
-                          } under Section 94 BNSS / PMLA, attach the Draft STR below, and freeze upstream collector balances immediately.`
+                          } under Section 94 BNSS / PMLA, attach the Draft STR below, and freeze upstream suspected collector balances immediately.`
                         : "Retain on passive synthetic watchlist monitoring; no action required unless outbound case transfers match this wallet."}
                     </span>
                   </div>

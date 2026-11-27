@@ -25,7 +25,7 @@ const SAMPLE_QUESTIONS = [
   "Who sent money to Bluepeak Enterprises in 24 hours?",
   "Who sent money to Z in 24 hours?",
   "Accounts connected to A1",
-  "Top collector nodes",
+  "Suspected collector nodes",
   "Shared device accounts",
   "freeze account Z immediately",
 ];

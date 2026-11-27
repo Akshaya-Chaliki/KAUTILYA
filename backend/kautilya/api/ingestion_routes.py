@@ -19,6 +19,7 @@ from kautilya.auth.service import AuthenticatedUser
 
 from kautilya.api.schemas import (
     CasePresetSummary,
+    ConservationCheckOut,
     CustomUploadRequest,
     CustomUploadResponse,
     ExtractedComplaintOut,
@@ -53,7 +54,7 @@ from kautilya.ingestion.parsers import (
     parse_statement_pdf,
     parse_transactions_csv,
 )
-from kautilya.ingestion.validator import Account, Transaction
+from kautilya.ingestion.validator import Account, Transaction, remove_duplicates
 
 _ROOT_DIR = Path(__file__).resolve().parents[3]
 _SAMPLE_DIR = _ROOT_DIR / "data" / "sample"
@@ -118,16 +119,28 @@ def _infer_account_types(
     return accounts, acct_types, victims, offramps
 
 
-def _to_error_list(parse_errors: List[Any]) -> List[IngestionErrorOut]:
-    return [
-        IngestionErrorOut(
-            file=getattr(e, "file", "unknown"),
-            line_number=int(getattr(e, "line_number", 0)),
-            raw_line=str(getattr(e, "raw_line", "")),
-            reason=str(getattr(e, "reason", "")),
+def _to_error_list(
+    parse_errors: List[Any], default_file: str = "unknown"
+) -> List[IngestionErrorOut]:
+    out: List[IngestionErrorOut] = []
+    for e in parse_errors:
+        raw_val = getattr(e, "raw_line", None)
+        if raw_val is None:
+            raw_data = getattr(e, "raw_data", None)
+            if isinstance(raw_data, dict):
+                raw_val = ", ".join(f"{k}={v}" for k, v in raw_data.items() if k)
+            else:
+                raw_val = str(raw_data or "")
+        reason_val = getattr(e, "reason", None) or getattr(e, "message", "")
+        out.append(
+            IngestionErrorOut(
+                file=str(getattr(e, "file", None) or default_file),
+                line_number=int(getattr(e, "line_number", 0)),
+                raw_line=str(raw_val),
+                reason=str(reason_val),
+            )
         )
-        for e in parse_errors
-    ]
+    return out
 
 
 def _to_complaint_out(extraction: Any) -> ExtractedComplaintOut:
@@ -275,10 +288,25 @@ def _build_upload_response(
     account_types_inferred: bool,
     parse_errors: List[IngestionErrorOut],
     extracted_complaint: Optional[ExtractedComplaintOut],
+    duplicates_removed: int = 0,
+    duplicate_txn_ids: Optional[List[str]] = None,
+    unrecognized_accounts: Optional[List[str]] = None,
+    invalid_account_types: Optional[List[str]] = None,
 ) -> CustomUploadResponse:
     case_id, entry = register_case_fn(accounts, txns, acct_types, victims, offramps)
     rec = entry["result"]["recovery"]
     top_col = entry["result"]["graph"]["top_collector"]
+    val = entry["result"]["validation"]
+    discrepancy = int(val.victim_outflow) - (
+        int(val.offramp_inflow) + int(val.intermediary_balances)
+    )
+    conservation = ConservationCheckOut(
+        victim_outflow=int(val.victim_outflow),
+        offramp_inflow=int(val.offramp_inflow),
+        intermediary_balances=int(val.intermediary_balances),
+        discrepancy=discrepancy,
+        conserved=bool(val.conserved),
+    )
     return CustomUploadResponse(
         case_id=case_id,
         case_name=case_name,
@@ -291,6 +319,11 @@ def _build_upload_response(
         account_types_inferred=account_types_inferred,
         parse_errors=parse_errors,
         extracted_complaint=extracted_complaint,
+        duplicates_removed=duplicates_removed,
+        duplicate_txn_ids=duplicate_txn_ids or [],
+        unrecognized_accounts=unrecognized_accounts or [],
+        invalid_account_types=invalid_account_types or [],
+        conservation_check=conservation,
     )
 
 
@@ -324,7 +357,7 @@ def _ingest_payload(
             t_path.write_text(req.transactions_csv_text, encoding="utf-8")
             pt = parse_transactions_csv(t_path)
             txns.extend(pt.records)
-            parse_errors.extend(_to_error_list(pt.errors))
+            parse_errors.extend(_to_error_list(pt.errors, "transactions.csv"))
             sources.append("Transactions CSV")
 
         if req.statement_pdf_base64 and req.statement_pdf_base64.strip():
@@ -338,11 +371,16 @@ def _ingest_payload(
                     status_code=422,
                     detail=f"Invalid base64 PDF payload: {exc}",
                 ) from exc
+            if not pdf_bytes.startswith(b"%PDF-"):
+                raise HTTPException(
+                    status_code=422,
+                    detail="Unsupported file format: expected a valid PDF document (%PDF- header missing).",
+                )
             p_path = tmp / "statement.pdf"
             p_path.write_bytes(pdf_bytes)
             pp = parse_statement_pdf(p_path, use_ocr=req.use_ocr)
             txns.extend(pp.records)
-            parse_errors.extend(_to_error_list(pp.errors))
+            parse_errors.extend(_to_error_list(pp.errors, "statement.pdf"))
             sources.append("Statement PDF")
 
         # 3. Fallback: if only complaint narrative was provided with extracted txns
@@ -385,28 +423,51 @@ def _ingest_payload(
                     )
 
         if not txns:
+            detail_msg = "No valid transactions could be parsed from CSV, PDF, or complaint text."
+            if parse_errors:
+                detail_msg = f"{detail_msg} First diagnostic: {parse_errors[0].reason}"
             raise HTTPException(
                 status_code=422,
-                detail="No valid transactions could be parsed from CSV, PDF, or complaint text.",
+                detail=detail_msg,
             )
+
+        # Deduplicate transactions cleanly while recording removed duplicate IDs
+        seen_txn_ids: Set[str] = set()
+        duplicate_txn_ids: List[str] = []
+        for t in txns:
+            if t.txn_id in seen_txn_ids:
+                duplicate_txn_ids.append(t.txn_id)
+            else:
+                seen_txn_ids.add(t.txn_id)
+        deduped_txns = remove_duplicates(txns)
 
         # 4. Accounts CSV or role inference
         account_types_inferred = False
+        unrecognized_accounts: List[str] = []
+        invalid_account_types: List[str] = []
+        valid_account_types = {"victim", "mule", "company", "control", "offramp"}
+
         if req.accounts_csv_text and req.accounts_csv_text.strip():
             a_path = tmp / "accounts.csv"
             a_path.write_text(req.accounts_csv_text, encoding="utf-8")
             pa = parse_accounts_csv(a_path)
             accounts.extend(pa.records)
-            parse_errors.extend(_to_error_list(pa.errors))
+            parse_errors.extend(_to_error_list(pa.errors, "accounts.csv"))
             acct_types = {a.account_id: a.account_type for a in accounts}
+            invalid_account_types = [
+                f"{a.account_id} ({a.account_type})"
+                for a in accounts
+                if a.account_type not in valid_account_types
+            ]
             sources.append("Accounts CSV")
 
             # Ensure every account appearing in txns exists in acct_types
-            seen = {t.from_account for t in txns} | {t.to_account for t in txns}
+            seen = {t.from_account for t in deduped_txns} | {t.to_account for t in deduped_txns}
             missing = seen - set(acct_types)
+            unrecognized_accounts = sorted(missing)
             if missing and req.auto_generate_accounts:
-                _, inferred_map, _, _ = _infer_account_types(txns, victim_hints, suspect_hints)
-                for m_acc in sorted(missing):
+                _, inferred_map, _, _ = _infer_account_types(deduped_txns, victim_hints, suspect_hints)
+                for m_acc in unrecognized_accounts:
                     role = inferred_map.get(m_acc, "mule")
                     acct_types[m_acc] = role
                     accounts.append(Account(account_id=m_acc, account_type=role))
@@ -420,7 +481,7 @@ def _ingest_payload(
                 )
             account_types_inferred = True
             accounts, acct_types, victims, offramps = _infer_account_types(
-                txns, victim_hints, suspect_hints
+                deduped_txns, victim_hints, suspect_hints
             )
 
     return _build_upload_response(
@@ -428,19 +489,32 @@ def _ingest_payload(
         case_name=req.case_name or "Custom Uploaded Investigation",
         source_summary=" + ".join(sources) if sources else "Custom Ingestion",
         accounts=accounts,
-        txns=txns,
+        txns=deduped_txns,
         acct_types=acct_types,
         victims=victims,
         offramps=offramps,
         account_types_inferred=account_types_inferred,
         parse_errors=parse_errors,
         extracted_complaint=extracted_complaint,
+        duplicates_removed=len(duplicate_txn_ids),
+        duplicate_txn_ids=duplicate_txn_ids,
+        unrecognized_accounts=unrecognized_accounts,
+        invalid_account_types=invalid_account_types,
     )
 
 
 def _mask_upload_response(resp: CustomUploadResponse) -> CustomUploadResponse:
     if resp.top_collector:
         resp.top_collector = mask_account(resp.top_collector)
+    if resp.unrecognized_accounts:
+        resp.unrecognized_accounts = [mask_account(a) for a in resp.unrecognized_accounts]
+    if resp.invalid_account_types:
+        resp.invalid_account_types = [
+            f"{mask_account(item.split(' (', 1)[0])} ({item.split(' (', 1)[1]}"
+            if " (" in item
+            else mask_account(item)
+            for item in resp.invalid_account_types
+        ]
     if resp.extracted_complaint:
         ec = resp.extracted_complaint
         ec.victim_accounts = [mask_account(v) for v in ec.victim_accounts]

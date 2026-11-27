@@ -54,7 +54,7 @@ const SCREEN_COMMANDS: {
   sublabel: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-    { tab: "ingest", label: "Ingestion Studio", sublabel: "Upload CSV/PDF or load presets", icon: FolderUp },
+  { tab: "ingest", label: "Cases & Data Intake", sublabel: "Import case data or open demo cases", icon: FolderUp },
     { tab: "alerts", label: "Alert Queue", sublabel: "High-risk flagged accounts & SHAP", icon: AlertTriangle },
     { tab: "graph", label: "Money-Flow Graph", sublabel: "Interactive fund flow & node inspector", icon: GitFork },
     { tab: "replay", label: "Fund-Trail Replay", sublabel: "Chronological hop-by-hop ledger", icon: PlayCircle },
@@ -134,9 +134,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     items.push({
       id: "scenario-demo",
       category: "Scenario",
-      label: "Load Canonical Demo (Operation Golden Hour)",
-      sublabel: "Standard 12-node ₹13,00,000 recoverable investigation",
-      keywords: "demo canonical golden hour load case scenario".toLowerCase(),
+      label: "Open Canonical Demo (Operation Golden Hour)",
+      sublabel: "Standard 13-account ₹13,00,000 traced remaining investigation",
+      keywords: "demo canonical golden hour open case load case scenario".toLowerCase(),
       icon: Database,
       onSelect: () => {
         onLoadDemo();

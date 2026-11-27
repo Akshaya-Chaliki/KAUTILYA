@@ -363,6 +363,14 @@ export interface PresetsListResponse {
   presets: CasePresetSummary[];
 }
 
+export interface ConservationCheckOut {
+  victim_outflow: number;
+  offramp_inflow: number;
+  intermediary_balances: number;
+  discrepancy: number;
+  conserved: boolean;
+}
+
 export interface CustomUploadResponse {
   case_id: string;
   case_name: string;
@@ -375,6 +383,11 @@ export interface CustomUploadResponse {
   account_types_inferred: boolean;
   parse_errors: IngestionErrorOut[];
   extracted_complaint: ExtractedComplaintOut | null;
+  duplicates_removed?: number;
+  duplicate_txn_ids?: string[];
+  unrecognized_accounts?: string[];
+  invalid_account_types?: string[];
+  conservation_check?: ConservationCheckOut | null;
 }
 
 export interface PresetFilesResponse {

@@ -154,7 +154,7 @@ describe("Screen 3 — Forensic Graph Card & Layered Positions", () => {
       false
     );
     const decodedSup = decodeURIComponent(supervisorUri);
-    expect(decodedSup).toContain("TOP COLLECTOR");
+    expect(decodedSup).toContain("SUSPECTED COLLECTOR");
     expect(decodedSup).toContain("COLLECTOR_998877");
     expect(decodedSup).toContain("₹4,50,000");
 
@@ -199,7 +199,7 @@ describe("Screen 3 — Forensic Graph Card & Layered Positions", () => {
       "Stage 1 · Victims",
       "Stage 2 · Layer-1 Mules",
       "Stage 3 · Shell Entities",
-      "Stage 4 · Collector",
+      "Stage 4 · Suspected Collector",
       "Stage 5 · Off-Ramp",
     ]);
   });

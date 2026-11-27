@@ -201,3 +201,56 @@ def test_generate_synthetic_cases_all_10_typologies() -> None:
         if idx < 3:
             assert body["loaded_case"] is not None
             assert body["loaded_case"]["num_transactions"] > 0
+
+
+def test_upload_data_quality_flags_duplicates_missing_timestamp_unknown_acct_and_balance() -> None:
+    accounts_csv = "\n".join(
+        [
+            "account_id,account_type",
+            "V1,victim",
+            "M1,mule",
+            "Z,control",
+            "OFFRAMP,offramp",
+        ]
+    )
+    txns_csv = "\n".join(
+        [
+            "txn_id,from_account,to_account,amount,timestamp,channel",
+            "TX1,V1,M1,500000,2025-02-12T10:00:00,UPI",
+            "TX1,V1,M1,500000,2025-02-12T10:00:00,UPI",  # duplicate txn_id
+            "TX_NO_TS,M1,Z,100000,,IMPS",                 # missing timestamp
+            "TX2,M1,UNKN_99,300000,2025-02-12T10:20:00,IMPS",  # unrecognized account
+            "TX3,Z,OFFRAMP,200000,2025-02-12T11:00:00,RTGS",   # inconsistent Z balance (0 in -> 200k out)
+        ]
+    )
+    res = client.post(
+        "/cases/upload",
+        json={
+            "case_name": "Data Quality Stress Case",
+            "accounts_csv_text": accounts_csv,
+            "transactions_csv_text": txns_csv,
+            "auto_generate_accounts": True,
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["duplicates_removed"] == 1
+    assert body["duplicate_txn_ids"] == ["TX1"]
+    assert body["unrecognized_accounts"] == ["UNKN_99"]
+    assert any("timestamp" in err["reason"].lower() for err in body["parse_errors"])
+    assert body["conservation_check"] is not None
+    assert body["conservation_check"]["conserved"] is False
+    assert body["conservation_check"]["discrepancy"] != 0
+
+
+def test_upload_rejects_unsupported_non_pdf_payload() -> None:
+    bad_b64 = base64.b64encode(b"PK\x03\x04NOT_A_PDF_XLSX").decode("ascii")
+    res = client.post(
+        "/cases/upload",
+        json={
+            "case_name": "Bad Format",
+            "statement_pdf_base64": f"data:application/pdf;base64,{bad_b64}",
+        },
+    )
+    assert res.status_code == 422
+    assert "Unsupported file format" in res.json()["detail"]

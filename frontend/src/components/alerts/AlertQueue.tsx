@@ -34,7 +34,7 @@ function displayAccountRole(
 ): { label: string; className: string } {
   if (item.account_id === topCollector || item.role === "control") {
     return {
-      label: item.account_id === topCollector ? "Top Collector" : "Collector",
+      label: item.account_id === topCollector ? "Suspected Collector" : "Suspected Collector",
       className: "bg-[#1A2233] text-[#F1F5F9]",
     };
   }
@@ -146,7 +146,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
               ["all", `All (${alerts.length})`],
               ["mule", "Mule"],
               ["company", "Shell / Mixer"],
-              ["control", "Collector"],
+              ["control", "Suspected Collector"],
               ["offramp", "Off-Ramp"],
             ] as [FilterKind, string][]
           ).map(([key, label]) => (

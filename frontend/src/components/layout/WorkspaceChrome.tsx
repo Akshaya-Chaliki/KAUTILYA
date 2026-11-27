@@ -163,7 +163,7 @@ export const KpiRow: React.FC<KpiRowProps> = ({
         style={{ "--k-stagger": 0 } as React.CSSProperties}
       >
         <div className="text-[13px] font-medium text-[#9FB0C8]">
-          Recoverable Held
+          Traced Remaining
         </div>
         <div
           data-testid="kpi-recoverable"
@@ -199,7 +199,7 @@ export const KpiRow: React.FC<KpiRowProps> = ({
         style={{ "--k-stagger": 2 } as React.CSSProperties}
       >
         <div className="text-[13px] font-medium text-[#9FB0C8]">
-          Top Collector
+          Suspected Collector
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
           {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag ? (
@@ -224,7 +224,7 @@ export const KpiRow: React.FC<KpiRowProps> = ({
               </span>
               {graph?.top_collector && (
                 <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.08] text-[#9FB0C8]">
-                  Collector hub
+                  Suspected collector hub
                 </span>
               )}
             </>
@@ -232,10 +232,10 @@ export const KpiRow: React.FC<KpiRowProps> = ({
         </div>
         <p className="text-xs text-[#8395AE]" data-testid="kpi-topology">
           {collectorInfo?.secondaryLine
-            ? `${collectorInfo.secondaryLine} · ${graph?.nodes.length ?? 0} nodes · ${graph?.edges.length ?? 0} edges`
+            ? `${collectorInfo.secondaryLine} · ${graph?.nodes.length ?? 0} accounts · ${graph?.edges.length ?? 0} transactions`
             : graph
-              ? `${graph.nodes.length} nodes · ${graph.edges.length} edges`
-              : "Load a case to trace network"}
+              ? `${graph.nodes.length} accounts · ${graph.edges.length} transactions`
+              : "Open a case to trace network"}
         </p>
       </div>
 
@@ -288,7 +288,7 @@ export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
       className="h-10 k-glass-solid px-4 flex flex-wrap items-center gap-4 text-[13px] text-[#9FB0C8] tabular-nums"
     >
       <span>
-        Recoverable{" "}
+        Traced Remaining{" "}
         <strong data-testid="kpi-recoverable" className="font-mono text-[#E8EEF7]">
           {freezeList ? formatINR(freezeList.total_recoverable) : "—"}
         </strong>
@@ -309,7 +309,7 @@ export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
       </span>
       <span className="text-[#8395AE]">·</span>
       <span className="inline-flex items-center gap-1.5">
-        <span>Top collector</span>
+        <span>Suspected collector</span>
         {collectorInfo && collectorInfo.displayName !== collectorInfo.idTag && (
           <span className="font-medium text-[#E8EEF7]">
             {collectorInfo.displayName}
@@ -327,7 +327,7 @@ export const SlimSummaryBar: React.FC<SlimSummaryBarProps> = ({
           data-testid="kpi-topology"
           className="ml-auto text-xs font-mono text-[#8395AE]"
         >
-          {graph.nodes.length} nodes · {graph.edges.length} edges
+          {graph.nodes.length} accounts · {graph.edges.length} transactions
         </span>
       )}
     </div>

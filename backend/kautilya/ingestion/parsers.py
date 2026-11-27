@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Generic, Iterator, List, Tuple, TypeVar, Union
 
@@ -62,6 +63,17 @@ def parse_accounts_csv(path: Union[str, Path]) -> ParseResult[Account]:
 
     with open(path, "r", encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
+        fieldnames = {c.strip() for c in (reader.fieldnames or []) if c}
+        missing_cols = {"account_id", "account_type"} - fieldnames
+        if missing_cols:
+            errors.append(
+                ParseError(
+                    line_number=1,
+                    raw_data={"header": reader.fieldnames or []},
+                    message=f"Missing required CSV column(s): {', '.join(sorted(missing_cols))}",
+                )
+            )
+            return ParseResult(records=records, errors=errors)
         for line_no, row in enumerate(reader, start=2):
             if not row or not any(row.values()):
                 continue  # skip completely blank rows
@@ -120,6 +132,18 @@ def parse_transactions_csv(path: Union[str, Path]) -> ParseResult[Transaction]:
 
     with open(path, "r", encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
+        fieldnames = {c.strip() for c in (reader.fieldnames or []) if c}
+        required_cols = {"txn_id", "from_account", "to_account", "amount", "timestamp", "channel"}
+        missing_cols = required_cols - fieldnames
+        if missing_cols:
+            errors.append(
+                ParseError(
+                    line_number=1,
+                    raw_data={"header": reader.fieldnames or []},
+                    message=f"Missing required CSV column(s): {', '.join(sorted(missing_cols))}",
+                )
+            )
+            return ParseResult(records=records, errors=errors)
         for line_no, row in enumerate(reader, start=2):
             if not row or not any(row.values()):
                 continue
@@ -131,8 +155,21 @@ def parse_transactions_csv(path: Union[str, Path]) -> ParseResult[Transaction]:
                 ts = (row.get("timestamp") or "").strip()
                 channel = (row.get("channel") or "").strip()
 
-                if not txn_id or not from_acct or not to_acct or not ts or not channel:
-                    raise ValueError("Missing required transaction field")
+                if not txn_id:
+                    raise ValueError("Missing required transaction ID (txn_id)")
+                if not from_acct:
+                    raise ValueError("Missing required sender account (from_account)")
+                if not to_acct:
+                    raise ValueError("Missing required recipient account (to_account)")
+                if not ts:
+                    raise ValueError("Missing required transaction timestamp")
+                if not channel:
+                    raise ValueError("Missing required payment channel")
+
+                try:
+                    datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                except ValueError:
+                    raise ValueError(f"Invalid transaction timestamp: '{ts}'")
 
                 try:
                     amount = int(float(amt_str)) if "." in amt_str else int(amt_str)

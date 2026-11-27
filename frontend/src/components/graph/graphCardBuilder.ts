@@ -22,7 +22,7 @@ const STAGE_TITLES: Record<number, string> = {
   0: "Stage 1 · Victims",
   1: "Stage 2 · Layer-1 Mules",
   2: "Stage 3 · Shell Entities",
-  3: "Stage 4 · Collector",
+  3: "Stage 4 · Suspected Collector",
   4: "Stage 5 · Off-Ramp",
 };
 
@@ -32,7 +32,7 @@ export function getRoleVisualStyle(
 ): RoleVisualStyle {
   if (isTopCollector) {
     return {
-      tag: "TOP COLLECTOR",
+      tag: "SUSPECTED COLLECTOR",
       accent: "#F8FAFC",
       border: "#FF1E42",
       badgeBg: "#2B0B14",
@@ -111,7 +111,7 @@ export function buildNodeCardDataUri(
 
   let badgeText = `RISK ${formatScore(data.risk_score)}`;
   if (isTopCollector) {
-    badgeText = "COLLECTOR #1";
+    badgeText = "PRIMARY HUB";
   } else if (data.crypto_offramp?.matched) {
     badgeText = data.crypto_offramp.risk_level || "VASP MATCH";
   } else if (data.type === "victim") {

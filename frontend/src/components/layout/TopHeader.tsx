@@ -138,7 +138,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 className="w-full h-10 flex items-center gap-2.5 px-3 rounded-xl text-sm text-[#E8EEF7] hover:bg-white/[0.06] transition-colors"
               >
                 <FolderUp className="w-4 h-4 text-[#22D3EE]" />
-                <span>Upload / Cases ({presetsCount})</span>
+                <span>Cases & Intake ({presetsCount})</span>
               </button>
 
               <button
@@ -152,7 +152,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 className="w-full h-10 flex items-center gap-2.5 px-3 rounded-xl text-sm text-[#E8EEF7] hover:bg-white/[0.06] disabled:opacity-50 transition-colors"
               >
                 <Database className="w-4 h-4 text-[#22D3EE]" />
-                <span>Load Demo Case</span>
+                <span>Open Demo Case</span>
               </button>
 
               <button
@@ -216,11 +216,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                       <span>Performance mode</span>
                     </span>
                     <span
-                      className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-md ${
-                        performanceMode
-                          ? "k-chip-accent"
-                          : "bg-white/[0.07] text-[#9FB0C8]"
-                      }`}
+                      className={`text-xs font-mono font-semibold px-2 py-0.5 rounded-md ${performanceMode
+                        ? "k-chip-accent"
+                        : "bg-white/[0.07] text-[#9FB0C8]"
+                        }`}
                     >
                       {performanceMode ? "ON" : "OFF"}
                     </span>
@@ -306,9 +305,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         <Tooltip term="Hash Chain">
           <div
             data-testid="hash-chain-badge"
-            className={`h-10 inline-flex items-center gap-2 rounded-xl px-3 text-xs font-semibold ${
-              auditStatus?.valid ? "k-chip-success" : "k-chip-warning"
-            }`}
+            className={`h-10 inline-flex items-center gap-2 rounded-xl px-3 text-xs font-semibold ${auditStatus?.valid ? "k-chip-success" : "k-chip-warning"
+              }`}
           >
             {auditStatus?.valid ? (
               <ShieldCheck className="w-4 h-4 shrink-0" />

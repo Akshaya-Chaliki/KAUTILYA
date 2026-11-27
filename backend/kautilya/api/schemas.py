@@ -452,6 +452,16 @@ class PresetsListResponse(BaseModel):
     presets: List[CasePresetSummary]
 
 
+class ConservationCheckOut(BaseModel):
+    """Money-conservation invariant summary exposed at ingestion time."""
+
+    victim_outflow: int
+    offramp_inflow: int
+    intermediary_balances: int
+    discrepancy: int
+    conserved: bool
+
+
 class CustomUploadResponse(BaseModel):
     """Unified response for custom ingestion uploads and preset loads."""
 
@@ -466,6 +476,11 @@ class CustomUploadResponse(BaseModel):
     account_types_inferred: bool = False
     parse_errors: List[IngestionErrorOut]
     extracted_complaint: Optional[ExtractedComplaintOut] = None
+    duplicates_removed: int = 0
+    duplicate_txn_ids: List[str] = Field(default_factory=list)
+    unrecognized_accounts: List[str] = Field(default_factory=list)
+    invalid_account_types: List[str] = Field(default_factory=list)
+    conservation_check: Optional[ConservationCheckOut] = None
 
 
 class PresetFilesResponse(BaseModel):

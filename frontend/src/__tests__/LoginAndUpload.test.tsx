@@ -219,14 +219,23 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     expect(banner).toHaveTextContent("₹4,50,000");
     expect(banner).toHaveTextContent("Open Money-Flow Graph");
 
+    // Data quality report shows parse errors and complaint verification before acting
+    const dqReport = screen.getByTestId("data-quality-report");
+    expect(dqReport).toHaveTextContent("Data-Quality Validation Report");
+    expect(dqReport).toHaveTextContent("1 flagged");
+    expect(dqReport).toHaveTextContent("Negative amount rejected");
+
     // Search filters down cleanly
     await user.type(screen.getByLabelText("Search test cases"), "Golden Hour");
     expect(screen.getByTestId("preset-card-demo_case")).toBeInTheDocument();
     expect(screen.queryByTestId("preset-card-case_2")).not.toBeInTheDocument();
 
-    // Switch to Custom File Upload tab
-    await user.click(screen.getByRole("tab", { name: /Custom File Upload/i }));
+    // Switch to Import Case Data tab
+    await user.click(screen.getByRole("tab", { name: /Import Case Data/i }));
     await user.click(screen.getByRole("button", { name: /Fill Sample CSV Ledger/i }));
+    expect(screen.getByTestId("preflight-quality-panel")).toHaveTextContent(
+      "Ready to analyze"
+    );
     await user.click(screen.getByRole("button", { name: /Analyze & Launch Case/i }));
     expect(onUploadCustom).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -234,14 +243,74 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
       })
     );
 
-    // Switch to Synthetic Generator tab
-    await user.click(screen.getByRole("tab", { name: /Synthetic Generator/i }));
-    await user.click(screen.getByRole("button", { name: /Synthesize & Load Case/i }));
+    // Switch to Demo Tools tab
+    await user.click(screen.getByRole("tab", { name: /Demo Tools/i }));
+    await user.click(screen.getByRole("button", { name: /Synthesize & Open Case/i }));
     expect(onGenerateSynthetic).toHaveBeenCalledWith(
       expect.objectContaining({
         typology: "layering",
         load_immediately: true,
       })
+    );
+  });
+
+  it("exposes pre-flight missing timestamp/duplicate checks and rejects unsupported file formats", async () => {
+    render(
+      <IngestionStudio
+        role="investigator"
+        presets={SAMPLE_PRESETS}
+        presetsLoading={false}
+        loading={false}
+        generating={false}
+        ingestionReport={{
+          ...SAMPLE_REPORT,
+          duplicates_removed: 2,
+          duplicate_txn_ids: ["TX_DUP_1", "TX_DUP_2"],
+          unrecognized_accounts: ["MULE_UNKNOWN"],
+          conservation_check: {
+            victim_outflow: 500_000,
+            offramp_inflow: 200_000,
+            intermediary_balances: 100_000,
+            discrepancy: 200_000,
+            conserved: false,
+          },
+        }}
+        generatedBundle={null}
+        onLoadPreset={vi.fn().mockResolvedValue(undefined)}
+        onUploadCustom={vi.fn().mockResolvedValue(undefined)}
+        onGenerateSynthetic={vi.fn().mockResolvedValue(undefined)}
+        onFetchPresetFiles={vi.fn().mockResolvedValue(null)}
+        onGoToGraph={vi.fn()}
+      />
+    );
+
+    const dq = screen.getByTestId("data-quality-report");
+    expect(dq).toHaveTextContent("2 removed");
+    expect(dq).toHaveTextContent("TX_DUP_1");
+    expect(dq).toHaveTextContent("Inconsistent");
+    expect(dq).toHaveTextContent("MULE_UNKNOWN");
+
+    const user = userEvent.setup({ applyAccept: false });
+    await user.click(screen.getByRole("tab", { name: /Import Case Data/i }));
+
+    // Paste CSV with a missing timestamp and duplicate txn_id
+    const txInput = screen.getByLabelText("Transactions CSV content");
+    await user.type(
+      txInput,
+      "txn_id,from_account,to_account,amount,timestamp,channel\nT1,V1,M1,1000,,UPI\nT1,V1,M1,1000,2025-01-01T10:00:00,UPI"
+    );
+    const preflight = screen.getByTestId("preflight-quality-panel");
+    expect(preflight).toHaveTextContent("Missing timestamps: 1");
+    expect(preflight).toHaveTextContent("Duplicate txn IDs: 1");
+
+    // Attempt uploading unsupported .xlsx file into CSV input
+    const csvInputs = document.querySelectorAll('input[type="file"][accept=".csv,text/csv"]');
+    const badFile = new File(["binary"], "ledger.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    await user.upload(csvInputs[0] as HTMLInputElement, badFile);
+    expect(screen.getByTestId("upload-format-error")).toHaveTextContent(
+      "Unsupported file format 'ledger.xlsx'"
     );
   });
 });

@@ -110,7 +110,7 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
       "*******OR_Z"
     );
     expect(screen.getByTestId("kpi-topology")).toHaveTextContent(
-      "13 nodes · 14 edges"
+      "13 accounts · 14 transactions"
     );
     expect(screen.getByTestId("kpi-high-risk")).toHaveTextContent("4");
     expect(screen.getByTestId("nav-badge-alerts")).toHaveTextContent("4");
@@ -125,9 +125,9 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
 
     const user = userEvent.setup();
 
-    // Case dropdown menu triggers Load Demo Case and Reset Case
+    // Case dropdown menu triggers Open Demo Case and Reset Case
     await user.click(screen.getByRole("button", { name: /^Case$/i }));
-    await user.click(screen.getByRole("menuitem", { name: /Load Demo Case/i }));
+    await user.click(screen.getByRole("menuitem", { name: /Open Demo Case/i }));
     expect(onLoadDemo).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: /^Case$/i }));

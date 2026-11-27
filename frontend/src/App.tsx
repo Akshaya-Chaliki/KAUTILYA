@@ -344,9 +344,9 @@ export function App(): React.ReactElement {
                           Start an Investigation
                         </h1>
                         <p className="text-sm text-[#94A3B8] leading-relaxed">
-                          Load the canonical Operation Golden Hour case, explore{" "}
+                          Open the canonical Operation Golden Hour case, explore{" "}
                           {presets.length || 11} pre-built fraud typologies, or
-                          upload bank CSVs, PDFs, and complaint narratives.
+                          import bank CSVs, PDFs, and complaint narratives.
                         </p>
                       </div>
 
@@ -357,7 +357,7 @@ export function App(): React.ReactElement {
                           className="k-btn-primary px-5"
                         >
                           <Database className="w-4 h-4" />
-                          <span>Load Demo Case</span>
+                          <span>Open Demo Case</span>
                         </button>
                         <button
                           type="button"
@@ -365,7 +365,7 @@ export function App(): React.ReactElement {
                           className="k-btn-secondary px-5"
                         >
                           <FolderUp className="w-4 h-4 text-[#22D3EE]" />
-                          <span>Open Case Vault & Upload</span>
+                          <span>Open Cases & Import Data</span>
                         </button>
                       </div>
                     </div>
@@ -380,7 +380,7 @@ export function App(): React.ReactElement {
                         {
                           icon: GitFork,
                           title: "2. Trace Trail",
-                          desc: "Follow directional fund flows and SHAP explanations to collector Z.",
+                          desc: "Follow directional fund flows and SHAP explanations to suspected collector Z.",
                         },
                         {
                           icon: ShieldBan,

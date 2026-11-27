@@ -212,7 +212,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
           </div>
           <p className="text-sm text-[#94A3B8] mt-1">
             Models fund leakage across 0–8 hours capped cleanly at current
-            Recoverable Held ({formatINR(totalRecoverable ?? 0)}).
+            Traced Remaining Funds ({formatINR(totalRecoverable ?? 0)}).
           </p>
         </div>
 

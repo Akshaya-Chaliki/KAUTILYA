@@ -28,15 +28,15 @@ const GUIDED_STEPS: GuidedStep[] = [
     durationSec: 7,
     narration:
       "Kautilya ingests bank CSVs, pdfplumber PDFs, and English complaints using strict integer rupee math—flagging suspicious accounts with zero cloud calls.",
-    highlight: "Load the Canonical Demo or upload custom ledgers in 1 click.",
+    highlight: "Open the Canonical Demo or import custom ledgers in 1 click.",
   },
   {
     step: 2,
-    title: "2. Trace the Collector Hub",
+    title: "2. Trace the Suspected Collector Hub",
     tab: "graph",
     durationSec: 8,
     narration:
-      "The directional Money-Flow Graph isolates the central collector node Z receiving layered proceeds from mule clusters A1–A4 via shell firms CO_X and CO_Y.",
+      "The directional Money-Flow Graph isolates the central suspected collector node Z receiving layered proceeds from mule clusters A1–A4 via shell firms CO_X and CO_Y.",
     highlight: "Click any node to inspect SHAP risk attribution and statutory citations.",
   },
   {

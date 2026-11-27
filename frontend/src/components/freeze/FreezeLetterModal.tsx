@@ -121,8 +121,8 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
             of the Bharatiya Nagarik Suraksha Sanhita (BNSS, 2023), read with
             Sections 4 &amp; 5 of the Prevention of Money-Laundering Act (PMLA,
             2002) and FIU-IND cyber-fraud reporting directions, please mark an
-            immediate debit freeze / lien on the suspected mule/collector
-            accounts listed below pending supervisory adjudication.
+            immediate debit freeze / lien on the suspected mule or suspected
+            collector accounts listed below pending supervisory adjudication.
           </p>
 
           <div className="overflow-x-auto">
