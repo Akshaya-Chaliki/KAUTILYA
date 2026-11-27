@@ -643,5 +643,71 @@ class AuthSessionResponse(BaseModel):
     csrf_token: str
 
 
+class DispatchTargetBank(BaseModel):
+    bank_name: str
+    nodal_email: str
+    nodal_desk: str
+    account_count: int
+    approved_count: int
+    total_held: int
+    account_ids: List[str] = Field(default_factory=list)
+    signed_report_number: Optional[str] = None
+    signed_pdf_sha256: Optional[str] = None
+    ready_to_dispatch: bool
+
+
+class DispatchOutboxRecord(BaseModel):
+    dispatch_id: str
+    case_id: str
+    bank_name: str
+    nodal_desk: str
+    recipient_email: str
+    from_address: str
+    subject: str
+    message_id: str
+    report_number: str
+    pdf_filename: str
+    pdf_sha256: str
+    eml_filename: str
+    eml_sha256: str
+    cert_fingerprint: Optional[str] = None
+    total_held: int
+    approved_accounts: List[str] = Field(default_factory=list)
+    dispatched_by: str
+    dispatched_at_utc: str
+    dispatched_at_ist: str
+    delivery_mode: str
+    delivery_status: str
+    note: Optional[str] = None
+    evidence_hash: str
+
+
+class DispatchOutboxListResponse(BaseModel):
+    case_id: str
+    smtp_configured: bool
+    smtp_host: Optional[str] = None
+    smtp_port: Optional[int] = None
+    from_address: str
+    masked: bool
+    targets: List[DispatchTargetBank] = Field(default_factory=list)
+    dispatches: List[DispatchOutboxRecord] = Field(default_factory=list)
+
+
+class DispatchEmlRequest(BaseModel):
+    bank_name: str
+    recipient_email: Optional[str] = None
+    note: str = ""
+    actor: str = ""
+
+
+class DispatchSendRequest(BaseModel):
+    bank_name: str
+    mode: str = "local_outbox"
+    recipient_email: Optional[str] = None
+    note: str = ""
+    actor: str = ""
+
+
+
 
 

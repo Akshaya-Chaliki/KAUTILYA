@@ -518,3 +518,62 @@ export interface AuthSessionResponse {
   expires_at: string;
   csrf_token: string;
 }
+
+export interface DispatchTargetBank {
+  bank_name: string;
+  nodal_email: string;
+  nodal_desk: string;
+  account_count: number;
+  approved_count: number;
+  total_held: number;
+  account_ids: string[];
+  signed_report_number: string | null;
+  signed_pdf_sha256: string | null;
+  ready_to_dispatch: boolean;
+}
+
+export interface DispatchOutboxRecord {
+  dispatch_id: string;
+  case_id: string;
+  bank_name: string;
+  nodal_desk: string;
+  recipient_email: string;
+  from_address: string;
+  subject: string;
+  message_id: string;
+  report_number: string;
+  pdf_filename: string;
+  pdf_sha256: string;
+  eml_filename: string;
+  eml_sha256: string;
+  cert_fingerprint: string | null;
+  total_held: number;
+  approved_accounts: string[];
+  dispatched_by: string;
+  dispatched_at_utc: string;
+  dispatched_at_ist: string;
+  delivery_mode: "local_outbox" | "smtp" | string;
+  delivery_status: string;
+  note: string | null;
+  evidence_hash: string;
+}
+
+export interface DispatchOutboxListResponse {
+  case_id: string;
+  smtp_configured: boolean;
+  smtp_host: string | null;
+  smtp_port: number | null;
+  from_address: string;
+  masked: boolean;
+  targets: DispatchTargetBank[];
+  dispatches: DispatchOutboxRecord[];
+}
+
+export interface DispatchSendRequest {
+  bank_name: string;
+  mode: "local_outbox" | "smtp";
+  recipient_email?: string;
+  note?: string;
+  actor?: string;
+}
+

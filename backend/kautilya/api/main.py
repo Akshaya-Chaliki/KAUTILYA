@@ -120,6 +120,7 @@ app.add_middleware(
 _cases: Dict[str, Dict[str, Any]] = {}
 _approvals: List[FreezeApprovalResponse] = []
 _signed_reports: Dict[str, Any] = {}
+_dispatch_outbox: Dict[str, List[Dict[str, Any]]] = {}
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -339,12 +340,14 @@ def _redact_text_id(text: str, raw_id: str, masked_id: str) -> str:
 
 
 from kautilya.api.auth_routes import create_auth_router  # noqa: E402
+from kautilya.api.dispatch_routes import create_dispatch_router  # noqa: E402
 from kautilya.api.ingestion_routes import create_ingestion_router  # noqa: E402
 from kautilya.api.report_routes import create_report_router  # noqa: E402
 
 app.include_router(create_auth_router())
 app.include_router(create_ingestion_router(_register_loaded_case))
 app.include_router(create_report_router(_cases, _signed_reports))
+app.include_router(create_dispatch_router(_cases, _signed_reports, _dispatch_outbox))
 
 
 @app.post("/cases/demo/load", response_model=CaseLoadResponse)

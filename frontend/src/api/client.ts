@@ -13,6 +13,9 @@ import type {
   CryptoWatchlistResponse,
   CustomUploadRequest,
   CustomUploadResponse,
+  DispatchOutboxListResponse,
+  DispatchOutboxRecord,
+  DispatchSendRequest,
   EnrollmentStartResponse,
   EvidenceAuditResponse,
   FreezeApprovalRequest,
@@ -497,3 +500,63 @@ export async function fetchSignedReportPdfBlob(
     filename: m?.[1] ?? `kautilya_${reportNumber}_signed.pdf`,
   };
 }
+
+export async function fetchDispatchOutbox(
+  caseId: string
+): Promise<DispatchOutboxListResponse> {
+  const { data } = await apiHttp.get<DispatchOutboxListResponse>(
+    `/cases/${encodeURIComponent(caseId)}/dispatch/outbox`
+  );
+  return data;
+}
+
+export async function downloadFreezeDispatchEml(
+  caseId: string,
+  body: {
+    bank_name: string;
+    recipient_email?: string;
+    note?: string;
+    actor?: string;
+  }
+): Promise<{ blob: Blob; filename: string }> {
+  const res = await apiHttp.post<Blob>(
+    `/cases/${encodeURIComponent(caseId)}/dispatch/eml`,
+    body,
+    { responseType: "blob", timeout: 30000 }
+  );
+  const disp = String(res.headers["content-disposition"] ?? "");
+  const m = disp.match(/filename="([^"]+)"/i);
+  return {
+    blob: res.data,
+    filename: m?.[1] ?? `kautilya_dispatch_${caseId.slice(0, 8)}.eml`,
+  };
+}
+
+export async function sendFreezeDispatch(
+  caseId: string,
+  body: DispatchSendRequest
+): Promise<DispatchOutboxRecord> {
+  const { data } = await apiHttp.post<DispatchOutboxRecord>(
+    `/cases/${encodeURIComponent(caseId)}/dispatch/send`,
+    body,
+    { timeout: 30000 }
+  );
+  return data;
+}
+
+export async function downloadArchivedDispatchEml(
+  caseId: string,
+  dispatchId: string
+): Promise<{ blob: Blob; filename: string }> {
+  const res = await apiHttp.get<Blob>(
+    `/cases/${encodeURIComponent(caseId)}/dispatch/${encodeURIComponent(dispatchId)}/eml`,
+    { responseType: "blob", timeout: 30000 }
+  );
+  const disp = String(res.headers["content-disposition"] ?? "");
+  const m = disp.match(/filename="([^"]+)"/i);
+  return {
+    blob: res.data,
+    filename: m?.[1] ?? `kautilya_${dispatchId}.eml`,
+  };
+}
+

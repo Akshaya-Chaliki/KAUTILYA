@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as apiClient from "../api/client";
 import type {
   AlertItem,
   FreezeListResponse,
@@ -334,6 +335,133 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
       "Z",
       "BNSS Sec 106 Order",
       "Inspector_Sharma"
+    );
+  });
+});
+
+describe("Screen 5 — Supervisor-Gated Bank Dispatch Outbox", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("opens Letter & Dispatch modal, gates official dispatch until approved, and records receipt", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(apiClient, "getReportQrMetadata").mockResolvedValue({
+      report_number: "KT-FRZ-2026-001",
+      report_type: "freeze_letter",
+      case_id: "case-123",
+      filename: "kautilya_freeze.pdf",
+      generated_at_utc: "2026-11-27T10:00:00Z",
+      generated_at_ist: "27 Nov 2026, 15:30 IST",
+      prepared_by: "Supervisor",
+      role: "supervisor",
+      masked: false,
+      signed: false,
+      signed_by: null,
+      signed_at_ist: null,
+      cert_fingerprint: null,
+      evidence_hash: "a".repeat(64),
+      content_hash: "b".repeat(64),
+      pdf_sha256: "c".repeat(64),
+      qr_payload: "KAUTILYA|case-123",
+      qr_svg: "<svg />",
+    });
+
+    vi.spyOn(apiClient, "fetchDispatchOutbox").mockResolvedValue({
+      case_id: "case-123",
+      smtp_configured: false,
+      smtp_host: null,
+      smtp_port: null,
+      from_address: "cybercell-dispatch@kautilya.local.example",
+      masked: false,
+      targets: [
+        {
+          bank_name: "Kaveri Co-operative Bank",
+          nodal_email: "nodal.cyber@kavericob.example",
+          nodal_desk: "Kaveri Co-op Bank Nodal Unit",
+          account_count: 1,
+          approved_count: 1,
+          total_held: 400_000,
+          account_ids: ["CO_Y"],
+          signed_report_number: null,
+          signed_pdf_sha256: null,
+          ready_to_dispatch: true,
+        },
+      ],
+      dispatches: [],
+    });
+
+    const sendSpy = vi
+      .spyOn(apiClient, "sendFreezeDispatch")
+      .mockResolvedValue({
+        dispatch_id: "DSP-ABC1234567",
+        case_id: "case-123",
+        bank_name: "Kaveri Co-operative Bank",
+        nodal_desk: "Kaveri Co-op Bank Nodal Unit",
+        recipient_email: "nodal.cyber@kavericob.example",
+        from_address: "cybercell-dispatch@kautilya.local.example",
+        subject: "[KAUTILYA SIGNED ORDER] Urgent Debit Freeze",
+        message_id: "<test@kautilya.local.example>",
+        report_number: "KT-FRZ-2026-001",
+        pdf_filename: "kautilya_freeze_signed.pdf",
+        pdf_sha256: "d".repeat(64),
+        eml_filename: "kautilya_dispatch_case123.eml",
+        eml_sha256: "e".repeat(64),
+        cert_fingerprint: "f".repeat(40),
+        total_held: 400_000,
+        approved_accounts: ["CO_Y"],
+        dispatched_by: "Inspector_Sharma",
+        dispatched_at_utc: "2026-11-27T10:05:00Z",
+        dispatched_at_ist: "27 Nov 2026, 15:35 IST",
+        delivery_mode: "local_outbox",
+        delivery_status: "Dispatched to Air-Gapped Outbox (Offline)",
+        note: null,
+        evidence_hash: "a".repeat(64),
+      });
+
+    render(
+      <FreezeListPanel
+        freezeList={{
+          ...MOCK_FREEZE,
+          approved_accounts: ["CO_Y"],
+        }}
+        whatIf={MOCK_WHATIF}
+        whatIfCurve={MOCK_CURVE}
+        delayHours={6}
+        onDelayChange={vi.fn()}
+        role="supervisor"
+        approving={false}
+        lastApproval={null}
+        onApproveFreeze={vi.fn()}
+        actorName="Inspector_Sharma"
+      />
+    );
+
+    expect(screen.getByTestId("bank-dispatch-outbox-card")).toBeInTheDocument();
+
+    const openBtn = await screen.findByTestId(
+      "open-dispatch-Kaveri Co-operative Bank"
+    );
+    await user.click(openBtn);
+
+    expect(screen.getByTestId("freeze-dispatch-panel")).toBeInTheDocument();
+    const dispatchBtn = await screen.findByTestId("dispatch-freeze-email-btn");
+    await waitFor(() => expect(dispatchBtn).toBeEnabled());
+
+    await user.click(dispatchBtn);
+
+    await waitFor(() => {
+      expect(sendSpy).toHaveBeenCalledWith("case-123", {
+        bank_name: "Kaveri Co-operative Bank",
+        mode: "local_outbox",
+        recipient_email: "nodal.cyber@kavericob.example",
+        note: "",
+        actor: "Inspector_Sharma",
+      });
+    });
+
+    expect(screen.getByTestId("modal-dispatch-receipt")).toHaveTextContent(
+      "DSP-ABC1234567"
     );
   });
 });

@@ -3,14 +3,21 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  Download,
   FileText,
   Loader2,
   Lock,
+  Mail,
   MoreHorizontal,
   Scale,
   ShieldCheck,
 } from "lucide-react";
+import {
+  downloadArchivedDispatchEml,
+  fetchDispatchOutbox,
+} from "../../api/client";
 import type {
+  DispatchOutboxListResponse,
   FreezeApprovalResponse,
   FreezeItem,
   FreezeListResponse,
@@ -112,7 +119,24 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
   );
   const [groupByBank, setGroupByBank] = useState(false);
   const [letterTarget, setLetterTarget] = useState<BankGroup | null>(null);
+  const [outboxData, setOutboxData] =
+    useState<DispatchOutboxListResponse | null>(null);
+  const [outboxRefreshTick, setOutboxRefreshTick] = useState(0);
   const tableRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDispatchOutbox(freezeList.case_id)
+      .then((res) => {
+        if (!cancelled) setOutboxData(res);
+      })
+      .catch(() => {
+        // Ignore in isolated component unit tests without backend mock.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [freezeList.case_id, freezeList.approved_accounts.length, outboxRefreshTick]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -743,6 +767,163 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         )}
       </div>
 
+      {/* Bank Nodal Dispatch Outbox */}
+      {bankGroups.length > 0 && (
+        <div
+          data-testid="bank-dispatch-outbox-card"
+          className="k-card space-y-4 tabular-nums"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-[#F1F5F9] flex items-center gap-2">
+                <Mail className="w-4 h-4 text-[#22D3EE]" />
+                <span>Bank Nodal Dispatch Outbox</span>
+              </h2>
+              <p className="text-xs text-[#8A9BB3] mt-0.5">
+                Two-key governance: approve freeze holds first, then export signed RFC 5322{" "}
+                <code className="font-mono text-[#CBD5E1]">.eml</code> packets or dispatch via{" "}
+                {outboxData?.smtp_configured
+                  ? `SMTP relay (${outboxData.smtp_host})`
+                  : "Air-Gapped Local Outbox"}
+                .
+              </p>
+            </div>
+            <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-[#162033] text-[#22D3EE] border border-white/[0.08]">
+              {outboxData?.dispatches.length ?? 0} Dispatched
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {bankGroups.map((grp) => {
+              const targetMeta = outboxData?.targets.find(
+                (t) => t.bank_name === grp.bankName
+              );
+              const sentCount =
+                outboxData?.dispatches.filter((d) => d.bank_name === grp.bankName)
+                  .length ?? 0;
+              return (
+                <div
+                  key={grp.bankName}
+                  className="k-tile p-3.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="text-sm font-semibold text-[#F1F5F9] truncate">
+                      {grp.bankName}
+                    </div>
+                    <div className="text-xs font-mono text-[#8A9BB3] truncate">
+                      {targetMeta?.nodal_email ?? "Nodal Compliance Desk"}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span
+                        className={
+                          grp.approvedCount > 0
+                            ? "k-chip-success px-2 py-0.5 rounded-full"
+                            : "k-chip-warning px-2 py-0.5 rounded-full"
+                        }
+                      >
+                        {grp.approvedCount}/{grp.items.length} approved
+                      </span>
+                      <span className="font-mono text-[#CBD5E1]">
+                        {formatINR(grp.totalHeld)}
+                      </span>
+                      {sentCount > 0 && (
+                        <span className="k-chip-accent px-2 py-0.5 rounded-full">
+                          {sentCount} sent
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid={`open-dispatch-${grp.bankName}`}
+                    onClick={() => setLetterTarget(grp)}
+                    className="k-btn-secondary !h-9 !px-3 text-xs shrink-0"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-[#22D3EE]" />
+                    <span>Letter &amp; Dispatch</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+
+          {outboxData && outboxData.dispatches.length > 0 && (
+            <div className="overflow-x-auto border-t border-white/[0.08] pt-3">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#8A9BB3] mb-2">
+                Recorded Dispatch Log
+              </div>
+              <table
+                data-testid="dispatch-history-table"
+                className="w-full text-xs text-left tabular-nums"
+              >
+                <thead className="text-[#8A9BB3] border-b border-white/[0.08]">
+                  <tr>
+                    <th className="py-2 pr-3">Dispatch ID</th>
+                    <th className="py-2 pr-3">Bank / Nodal Recipient</th>
+                    <th className="py-2 pr-3">Mode</th>
+                    <th className="py-2 pr-3">PDF SHA-256</th>
+                    <th className="py-2 pr-3">Dispatched (IST)</th>
+                    <th className="py-2 text-right">Packet</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {outboxData.dispatches.map((d) => (
+                    <tr key={d.dispatch_id} className="text-[#F1F5F9]">
+                      <td className="py-2 pr-3 font-mono text-[#22D3EE]">
+                        {d.dispatch_id}
+                      </td>
+                      <td className="py-2 pr-3">
+                        <div className="font-medium">{d.bank_name}</div>
+                        <div className="font-mono text-[11px] text-[#8A9BB3]">
+                          {d.recipient_email}
+                        </div>
+                      </td>
+                      <td className="py-2 pr-3">
+                        <span className="k-chip-success px-2 py-0.5 rounded-full text-[11px]">
+                          {d.delivery_mode === "smtp" ? "SMTP Relay" : "Local Outbox"}
+                        </span>
+                      </td>
+                      <td className="py-2 pr-3 font-mono text-[#CBD5E1]">
+                        {d.pdf_sha256.slice(0, 14)}…
+                      </td>
+                      <td className="py-2 pr-3 font-mono text-[#8A9BB3]">
+                        {d.dispatched_at_ist}
+                      </td>
+                      <td className="py-2 text-right">
+                        {role !== "viewer" && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const { blob, filename } =
+                                await downloadArchivedDispatchEml(
+                                  freezeList.case_id,
+                                  d.dispatch_id
+                                );
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement("a");
+                              a.href = url;
+                              a.download = filename;
+                              document.body.appendChild(a);
+                              a.click();
+                              a.remove();
+                              window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                            }}
+                            className="k-btn-secondary !h-7 !px-2.5 text-[11px]"
+                          >
+                            <Download className="w-3 h-3" />
+                            <span>.eml</span>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Printable Freeze Request Letter Modal */}
       {letterTarget && (
         <FreezeLetterModal
@@ -750,9 +931,11 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
           caseId={freezeList.case_id}
           items={letterTarget.items}
           totalHeld={letterTarget.totalHeld}
+          approvedCount={letterTarget.approvedCount}
           role={role}
           actorName={actorName}
           onAuditUpdated={onAuditUpdated}
+          onDispatched={() => setOutboxRefreshTick((t) => t + 1)}
           onClose={() => setLetterTarget(null)}
         />
       )}
