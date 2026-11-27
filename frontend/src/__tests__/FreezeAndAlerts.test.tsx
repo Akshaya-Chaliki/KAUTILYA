@@ -92,6 +92,48 @@ describe("Screen 2 — AlertQueue", () => {
     expect(screen.getByText("41.0%")).toBeInTheDocument();
     expect(screen.getByText("0.968")).toBeInTheDocument();
   });
+
+  it("translates XAI rules and SHAP features into plain English and toggles Technical ML mode", async () => {
+    const user = userEvent.setup();
+    render(
+      <AlertQueue
+        alerts={[
+          {
+            ...MOCK_ALERTS[0],
+            shap_reasons: [
+              ...MOCK_ALERTS[0].shap_reasons,
+              {
+                feature: "outflow",
+                value: 1_500_000,
+                shap_value: 0.44,
+                contribution_pct: 6.4,
+              },
+            ],
+          },
+        ]}
+        topCollector="Z"
+        role="supervisor"
+        selectedAccountId={null}
+        onInspectAccount={vi.fn()}
+      />
+    );
+
+    const spotlight = screen.getByTestId("xai-spotlight-card");
+    expect(screen.getByTestId("xai-plain-verdict")).toHaveTextContent(
+      "In plain words:"
+    );
+    expect(spotlight).toHaveTextContent("Near-Zero Balance Retention");
+    expect(spotlight).toHaveTextContent("Funds Left in Account");
+    expect(spotlight).toHaveTextContent("3.2% kept");
+    expect(spotlight).toHaveTextContent("₹15,00,000");
+    expect(spotlight).not.toHaveTextContent("1500000.000");
+    expect(spotlight).not.toHaveTextContent("SHAP +2.869");
+
+    await user.click(screen.getByTestId("xai-mode-technical"));
+    expect(spotlight).toHaveTextContent("high_pass_through");
+    expect(spotlight).toHaveTextContent("retention=0.032");
+    expect(spotlight).toHaveTextContent("SHAP +2.869");
+  });
 });
 
 describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => {

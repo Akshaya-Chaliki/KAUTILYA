@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDownRight,
   ArrowUpRight,
   ChevronDown,
   ChevronUp,
   Filter,
+  Info,
   Scale,
+  ShieldAlert,
 } from "lucide-react";
 import type { AlertItem, Role } from "../../api/types";
 import {
@@ -14,6 +17,11 @@ import {
 } from "../../utils/entityDirectory";
 import { formatINR, formatPtr, formatScore } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
+import {
+  buildSpotlightVerdict,
+  describeRule,
+  describeShapFeature,
+} from "../../utils/xaiExplainer";
 import { EntityLabel } from "../common/EntityLabel";
 import { PageHeader } from "../common/SkeletonLoader";
 import { Tooltip } from "../common/Tooltip";
@@ -98,6 +106,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
   );
   const [showLowRisk, setShowLowRisk] = useState(false);
   const [expandedText, setExpandedText] = useState<Record<string, boolean>>({});
+  const [showTechnicalXai, setShowTechnicalXai] = useState(false);
   const [focusedId, setFocusedId] = useState<string | null>(
     selectedAccountId ?? highRiskAlerts[0]?.account_id ?? alerts[0]?.account_id ?? null
   );
@@ -354,11 +363,21 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
         {/* Unified Sticky Explainable AI Spotlight */}
         <div className="lg:col-span-6 lg:sticky lg:top-6">
           {activeAlert && activeDisplay ? (
-            <div className="k-card space-y-5">
+            <div data-testid="xai-spotlight-card" className="k-card space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
                 <div className="space-y-1.5 min-w-0">
-                  <div className="k-section-label">
-                    Explainable AI Spotlight
+                  <div className="flex items-center gap-2">
+                    <span className="k-section-label">
+                      Explainable AI Spotlight
+                    </span>
+                    <span
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${riskBadgeClass(
+                        activeAlert.risk_level
+                      )}`}
+                    >
+                      {formatScore(activeAlert.risk_score)} / 100 ·{" "}
+                      {activeAlert.risk_level}
+                    </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="text-xl font-bold text-[#F1F5F9]">
@@ -387,126 +406,231 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onInspectAccount(activeAlert.account_id)}
-                  className="k-btn-primary px-4 shrink-0"
-                >
-                  <span>Inspect in Graph</span>
-                  <ArrowUpRight className="w-4 h-4" />
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div
+                    role="group"
+                    aria-label="Explanation detail mode"
+                    className="inline-flex rounded-xl bg-[#080C14] border border-white/[0.08] p-0.5 text-[11px]"
+                  >
+                    <button
+                      type="button"
+                      data-testid="xai-mode-plain"
+                      aria-pressed={!showTechnicalXai}
+                      onClick={() => setShowTechnicalXai(false)}
+                      className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                        !showTechnicalXai
+                          ? "bg-[#162033] text-[#22D3EE]"
+                          : "text-[#8A9BB3] hover:text-[#F1F5F9]"
+                      }`}
+                    >
+                      Plain English
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="xai-mode-technical"
+                      aria-pressed={showTechnicalXai}
+                      onClick={() => setShowTechnicalXai(true)}
+                      className={`px-2.5 py-1 rounded-lg font-medium transition-colors ${
+                        showTechnicalXai
+                          ? "bg-[#162033] text-[#22D3EE]"
+                          : "text-[#8A9BB3] hover:text-[#F1F5F9]"
+                      }`}
+                    >
+                      Technical ML
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onInspectAccount(activeAlert.account_id)}
+                    className="k-btn-primary px-4 shrink-0"
+                  >
+                    <span>Inspect in Graph</span>
+                    <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
 
-              {/* Inner Stat Tiles */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm tabular-nums">
+              {/* Plain-English AI Verdict Callout */}
+              <div
+                data-testid="xai-plain-verdict"
+                className="rounded-xl border border-[#22D3EE]/25 bg-[#0F172A]/80 px-3.5 py-2.5 flex items-start gap-2.5 text-xs leading-relaxed text-[#E2E8F0]"
+              >
+                <Info className="w-4 h-4 text-[#22D3EE] shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-semibold text-[#22D3EE] mr-1">
+                    In plain words:
+                  </span>
+                  {buildSpotlightVerdict(activeAlert)}
+                </div>
+              </div>
+
+              {/* 4-Tile Fund Flow Snapshot */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-sm tabular-nums">
                 <div className="k-tile">
-                  <div className="text-xs font-medium text-[#8A9BB3]">
-                    Inflow
+                  <div className="text-[11px] font-medium text-[#8A9BB3]">
+                    Money In
                   </div>
                   <div className="font-mono font-bold text-[#F1F5F9] mt-1">
                     {formatINR(activeAlert.inflow)}
                   </div>
                 </div>
                 <div className="k-tile">
-                  <div className="text-xs font-medium text-[#8A9BB3]">
-                    Outflow
+                  <div className="text-[11px] font-medium text-[#8A9BB3]">
+                    Money Out
                   </div>
                   <div className="font-mono font-bold text-[#F1F5F9] mt-1">
                     {formatINR(activeAlert.outflow)}
                   </div>
                 </div>
                 <div className="k-tile">
-                  <div className="text-xs font-medium text-[#8A9BB3]">
-                    Dwell Latency
+                  <div className="text-[11px] font-medium text-[#8A9BB3]">
+                    Left / Freezable
+                  </div>
+                  <div className="font-mono font-bold text-[#10B981] mt-1">
+                    {formatINR(Math.max(0, activeAlert.inflow - activeAlert.outflow))}
+                  </div>
+                </div>
+                <div className="k-tile">
+                  <div className="text-[11px] font-medium text-[#8A9BB3]">
+                    Hold Time
                   </div>
                   <div className="font-mono font-bold text-[#F1F5F9] mt-1">
                     {activeAlert.dwell_minutes !== null
                       ? `${activeAlert.dwell_minutes} min`
-                      : "No fast outflow"}
+                      : "No fast exit"}
                   </div>
                 </div>
               </div>
 
               {/* Fired Rules */}
-              <div className="space-y-2 pt-2 border-t border-white/[0.07]">
-                <div className="text-xs font-medium text-[#8A9BB3]">
-                  Fired Deterministic Rules ({activeAlert.rules.length})
+              <div className="space-y-2.5 pt-2 border-t border-white/[0.07]">
+                <div className="flex items-center justify-between text-xs font-medium text-[#8A9BB3]">
+                  <span className="flex items-center gap-1.5">
+                    <ShieldAlert className="w-3.5 h-3.5 text-[#EF4444]" />
+                    <span>
+                      Suspicious Behavior Signals ({activeAlert.rules.length})
+                    </span>
+                  </span>
+                  <span className="text-[11px]">Deterministic checks</span>
                 </div>
                 {activeAlert.rules.length === 0 ? (
                   <p className="text-sm text-[#8A9BB3]">
-                    No deterministic heuristic flags triggered for this node.
+                    No behavioral red-flag rules triggered for this account.
                   </p>
                 ) : (
-                  <div className="space-y-1.5">
-                    {activeAlert.rules.map((r) => (
-                      <div
-                        key={r.name}
-                        className="k-tile flex items-start justify-between gap-3"
-                      >
-                        <span className="font-mono font-semibold text-[#FCA5A5] shrink-0 text-xs pt-0.5">
-                          {r.name}
-                        </span>
-                        <span className="text-[#CBD5E1] text-right text-xs">
-                          {r.reason}
-                        </span>
-                      </div>
-                    ))}
+                  <div className="space-y-2">
+                    {activeAlert.rules.map((r) => {
+                      const desc = describeRule(r.name, r.reason);
+                      return (
+                        <div
+                          key={r.name}
+                          className="k-tile !p-3 space-y-1"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-semibold text-[#F1F5F9]">
+                                {desc.title}
+                              </span>
+                              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-[#EF4444]/15 text-[#FCA5A5] border border-[#EF4444]/30">
+                                {desc.category}
+                              </span>
+                            </div>
+                            {showTechnicalXai && (
+                              <code className="font-mono text-[11px] text-[#8A9BB3]">
+                                {desc.rawName}
+                              </code>
+                            )}
+                          </div>
+                          <p className="text-xs text-[#CBD5E1] leading-relaxed">
+                            {showTechnicalXai
+                              ? desc.evidenceDetail
+                              : `${desc.plainSummary} (${desc.evidenceDetail})`}
+                          </p>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
 
-              {/* Horizontal SHAP Bars */}
+              {/* Human-Readable + Technical SHAP Attributions */}
               <div className="space-y-3 pt-2 border-t border-white/[0.07]">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[#8A9BB3]">
                   <span className="flex items-center gap-1.5">
                     <Scale className="w-4 h-4 text-[#22D3EE]" />
-                    <span>SHAP Feature Attributions</span>
+                    <span>Why the AI Scored This Risk (SHAP Factors)</span>
                   </span>
-                  <span>Red adds risk · Grey reduces risk</span>
+                  <span className="text-[11px]">
+                    <span className="text-[#FCA5A5]">Red adds risk</span> ·{" "}
+                    <span className="text-[#94A3B8]">Grey lowers risk</span>
+                  </span>
                 </div>
 
-                <div className="space-y-3 tabular-nums">
+                <div className="space-y-3.5 tabular-nums">
                   {activeAlert.shap_reasons.map((reason) => {
-                    const isPositive = reason.shap_value >= 0;
+                    const desc = describeShapFeature(reason);
                     const widthPct = Math.min(
                       100,
-                      Math.max(4, reason.contribution_pct)
+                      Math.max(5, desc.contributionPct)
                     );
                     return (
-                      <div key={reason.feature} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-semibold text-[#F1F5F9]">
-                              {reason.feature}
+                      <div
+                        key={reason.feature}
+                        className="rounded-xl bg-[#080C14]/75 border border-white/[0.06] p-3 space-y-1.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[#F1F5F9]">
+                              {desc.label}
                             </span>
-                            <span className="font-mono text-[#8A9BB3]">
-                              ({reason.value.toFixed(3)})
+                            <span className="font-mono text-[11px] px-2 py-0.5 rounded-md bg-[#162033] text-[#E2E8F0]">
+                              {desc.formattedValue}
                             </span>
+                            {showTechnicalXai && (
+                              <code className="font-mono text-[11px] text-[#8A9BB3]">
+                                {desc.rawFeature}={desc.rawValueFormatted}
+                              </code>
+                            )}
                           </div>
                           <div className="flex items-center gap-2 font-mono">
-                            <span className="text-[#8A9BB3]">
-                              {reason.shap_value >= 0 ? "+" : ""}
-                              {reason.shap_value.toFixed(3)}
-                            </span>
+                            {showTechnicalXai && (
+                              <span className="text-[11px] text-[#8A9BB3]">
+                                SHAP {desc.shapDeltaFormatted}
+                              </span>
+                            )}
                             <span
-                              className={`font-semibold ${
-                                isPositive
-                                  ? "text-[#FCA5A5]"
-                                  : "text-[#CBD5E1]"
+                              className={`inline-flex items-center gap-1 font-semibold text-xs px-2 py-0.5 rounded-full ${
+                                desc.increasesRisk
+                                  ? "bg-[#EF4444]/15 text-[#FCA5A5]"
+                                  : "bg-[#64748B]/20 text-[#CBD5E1]"
                               }`}
                             >
-                              {reason.contribution_pct.toFixed(1)}%
+                              {desc.increasesRisk ? (
+                                <ArrowUpRight className="w-3 h-3" />
+                              ) : (
+                                <ArrowDownRight className="w-3 h-3" />
+                              )}
+                              <span>
+                                {desc.increasesRisk ? "Raises risk" : "Lowers risk"}
+                              </span>
+                              <span>{desc.contributionPct.toFixed(1)}%</span>
                             </span>
                           </div>
                         </div>
-                        <div className="h-2.5 w-full rounded-full bg-[#080C14] border border-white/[0.06] overflow-hidden">
+
+                        <div className="h-2 w-full rounded-full bg-[#0F1624] border border-white/[0.06] overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all duration-200 ${
-                              isPositive ? "bg-[#EF4444]" : "bg-[#64748B]"
+                              desc.increasesRisk ? "bg-[#EF4444]" : "bg-[#64748B]"
                             }`}
                             style={{ width: `${widthPct}%` }}
                           />
                         </div>
+
+                        <p className="text-[11px] leading-relaxed text-[#94A3B8]">
+                          {desc.plainExplanation}
+                        </p>
                       </div>
                     );
                   })}
