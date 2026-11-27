@@ -9,6 +9,7 @@ import {
   Coins,
   FolderUp,
   GitFork,
+  Globe2,
   MessageSquareCode,
   PlayCircle,
   ShieldBan,
@@ -45,6 +46,7 @@ const NAV_GROUPS: {
     items: [
       { id: "alerts", label: "Alert Queue", icon: AlertTriangle },
       { id: "graph", label: "Money-Flow Graph", icon: GitFork },
+      { id: "geomap", label: "Geo-Flow Map", icon: Globe2 },
       { id: "replay", label: "Fund-Trail Replay", icon: PlayCircle },
       { id: "timeline", label: "Timeline", icon: Clock },
     ],

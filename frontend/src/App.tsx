@@ -26,6 +26,7 @@ import { CopilotPanel } from "./components/copilot/CopilotPanel";
 import { CryptoWatchlistPanel } from "./components/crypto/CryptoWatchlistPanel";
 import { EvidenceAuditPanel } from "./components/evidence/EvidenceAuditPanel";
 import { FreezeListPanel } from "./components/freeze/FreezeListPanel";
+import { GeoFlowMap } from "./components/geomap/GeoFlowMap";
 import { MoneyFlowGraph } from "./components/graph/MoneyFlowGraph";
 import { IngestionStudio } from "./components/ingestion/IngestionStudio";
 import { NavSidebar } from "./components/layout/NavSidebar";
@@ -522,6 +523,26 @@ export function App(): React.ReactElement {
                           selectedAccountDetail={selectedAccountDetail}
                           accountDetailLoading={accountDetailLoading}
                           onSelectAccount={(id) => void selectAccount(id)}
+                          onOpenGeoMap={() => setActiveTab("geomap")}
+                        />
+                      </div>
+                    )}
+
+                    {activeTab === "geomap" && graph && (
+                      <div key="tab-geomap" className="k-page-enter">
+                        <GeoFlowMap
+                          graph={graph}
+                          role={role}
+                          alerts={alerts?.alerts ?? []}
+                          freezeList={freezeList}
+                          replay={replay}
+                          cryptoWatchlist={cryptoWatchlist}
+                          presets={presets}
+                          onInspectAccount={handleInspectAccount}
+                          onGoToFreeze={() => setActiveTab("freeze")}
+                          onLoadPreset={async (pid) => {
+                            await loadPreset(pid, "geomap");
+                          }}
                         />
                       </div>
                     )}

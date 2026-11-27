@@ -3,6 +3,7 @@ import cytoscape, { type Core } from "cytoscape";
 import {
   Activity,
   ArrowRight,
+  Globe2,
   Lock,
   Maximize2,
   Minus,
@@ -41,6 +42,7 @@ interface MoneyFlowGraphProps {
   selectedAccountDetail: AccountDetailResponse | null;
   accountDetailLoading: boolean;
   onSelectAccount: (accountId: string | null) => void;
+  onOpenGeoMap?: () => void;
 }
 
 interface ViewportBox {
@@ -57,6 +59,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
   selectedAccountDetail,
   accountDetailLoading,
   onSelectAccount,
+  onOpenGeoMap,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<Core | null>(null);
@@ -394,6 +397,18 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
         eyebrow="Step 2 · Network Trace"
         title="Money-Flow Graph"
         description="Interactive fund-trail map tracing victim inflows across mules and shell entities to the suspected collector hub. Click any node to inspect evidence."
+        actions={
+          onOpenGeoMap ? (
+            <button
+              type="button"
+              onClick={onOpenGeoMap}
+              className="k-btn-secondary !h-9 !px-3.5 text-xs"
+            >
+              <Globe2 className="w-3.5 h-3.5 text-[#22D3EE]" />
+              <span>Open Geo-Flow Map</span>
+            </button>
+          ) : undefined
+        }
       />
 
       <div className="flex flex-col lg:flex-row gap-5 items-stretch">

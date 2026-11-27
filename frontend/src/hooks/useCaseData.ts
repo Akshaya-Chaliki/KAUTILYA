@@ -57,6 +57,7 @@ export type ScreenTab =
   | "ingest"
   | "alerts"
   | "graph"
+  | "geomap"
   | "replay"
   | "freeze"
   | "refunds"
