@@ -45,13 +45,13 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
       aria-labelledby="freeze-letter-title"
       data-testid="freeze-letter-modal"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl k-glass-3 p-6 space-y-5 my-auto"
+        className="w-full max-w-2xl k-glass-3 k-modal-enter p-6 space-y-5 my-auto"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] pb-4">
+        <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
           <div className="flex items-center gap-3">
             <Logo variant="lockup" size="sm" />
             <div className="h-8 w-px bg-white/[0.1]" />
@@ -71,38 +71,40 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close freeze letter"
-            className="p-2 rounded-xl bg-[#1A2233] text-[#94A3B8] hover:text-[#F1F5F9] focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
+            className="p-2 rounded-xl bg-[#162033] text-[#8A9BB3] hover:text-[#F1F5F9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="rounded-xl bg-[#0B0F17] border border-white/[0.06] p-5 space-y-4 text-sm text-[#CBD5E1]">
+        <div className="k-tile p-5 space-y-4 text-sm text-[#CBD5E1]">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1 text-xs">
               <div>
-                <span className="text-[#94A3B8]">To: </span>
+                <span className="text-[#8A9BB3]">To: </span>
                 <strong className="text-[#F1F5F9]">
                   Nodal Officer, {bankName}
                 </strong>
               </div>
               <div>
-                <span className="text-[#94A3B8]">Case ID: </span>
+                <span className="text-[#8A9BB3]">Case ID: </span>
                 <code className="font-mono text-[#F1F5F9]">{caseId}</code>
               </div>
               <div>
-                <span className="text-[#94A3B8]">Timestamp: </span>
+                <span className="text-[#8A9BB3]">Timestamp: </span>
                 <span className="font-mono text-[#F1F5F9]">{issuedIst}</span>
               </div>
               <div>
-                <span className="text-[#94A3B8]">Total Freeze Amount: </span>
+                <span className="text-[#8A9BB3]">Total Freeze Amount: </span>
                 <strong className="font-mono text-[#10B981]">
                   {formatINR(totalHeld)}
                 </strong>
               </div>
               <div>
-                <span className="text-[#94A3B8]">Dataset Notice: </span>
-                <span className="font-mono text-[#FCD34D]">SYNTHETIC DEMO DATA</span>
+                <span className="text-[#8A9BB3]">Dataset Notice: </span>
+                <span className="font-mono text-[#FCD34D]">
+                  SYNTHETIC DEMO DATA
+                </span>
               </div>
             </div>
 
@@ -127,7 +129,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left tabular-nums">
-              <thead className="text-[#94A3B8] border-b border-white/[0.06]">
+              <thead className="text-[#8A9BB3] border-b border-white/[0.08]">
                 <tr>
                   <th className="py-2 pr-3">Account Holder</th>
                   <th className="py-2 pr-3">Node ID</th>
@@ -144,7 +146,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                       <td className="py-2 pr-3 font-medium">
                         {info.displayName}
                       </td>
-                      <td className="py-2 pr-3 font-mono text-[#94A3B8]">
+                      <td className="py-2 pr-3 font-mono text-[#8A9BB3]">
                         {info.idTag}
                       </td>
                       <td className="py-2 pr-3 font-mono">

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,12 +10,17 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import type { AuditBlockItem, EvidenceAuditResponse, Role } from "../../api/types";
+import type {
+  AuditBlockItem,
+  EvidenceAuditResponse,
+  Role,
+} from "../../api/types";
 import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
 import { CopyHash } from "../common/CopyHash";
 import { Logo } from "../common/Logo";
 import { ReportPdfActions, ServerQrPreview } from "../common/ReportPdfActions";
 import { PageHeader } from "../common/SkeletonLoader";
+import { emitToast } from "../common/Toast";
 import { Tooltip } from "../common/Tooltip";
 
 interface EvidenceAuditPanelProps {
@@ -25,10 +30,6 @@ interface EvidenceAuditPanelProps {
   onVerifyChain?: () => Promise<void>;
 }
 
-/**
- * Deterministic SHA-256 hash using Web Crypto when available, with pure-JS
- * deterministic hex fallback for headless/JSDOM test environments.
- */
 async function sha256Hex(input: string): Promise<string> {
   if (typeof window !== "undefined" && window.crypto?.subtle) {
     const encoded = new TextEncoder().encode(input);
@@ -63,6 +64,15 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   const [tamperDetail, setTamperDetail] = useState<string | null>(null);
   const [dossierOpen, setDossierOpen] = useState(false);
 
+  useEffect(() => {
+    if (!dossierOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDossierOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dossierOpen]);
+
   const displayedBlocks = tamperedCopy ?? evidence.blocks;
   const effectiveValid = tamperedIndex === null && evidence.chain_valid;
   const effectiveBrokenIndex = tamperedIndex ?? evidence.tampered_index;
@@ -89,15 +99,18 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         }
         setQrVisible(true);
       }
+      emitToast({
+        title: effectiveValid
+          ? "Custody Chain Verified"
+          : "Tamper Alert Active",
+        detail: `${total} SHA-256 block(s) inspected`,
+        tone: effectiveValid ? "success" : "warning",
+      });
     } finally {
       setVerifying(false);
     }
   };
 
-  /**
-   * Flip one ledger entry on a client-side copy (never mutates server data),
-   * re-compute its payload hash, verify chain linkage, and flag the first broken block.
-   */
   const handleSimulateTampering = async () => {
     if (evidence.blocks.length === 0) return;
     const copy: AuditBlockItem[] = evidence.blocks.map((b) => ({
@@ -117,7 +130,6 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
       data_digest: mutatedDigest,
     };
 
-    // Re-verify copied chain against original server hashes & linkage
     let brokenAt: number | null = null;
     for (let i = 0; i < copy.length; i += 1) {
       const orig = evidence.blocks[i];
@@ -136,12 +148,21 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
     setTamperDetail(
       `Client-side verification detected digest mismatch at block #${brokenAt ?? targetIdx} (server chain untouched).`
     );
+    emitToast({
+      title: "Tamper Simulation Triggered",
+      detail: `Digest mismatch caught at block #${brokenAt ?? targetIdx}`,
+      tone: "warning",
+    });
   };
 
   const handleRestore = () => {
     setTamperedCopy(null);
     setTamperedIndex(null);
     setTamperDetail(null);
+    emitToast({
+      title: "Intact Custody Chain Restored",
+      tone: "success",
+    });
   };
 
   return (
@@ -150,6 +171,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
       className="space-y-6"
     >
       <PageHeader
+        eyebrow="Step 4 · Tamper-Evident Audit"
         title="Evidence & Audit Integrity"
         description="Inspect immutable SHA-256 custody blocks, test tamper detection safely on a local copy, and verify Merkle evidence seals."
         badge={<Tooltip term="Hash Chain" />}
@@ -207,7 +229,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         <div
           data-testid="tamper-alert-banner"
           role="alert"
-          className="rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-[#FCA5A5]"
+          className="rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-[#FCA5A5] k-page-enter"
         >
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="w-5 h-5 text-[#EF4444] shrink-0" />
@@ -226,8 +248,9 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
       {/* 3 Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div
-          className={`k-card flex items-start gap-4 ${effectiveValid ? "" : "border-[#EF4444]/60"
-            }`}
+          className={`k-card flex items-start gap-4 ${
+            effectiveValid ? "" : "border-[#EF4444]/60"
+          }`}
         >
           {effectiveValid ? (
             <CheckCircle2 className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
@@ -235,11 +258,12 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
             <ShieldAlert className="w-8 h-8 text-[#EF4444] shrink-0 mt-0.5" />
           )}
           <div className="space-y-1">
-            <div className="text-xs font-medium text-[#94A3B8]">Hash Chain</div>
+            <div className="text-xs font-medium text-[#8A9BB3]">Hash Chain</div>
             <div
               data-testid="evidence-chain-status"
-              className={`text-lg font-bold ${effectiveValid ? "text-[#F1F5F9]" : "text-[#EF4444]"
-                }`}
+              className={`text-lg font-bold ${
+                effectiveValid ? "text-[#F1F5F9]" : "text-[#EF4444]"
+              }`}
             >
               {effectiveValid
                 ? `INTACT (${displayedBlocks.length} blocks)`
@@ -255,7 +279,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
             <ShieldAlert className="w-8 h-8 text-[#EF4444] shrink-0 mt-0.5" />
           )}
           <div className="space-y-1">
-            <div className="text-xs font-medium text-[#94A3B8]">
+            <div className="text-xs font-medium text-[#8A9BB3]">
               Merkle Bundle
             </div>
             <div
@@ -272,7 +296,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         <div className="k-card flex items-start gap-4">
           <ShieldCheck className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <div className="text-xs font-medium text-[#94A3B8]">
+            <div className="text-xs font-medium text-[#8A9BB3]">
               Tamper Check
             </div>
             <p
@@ -285,34 +309,35 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         </div>
       </div>
 
-      {/* 12-Column Split: Merkle Root QR + Immutable Ledger Table */}
+      {/* 12-Column Split: Merkle Root QR (4 cols) + Immutable Ledger Table (8 cols) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-5 k-card space-y-5">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
-            <div className="flex items-center gap-2 text-base font-bold text-[#F1F5F9]">
+        <div className="xl:col-span-4 k-card space-y-5">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
+            <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-[#F1F5F9]">
               <QrCode className="w-4 h-4 text-[#22D3EE]" />
-              <span>Evidence Pack & Merkle QR Seal</span>
+              <span>Evidence Pack &amp; Merkle QR</span>
             </div>
-            <Logo variant="lockup" size="xs" />
+            <Logo variant="mark" size="xs" />
           </div>
 
           <div
-            className={`flex items-start gap-4 transition-opacity duration-300 ${qrVisible ? "opacity-100" : "opacity-20"
-              }`}
+            className={`flex flex-col sm:flex-row xl:flex-col 2xl:flex-row items-start gap-4 transition-opacity duration-300 ${
+              qrVisible ? "opacity-100" : "opacity-20"
+            }`}
           >
             <div className="p-2.5 rounded-xl bg-white shrink-0">
               <ServerQrPreview
                 caseId={evidence.case_id}
                 role={role}
                 reportType="evidence_dossier"
-                size={105}
+                size={96}
                 testId="evidence-merkle-qr"
               />
             </div>
 
-            <div className="min-w-0 space-y-3">
+            <div className="min-w-0 space-y-3 w-full">
               <div>
-                <div className="text-xs font-medium text-[#94A3B8] mb-0.5">
+                <div className="text-xs font-medium text-[#8A9BB3] mb-0.5">
                   Merkle Root (SHA-256)
                 </div>
                 <CopyHash
@@ -321,27 +346,27 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 />
               </div>
               <div>
-                <div className="text-xs font-medium text-[#94A3B8] mb-0.5">
+                <div className="text-xs font-medium text-[#8A9BB3] mb-0.5">
                   QR Payload
                 </div>
-                <div className="font-mono text-xs text-[#94A3B8] break-all">
+                <div className="font-mono text-[11px] text-[#8A9BB3] break-all">
                   {evidence.qr_data}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="space-y-2 pt-3 border-t border-white/[0.06]">
-            <div className="text-xs font-medium text-[#94A3B8]">
+          <div className="space-y-2 pt-3 border-t border-white/[0.08]">
+            <div className="text-xs font-medium text-[#8A9BB3]">
               Merkle Leaves ({evidence.merkle_leaf_count})
             </div>
             <div className="space-y-1.5">
               {evidence.merkle_leaves.map((lf) => (
                 <div
                   key={lf.index}
-                  className="k-tile flex items-center justify-between gap-2 text-xs"
+                  className="k-tile !py-2 !px-3 flex items-center justify-between gap-2 text-xs"
                 >
-                  <span className="font-mono text-[#F1F5F9]">
+                  <span className="font-mono text-[#F1F5F9] truncate">
                     #{lf.index} {lf.item_id}
                   </span>
                   <CopyHash value={lf.data_hash} />
@@ -351,20 +376,20 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
           </div>
         </div>
 
-        {/* Ledger Table at 13px with Sticky Header & Zebra Rows (glass-solid for dense readability) */}
-        <div className="xl:col-span-7 k-glass-solid p-6 space-y-4">
+        {/* Ledger Table (8 cols so hashes do not clip horizontally) */}
+        <div className="xl:col-span-8 k-glass-solid p-5 sm:p-6 space-y-4">
           <h2 className="text-base font-bold text-[#F1F5F9]">
             Immutable SHA-256 Custody Ledger ({displayedBlocks.length})
           </h2>
-          <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/[0.06]">
-            <table className="w-full text-[13px] text-left tabular-nums">
-              <thead className="text-xs font-semibold text-[#94A3B8] border-b border-white/[0.06] sticky top-0 bg-[#1A2233] z-10">
+          <div className="overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl border border-white/[0.08]">
+            <table className="w-full text-[12.5px] text-left tabular-nums">
+              <thead className="text-xs font-semibold text-[#8A9BB3] border-b border-white/[0.08] sticky top-0 bg-[#162033] z-10">
                 <tr>
-                  <th className="py-3 px-3">#</th>
-                  <th className="py-3 px-3">Timestamp (IST)</th>
-                  <th className="py-3 px-3">Action / Actor</th>
-                  <th className="py-3 px-3">Data Digest</th>
-                  <th className="py-3 px-3">Block Hash</th>
+                  <th className="py-3 px-2.5">#</th>
+                  <th className="py-3 px-2.5">Timestamp (IST)</th>
+                  <th className="py-3 px-2.5">Action / Actor</th>
+                  <th className="py-3 px-2.5">Data Digest</th>
+                  <th className="py-3 px-2.5">Block Hash</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
@@ -380,54 +405,56 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                           ? "tampered-block-row"
                           : `evidence-block-${blk.index}`
                       }
-                      className={`transition-colors duration-150 ${isBroken
-                        ? "bg-[#EF4444]/15 border-l-4 border-l-[#EF4444] text-[#FCA5A5]"
-                        : isLitGreen && verifying
-                          ? "bg-[#10B981]/15 border-l-2 border-l-[#10B981] text-[#F1F5F9]"
-                          : "text-[#CBD5E1] even:bg-[#1A2233]/40 hover:bg-[#1A2233]/75"
-                        }`}
+                      className={`transition-colors duration-150 ${
+                        isBroken
+                          ? "bg-[#EF4444]/15 border-l-4 border-l-[#EF4444] text-[#FCA5A5]"
+                          : isLitGreen && verifying
+                            ? "bg-[#10B981]/15 border-l-2 border-l-[#10B981] text-[#F1F5F9]"
+                            : "text-[#CBD5E1] even:bg-[#162033]/35 hover:bg-[#162033]/70"
+                      }`}
                     >
-                      <td className="py-2.5 px-3 font-mono">
+                      <td className="py-2.5 px-2.5 font-mono">
                         <div className="flex items-center gap-1.5">
                           <span>{blk.index}</span>
                           {isBroken && (
-                            <span className="text-xs font-sans font-semibold px-1.5 py-0.5 rounded bg-[#EF4444]/25 text-[#FCA5A5]">
+                            <span className="text-[11px] font-sans font-semibold px-1.5 py-0.5 rounded bg-[#EF4444]/25 text-[#FCA5A5]">
                               BROKEN
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 font-mono text-[#94A3B8] whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 font-mono text-xs text-[#8A9BB3] whitespace-nowrap">
                         {formatIstTimestamp(blk.timestamp)}
                       </td>
-                      <td className="py-2.5 px-3">
-                        <span
-                          className={`font-mono font-semibold ${isBroken ? "text-[#EF4444]" : "text-[#F1F5F9]"
-                            }`}
+                      <td className="py-2.5 px-2.5">
+                        <div
+                          className={`font-mono font-semibold ${
+                            isBroken ? "text-[#EF4444]" : "text-[#F1F5F9]"
+                          }`}
                         >
                           {String(blk.payload?.action ?? "event")}
-                        </span>{" "}
-                        <span className="text-xs text-[#94A3B8]">
+                        </div>
+                        <div className="text-[11px] text-[#8A9BB3]">
                           ({String(blk.payload?.actor ?? "system")})
-                        </span>
+                        </div>
                         {typeof blk.payload?.account_id === "string" && (
-                          <div className="text-xs text-[#22D3EE] mt-0.5">
+                          <div className="text-[11px] text-[#22D3EE] mt-0.5">
                             {
                               getEntityDisplay(
                                 blk.payload.account_id,
                                 "supervisor"
                               ).displayName
                             }{" "}
-                            <code className="font-mono text-[#94A3B8]">
+                            <code className="font-mono text-[#8A9BB3]">
                               {blk.payload.account_id}
                             </code>
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2.5 px-2.5 whitespace-nowrap">
                         <CopyHash value={blk.data_digest} />
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-2.5 px-2.5 whitespace-nowrap">
                         <CopyHash value={blk.block_hash} />
                       </td>
                     </tr>
@@ -450,7 +477,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl k-glass-3 p-6 space-y-5 max-h-[85vh] overflow-y-auto print:bg-white print:text-black"
+            className="w-full max-w-2xl k-glass-3 k-modal-enter p-6 space-y-5 max-h-[85vh] overflow-y-auto print:bg-white print:text-black"
           >
             <div className="flex items-start justify-between gap-4 pb-3 border-b border-white/[0.08]">
               <div className="space-y-1">
@@ -458,23 +485,24 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 <h3 className="text-lg font-bold text-[#F1F5F9] pt-1">
                   Court-Ready Chain-of-Custody Evidence Dossier
                 </h3>
-                <p className="text-xs text-[#94A3B8]">
-                  Generated offline · BSA 2023 §63 / IT Act §65B verifiable Merkle & SHA-256 seal
+                <p className="text-xs text-[#8A9BB3]">
+                  Generated offline · BSA 2023 §63 / IT Act §65B verifiable Merkle
+                  &amp; SHA-256 seal
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setDossierOpen(false)}
                 aria-label="Close Evidence Dossier"
-                className="text-[#94A3B8] hover:text-[#F1F5F9] p-1 rounded-lg print:hidden"
+                className="text-[#8A9BB3] hover:text-[#F1F5F9] p-1.5 rounded-lg print:hidden"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#94A3B8]">Chain Integrity</div>
+                <div className="text-[#8A9BB3]">Chain Integrity</div>
                 <div className="font-mono font-bold text-[#10B981]">
                   {effectiveValid
                     ? `INTACT (${displayedBlocks.length} blocks)`
@@ -482,8 +510,8 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 </div>
               </div>
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#94A3B8]">Merkle Bundle</div>
-                <div className="font-mono font-bold text-[#E8EEF7]">
+                <div className="text-[#8A9BB3]">Merkle Bundle</div>
+                <div className="font-mono font-bold text-[#F1F5F9]">
                   {evidence.bundle_valid
                     ? `VALID (${evidence.merkle_leaf_count} leaves)`
                     : "FAILED"}
@@ -502,20 +530,20 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 />
               </div>
               <div className="min-w-0 space-y-1 text-xs">
-                <div className="font-medium text-[#94A3B8]">
+                <div className="font-medium text-[#8A9BB3]">
                   Merkle Root (SHA-256)
                 </div>
-                <div className="font-mono text-[#E8EEF7] break-all">
+                <div className="font-mono text-[#F1F5F9] break-all">
                   {evidence.merkle_root}
                 </div>
-                <div className="font-mono text-[#94A3B8] break-all">
+                <div className="font-mono text-[#8A9BB3] break-all">
                   {evidence.qr_data}
                 </div>
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#94A3B8]">
+              <div className="text-xs font-semibold text-[#8A9BB3]">
                 Custody Block Summary ({displayedBlocks.length} blocks)
               </div>
               <div className="rounded-xl border border-white/[0.08] divide-y divide-white/[0.06] max-h-48 overflow-y-auto text-xs">
@@ -524,10 +552,10 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                     key={`dossier-blk-${blk.index}`}
                     className="px-3 py-2 flex items-center justify-between gap-3"
                   >
-                    <span className="font-mono text-[#E8EEF7]">
+                    <span className="font-mono text-[#F1F5F9]">
                       #{blk.index} · {String(blk.payload?.action ?? "event")}
                     </span>
-                    <span className="font-mono text-[#94A3B8]">
+                    <span className="font-mono text-[#8A9BB3]">
                       {formatIstTimestamp(blk.timestamp)}
                     </span>
                   </div>

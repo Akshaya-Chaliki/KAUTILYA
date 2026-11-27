@@ -1,11 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  Compass,
   Database,
   FolderUp,
   GitFork,
+  Lock,
   PlayCircle,
   ShieldBan,
+  Star,
   X,
 } from "lucide-react";
 import { fetchCurrentSession, logoutSession, setUnauthorizedHandler } from "./api/client";
@@ -18,6 +21,7 @@ import { GlassBackdrop } from "./components/common/GlassBackdrop";
 import { GuidedDemoOverlay } from "./components/common/GuidedDemoOverlay";
 import { Logo } from "./components/common/Logo";
 import { SkeletonLoader } from "./components/common/SkeletonLoader";
+import { ToastViewport } from "./components/common/Toast";
 import { CopilotPanel } from "./components/copilot/CopilotPanel";
 import { CryptoWatchlistPanel } from "./components/crypto/CryptoWatchlistPanel";
 import { EvidenceAuditPanel } from "./components/evidence/EvidenceAuditPanel";
@@ -36,6 +40,7 @@ import { VictimRefundsPanel } from "./components/recovery/VictimRefundsPanel";
 import { FundTrailReplay } from "./components/replay/FundTrailReplay";
 import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel";
 import { useCaseData, type ScreenTab } from "./hooks/useCaseData";
+import { formatINR } from "./utils/format";
 import { usePerformanceMode } from "./utils/performanceMode";
 
 export function App(): React.ReactElement {
@@ -45,6 +50,7 @@ export function App(): React.ReactElement {
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
   const [guidedOpen, setGuidedOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const { performanceMode, togglePerformanceMode } = usePerformanceMode();
 
   useEffect(() => {
@@ -53,6 +59,7 @@ export function App(): React.ReactElement {
       setShowHero(false);
       setGuidedOpen(false);
       setCommandOpen(false);
+      setMobileNavOpen(false);
       setSessionNotice("Your session expired or was revoked. Please sign in again.");
     });
     return () => setUnauthorizedHandler(null);
@@ -179,7 +186,19 @@ export function App(): React.ReactElement {
       refunds: attribution?.victims.length,
       crypto: cryptoWatchlist?.matched_count,
     }),
-    [presets.length, highRiskCount, graph?.nodes.length, freezeList?.freeze_list.length, attribution?.victims.length, cryptoWatchlist?.matched_count]
+    [
+      presets.length,
+      highRiskCount,
+      graph?.nodes.length,
+      freezeList?.freeze_list.length,
+      attribution?.victims.length,
+      cryptoWatchlist?.matched_count,
+    ]
+  );
+
+  const recommendedPreset = useMemo(
+    () => presets.find((p) => p.preset_id === "demo_case") ?? presets[0] ?? null,
+    [presets]
   );
 
   const handleLogin = (nextSession: OperatorSession) => {
@@ -193,6 +212,7 @@ export function App(): React.ReactElement {
     setSession(null);
     setGuidedOpen(false);
     setCommandOpen(false);
+    setMobileNavOpen(false);
   };
 
   const handleInspectAccount = (accountId: string) => {
@@ -202,8 +222,11 @@ export function App(): React.ReactElement {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen bg-[#0B0F17] text-[#E8EEF7] flex items-center justify-center">
-        <span className="text-xs text-[#94A3B8]">Checking session...</span>
+      <div className="min-h-screen bg-[#080C14] text-[#F1F5F9] flex flex-col items-center justify-center gap-3">
+        <Logo variant="mark" size="lg" />
+        <span className="text-xs font-mono text-[#8A9BB3]">
+          Checking operator session...
+        </span>
       </div>
     );
   }
@@ -231,7 +254,7 @@ export function App(): React.ReactElement {
     activeTab !== "evidence";
 
   return (
-    <div className="relative h-screen overflow-hidden bg-[#0B0F17] text-[#E8EEF7] flex flex-col">
+    <div className="relative h-screen overflow-hidden bg-[#080C14] text-[#F1F5F9] flex flex-col">
       <GlassBackdrop paused={performanceMode} />
       {/* 2px Cyan Route-Change Top Progress Bar */}
       <div
@@ -257,26 +280,29 @@ export function App(): React.ReactElement {
         onLoadPreset={(pid) => void loadPreset(pid, "alerts")}
         onOpenGuidedDemo={() => setGuidedOpen(true)}
         onOpenCommandPalette={() => setCommandOpen(true)}
+        onOpenMobileNav={() => setMobileNavOpen(true)}
         performanceMode={performanceMode}
         onTogglePerformanceMode={togglePerformanceMode}
       />
 
       <WorkflowStepper activeTab={activeTab} onTabChange={setActiveTab} />
 
-      <div className="relative z-10 flex flex-1 min-h-0 overflow-hidden">
+      <div className="relative flex flex-1 min-h-0 overflow-hidden">
         <NavSidebar
           activeTab={activeTab}
           onTabChange={setActiveTab}
           counts={navCounts}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
         />
 
         {/* Only the main content area scrolls */}
         <main className="flex-1 min-w-0 overflow-y-auto">
-          <div className="max-w-[1440px] mx-auto p-6 space-y-6">
+          <div className="max-w-[1440px] mx-auto p-4 sm:p-6 space-y-6">
             {error && (
               <div
                 role="alert"
-                className="flex items-center justify-between gap-3 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/45 px-5 py-3.5 text-sm text-[#FCA5A5]"
+                className="flex items-center justify-between gap-3 rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/45 px-4 sm:px-5 py-3.5 text-sm text-[#FCA5A5] k-page-enter"
               >
                 <div className="flex items-center gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 text-[#EF4444]" />
@@ -286,7 +312,7 @@ export function App(): React.ReactElement {
                   type="button"
                   aria-label="Dismiss error"
                   onClick={clearError}
-                  className="text-[#FCA5A5] hover:text-[#F1F5F9] p-1"
+                  className="text-[#FCA5A5] hover:text-[#F1F5F9] p-1 rounded-lg"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -337,76 +363,138 @@ export function App(): React.ReactElement {
                     onGoToGraph={() => setActiveTab("graph")}
                   />
                 ) : !caseMeta ? (
-                  <div className="k-card space-y-6">
-                    <div className="flex flex-wrap items-center justify-between gap-6">
-                      <div className="space-y-2 max-w-2xl">
-                        <h1 className="text-2xl font-bold text-[#F1F5F9]">
-                          Start an Investigation
-                        </h1>
-                        <p className="text-sm text-[#94A3B8] leading-relaxed">
-                          Open the canonical Operation Golden Hour case, explore{" "}
-                          {presets.length || 11} pre-built fraud typologies, or
-                          import bank CSVs, PDFs, and complaint narratives.
-                        </p>
+                  <div className="space-y-6 k-page-enter">
+                    {/* Command Center Landing Card */}
+                    <div className="k-card relative overflow-hidden space-y-6 border-[#22D3EE]/30">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div className="space-y-3 max-w-2xl">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full k-chip-accent">
+                              <Star className="w-3 h-3" />
+                              <span>Forensic Command Center</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full k-chip-success">
+                              <Lock className="w-3 h-3" />
+                              <span>Air-Gapped · Zero Cloud</span>
+                            </span>
+                          </div>
+
+                          <h1 className="text-2xl sm:text-3xl font-bold text-[#F1F5F9] tracking-tight">
+                            Start an Investigation
+                          </h1>
+                          <p className="text-sm text-[#B6C4D8] leading-relaxed">
+                            Open the canonical Operation Golden Hour case, explore{" "}
+                            {presets.length || 11} pre-built fraud typologies, or
+                            import bank CSVs, pdfplumber PDFs, and complaint
+                            narratives with automated data-quality checks.
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => void loadDemo("alerts")}
+                            className="k-btn-primary h-11 px-5"
+                          >
+                            <Database className="w-4 h-4" />
+                            <span>Open Demo Case</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("ingest")}
+                            className="k-btn-secondary h-11 px-5"
+                          >
+                            <FolderUp className="w-4 h-4 text-[#22D3EE]" />
+                            <span>Open Cases & Import Data</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGuidedOpen(true)}
+                            className="k-btn-ghost h-11 px-4 text-[#B6C4D8]"
+                          >
+                            <Compass className="w-4 h-4 text-[#22D3EE]" />
+                            <span>30s Tour</span>
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => void loadDemo("alerts")}
-                          className="k-btn-primary px-5"
-                        >
-                          <Database className="w-4 h-4" />
-                          <span>Open Demo Case</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("ingest")}
-                          className="k-btn-secondary px-5"
-                        >
-                          <FolderUp className="w-4 h-4 text-[#22D3EE]" />
-                          <span>Open Cases & Import Data</span>
-                        </button>
-                      </div>
+                      {/* Real Preview Strip of Canonical Case if loaded in presets */}
+                      {recommendedPreset && (
+                        <div className="k-tile p-4 flex flex-wrap items-center justify-between gap-4 border-[#22D3EE]/25 bg-[#080C14]/70">
+                          <div className="space-y-0.5">
+                            <div className="text-xs font-semibold text-[#22D3EE]">
+                              Recommended Starting Scenario · {recommendedPreset.title}
+                            </div>
+                            <div className="text-xs text-[#8A9BB3]">
+                              {recommendedPreset.description}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-4 text-xs tabular-nums">
+                            <div>
+                              <span className="text-[#8A9BB3]">Topology: </span>
+                              <strong className="font-mono text-[#F1F5F9]">
+                                {recommendedPreset.num_accounts} accounts ·{" "}
+                                {recommendedPreset.num_transactions} txns
+                              </strong>
+                            </div>
+                            <div>
+                              <span className="text-[#8A9BB3]">Traced Remaining: </span>
+                              <strong className="font-mono text-[#10B981]">
+                                {formatINR(recommendedPreset.recoverable_amount)}
+                              </strong>
+                            </div>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    {/* 4-Phase Investigation Pipeline Cards */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                       {[
                         {
                           icon: FolderUp,
+                          tab: "ingest" as ScreenTab,
                           title: "1. Ingest Data",
-                          desc: "Upload bank CSVs, pdfplumber PDFs, or pick a fraud typology.",
+                          desc: "Upload bank CSVs, pdfplumber PDFs, or pick a fraud typology with pre-flight validation.",
                         },
                         {
                           icon: GitFork,
+                          tab: "graph" as ScreenTab,
                           title: "2. Trace Trail",
-                          desc: "Follow directional fund flows and SHAP explanations to suspected collector Z.",
+                          desc: "Follow directional fund flows and SHAP explanations to suspected collector hub.",
                         },
                         {
                           icon: ShieldBan,
+                          tab: "freeze" as ScreenTab,
                           title: "3. Golden-Hour Freeze",
-                          desc: "Simulate delay leakage and execute supervisor-only freezes.",
+                          desc: "Simulate delay leakage and execute supervisor-only freeze approvals.",
                         },
                         {
                           icon: PlayCircle,
+                          tab: "evidence" as ScreenTab,
                           title: "4. Seal & Audit",
-                          desc: "Verify SHA-256 hash chains, Merkle roots, and court citations.",
+                          desc: "Verify SHA-256 hash chains, Merkle roots, and court-ready PDF citations.",
                         },
-                      ].map((card) => {
+                      ].map((card, idx) => {
                         const Icon = card.icon;
                         return (
-                          <div
+                          <button
                             key={card.title}
-                            className="rounded-2xl bg-[#1A2233] p-5 space-y-2"
+                            type="button"
+                            onClick={() => setActiveTab(card.tab)}
+                            style={{ "--k-stagger": idx } as React.CSSProperties}
+                            className="k-card-interactive k-stagger-item text-left p-5 space-y-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
                           >
-                            <Icon className="w-5 h-5 text-[#22D3EE]" />
+                            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#22D3EE]/12 border border-[#22D3EE]/25 text-[#22D3EE]">
+                              <Icon className="w-4 h-4" />
+                            </div>
                             <div className="text-sm font-bold text-[#F1F5F9]">
                               {card.title}
                             </div>
-                            <p className="text-sm text-[#94A3B8]">
+                            <p className="text-xs sm:text-sm text-[#8A9BB3] leading-relaxed">
                               {card.desc}
                             </p>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -470,24 +558,29 @@ export function App(): React.ReactElement {
                       </div>
                     )}
 
-                    {activeTab === "refunds" && (attribution || attributionLoading || attributionError) && (
-                      <div key="tab-refunds" className="k-page-enter">
-                        <VictimRefundsPanel
-                          attribution={attribution}
-                          comparisonAttribution={comparisonAttribution}
-                          replay={replay}
-                          method={attributionMethod}
-                          role={role}
-                          loading={attributionLoading}
-                          error={attributionError}
-                          onRetry={() => void retryAttribution()}
-                          onMethodChange={(m) => void changeAttributionMethod(m)}
-                          onGenerateReport={requestAttributionReport}
-                          actorName={session.operatorName}
-                          onAuditUpdated={refreshAudit}
-                        />
-                      </div>
-                    )}
+                    {activeTab === "refunds" &&
+                      (attribution ||
+                        attributionLoading ||
+                        attributionError) && (
+                        <div key="tab-refunds" className="k-page-enter">
+                          <VictimRefundsPanel
+                            attribution={attribution}
+                            comparisonAttribution={comparisonAttribution}
+                            replay={replay}
+                            method={attributionMethod}
+                            role={role}
+                            loading={attributionLoading}
+                            error={attributionError}
+                            onRetry={() => void retryAttribution()}
+                            onMethodChange={(m) =>
+                              void changeAttributionMethod(m)
+                            }
+                            onGenerateReport={requestAttributionReport}
+                            actorName={session.operatorName}
+                            onAuditUpdated={refreshAudit}
+                          />
+                        </div>
+                      )}
 
                     {activeTab === "agents" && agentsTrace && (
                       <div key="tab-agents" className="k-page-enter">
@@ -564,9 +657,9 @@ export function App(): React.ReactElement {
 
             <footer
               data-testid="synthetic-disclaimer-footer"
-              className="pt-4 pb-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]"
+              className="pt-4 pb-2 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2 text-xs text-[#8A9BB3]"
             >
-              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#121826] border border-white/[0.06]">
+              <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0F1624] border border-white/[0.07]">
                 <Logo variant="mark" size="xs" />
                 <span>Synthetic demo data - no real persons or institutions</span>
               </span>
@@ -597,6 +690,8 @@ export function App(): React.ReactElement {
         performanceMode={performanceMode}
         onTogglePerformanceMode={togglePerformanceMode}
       />
+
+      <ToastViewport />
     </div>
   );
 }

@@ -9,6 +9,7 @@ import {
 import type { AgentsTraceResponse, Role } from "../../api/types";
 import { formatINR } from "../../utils/format";
 import { canApproveFreezes, maskAccountId } from "../../utils/rbac";
+import { PageHeader } from "../common/SkeletonLoader";
 
 interface AgentPipelinePanelProps {
   agentsTrace: AgentsTraceResponse;
@@ -18,12 +19,12 @@ interface AgentPipelinePanelProps {
 
 function statusStyle(status: string): string {
   if (status === "COMPLETED") {
-    return "bg-emerald-500/15 text-emerald-300 border-emerald-500/45";
+    return "k-chip-success";
   }
   if (status === "AWAITING_APPROVAL") {
-    return "bg-crimson-500/20 text-crimson-300 border-crimson-500/65";
+    return "k-chip-danger";
   }
-  return "bg-obsidian-950 text-chrome-400 border-chrome-600/40";
+  return "k-chip-neutral";
 }
 
 export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
@@ -35,14 +36,11 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
 
   return (
     <section aria-label="Multi-agent pipeline trace" className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
-          7-Agent Execution Trace
-        </h1>
-        <p className="text-sm text-[#94A3B8]">
-          Step-by-step autonomous forensic pipeline strictly halted at the mandatory Supervisor Human Approval Gate.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Step 4 · Deterministic Orchestration"
+        title="7-Agent Execution Trace"
+        description="Step-by-step autonomous forensic pipeline strictly halted at the mandatory Supervisor Human Approval Gate."
+      />
 
       {/* 7-Agent Sequence Banner */}
       <div className="k-card space-y-5">
@@ -71,8 +69,8 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
               </span>
             </button>
           ) : (
-            <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-500/15 border border-emerald-500/45 px-3.5 py-2 text-xs text-emerald-200">
-              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+            <div className="inline-flex items-center gap-2 rounded-xl k-chip-success px-3.5 py-2 text-xs">
+              <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
               <span>
                 Approved by <strong>{agentsTrace.approved_by}</strong>
               </span>
@@ -89,31 +87,31 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
             <div
               key={ag.name}
               data-testid={`agent-card-${ag.name}`}
-              className={`rounded-xl border p-4 space-y-2 ${
+              className={`rounded-xl border p-4 space-y-2 transition-colors ${
                 ag.status === "AWAITING_APPROVAL"
-                  ? "bg-crimson-500/10 border-crimson-500/70 shadow-laser"
+                  ? "bg-[#EF4444]/10 border-[#EF4444]/65 shadow-laser"
                   : ag.status === "COMPLETED"
-                    ? "bg-obsidian-950 border-chrome-600/45"
-                    : "bg-obsidian-950/60 border-chrome-600/30 opacity-80"
+                    ? "bg-[#080C14]/85 border-white/[0.1]"
+                    : "bg-[#080C14]/55 border-white/[0.06] opacity-85"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono text-chrome-400">
+                <span className="text-[10px] font-mono text-[#8A9BB3]">
                   AGENT 0{ag.order}
                 </span>
                 <span
-                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${statusStyle(
+                  className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${statusStyle(
                     ag.status
                   )}`}
                 >
                   {ag.status}
                 </span>
               </div>
-              <div className="font-mono font-bold text-sm text-white">
+              <div className="font-mono font-bold text-sm text-[#F1F5F9]">
                 {ag.name}
               </div>
-              <div className="text-[11px] text-chrome-400">{ag.role}</div>
-              <p className="text-xs text-chrome-200 pt-1 border-t border-chrome-600/25">
+              <div className="text-[11px] text-[#8A9BB3]">{ag.role}</div>
+              <p className="text-xs text-[#CBD5E1] pt-1.5 border-t border-white/[0.06] leading-relaxed">
                 {ag.summary}
               </p>
             </div>
@@ -124,24 +122,30 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
             data-testid="human-approval-gate-card"
             className={`rounded-xl border p-4 space-y-2 ${
               agentsTrace.approval_granted
-                ? "bg-emerald-500/10 border-emerald-500/45"
-                : "bg-crimson-500/15 border-crimson-500 shadow-laser"
+                ? "bg-[#10B981]/10 border-[#10B981]/45"
+                : "bg-[#EF4444]/14 border-[#EF4444] shadow-laser"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono text-crimson-300 font-bold">
+              <span
+                className={`text-[10px] font-mono font-bold ${
+                  agentsTrace.approval_granted
+                    ? "text-[#6EE7B7]"
+                    : "text-[#FCA5A5]"
+                }`}
+              >
                 MANDATORY GATE
               </span>
               {agentsTrace.approval_granted ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
               ) : (
-                <Lock className="w-4 h-4 text-crimson-400" />
+                <Lock className="w-4 h-4 text-[#EF4444]" />
               )}
             </div>
-            <div className="font-bold text-sm text-white">
+            <div className="font-bold text-sm text-[#F1F5F9]">
               Human Approval Gate
             </div>
-            <p className="text-xs text-chrome-200">
+            <p className="text-xs text-[#CBD5E1] leading-relaxed">
               {agentsTrace.approval_granted
                 ? `Released by ${agentsTrace.approved_by} for ${agentsTrace.approved_accounts
                     .map((a) => maskAccountId(a, role))
@@ -155,8 +159,8 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
       {/* Post-Approval Legal Notices & Report Dossier */}
       {agentsTrace.approval_granted && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="rounded-2xl obsidian-glass border border-chrome-600/45 p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-crimson-400">
+          <div className="k-glass-solid p-5 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#22D3EE]">
               <FileText className="w-4 h-4" />
               <span>
                 LegalAgent Drafted Notices ({agentsTrace.legal_notices.length})
@@ -166,7 +170,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
               {agentsTrace.legal_notices.map((notice, i) => (
                 <div
                   key={i}
-                  className="rounded-lg bg-obsidian-950 border border-chrome-600/40 p-3 text-xs text-chrome-200 leading-relaxed"
+                  className="k-tile p-3 text-xs text-[#CBD5E1] leading-relaxed"
                 >
                   {notice}
                 </div>
@@ -175,40 +179,40 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
           </div>
 
           {agentsTrace.final_report && (
-            <div className="rounded-2xl obsidian-glass border border-chrome-600/45 p-5 space-y-3 tabular-nums">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+            <div className="k-glass-solid p-5 space-y-3 tabular-nums">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#10B981]">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>ReportAgent Sealed Dossier</span>
               </div>
               <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="rounded-lg bg-obsidian-950 border border-chrome-600/35 p-3">
-                  <div className="text-chrome-400">Total Victim Loss</div>
-                  <div className="font-mono font-bold text-white text-sm mt-0.5">
+                <div className="k-tile p-3">
+                  <div className="text-[#8A9BB3]">Total Victim Loss</div>
+                  <div className="font-mono font-bold text-[#F1F5F9] text-sm mt-0.5">
                     {formatINR(
                       Number(agentsTrace.final_report.total_victim_loss ?? 0)
                     )}
                   </div>
                 </div>
-                <div className="rounded-lg bg-obsidian-950 border border-chrome-600/35 p-3">
-                  <div className="text-chrome-400">Approved Freeze Sum</div>
-                  <div className="font-mono font-bold text-crimson-400 text-sm mt-0.5">
+                <div className="k-tile p-3">
+                  <div className="text-[#8A9BB3]">Approved Freeze Sum</div>
+                  <div className="font-mono font-bold text-[#10B981] text-sm mt-0.5">
                     {formatINR(
                       Number(agentsTrace.final_report.total_recovered ?? 0)
                     )}
                   </div>
                 </div>
-                <div className="rounded-lg bg-obsidian-950 border border-chrome-600/35 p-3">
-                  <div className="text-chrome-400">Suspected Collector</div>
-                  <div className="font-mono font-bold text-chrome-100 mt-0.5">
+                <div className="k-tile p-3">
+                  <div className="text-[#8A9BB3]">Suspected Collector</div>
+                  <div className="font-mono font-bold text-[#F1F5F9] mt-0.5">
                     {maskAccountId(
                       String(agentsTrace.final_report.top_collector ?? "—"),
                       role
                     )}
                   </div>
                 </div>
-                <div className="rounded-lg bg-obsidian-950 border border-chrome-600/35 p-3">
-                  <div className="text-chrome-400">Logged Trace Events</div>
-                  <div className="font-mono font-bold text-chrome-100 mt-0.5">
+                <div className="k-tile p-3">
+                  <div className="text-[#8A9BB3]">Logged Trace Events</div>
+                  <div className="font-mono font-bold text-[#F1F5F9] mt-0.5">
                     {String(agentsTrace.final_report.audit_trail_events ?? 0)}
                   </div>
                 </div>
@@ -219,35 +223,38 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
       )}
 
       {/* Per-Step Execution Log */}
-      <div className="rounded-2xl obsidian-glass border border-chrome-600/45 p-5 space-y-3">
-        <h3 className="text-sm font-bold text-chrome-100">
-          Per-Step Agent & Tool Execution Log ({agentsTrace.step_logs.length})
+      <div className="k-glass-solid p-5 space-y-3">
+        <h3 className="text-sm font-bold text-[#F1F5F9]">
+          Per-Step Agent &amp; Tool Execution Log ({agentsTrace.step_logs.length})
         </h3>
         <div className="overflow-x-auto max-h-72 overflow-y-auto">
           <table className="w-full text-xs text-left tabular-nums">
-            <thead className="text-chrome-400 border-b border-chrome-600/40 sticky top-0 bg-obsidian-900">
+            <thead className="text-[#8A9BB3] border-b border-white/[0.08] sticky top-0 bg-[#0F1624]">
               <tr>
-                <th className="py-2 pr-3">Timestamp</th>
-                <th className="py-2 pr-3">Agent</th>
-                <th className="py-2 pr-3">Action</th>
-                <th className="py-2 pr-3">Status</th>
-                <th className="py-2">Details</th>
+                <th className="py-2.5 pr-3">Timestamp</th>
+                <th className="py-2.5 pr-3">Agent</th>
+                <th className="py-2.5 pr-3">Action</th>
+                <th className="py-2.5 pr-3">Status</th>
+                <th className="py-2.5">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-obsidian-800">
+            <tbody className="divide-y divide-white/[0.06]">
               {agentsTrace.step_logs.map((log, idx) => (
-                <tr key={idx} className="text-chrome-300">
-                  <td className="py-2 pr-3 font-mono text-chrome-400 whitespace-nowrap">
+                <tr
+                  key={idx}
+                  className="text-[#CBD5E1] hover:bg-white/[0.03]"
+                >
+                  <td className="py-2 pr-3 font-mono text-[#8A9BB3] whitespace-nowrap">
                     {log.timestamp.slice(0, 19).replace("T", " ")}
                   </td>
-                  <td className="py-2 pr-3 font-mono font-semibold text-chrome-100">
+                  <td className="py-2 pr-3 font-mono font-semibold text-[#F1F5F9]">
                     {log.agent}
                   </td>
-                  <td className="py-2 pr-3 font-mono text-crimson-300">
+                  <td className="py-2 pr-3 font-mono text-[#22D3EE]">
                     {log.action}
                   </td>
                   <td className="py-2 pr-3 font-mono">{log.status}</td>
-                  <td className="py-2 font-mono text-[11px] text-chrome-400 truncate max-w-md">
+                  <td className="py-2 font-mono text-[11px] text-[#8A9BB3] truncate max-w-md">
                     {JSON.stringify(log.details)}
                   </td>
                 </tr>

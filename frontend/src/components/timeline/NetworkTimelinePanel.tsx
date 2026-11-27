@@ -3,6 +3,8 @@ import { Clock } from "lucide-react";
 import type { ReplayResponse, Role } from "../../api/types";
 import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
+import { EntityLabel } from "../common/EntityLabel";
+import { PageHeader } from "../common/SkeletonLoader";
 
 interface NetworkTimelinePanelProps {
   replay: ReplayResponse;
@@ -34,14 +36,11 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
 
   return (
     <section aria-label="Network growth timeline" className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
-          Network Timeline
-        </h1>
-        <p className="text-sm text-[#94A3B8]">
-          Scrub chronologically through transaction timestamps to inspect when accounts and links entered the syndicate.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Step 2 · Temporal Expansion"
+        title="Network Timeline"
+        description="Scrub chronologically through transaction timestamps to inspect when accounts and links entered the syndicate."
+      />
 
       <div className="k-card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -50,7 +49,7 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
             <span>Chronological Expansion Slider</span>
           </div>
           {firstStep && currentStep && (
-            <div className="font-mono text-xs bg-[#0B0F17] border border-[#263045] rounded-xl px-3 py-1.5 text-[#CBD5E1] tabular-nums">
+            <div className="font-mono text-xs bg-[#080C14] border border-white/[0.1] rounded-xl px-3 py-1.5 text-[#CBD5E1] tabular-nums">
               {firstStep.timestamp} → {currentStep.timestamp}
             </div>
           )}
@@ -68,31 +67,31 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
           />
           <span
             data-testid="timeline-counter"
-            className="font-mono text-xs text-crimson-300 font-bold tabular-nums"
+            className="font-mono text-xs text-[#22D3EE] font-bold tabular-nums shrink-0"
           >
             {clampedIdx} / {replay.total_steps} txns
           </span>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 text-xs tabular-nums">
-          <div className="rounded-xl bg-obsidian-950 border border-chrome-600/40 p-3">
-            <div className="text-chrome-400">Active Accounts</div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs tabular-nums">
+          <div className="k-tile p-3.5">
+            <div className="text-[#8A9BB3]">Active Accounts</div>
             <div
               data-testid="timeline-active-accounts"
-              className="text-xl font-black font-mono text-white mt-0.5"
+              className="text-xl font-bold font-mono text-[#F1F5F9] mt-0.5"
             >
               {activeAccounts.length}
             </div>
           </div>
-          <div className="rounded-xl bg-obsidian-950 border border-chrome-600/40 p-3">
-            <div className="text-chrome-400">Visible Edges</div>
-            <div className="text-xl font-black font-mono text-crimson-400 mt-0.5">
+          <div className="k-tile p-3.5">
+            <div className="text-[#8A9BB3]">Visible Edges</div>
+            <div className="text-xl font-bold font-mono text-[#22D3EE] mt-0.5">
               {visibleSteps.length}
             </div>
           </div>
-          <div className="rounded-xl bg-obsidian-950 border border-chrome-600/40 p-3">
-            <div className="text-chrome-400">Latest Channel</div>
-            <div className="text-xl font-black font-mono text-chrome-100 mt-0.5">
+          <div className="k-tile p-3.5">
+            <div className="text-[#8A9BB3]">Latest Channel</div>
+            <div className="text-xl font-bold font-mono text-[#F1F5F9] mt-0.5">
               {currentStep?.channel ?? "—"}
             </div>
           </div>
@@ -100,57 +99,68 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-5 rounded-2xl obsidian-glass border border-chrome-600/45 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-chrome-100">
+        <div className="lg:col-span-5 k-glass-solid p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[#F1F5F9]">
             Active Entities ({activeAccounts.length})
           </h3>
-          <div className="grid grid-cols-2 gap-2">
-            {activeAccounts.map((aid) => (
-              <div
-                key={aid}
-                className="rounded-lg bg-obsidian-950 border border-chrome-600/40 px-3 py-2 flex items-center justify-between text-xs"
-              >
-                <span className="font-mono font-bold text-chrome-100">
-                  {maskAccountId(aid, role)}
-                </span>
-                <span className="text-[10px] uppercase text-chrome-400">
-                  {accountTypes[aid] ?? "unknown"}
-                </span>
-              </div>
-            ))}
-          </div>
+          {activeAccounts.length === 0 ? (
+            <p className="text-xs text-[#8A9BB3] py-6 text-center">
+              Move the slider above to inspect active syndicate accounts.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {activeAccounts.map((aid) => (
+                <div
+                  key={aid}
+                  className="k-tile !p-2.5 flex items-center justify-between gap-2 text-xs"
+                >
+                  <EntityLabel
+                    accountId={aid}
+                    role={role}
+                    showSecondary={false}
+                  />
+                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-white/[0.06] text-[#8A9BB3] shrink-0">
+                    {accountTypes[aid] ?? "unknown"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="lg:col-span-7 rounded-2xl obsidian-glass border border-chrome-600/45 p-5 space-y-3">
-          <h3 className="text-sm font-bold text-chrome-100">
+        <div className="lg:col-span-7 k-glass-solid p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[#F1F5F9]">
             Edges Appearing Up To Step {clampedIdx}
           </h3>
-          <div className="overflow-x-auto max-h-72 overflow-y-auto">
+          <div className="overflow-x-auto max-h-80 overflow-y-auto">
             <table className="w-full text-xs text-left tabular-nums">
-              <thead className="text-chrome-400 border-b border-chrome-600/40 sticky top-0 bg-obsidian-900">
+              <thead className="text-[#8A9BB3] border-b border-white/[0.08] sticky top-0 bg-[#0F1624]">
                 <tr>
-                  <th className="py-2 pr-2">Txn</th>
-                  <th className="py-2 pr-2">From → To</th>
-                  <th className="py-2 pr-2">Amount</th>
-                  <th className="py-2 pr-2">Channel</th>
-                  <th className="py-2">Timestamp</th>
+                  <th className="py-2.5 pr-2">Txn</th>
+                  <th className="py-2.5 pr-2">From → To</th>
+                  <th className="py-2.5 pr-2 text-right">Amount</th>
+                  <th className="py-2.5 pr-2">Channel</th>
+                  <th className="py-2.5">Timestamp</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-obsidian-800">
+              <tbody className="divide-y divide-white/[0.06]">
                 {visibleSteps.map((s) => (
-                  <tr key={s.txn_id} className="text-chrome-300">
-                    <td className="py-2 pr-2 font-mono font-semibold text-crimson-300">
+                  <tr
+                    key={s.txn_id}
+                    className="text-[#CBD5E1] hover:bg-white/[0.03]"
+                  >
+                    <td className="py-2 pr-2 font-mono font-semibold text-[#22D3EE]">
                       {s.txn_id}
                     </td>
-                    <td className="py-2 pr-2 font-mono text-chrome-100">
+                    <td className="py-2 pr-2 font-mono text-[#F1F5F9]">
                       {maskAccountId(s.from_account, role)} →{" "}
                       {maskAccountId(s.to_account, role)}
                     </td>
-                    <td className="py-2 pr-2 font-mono text-white">
+                    <td className="py-2 pr-2 font-mono text-right font-semibold text-[#F1F5F9]">
                       {formatINR(s.amount)}
                     </td>
                     <td className="py-2 pr-2 font-mono">{s.channel}</td>
-                    <td className="py-2 font-mono text-chrome-400">
+                    <td className="py-2 font-mono text-[#8A9BB3] whitespace-nowrap">
                       {s.timestamp}
                     </td>
                   </tr>

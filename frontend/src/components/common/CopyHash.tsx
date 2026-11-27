@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { emitToast } from "./Toast";
 
 export function formatShortHash(hash: string): string {
   if (!hash || hash.length <= 16) return hash;
@@ -23,9 +24,13 @@ export const CopyHash: React.FC<CopyHashProps> = ({
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
+      emitToast({
+        title: "SHA-256 Digest Copied",
+        detail: formatShortHash(value),
+        tone: "info",
+      });
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Fallback when clipboard permissions are unavailable in headless env
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     }
@@ -45,7 +50,7 @@ export const CopyHash: React.FC<CopyHashProps> = ({
         onClick={() => void handleCopy()}
         aria-label={`Copy hash ${formatShortHash(value)}`}
         title="Copy full hash"
-        className="p-1 rounded-md text-[#94A3B8] hover:text-[#22D3EE] hover:bg-[#1A2233] transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-[#22D3EE]"
+        className="p-1 rounded-md text-[#8A9BB3] hover:text-[#22D3EE] hover:bg-[#162033] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
       >
         {copied ? (
           <Check className="w-3.5 h-3.5 text-[#10B981]" />

@@ -247,7 +247,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       <div
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
-        className="w-full max-w-xl k-glass-3 overflow-hidden shadow-2xl border border-[#22D3EE]/35"
+        className="w-full max-w-xl k-glass-3 k-modal-enter overflow-hidden shadow-2xl border border-[#22D3EE]/35"
       >
         {/* Search Input Bar */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08]">

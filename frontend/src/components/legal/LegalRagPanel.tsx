@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { BookOpen, Loader2, Search } from "lucide-react";
 import type { AlertItem, LegalRagResponse, Role } from "../../api/types";
 import { maskAccountId } from "../../utils/rbac";
+import { PageHeader } from "../common/SkeletonLoader";
 
 interface LegalRagPanelProps {
   legalRag: LegalRagResponse | null;
@@ -38,14 +39,11 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
 
   return (
     <section aria-label="Legal RAG statute citations" className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
-          Legal RAG Citations
-        </h1>
-        <p className="text-sm text-[#94A3B8]">
-          Retrieve relevant Indian statutory sections across PMLA, BNS, IT Act, BNSS, and FIU-IND guidance for flagged entities.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Step 4 · Air-Gapped Statutory Retrieval"
+        title="Legal RAG Citations"
+        description="Retrieve relevant Indian statutory sections across PMLA, BNS, IT Act, BNSS, and FIU-IND guidance for flagged entities."
+      />
 
       <div className="k-card space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -54,7 +52,7 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
             <span>TF-IDF Statutory Retrieval Engine</span>
           </div>
           {legalRag && (
-            <span className="text-xs font-mono text-[#CBD5E1] bg-[#0B0F17] border border-[#263045] px-3 py-1.5 rounded-lg">
+            <span className="text-xs font-mono text-[#CBD5E1] bg-[#080C14] border border-white/[0.1] px-3 py-1.5 rounded-lg">
               {legalRag.total_chunks_indexed} statute chunks indexed
             </span>
           )}
@@ -116,7 +114,7 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
         </div>
 
         {legalRag && (
-          <div className="text-[11px] font-mono text-chrome-400 bg-obsidian-950 border border-chrome-600/35 rounded-lg px-3 py-2">
+          <div className="text-[11px] font-mono text-[#8A9BB3] bg-[#080C14] border border-white/[0.08] rounded-xl px-3.5 py-2.5 overflow-x-auto">
             Query executed: &quot;{legalRag.query_used}&quot;
           </div>
         )}
@@ -124,38 +122,39 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
 
       {/* Citations List */}
       {loading ? (
-        <div className="rounded-xl obsidian-glass border border-chrome-600/40 p-8 text-center text-xs text-chrome-400">
+        <div className="k-glass-solid p-8 text-center text-xs text-[#8A9BB3]">
           Querying TF-IDF statute index...
         </div>
       ) : !legalRag || legalRag.citations.length === 0 ? (
-        <div className="rounded-xl obsidian-glass border border-chrome-600/40 p-8 text-center text-xs text-chrome-400">
+        <div className="k-glass-solid p-8 text-center text-xs text-[#8A9BB3]">
           No statute chunks scored above the relevance threshold. LegalAgent
           makes no unverified claims.
         </div>
       ) : (
         <div className="space-y-3" data-testid="legal-rag-citations">
-          {legalRag.citations.map((cit) => (
+          {legalRag.citations.map((cit, idx) => (
             <article
               key={cit.chunk_id}
-              className="k-glass-solid p-5 space-y-2.5"
+              style={{ "--k-stagger": Math.min(idx, 8) } as React.CSSProperties}
+              className="k-glass-solid k-stagger-item p-5 space-y-2.5 hover:border-[#22D3EE]/30 transition-colors"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-mono text-[#8395AE]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-mono text-[#8A9BB3]">
                     #{cit.rank}
                   </span>
                   <span className="text-xs font-mono font-bold uppercase px-2.5 py-0.5 rounded-full k-chip-accent">
                     {cit.document}.txt
                   </span>
-                  <span className="text-sm font-bold text-[#E8EEF7]">
+                  <span className="text-sm font-bold text-[#F1F5F9]">
                     {cit.section}
                   </span>
                 </div>
-                <span className="text-xs font-mono font-bold text-[#9FB0C8] tabular-nums">
+                <span className="text-xs font-mono font-bold text-[#B6C4D8] tabular-nums">
                   Similarity: {cit.score.toFixed(4)}
                 </span>
               </div>
-              <p className="text-sm text-[#9FB0C8] leading-relaxed whitespace-pre-line">
+              <p className="text-sm text-[#B6C4D8] leading-relaxed whitespace-pre-line">
                 {cit.text}
               </p>
             </article>

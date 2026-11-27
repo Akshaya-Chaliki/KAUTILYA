@@ -304,7 +304,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
               <div
                 data-testid="whatif-peak-chart"
-                className="xl:col-span-5 rounded-2xl bg-[#08101a] border border-white/[0.06] p-4 flex items-center justify-center overflow-hidden min-h-[420px]"
+                className="xl:col-span-5 rounded-2xl bg-[#080C14] border border-white/[0.08] p-4 flex items-center justify-center overflow-hidden min-h-[380px]"
               >
                 <PeakChart
                   width={296}

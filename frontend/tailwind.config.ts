@@ -6,19 +6,19 @@ const config: Config = {
     extend: {
       colors: {
         obsidian: {
-          950: "#0B0F17",
-          900: "#121826",
-          850: "#161D2E",
-          800: "#1A2233",
-          700: "#263045",
+          950: "#080C14",
+          900: "#0F1624",
+          850: "#131B2C",
+          800: "#162033",
+          700: "#243149",
         },
         chrome: {
-          100: "#E8EEF7",
+          100: "#F1F5F9",
           200: "#CBD5E1",
-          300: "#9FB0C8",
-          400: "#8395AE",
+          300: "#B6C4D8",
+          400: "#8A9BB3",
           500: "#6B7C93",
-          600: "#263045",
+          600: "#243149",
         },
         accent: {
           DEFAULT: "#22D3EE",
@@ -40,7 +40,11 @@ const config: Config = {
       },
       borderRadius: {
         card: "16px",
-        control: "12px",
+        control: "11px",
+      },
+      boxShadow: {
+        laser: "0 0 24px -6px rgba(239, 68, 68, 0.45)",
+        cyan: "0 0 24px -6px rgba(34, 211, 238, 0.4)",
       },
       fontFamily: {
         sans: [

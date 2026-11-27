@@ -64,15 +64,15 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await page.getByTestId("totp-submit-btn").click();
   await expect(page.getByTestId("signed-in-role-badge")).toHaveText("supervisor");
 
-  // 1. Open Ingestion via Case dropdown menu, verify Case Vault & upload custom CSV
+  // 1. Open Ingestion via Case dropdown menu, verify Demo Cases & upload custom CSV
   await page.getByRole("button", { name: /^Case$/i }).click();
-  await page.getByRole("menuitem", { name: /Upload \/ Cases/i }).click();
+  await page.getByRole("menuitem", { name: /Cases & Intake/i }).click();
   await expect(page.getByTestId("ingestion-studio")).toBeVisible();
   await expect(page.getByTestId("preset-card-demo_case")).toContainText(
     "Recommended"
   );
 
-  await page.getByRole("tab", { name: /Custom File Upload/i }).click();
+  await page.getByRole("tab", { name: /Import Case Data/i }).click();
   await page.getByRole("button", { name: /Fill Sample CSV Ledger/i }).click();
   await page.getByRole("button", { name: /Analyze & Launch Case/i }).click();
   await expect(page.getByTestId("ingestion-report-banner")).toContainText(
@@ -83,14 +83,14 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
 
   // 2. Load Canonical Demo Case from Case menu -> lands on Alert Queue (4 KPI cards + High Risk default)
   await page.getByRole("button", { name: /^Case$/i }).click();
-  await page.getByRole("menuitem", { name: /Load Demo Case/i }).click();
+  await page.getByRole("menuitem", { name: /Open Demo Case/i }).click();
 
   await expect(page.getByTestId("kpi-row")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("kpi-recoverable")).toHaveText("₹13,00,000");
   await expect(page.getByTestId("kpi-share")).toHaveText("41.9%");
   await expect(page.getByTestId("kpi-top-collector")).toHaveText("Z");
   await expect(page.getByTestId("kpi-topology")).toContainText(
-    "13 nodes · 14 edges"
+    "13 accounts · 14 transactions"
   );
   await expect(page.getByTestId("alert-score-A1")).toHaveText("96.1");
   await expect(page.getByTestId("alert-card-A1")).toContainText(

@@ -6,11 +6,11 @@ export const SkeletonLoader: React.FC = () => (
       {[0, 1, 2, 3].map((idx) => (
         <div
           key={idx}
-          className="rounded-2xl bg-[#121826] border border-white/[0.06] p-5 space-y-3"
+          className="rounded-2xl bg-[#0F1624] border border-white/[0.08] p-5 space-y-3"
         >
-          <div className="h-3.5 w-28 rounded bg-[#1A2233] k-shimmer" />
-          <div className="h-8 w-36 rounded bg-[#1A2233] k-shimmer" />
-          <div className="h-3 w-44 rounded bg-[#1A2233] k-shimmer" />
+          <div className="h-3.5 w-28 rounded bg-[#162033] k-shimmer" />
+          <div className="h-8 w-36 rounded bg-[#162033] k-shimmer" />
+          <div className="h-3 w-44 rounded bg-[#162033] k-shimmer" />
         </div>
       ))}
     </div>
@@ -19,11 +19,11 @@ export const SkeletonLoader: React.FC = () => (
         {[0, 1, 2].map((i) => (
           <div
             key={i}
-            className="h-32 rounded-2xl bg-[#121826] border border-white/[0.06] k-shimmer"
+            className="h-32 rounded-2xl bg-[#0F1624] border border-white/[0.08] k-shimmer"
           />
         ))}
       </div>
-      <div className="lg:col-span-6 h-[408px] rounded-2xl bg-[#121826] border border-white/[0.06] k-shimmer" />
+      <div className="lg:col-span-6 h-[408px] rounded-2xl bg-[#0F1624] border border-white/[0.08] k-shimmer" />
     </div>
   </div>
 );
@@ -31,6 +31,7 @@ export const SkeletonLoader: React.FC = () => (
 interface PageHeaderProps {
   title: string;
   description: string;
+  eyebrow?: string;
   badge?: React.ReactNode;
   actions?: React.ReactNode;
 }
@@ -38,19 +39,31 @@ interface PageHeaderProps {
 export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   description,
+  eyebrow,
   badge,
   actions,
 }) => (
-  <div className="flex flex-wrap items-start justify-between gap-4">
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-bold text-[#F1F5F9] tracking-tight">
+  <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+    <div className="space-y-1 min-w-0">
+      {eyebrow && (
+        <div className="text-[11px] font-bold uppercase tracking-[0.11em] text-[#22D3EE]">
+          {eyebrow}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <h1 className="text-xl sm:text-[22px] font-bold text-[#F1F5F9] tracking-tight">
           {title}
         </h1>
         {badge}
       </div>
-      <p className="text-sm text-[#94A3B8]">{description}</p>
+      <p className="text-sm text-[#8A9BB3] leading-relaxed max-w-3xl">
+        {description}
+      </p>
     </div>
-    {actions && <div className="flex items-center gap-3">{actions}</div>}
+    {actions && (
+      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+        {actions}
+      </div>
+    )}
   </div>
 );

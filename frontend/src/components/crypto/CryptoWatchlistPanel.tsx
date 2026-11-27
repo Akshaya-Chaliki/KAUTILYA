@@ -24,6 +24,7 @@ import { EntityLabel } from "../common/EntityLabel";
 import { Logo } from "../common/Logo";
 import { ReportPdfActions } from "../common/ReportPdfActions";
 import { PageHeader } from "../common/SkeletonLoader";
+import { emitToast } from "../common/Toast";
 
 interface CryptoWatchlistPanelProps {
   crypto: CryptoWatchlistResponse;
@@ -120,10 +121,16 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
     return [...list].sort((a, b) => {
       if (a.in_case !== b.in_case) return a.in_case ? -1 : 1;
       if (sortBy === "amount_desc") {
-        return b.inflow_amount - a.inflow_amount || a.account_id.localeCompare(b.account_id);
+        return (
+          b.inflow_amount - a.inflow_amount ||
+          a.account_id.localeCompare(b.account_id)
+        );
       }
       if (sortBy === "risk_desc") {
-        return riskRank(b.risk_level) - riskRank(a.risk_level) || b.inflow_amount - a.inflow_amount;
+        return (
+          riskRank(b.risk_level) - riskRank(a.risk_level) ||
+          b.inflow_amount - a.inflow_amount
+        );
       }
       return a.account_id.localeCompare(b.account_id);
     });
@@ -158,10 +165,14 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
     );
   }, [selectedMatch, graph]);
 
-  const handleCopy = (key: string, value: string) => {
+  const handleCopy = (key: string, value: string, label: string) => {
     if (isViewer || !value) return;
     navigator.clipboard?.writeText(value).catch(() => {});
     setCopiedKey(key);
+    emitToast({
+      title: `Copied ${label}`,
+      tone: "info",
+    });
     window.setTimeout(() => {
       setCopiedKey((prev) => (prev === key ? null : prev));
     }, 1500);
@@ -173,10 +184,12 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
       <button
         type="button"
         disabled={isViewer || !value}
-        onClick={() => handleCopy(key, value)}
-        aria-label={isViewer ? `${label} masked for Viewer role` : `Copy ${label}`}
+        onClick={() => handleCopy(key, value, label)}
+        aria-label={
+          isViewer ? `${label} masked for Viewer role` : `Copy ${label}`
+        }
         title={isViewer ? "Copy restricted for Viewer role" : `Copy ${label}`}
-        className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-[#1A2233] text-[#9FB0C8] hover:text-[#22D3EE] disabled:opacity-40 transition-colors"
+        className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-[#162033] text-[#B6C4D8] hover:text-[#22D3EE] disabled:opacity-40 transition-colors"
       >
         {isCopied ? (
           <Check className="w-3 h-3 text-[#10B981]" />
@@ -222,12 +235,13 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
       className="space-y-6 tabular-nums"
     >
       <PageHeader
+        eyebrow="Step 3 · Off-Ramp Intelligence"
         title="Crypto Watchlist"
         description="Matches outbound case transfers against an offline synthetic VASP registry. No live blockchain tracing is performed."
         badge={
           <span
             data-testid="synthetic-watchlist-badge"
-            className="text-xs font-medium px-2.5 py-1 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[#FCD34D]"
+            className="text-xs font-medium px-2.5 py-1 rounded-full k-chip-warning"
           >
             Synthetic watchlist, offline match
           </span>
@@ -239,7 +253,9 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
               role={role}
               actor={actorName}
               reportType="crypto_str"
-              accountId={selectedMatch.matched ? selectedMatch.account_id : undefined}
+              accountId={
+                selectedMatch.matched ? selectedMatch.account_id : undefined
+              }
               primaryLabel="Download Draft STR PDF"
               primaryTestId="print-str-btn"
               compact
@@ -251,17 +267,17 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[#9FB0C8]">Matches</div>
+          <div className="text-xs font-medium text-[#B6C4D8]">Matches</div>
           <div
             data-testid="crypto-kpi-matches"
-            className="text-2xl font-bold font-mono text-[#E8EEF7]"
+            className="text-2xl font-bold font-mono text-[#F1F5F9]"
           >
             {crypto.matched_count}
           </div>
         </div>
 
         <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[#9FB0C8]">
+          <div className="text-xs font-medium text-[#B6C4D8]">
             Matched Amount
           </div>
           <div
@@ -273,7 +289,7 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
         </div>
 
         <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[#9FB0C8]">
+          <div className="text-xs font-medium text-[#B6C4D8]">
             Linked Accounts
           </div>
           <div
@@ -288,7 +304,7 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
       {inCaseMatches.length === 0 && (
         <div
           data-testid="crypto-empty-state"
-          className="k-glass-2 p-5 flex items-center gap-3 text-sm text-[#9FB0C8]"
+          className="k-glass-2 p-5 flex items-center gap-3 text-sm text-[#B6C4D8]"
         >
           <ShieldCheck className="w-5 h-5 text-[#10B981] shrink-0" />
           <span>
@@ -300,8 +316,8 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-5 k-glass-2 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#9FB0C8]">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[#CBD5E1]">
               <Coins className="w-4 h-4 text-[#22D3EE]" />
               <span>Watchlist Matches ({filteredMatches.length})</span>
             </div>
@@ -311,7 +327,7 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
               data-testid="crypto-sort-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as CryptoSort)}
-              className="!h-8 !px-2 !py-0 !text-xs rounded-lg bg-[#0B0F17]/80 border border-white/[0.1] text-[#E8EEF7]"
+              className="!h-8 !px-2 !py-0 !text-xs"
             >
               <option value="amount_desc">Sort: Amount ↓</option>
               <option value="risk_desc">Sort: Risk Tier</option>
@@ -321,14 +337,14 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
 
           <div className="space-y-2.5">
             <div className="relative">
-              <Search className="w-4 h-4 text-[#9FB0C8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#8A9BB3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 data-testid="crypto-search-input"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search exchange, wallet, asset, or ID..."
-                className="w-full !h-9 !pl-9 !pr-3 text-xs rounded-xl bg-[#0B0F17]/75 border border-white/[0.1] text-[#E8EEF7]"
+                className="w-full !h-9 !pl-9 !pr-3 text-xs"
               />
             </div>
 
@@ -348,8 +364,8 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                   onClick={() => setFilter(val)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                     filter === val
-                      ? "bg-[#22D3EE]/20 text-[#22D3EE] border border-[#22D3EE]/50"
-                      : "bg-[#1A2233] text-[#9FB0C8] hover:text-[#E8EEF7]"
+                      ? "bg-[#22D3EE]/18 text-[#22D3EE] border border-[#22D3EE]/50"
+                      : "bg-[#162033] text-[#B6C4D8] hover:text-[#F1F5F9] border border-transparent"
                   }`}
                 >
                   {label}
@@ -359,11 +375,11 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
           </div>
 
           {filteredMatches.length === 0 ? (
-            <div className="k-tile p-6 text-center text-xs text-[#9FB0C8]">
+            <div className="k-tile p-6 text-center text-xs text-[#8A9BB3]">
               No watchlist entries match the current search or filter.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
               {filteredMatches.map((m) => {
                 const isSelected = selectedMatch?.account_id === m.account_id;
                 const mInfo = getEntityDisplay(m.account_id, role);
@@ -374,37 +390,37 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                     data-testid={`crypto-match-${m.account_id}`}
                     aria-pressed={isSelected}
                     onClick={() => setSelectedId(m.account_id)}
-                    className={`w-full text-left rounded-xl p-3.5 transition-all focus:outline-none focus:ring-2 focus:ring-[#22D3EE] ${
+                    className={`w-full text-left rounded-xl p-3.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
                       isSelected
                         ? "k-selected-glass"
-                        : "bg-[#1A2233]/75 hover:bg-[#1A2233] border border-transparent"
+                        : "bg-[#111827]/75 hover:bg-[#162033] border border-white/[0.06]"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-[#E8EEF7] truncate">
+                        <div className="text-sm font-semibold text-[#F1F5F9] truncate">
                           {m.in_case && mInfo.isDirectoryEntry
                             ? mInfo.displayName
-                            : m.exchange_name || maskAccountId(m.account_id, role)}
+                            : m.exchange_name ||
+                              maskAccountId(m.account_id, role)}
                         </div>
-                        <div className="text-xs font-mono text-[#9FB0C8] truncate mt-0.5">
-                          {maskAccountId(m.account_id, role)} · {m.asset || "VASP"}
+                        <div className="text-xs font-mono text-[#8A9BB3] truncate mt-0.5">
+                          {maskAccountId(m.account_id, role)} ·{" "}
+                          {m.asset || "VASP"}
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
                         <div
                           className={`font-mono text-sm font-bold ${
-                            m.in_case ? "text-[#EF4444]" : "text-[#9FB0C8]"
+                            m.in_case ? "text-[#EF4444]" : "text-[#8A9BB3]"
                           }`}
                         >
                           {formatINR(m.inflow_amount)}
                         </div>
                         <span
                           className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full mt-0.5 ${
-                            m.in_case
-                              ? "bg-[#EF4444]/15 text-[#FCA5A5]"
-                              : "bg-white/[0.06] text-[#9FB0C8]"
+                            m.in_case ? "k-chip-danger" : "k-chip-neutral"
                           }`}
                         >
                           <ShieldAlert className="w-3 h-3" />
@@ -427,7 +443,7 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
           className="xl:col-span-7 space-y-4"
         >
           {!selectedMatch ? (
-            <div className="k-glass-2 p-8 text-center text-sm text-[#9FB0C8]">
+            <div className="k-glass-2 p-8 text-center text-sm text-[#8A9BB3]">
               Select a watchlist match on the left to inspect transfer facts,
               victim trail, and Draft STR output.
             </div>
@@ -436,18 +452,21 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
               <div className="k-glass-2 p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4 pb-3 border-b border-white/[0.08]">
                   <div className="space-y-1">
-                    <EntityLabel accountId={selectedMatch.account_id} role={role} />
+                    <EntityLabel
+                      accountId={selectedMatch.account_id}
+                      role={role}
+                    />
                     {selectedMatch.exchange_name && (
                       <div className="text-xs text-[#CBD5E1]">
                         Registry VASP:{" "}
-                        <span className="font-medium text-[#E8EEF7]">
+                        <span className="font-medium text-[#F1F5F9]">
                           {selectedMatch.exchange_name}
                         </span>
                       </div>
                     )}
                   </div>
                   <div className="text-right">
-                    <div className="text-xs text-[#9FB0C8]">
+                    <div className="text-xs text-[#8A9BB3]">
                       Dissipated Inflow
                     </div>
                     <div className="text-2xl font-bold font-mono text-[#EF4444]">
@@ -457,7 +476,7 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[#9FB0C8]">
+                  <div className="text-xs font-semibold text-[#B6C4D8]">
                     1. Transfer Facts
                   </div>
                   {selectedTransfers.length === 0 ? (
@@ -467,7 +486,7 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                           ? "Case inflow recorded directly to watchlisted endpoint"
                           : "No inbound transfers observed in the active case"}
                       </span>
-                      <span className="font-mono font-semibold text-[#E8EEF7]">
+                      <span className="font-mono font-semibold text-[#F1F5F9]">
                         {formatINR(selectedMatch.inflow_amount)}
                       </span>
                     </div>
@@ -480,16 +499,22 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                         >
                           <div className="flex flex-wrap items-center gap-2">
                             <code className="font-mono text-[#22D3EE]">
-                              {isViewer ? maskAccountId(t.txn_id, role) : t.txn_id}
+                              {isViewer
+                                ? maskAccountId(t.txn_id, role)
+                                : t.txn_id}
                             </code>
-                            {renderCopyBtn(`txn-${t.txn_id}`, t.txn_id, "reference")}
-                            <span className="font-mono text-[#E8EEF7]">
+                            {renderCopyBtn(
+                              `txn-${t.txn_id}`,
+                              t.txn_id,
+                              "reference"
+                            )}
+                            <span className="font-mono text-[#F1F5F9]">
                               {formatNodeRef(t.from_account)} →{" "}
                               {formatNodeRef(t.to_account)}
                             </span>
                           </div>
                           <div className="flex items-center gap-3 font-mono">
-                            <span className="text-[#9FB0C8]">
+                            <span className="text-[#8A9BB3]">
                               {t.channel} · {formatIstTimestamp(t.timestamp)}
                             </span>
                             <span className="font-bold text-[#EF4444]">
@@ -503,14 +528,14 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[#9FB0C8]">
+                  <div className="text-xs font-semibold text-[#B6C4D8]">
                     2. Why It Matched
                   </div>
                   <div className="k-tile p-3.5 space-y-2 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[#9FB0C8]">
+                      <span className="text-[#8A9BB3]">
                         Wallet Address:{" "}
-                        <code className="font-mono text-[#E8EEF7]">
+                        <code className="font-mono text-[#F1F5F9]">
                           {displayWallet || "Unavailable"}
                         </code>
                       </span>
@@ -524,13 +549,13 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                     <div className="flex flex-wrap gap-3 text-[#CBD5E1]">
                       <span>
                         Asset:{" "}
-                        <strong className="font-mono text-[#E8EEF7]">
+                        <strong className="font-mono text-[#F1F5F9]">
                           {selectedMatch.asset || "—"}
                         </strong>
                       </span>
                       <span>
                         Category:{" "}
-                        <strong className="font-mono text-[#E8EEF7]">
+                        <strong className="font-mono text-[#F1F5F9]">
                           {selectedMatch.category || "—"}
                         </strong>
                       </span>
@@ -542,17 +567,19 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                       </span>
                     </div>
                     {selectedMatch.notes && (
-                      <p className="text-[#CBD5E1] pt-1">{selectedMatch.notes}</p>
+                      <p className="text-[#CBD5E1] pt-1">
+                        {selectedMatch.notes}
+                      </p>
                     )}
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[#9FB0C8]">
+                  <div className="text-xs font-semibold text-[#B6C4D8]">
                     3. Trail From Victims
                   </div>
                   {selectedTrails.length === 0 ? (
-                    <div className="k-tile p-3 text-xs text-[#9FB0C8]">
+                    <div className="k-tile p-3 text-xs text-[#8A9BB3]">
                       {selectedMatch.in_case
                         ? "Direct upstream trace available on the Money-Flow Graph."
                         : "Endpoint is not connected to active case victims."}
@@ -579,10 +606,10 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[#9FB0C8]">
+                  <div className="text-xs font-semibold text-[#B6C4D8]">
                     4. Suggested Next Step
                   </div>
-                  <div className="k-tile p-3 flex items-start gap-2.5 text-xs text-[#E8EEF7]">
+                  <div className="k-tile p-3 flex items-start gap-2.5 text-xs text-[#F1F5F9]">
                     <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5" />
                     <span>
                       {selectedMatch.in_case
@@ -600,22 +627,26 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                   data-testid="crypto-str-panel"
                   className="k-glass-solid p-5 space-y-3 print:bg-white print:text-black"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
-                    <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
+                    <div className="flex flex-wrap items-center gap-2">
                       <FileText className="w-4 h-4 text-[#22D3EE]" />
                       <span className="text-sm font-bold text-[#F1F5F9]">
                         FIU-IND Suspicious Transaction Report (STR) Preview
                       </span>
                       <span
                         data-testid="crypto-str-draft-badge"
-                        className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/40 text-[#FCD34D]"
+                        className="text-[11px] font-semibold px-2 py-0.5 rounded-full k-chip-warning"
                       >
                         Draft
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 print:hidden">
-                      {renderCopyBtn("str-body", selectedMatch.str_snippet, "STR draft")}
+                      {renderCopyBtn(
+                        "str-body",
+                        selectedMatch.str_snippet,
+                        "STR draft"
+                      )}
                       <Logo variant="mark" size="xs" />
                     </div>
                   </div>

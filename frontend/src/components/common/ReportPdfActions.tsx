@@ -21,6 +21,7 @@ import type {
   Role,
 } from "../../api/types";
 import { canApproveFreezes } from "../../utils/rbac";
+import { emitToast } from "./Toast";
 
 function saveBlobAsFile(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -164,6 +165,11 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
       });
       if (download) {
         saveBlobAsFile(blob, filename);
+        emitToast({
+          title: "Draft PDF Downloaded",
+          detail: filename,
+          tone: "info",
+        });
       } else {
         openBlobInTab(blob);
       }
@@ -195,6 +201,11 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
         true
       );
       saveBlobAsFile(blob, filename);
+      emitToast({
+        title: "PKCS#7 Signed PDF Ready",
+        detail: `${meta.report_number} · Signed by ${meta.signed_by}`,
+        tone: "success",
+      });
       await onAuditUpdated?.();
     } catch (err) {
       setErrorMsg(extractApiError(err));

@@ -1,56 +1,68 @@
-/* Kautilya Design System Tokens — Glassmorphism Single Source of Truth */
+/* Kautilya Design System Tokens — Precision Forensic Workbench Single Source of Truth */
 :root {
-  /* Deep Navy Canvas */
-  --k-bg: #0b0f17;
-  --k-surface: #121826;
-  --k-elevated: #1a2233;
-  --k-border: rgba(255, 255, 255, 0.08);
-  --k-border-strong: rgba(255, 255, 255, 0.14);
+  /* Deep Tactical Canvas */
+  --k-bg: #080c14;
+  --k-bg-deep: #05080f;
+  --k-surface: #0f1624;
+  --k-elevated: #162033;
+  --k-border: rgba(148, 163, 184, 0.13);
+  --k-border-subtle: rgba(148, 163, 184, 0.08);
+  --k-border-strong: rgba(148, 163, 184, 0.24);
 
-  /* Glass Levels */
-  --glass-1-bg: rgba(18, 24, 38, 0.55);
-  --glass-1-blur: 16px;
-  --glass-1-sat: 140%;
-  --glass-1-border: rgba(255, 255, 255, 0.08);
+  /* Glass & Surface Elevation Levels */
+  --glass-1-bg: rgba(11, 16, 27, 0.78);
+  --glass-1-blur: 18px;
+  --glass-1-sat: 145%;
+  --glass-1-border: rgba(148, 163, 184, 0.12);
 
-  --glass-2-bg: rgba(26, 34, 51, 0.5);
-  --glass-2-blur: 12px;
-  --glass-2-border: rgba(255, 255, 255, 0.1);
+  --glass-2-bg: rgba(17, 24, 39, 0.68);
+  --glass-2-blur: 14px;
+  --glass-2-border: rgba(148, 163, 184, 0.14);
   --glass-2-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
-  --glass-3-bg: rgba(18, 24, 38, 0.78);
+  --glass-3-bg: rgba(13, 19, 31, 0.9);
   --glass-3-blur: 24px;
-  --glass-3-border: rgba(255, 255, 255, 0.14);
-  --glass-3-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --glass-3-border: rgba(148, 163, 184, 0.2);
+  --glass-3-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.65);
 
-  --glass-solid-bg: rgba(14, 19, 30, 0.88);
-  --glass-solid-blur: 4px;
-  --glass-solid-border: rgba(255, 255, 255, 0.08);
+  --glass-solid-bg: rgba(11, 16, 27, 0.92);
+  --glass-solid-blur: 8px;
+  --glass-solid-border: rgba(148, 163, 184, 0.13);
 
-  /* Single Primary Accent */
+  /* Primary Forensic Accent */
   --k-accent: #22d3ee;
   --k-accent-hover: #06b6d4;
-  --k-accent-muted: rgba(34, 211, 238, 0.12);
-  --k-accent-border: rgba(34, 211, 238, 0.55);
+  --k-accent-soft: #67e8f9;
+  --k-accent-muted: rgba(34, 211, 238, 0.13);
+  --k-accent-border: rgba(34, 211, 238, 0.45);
 
   /* Semantic Status Colors */
   --k-danger: #ef4444;
-  --k-danger-muted: rgba(239, 68, 68, 0.15);
+  --k-danger-soft: #fca5a5;
+  --k-danger-muted: rgba(239, 68, 68, 0.14);
   --k-warning: #f59e0b;
-  --k-warning-muted: rgba(245, 158, 11, 0.15);
+  --k-warning-soft: #fcd34d;
+  --k-warning-muted: rgba(245, 158, 11, 0.14);
   --k-success: #10b981;
-  --k-success-muted: rgba(16, 185, 129, 0.15);
+  --k-success-soft: #6ee7b7;
+  --k-success-muted: rgba(16, 185, 129, 0.14);
+  --k-indigo: #818cf8;
 
-  /* Typography Ink (verified >= 4.5:1 WCAG AA contrast over glass + orbs) */
-  --k-text-primary: #e8eef7;
-  --k-text-secondary: #9fb0c8;
-  --k-text-muted: #8395ae;
+  /* Typography Ink (WCAG 2.2 AA >= 4.5:1 verified) */
+  --k-text-primary: #f1f5f9;
+  --k-text-secondary: #b6c4d8;
+  --k-text-muted: #8a9bb3;
 
-  /* Spacing & Radii */
+  /* Spacing, Layout & Radii */
   --k-radius-card: 16px;
-  --k-radius-control: 12px;
-  --k-pad-card: 24px;
+  --k-radius-control: 11px;
+  --k-radius-pill: 9999px;
+  --k-pad-card: 22px;
   --k-btn-height: 40px;
+
+  /* Motion Curves */
+  --k-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --k-ease-modal: cubic-bezier(0.16, 1, 0.3, 1);
 
   /* Fonts (Air-gapped local stacks) */
   --k-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
