@@ -807,37 +807,217 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
             )}
           </div>
 
-          {/* Joint Investigation Advisory */}
+          {/* Detailed Joint Investigation Advisory Report */}
           <div
             data-testid="nexus-advisory-card"
-            className="k-card border-[#10B981]/30 space-y-4"
+            className="k-card-spotlight border-[#10B981]/35 space-y-5"
           >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1">
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full k-chip-success">
                     <FileText className="w-3.5 h-3.5" />
-                    <span>Joint Investigation Advisory</span>
+                    <span>Joint Investigation Advisory · Detailed Report</span>
                   </span>
                   <span className="font-mono text-xs text-[#22D3EE]">
                     {scanResult.advisory.advisory_id}
                   </span>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/[0.06] text-[#B6C4D8]">
+                    {scanResult.advisory.classification}
+                  </span>
                 </div>
-                <h2 className="text-base font-bold text-[#F1F5F9]">
+                <h2 className="text-base sm:text-lg font-bold text-[#F1F5F9]">
                   {scanResult.advisory.summary_headline}
                 </h2>
               </div>
 
-              <button
-                type="button"
-                data-testid="nexus-download-advisory-btn"
-                onClick={handleDownloadAdvisory}
-                className="k-btn-secondary h-10 px-4 shrink-0"
-              >
-                <Download className="w-4 h-4 text-[#22D3EE]" />
-                <span>Download Advisory (.md)</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="k-btn-secondary h-10 px-4"
+                >
+                  <FileText className="w-4 h-4 text-[#10B981]" />
+                  <span>Print Report</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="nexus-download-advisory-btn"
+                  onClick={handleDownloadAdvisory}
+                  className="k-btn-primary h-10 px-4"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Full Report (.md)</span>
+                </button>
+              </div>
             </div>
+
+            {/* Consolidated Financial & Jurisdiction Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
+              <div className="k-tile">
+                <div className="text-[11px] text-[#8A9BB3]">States &amp; FIRs Linked</div>
+                <div className="text-lg font-bold font-mono text-[#F1F5F9]">
+                  {scanResult.advisory.linked_state_cases?.length ??
+                    scanResult.state_nodes.length}{" "}
+                  States
+                </div>
+              </div>
+              <div className="k-tile">
+                <div className="text-[11px] text-[#8A9BB3]">Combined Ledger Volume</div>
+                <div className="text-lg font-bold font-mono text-[#F1F5F9]">
+                  {formatINR(
+                    scanResult.advisory.total_combined_volume ??
+                      scanResult.state_nodes.reduce((acc, s) => acc + s.total_volume, 0)
+                  )}
+                </div>
+              </div>
+              <div className="k-tile">
+                <div className="text-[11px] text-[#8A9BB3]">Linked Bridge Exposure</div>
+                <div className="text-lg font-bold font-mono text-[#F43F5E]">
+                  {formatINR(
+                    scanResult.advisory.total_linked_exposure ??
+                      scanResult.total_linked_exposure
+                  )}
+                </div>
+              </div>
+              <div className="k-tile">
+                <div className="text-[11px] text-[#8A9BB3]">Combined Recoverable Pool</div>
+                <div className="text-lg font-bold font-mono text-[#10B981]">
+                  {formatINR(
+                    scanResult.advisory.total_combined_recoverable ??
+                      scanResult.total_combined_recoverable
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* State-by-State Linked Cases Breakdown */}
+            <div className="space-y-2.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#22D3EE]">
+                Cases Linked Across State Cyber Cells
+              </div>
+              <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#080C14]/70">
+                <table
+                  data-testid="nexus-advisory-states-table"
+                  className="w-full text-left text-xs border-collapse"
+                >
+                  <thead>
+                    <tr className="border-b border-white/[0.08] text-[#8A9BB3] bg-white/[0.02]">
+                      <th className="py-2.5 px-3">State Cyber Cell</th>
+                      <th className="py-2.5 px-3">FIR &amp; Case ID</th>
+                      <th className="py-2.5 px-3">Case Title</th>
+                      <th className="py-2.5 px-3 text-right">Volume</th>
+                      <th className="py-2.5 px-3 text-right">Recoverable</th>
+                      <th className="py-2.5 px-3">Bridge Accounts &amp; Peer Links</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {(scanResult.advisory.linked_state_cases ?? []).map((sc) => (
+                      <tr key={sc.case_id} className="k-table-row">
+                        <td className="py-2.5 px-3 whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#F1F5F9]">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{
+                                backgroundColor:
+                                  STATE_COLOR[sc.state_code] ?? "#94A3B8",
+                              }}
+                            />
+                            <span>
+                              {sc.state_name} ({sc.state_code})
+                            </span>
+                          </span>
+                          <div className="text-[11px] text-[#8A9BB3] pl-4">
+                            {sc.city}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono whitespace-nowrap">
+                          <div className="text-[#22D3EE] font-semibold">{sc.fir_ref}</div>
+                          <div className="text-[10px] text-[#8A9BB3]">
+                            {sc.case_id.slice(0, 12)}… · {sc.num_accounts}a /{" "}
+                            {sc.num_transactions}t
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-[#F1F5F9] max-w-[220px]">
+                          {sc.case_name}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-[#B6C4D8] whitespace-nowrap">
+                          {formatINR(sc.total_volume)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-[#10B981] whitespace-nowrap">
+                          {formatINR(sc.recoverable_amount)}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          {sc.bridge_account_ids.length > 0 ? (
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap gap-1">
+                                {sc.bridge_account_ids.map((b) => (
+                                  <span
+                                    key={b}
+                                    className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F43F5E]/15 text-[#FDA4AF] border border-[#F43F5E]/30"
+                                  >
+                                    {b}
+                                  </span>
+                                ))}
+                              </div>
+                              {sc.linked_peer_states.length > 0 && (
+                                <div className="text-[10px] text-[#8A9BB3]">
+                                  Linked to: {sc.linked_peer_states.join(", ")}
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[#8A9BB3]">No shared bridge</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Cross-State Syndicate Link Trails */}
+            {(scanResult.advisory.cross_state_links ?? []).length > 0 && (
+              <div className="space-y-2.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#FDA4AF]">
+                  Cross-State Syndicate Bridge Trails
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {(scanResult.advisory.cross_state_links ?? []).map((lk) => (
+                    <div
+                      key={lk.match_id}
+                      className="p-3 rounded-xl bg-[#080C14]/75 border border-[#F43F5E]/25 space-y-1.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-[#F1F5F9]">
+                          {lk.match_id} · {lk.identifier_type.toUpperCase()}
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-[#10B981]">
+                          {formatINR(lk.combined_inflow)}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#22D3EE] font-medium">
+                        {lk.states_chain}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {lk.accounts_chain.map((ac, i) => (
+                          <span
+                            key={i}
+                            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-[#B6C4D8]"
+                          >
+                            {ac}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="text-[10px] font-mono text-[#8A9BB3]">
+                        Token: {lk.token_preview} · {lk.display_value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
               <div className="p-3.5 rounded-xl bg-[#080C14]/75 border border-white/[0.08] space-y-2">
@@ -856,7 +1036,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
 
               <div className="p-3.5 rounded-xl bg-[#080C14]/75 border border-white/[0.08] space-y-2">
                 <div className="font-bold text-[#F1F5F9]">
-                  Recommended Coordinated Actions
+                  Recommended Coordinated Enforcement Actions
                 </div>
                 <ul className="space-y-1.5 text-[#B6C4D8]">
                   {scanResult.advisory.recommended_actions.map((act, idx) => (

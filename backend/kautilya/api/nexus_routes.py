@@ -15,6 +15,8 @@ from kautilya.api.ingestion_routes import (
 from kautilya.api.roles import Role, get_current_user, require_csrf
 from kautilya.api.schemas import (
     CustomUploadRequest,
+    NexusAdvisoryLinkSummaryOut,
+    NexusAdvisoryStateCaseOut,
     NexusEntityMatchOut,
     NexusGraphEdgeOut,
     NexusGraphNodeOut,
@@ -191,7 +193,30 @@ def create_nexus_router(
             ],
             graph_nodes=[NexusGraphNodeOut(**gn.__dict__) for gn in scan.graph_nodes],
             graph_edges=[NexusGraphEdgeOut(**ge.__dict__) for ge in scan.graph_edges],
-            advisory=NexusJointAdvisoryOut(**advisory.__dict__),
+            advisory=NexusJointAdvisoryOut(
+                advisory_id=advisory.advisory_id,
+                generated_at_utc=advisory.generated_at_utc,
+                generated_at_ist=advisory.generated_at_ist,
+                prepared_by=advisory.prepared_by,
+                classification=advisory.classification,
+                participating_states=advisory.participating_states,
+                summary_headline=advisory.summary_headline,
+                total_combined_volume=advisory.total_combined_volume,
+                total_linked_exposure=advisory.total_linked_exposure,
+                total_combined_recoverable=advisory.total_combined_recoverable,
+                linked_state_cases=[
+                    NexusAdvisoryStateCaseOut(**sc.__dict__)
+                    for sc in advisory.linked_state_cases
+                ],
+                cross_state_links=[
+                    NexusAdvisoryLinkSummaryOut(**lk.__dict__)
+                    for lk in advisory.cross_state_links
+                ],
+                key_findings=advisory.key_findings,
+                recommended_actions=advisory.recommended_actions,
+                advisory_hash=advisory.advisory_hash,
+                markdown_text=advisory.markdown_text,
+            ),
         )
 
     return router

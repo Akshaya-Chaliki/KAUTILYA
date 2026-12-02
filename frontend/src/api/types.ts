@@ -661,6 +661,33 @@ export interface NexusGraphEdge {
   token_preview?: string | null;
 }
 
+export interface NexusAdvisoryStateCase {
+  preset_id: string;
+  case_id: string;
+  case_name: string;
+  state_code: string;
+  state_name: string;
+  city: string;
+  fir_ref: string;
+  num_accounts: number;
+  num_transactions: number;
+  total_volume: number;
+  recoverable_amount: number;
+  bridge_account_ids: string[];
+  linked_peer_states: string[];
+}
+
+export interface NexusAdvisoryLinkSummary {
+  match_id: string;
+  identifier_type: string;
+  token_preview: string;
+  display_value: string;
+  confidence: string;
+  states_chain: string;
+  accounts_chain: string[];
+  combined_inflow: number;
+}
+
 export interface NexusJointAdvisory {
   advisory_id: string;
   generated_at_utc: string;
@@ -669,6 +696,11 @@ export interface NexusJointAdvisory {
   classification: string;
   participating_states: string[];
   summary_headline: string;
+  total_combined_volume?: number;
+  total_linked_exposure?: number;
+  total_combined_recoverable?: number;
+  linked_state_cases?: NexusAdvisoryStateCase[];
+  cross_state_links?: NexusAdvisoryLinkSummary[];
   key_findings: string[];
   recommended_actions: string[];
   advisory_hash: string;

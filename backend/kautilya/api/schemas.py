@@ -798,6 +798,33 @@ class NexusGraphEdgeOut(BaseModel):
     token_preview: Optional[str] = None
 
 
+class NexusAdvisoryStateCaseOut(BaseModel):
+    preset_id: str
+    case_id: str
+    case_name: str
+    state_code: str
+    state_name: str
+    city: str
+    fir_ref: str
+    num_accounts: int
+    num_transactions: int
+    total_volume: int
+    recoverable_amount: int
+    bridge_account_ids: List[str] = Field(default_factory=list)
+    linked_peer_states: List[str] = Field(default_factory=list)
+
+
+class NexusAdvisoryLinkSummaryOut(BaseModel):
+    match_id: str
+    identifier_type: str
+    token_preview: str
+    display_value: str
+    confidence: str
+    states_chain: str
+    accounts_chain: List[str] = Field(default_factory=list)
+    combined_inflow: int
+
+
 class NexusJointAdvisoryOut(BaseModel):
     advisory_id: str
     generated_at_utc: str
@@ -806,6 +833,11 @@ class NexusJointAdvisoryOut(BaseModel):
     classification: str
     participating_states: List[str] = Field(default_factory=list)
     summary_headline: str
+    total_combined_volume: int = 0
+    total_linked_exposure: int = 0
+    total_combined_recoverable: int = 0
+    linked_state_cases: List[NexusAdvisoryStateCaseOut] = Field(default_factory=list)
+    cross_state_links: List[NexusAdvisoryLinkSummaryOut] = Field(default_factory=list)
     key_findings: List[str] = Field(default_factory=list)
     recommended_actions: List[str] = Field(default_factory=list)
     advisory_hash: str
