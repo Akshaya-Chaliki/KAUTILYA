@@ -18,7 +18,7 @@ const STEPPER_STEPS: {
     num: 2,
     label: "Trace",
     targetTab: "graph",
-    tabs: ["alerts", "graph", "geomap", "replay", "timeline"],
+    tabs: ["alerts", "graph", "geomap", "nexus", "replay", "timeline"],
   },
   {
     num: 3,

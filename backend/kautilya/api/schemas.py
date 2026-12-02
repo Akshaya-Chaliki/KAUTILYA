@@ -708,6 +708,127 @@ class DispatchSendRequest(BaseModel):
     actor: str = ""
 
 
+# ── Kautilya Nexus (Multi-State Federation) ──────────────────────────
+
+
+class NexusPresetNodeOut(BaseModel):
+    preset_id: str
+    title: str
+    state_code: str
+    state_name: str
+    city: str
+    fir_ref: str
+    num_accounts: int
+    num_transactions: int
+    recoverable_amount: int
+
+
+class NexusPresetsResponse(BaseModel):
+    nodes: List[NexusPresetNodeOut] = Field(default_factory=list)
+    default_selected: List[str] = Field(default_factory=list)
+
+
+class NexusScanRequest(BaseModel):
+    preset_ids: List[str] = Field(default_factory=lambda: ["demo_case", "upi_digital_arrest", "upi_vpa_churn"])
+    salt: Optional[str] = None
+
+
+class NexusStateSummaryOut(BaseModel):
+    preset_id: str
+    case_id: str
+    case_name: str
+    state_code: str
+    state_name: str
+    city: str
+    fir_ref: str
+    num_accounts: int
+    num_transactions: int
+    recoverable_amount: int
+    total_volume: int
+
+
+class NexusMatchedAccountOut(BaseModel):
+    preset_id: str
+    case_id: str
+    state_code: str
+    state_name: str
+    fir_ref: str
+    account_id: str
+    role: str
+    risk_score: float
+    inflow: int
+    outflow: int
+
+
+class NexusEntityMatchOut(BaseModel):
+    match_id: str
+    identifier_type: str
+    token_hash: str
+    token_preview: str
+    display_value: str
+    states_involved: List[str] = Field(default_factory=list)
+    accounts: List[NexusMatchedAccountOut] = Field(default_factory=list)
+    combined_inflow: int
+    confidence: str
+
+
+class NexusGraphNodeOut(BaseModel):
+    id: str
+    label: str
+    case_id: str
+    preset_id: str
+    state_code: str
+    state_name: str
+    account_id: str
+    role: str
+    risk_score: float
+    inflow: int
+    outflow: int
+    is_bridge: bool
+
+
+class NexusGraphEdgeOut(BaseModel):
+    id: str
+    source: str
+    target: str
+    edge_kind: str
+    amount: int = 0
+    channel: str = ""
+    identifier_type: Optional[str] = None
+    token_preview: Optional[str] = None
+
+
+class NexusJointAdvisoryOut(BaseModel):
+    advisory_id: str
+    generated_at_utc: str
+    generated_at_ist: str
+    prepared_by: str
+    classification: str
+    participating_states: List[str] = Field(default_factory=list)
+    summary_headline: str
+    key_findings: List[str] = Field(default_factory=list)
+    recommended_actions: List[str] = Field(default_factory=list)
+    advisory_hash: str
+    markdown_text: str
+
+
+class NexusScanResponse(BaseModel):
+    salt_fingerprint: str
+    masked: bool
+    states_count: int
+    shared_entities_count: int
+    bridge_accounts_count: int
+    total_linked_exposure: int
+    total_combined_recoverable: int
+    state_nodes: List[NexusStateSummaryOut] = Field(default_factory=list)
+    matches: List[NexusEntityMatchOut] = Field(default_factory=list)
+    bridge_accounts: List[NexusMatchedAccountOut] = Field(default_factory=list)
+    graph_nodes: List[NexusGraphNodeOut] = Field(default_factory=list)
+    graph_edges: List[NexusGraphEdgeOut] = Field(default_factory=list)
+    advisory: NexusJointAdvisoryOut
+
+
+
 
 
 

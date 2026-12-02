@@ -577,3 +577,117 @@ export interface DispatchSendRequest {
   actor?: string;
 }
 
+// ── Kautilya Nexus (Multi-State Federation) ──────────────────────────
+
+export interface NexusPresetNode {
+  preset_id: string;
+  title: string;
+  state_code: string;
+  state_name: string;
+  city: string;
+  fir_ref: string;
+  num_accounts: number;
+  num_transactions: number;
+  recoverable_amount: number;
+}
+
+export interface NexusPresetsResponse {
+  nodes: NexusPresetNode[];
+  default_selected: string[];
+}
+
+export interface NexusStateSummary {
+  preset_id: string;
+  case_id: string;
+  case_name: string;
+  state_code: string;
+  state_name: string;
+  city: string;
+  fir_ref: string;
+  num_accounts: number;
+  num_transactions: number;
+  recoverable_amount: number;
+  total_volume: number;
+}
+
+export interface NexusMatchedAccount {
+  preset_id: string;
+  case_id: string;
+  state_code: string;
+  state_name: string;
+  fir_ref: string;
+  account_id: string;
+  role: string;
+  risk_score: number;
+  inflow: number;
+  outflow: number;
+}
+
+export interface NexusEntityMatch {
+  match_id: string;
+  identifier_type: "phone" | "vpa" | "sim_id" | "device_id" | string;
+  token_hash: string;
+  token_preview: string;
+  display_value: string;
+  states_involved: string[];
+  accounts: NexusMatchedAccount[];
+  combined_inflow: number;
+  confidence: "HIGH" | "MEDIUM" | string;
+}
+
+export interface NexusGraphNode {
+  id: string;
+  label: string;
+  case_id: string;
+  preset_id: string;
+  state_code: string;
+  state_name: string;
+  account_id: string;
+  role: string;
+  risk_score: number;
+  inflow: number;
+  outflow: number;
+  is_bridge: boolean;
+}
+
+export interface NexusGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  edge_kind: "money_flow" | "cross_state_link" | string;
+  amount: number;
+  channel: string;
+  identifier_type?: string | null;
+  token_preview?: string | null;
+}
+
+export interface NexusJointAdvisory {
+  advisory_id: string;
+  generated_at_utc: string;
+  generated_at_ist: string;
+  prepared_by: string;
+  classification: string;
+  participating_states: string[];
+  summary_headline: string;
+  key_findings: string[];
+  recommended_actions: string[];
+  advisory_hash: string;
+  markdown_text: string;
+}
+
+export interface NexusScanResponse {
+  salt_fingerprint: string;
+  masked: boolean;
+  states_count: number;
+  shared_entities_count: number;
+  bridge_accounts_count: number;
+  total_linked_exposure: number;
+  total_combined_recoverable: number;
+  state_nodes: NexusStateSummary[];
+  matches: NexusEntityMatch[];
+  bridge_accounts: NexusMatchedAccount[];
+  graph_nodes: NexusGraphNode[];
+  graph_edges: NexusGraphEdge[];
+  advisory: NexusJointAdvisory;
+}
+

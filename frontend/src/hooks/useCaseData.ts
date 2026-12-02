@@ -58,6 +58,7 @@ export type ScreenTab =
   | "alerts"
   | "graph"
   | "geomap"
+  | "nexus"
   | "replay"
   | "freeze"
   | "refunds"

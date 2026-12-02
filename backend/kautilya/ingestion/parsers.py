@@ -93,6 +93,8 @@ def parse_accounts_csv(path: Union[str, Path]) -> ParseResult[Account]:
                 inc_date = (row.get("incorporation_date") or "").strip() or None
                 turnover_raw = (row.get("declared_turnover") or "").strip()
                 turnover = int(turnover_raw) if turnover_raw else None
+                vpa = (row.get("vpa") or "").strip() or None
+                sim_id = (row.get("sim_id") or "").strip() or None
 
                 acct = Account(
                     account_id=acct_id,
@@ -104,6 +106,8 @@ def parse_accounts_csv(path: Union[str, Path]) -> ParseResult[Account]:
                     director=director,
                     incorporation_date=inc_date,
                     declared_turnover=turnover,
+                    vpa=vpa,
+                    sim_id=sim_id,
                 )
                 records.append(acct)
             except (ValueError, ValidationError) as exc:

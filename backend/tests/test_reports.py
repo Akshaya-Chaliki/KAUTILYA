@@ -124,13 +124,28 @@ def test_all_four_draft_pdfs_a4_fonts_text_and_disclaimers():
         assert resp.headers["content-type"] == "application/pdf"
         with pdfplumber.open(io.BytesIO(resp.content)) as pdf:
             assert len(pdf.pages) >= 1
-            page_texts = [p.extract_text() or "" for p in pdf.pages]
+            page_texts = [
+                p.filter(
+                    lambda obj: obj.get("object_type") != "char"
+                    or obj.get("size", 0) < 30
+                ).extract_text()
+                or ""
+                for p in pdf.pages
+            ]
+            table_text = " ".join(
+                " ".join((cell or "").split())
+                for page in pdf.pages
+                for table in (page.extract_tables() or [])
+                for row in table
+                for cell in row
+            )
             for pno, page in enumerate(pdf.pages, start=1):
                 assert 593 <= float(page.width) <= 597
                 assert 840 <= float(page.height) <= 844
                 ptxt = " ".join(page_texts[pno - 1].split())
+                char_stream = "".join(c.get("text", "") for c in page.chars)
                 assert "SYNTHETIC DEMO DATA" in ptxt
-                assert "DRAFT - UNSIGNED" in ptxt
+                assert "DRAFT - UNSIGNED" in ptxt or "DRAFT - UNSIGNED" in char_stream
                 assert f"Page {pno} of {len(pdf.pages)}" in ptxt
 
             norm_text = " ".join("\n".join(page_texts).split())
@@ -141,8 +156,8 @@ def test_all_four_draft_pdfs_a4_fonts_text_and_disclaimers():
                 assert forbidden not in norm_text
 
             if rtype == "refund_attribution":
-                assert "Share of held pool" in norm_text
-                assert "Share of victim's loss" in norm_text
+                assert "Share of held pool" in norm_text or "Share of held pool" in table_text
+                assert "Share of victim's loss" in norm_text or "Share of victim's loss" in table_text
                 assert "Proposed share, for investigating officer review" in norm_text
             if rtype == "crypto_str":
                 assert "Synthetic watchlist, offline match" in norm_text
@@ -230,7 +245,9 @@ def test_rbac_viewer_masking_and_supervisor_signing_and_tamper(tmp_path):
     assert signed_dl.status_code == 200
     with pdfplumber.open(io.BytesIO(signed_dl.content)) as spdf:
         stext = "\n".join((p.extract_text() or "") for p in spdf.pages)
+        schars = "".join(c.get("text", "") for p in spdf.pages for c in p.chars)
     assert "DRAFT - UNSIGNED" not in stext
+    assert "DRAFT - UNSIGNED" not in schars
     assert "APPROVED & DIGITALLY SIGNED" in stext
 
     ver_resp = client.post(

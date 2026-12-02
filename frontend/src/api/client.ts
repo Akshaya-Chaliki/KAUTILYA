@@ -27,6 +27,8 @@ import type {
   HoldDeadlineItem,
   LegalRagResponse,
   LoginPasswordResponse,
+  NexusPresetsResponse,
+  NexusScanResponse,
   PresetFilesResponse,
   PresetsListResponse,
   ReplayResponse,
@@ -558,5 +560,22 @@ export async function downloadArchivedDispatchEml(
     blob: res.data,
     filename: m?.[1] ?? `kautilya_${dispatchId}.eml`,
   };
+}
+
+export async function getNexusPresets(): Promise<NexusPresetsResponse> {
+  const { data } = await apiHttp.get<NexusPresetsResponse>("/nexus/presets");
+  return data;
+}
+
+export async function runNexusScan(
+  presetIds: string[],
+  salt?: string
+): Promise<NexusScanResponse> {
+  const { data } = await apiHttp.post<NexusScanResponse>(
+    "/nexus/scan",
+    { preset_ids: presetIds, salt: salt || undefined },
+    { timeout: 30000 }
+  );
+  return data;
 }
 

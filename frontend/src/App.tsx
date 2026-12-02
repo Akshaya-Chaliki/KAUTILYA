@@ -37,6 +37,7 @@ import {
   WorkflowStepper,
 } from "./components/layout/WorkspaceChrome";
 import { LegalRagPanel } from "./components/legal/LegalRagPanel";
+import { NexusPanel } from "./components/nexus/NexusPanel";
 import { VictimRefundsPanel } from "./components/recovery/VictimRefundsPanel";
 import { FundTrailReplay } from "./components/replay/FundTrailReplay";
 import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel";
@@ -363,6 +364,8 @@ export function App(): React.ReactElement {
                     onFetchPresetFiles={fetchPresetFiles}
                     onGoToGraph={() => setActiveTab("graph")}
                   />
+                ) : activeTab === "nexus" ? (
+                  <NexusPanel role={role} actorName={session.operatorName} />
                 ) : !caseMeta ? (
                   <div className="space-y-6 k-page-enter">
                     {/* Command Center Landing Card */}
