@@ -1,11 +1,13 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   Compass,
   Database,
   FolderUp,
   GitFork,
+  Globe2,
   Lock,
+  Network,
   PlayCircle,
   ShieldBan,
   Star,
@@ -26,8 +28,6 @@ import { CopilotPanel } from "./components/copilot/CopilotPanel";
 import { CryptoWatchlistPanel } from "./components/crypto/CryptoWatchlistPanel";
 import { EvidenceAuditPanel } from "./components/evidence/EvidenceAuditPanel";
 import { FreezeListPanel } from "./components/freeze/FreezeListPanel";
-import { GeoFlowMap } from "./components/geomap/GeoFlowMap";
-import { MoneyFlowGraph } from "./components/graph/MoneyFlowGraph";
 import { IngestionStudio } from "./components/ingestion/IngestionStudio";
 import { NavSidebar } from "./components/layout/NavSidebar";
 import { TopHeader } from "./components/layout/TopHeader";
@@ -37,11 +37,26 @@ import {
   WorkflowStepper,
 } from "./components/layout/WorkspaceChrome";
 import { LegalRagPanel } from "./components/legal/LegalRagPanel";
-import { NexusPanel } from "./components/nexus/NexusPanel";
 import { VictimRefundsPanel } from "./components/recovery/VictimRefundsPanel";
 import { FundTrailReplay } from "./components/replay/FundTrailReplay";
-import { NetworkTimelinePanel } from "./components/timeline/NetworkTimelinePanel";
 import { useCaseData, type ScreenTab } from "./hooks/useCaseData";
+
+const GeoFlowMap = lazy(() =>
+  import("./components/geomap/GeoFlowMap").then((m) => ({ default: m.GeoFlowMap }))
+);
+const MoneyFlowGraph = lazy(() =>
+  import("./components/graph/MoneyFlowGraph").then((m) => ({
+    default: m.MoneyFlowGraph,
+  }))
+);
+const NexusPanel = lazy(() =>
+  import("./components/nexus/NexusPanel").then((m) => ({ default: m.NexusPanel }))
+);
+const NetworkTimelinePanel = lazy(() =>
+  import("./components/timeline/NetworkTimelinePanel").then((m) => ({
+    default: m.NetworkTimelinePanel,
+  }))
+);
 import { formatINR } from "./utils/format";
 import { usePerformanceMode } from "./utils/performanceMode";
 
@@ -365,11 +380,13 @@ export function App(): React.ReactElement {
                     onGoToGraph={() => setActiveTab("graph")}
                   />
                 ) : activeTab === "nexus" ? (
-                  <NexusPanel role={role} actorName={session.operatorName} />
+                  <Suspense fallback={<SkeletonLoader />}>
+                    <NexusPanel role={role} actorName={session.operatorName} />
+                  </Suspense>
                 ) : !caseMeta ? (
                   <div className="space-y-6 k-page-enter">
                     {/* Command Center Landing Card */}
-                    <div className="k-card relative overflow-hidden space-y-6 border-[#22D3EE]/30">
+                    <div className="k-card-spotlight space-y-6">
                       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                         <div className="space-y-3 max-w-2xl">
                           <div className="flex flex-wrap items-center gap-2">
@@ -410,6 +427,14 @@ export function App(): React.ReactElement {
                           >
                             <FolderUp className="w-4 h-4 text-[#22D3EE]" />
                             <span>Open Cases & Import Data</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab("nexus")}
+                            className="k-btn-secondary h-11 px-5 border-[#22D3EE]/35"
+                          >
+                            <Network className="w-4 h-4 text-[#22D3EE]" />
+                            <span>Kautilya Nexus</span>
                           </button>
                           <button
                             type="button"
@@ -502,6 +527,56 @@ export function App(): React.ReactElement {
                         );
                       })}
                     </div>
+                    {/* Multi-State & Geo Intelligence Spotlight */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("nexus")}
+                        className="k-card-interactive text-left p-5 flex items-start gap-4 border-[#22D3EE]/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                      >
+                        <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#22D3EE]/15 border border-[#22D3EE]/35 text-[#22D3EE] shrink-0">
+                          <Network className="w-5 h-5" />
+                        </div>
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-[#F1F5F9]">
+                              Kautilya Nexus · Multi-State Federation
+                            </span>
+                            <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full k-chip-accent">
+                              Central Head
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#8A9BB3] leading-relaxed">
+                            Correlate 2–4 state cyber-cell cases simultaneously via salted
+                            SHA-256 phone, VPA, SIM, and device tokens without exposing raw PII.
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void loadDemo("geomap")}
+                        className="k-card-interactive text-left p-5 flex items-start gap-4 border-[#10B981]/25 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                      >
+                        <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#10B981]/15 border border-[#10B981]/35 text-[#6EE7B7] shrink-0">
+                          <Globe2 className="w-5 h-5" />
+                        </div>
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-[#F1F5F9]">
+                              Offline India &amp; Global Geo-Flow Map
+                            </span>
+                            <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full k-chip-success">
+                              100% Offline
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#8A9BB3] leading-relaxed">
+                            Trace inter-state money corridors, registered cyber-cell cases,
+                            and cross-border off-ramp exits on air-gapped vector maps.
+                          </p>
+                        </div>
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <>
@@ -519,34 +594,38 @@ export function App(): React.ReactElement {
 
                     {activeTab === "graph" && graph && (
                       <div key="tab-graph" className="k-page-enter">
-                        <MoneyFlowGraph
-                          graph={graph}
-                          role={role}
-                          selectedAccountId={selectedAccountId}
-                          selectedAccountDetail={selectedAccountDetail}
-                          accountDetailLoading={accountDetailLoading}
-                          onSelectAccount={(id) => void selectAccount(id)}
-                          onOpenGeoMap={() => setActiveTab("geomap")}
-                        />
+                        <Suspense fallback={<SkeletonLoader />}>
+                          <MoneyFlowGraph
+                            graph={graph}
+                            role={role}
+                            selectedAccountId={selectedAccountId}
+                            selectedAccountDetail={selectedAccountDetail}
+                            accountDetailLoading={accountDetailLoading}
+                            onSelectAccount={(id) => void selectAccount(id)}
+                            onOpenGeoMap={() => setActiveTab("geomap")}
+                          />
+                        </Suspense>
                       </div>
                     )}
 
                     {activeTab === "geomap" && graph && (
                       <div key="tab-geomap" className="k-page-enter">
-                        <GeoFlowMap
-                          graph={graph}
-                          role={role}
-                          alerts={alerts?.alerts ?? []}
-                          freezeList={freezeList}
-                          replay={replay}
-                          cryptoWatchlist={cryptoWatchlist}
-                          presets={presets}
-                          onInspectAccount={handleInspectAccount}
-                          onGoToFreeze={() => setActiveTab("freeze")}
-                          onLoadPreset={async (pid) => {
-                            await loadPreset(pid, "geomap");
-                          }}
-                        />
+                        <Suspense fallback={<SkeletonLoader />}>
+                          <GeoFlowMap
+                            graph={graph}
+                            role={role}
+                            alerts={alerts?.alerts ?? []}
+                            freezeList={freezeList}
+                            replay={replay}
+                            cryptoWatchlist={cryptoWatchlist}
+                            presets={presets}
+                            onInspectAccount={handleInspectAccount}
+                            onGoToFreeze={() => setActiveTab("freeze")}
+                            onLoadPreset={async (pid) => {
+                              await loadPreset(pid, "geomap");
+                            }}
+                          />
+                        </Suspense>
                       </div>
                     )}
 
@@ -667,11 +746,13 @@ export function App(): React.ReactElement {
 
                     {activeTab === "timeline" && replay && (
                       <div key="tab-timeline" className="k-page-enter">
-                        <NetworkTimelinePanel
-                          replay={replay}
-                          accountTypes={accountTypesMap}
-                          role={role}
-                        />
+                        <Suspense fallback={<SkeletonLoader />}>
+                          <NetworkTimelinePanel
+                            replay={replay}
+                            accountTypes={accountTypesMap}
+                            role={role}
+                          />
+                        </Suspense>
                       </div>
                     )}
                   </>

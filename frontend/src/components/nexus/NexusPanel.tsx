@@ -361,7 +361,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
   return (
     <div data-testid="nexus-panel" className="space-y-6 k-page-enter">
       {/* Header Banner */}
-      <div className="k-card border-[#22D3EE]/30 space-y-4">
+      <div className="k-card-spotlight space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -757,7 +757,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                   </thead>
                   <tbody className="divide-y divide-white/[0.06]">
                     {scanResult.matches.map((m) => (
-                      <tr key={m.match_id}>
+                      <tr key={m.match_id} className="k-table-row">
                         <td className="py-2.5 pr-3 font-mono font-bold text-[#F1F5F9]">
                           {m.match_id}
                         </td>
