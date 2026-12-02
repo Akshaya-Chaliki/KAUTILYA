@@ -8,9 +8,12 @@ import {
   Fingerprint,
   Link2,
   Lock,
+  Maximize2,
   Network,
   RefreshCw,
   ShieldAlert,
+  ZoomIn,
+  ZoomOut,
 } from "lucide-react";
 import { extractApiError, getNexusPresets, runNexusScan } from "../../api/client";
 import type {
@@ -57,6 +60,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
   const [error, setError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<NexusScanResponse | null>(null);
   const [selectedNode, setSelectedNode] = useState<NexusGraphNode | null>(null);
+  const [graphScope, setGraphScope] = useState<"bridges" | "all">("bridges");
 
   const graphContainerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<Core | null>(null);
@@ -141,32 +145,112 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
       cyRef.current = null;
     }
 
+    // 1. Filter nodes/edges based on scope ("bridges" focuses on bridge nodes + 1-hop neighbors)
+    const bridgeIds = new Set(
+      scanResult.graph_nodes.filter((n) => n.is_bridge).map((n) => n.id)
+    );
+    const visibleIds = new Set<string>(bridgeIds);
+    if (graphScope === "all" || bridgeIds.size === 0) {
+      for (const n of scanResult.graph_nodes) visibleIds.add(n.id);
+    } else {
+      for (const e of scanResult.graph_edges) {
+        if (bridgeIds.has(e.source)) visibleIds.add(e.target);
+        if (bridgeIds.has(e.target)) visibleIds.add(e.source);
+      }
+    }
+
+    const visibleNodes = scanResult.graph_nodes.filter((n) => visibleIds.has(n.id));
+    const visibleEdges = scanResult.graph_edges.filter(
+      (e) => visibleIds.has(e.source) && visibleIds.has(e.target)
+    );
+
+    // 2. Consolidate parallel cross-state links between the same two accounts
+    const consolidatedCrossLinks = new Map<
+      string,
+      { id: string; source: string; target: string; types: string[] }
+    >();
+    const moneyEdges: typeof visibleEdges = [];
+    for (const e of visibleEdges) {
+      if (e.edge_kind === "cross_state_link") {
+        const pair = [e.source, e.target].sort();
+        const key = `${pair[0]}|${pair[1]}`;
+        const existing = consolidatedCrossLinks.get(key);
+        const idType = (e.identifier_type ?? "ID").toUpperCase();
+        if (existing) {
+          if (!existing.types.includes(idType)) existing.types.push(idType);
+        } else {
+          consolidatedCrossLinks.set(key, {
+            id: e.id,
+            source: e.source,
+            target: e.target,
+            types: [idType],
+          });
+        }
+      } else {
+        moneyEdges.push(e);
+      }
+    }
+
+    // 3. Deterministic State-Column Swimlane positioning (zero overlap!)
+    const roleOrder: Record<string, number> = {
+      victim: 0,
+      mule: 1,
+      company: 2,
+      control: 3,
+      offramp: 4,
+    };
+    const stateOrder = scanResult.state_nodes.map((s) => s.case_id);
+    const positions = new Map<string, { x: number; y: number }>();
+
+    stateOrder.forEach((cid, colIdx) => {
+      const colNodes = visibleNodes
+        .filter((n) => n.case_id === cid)
+        .sort((a, b) => {
+          if (a.is_bridge !== b.is_bridge) return a.is_bridge ? -1 : 1;
+          return (roleOrder[a.role] ?? 9) - (roleOrder[b.role] ?? 9);
+        });
+
+      const baseX = colIdx * 360;
+      colNodes.forEach((n, rowIdx) => {
+        const xOffset = colNodes.length > 4 ? (rowIdx % 2 === 0 ? -55 : 55) : 0;
+        positions.set(n.id, {
+          x: baseX + xOffset,
+          y: rowIdx * 92,
+        });
+      });
+    });
+
     try {
       const cy = cytoscape({
         container,
         elements: [
-          ...scanResult.graph_nodes.map((n) => ({
+          ...visibleNodes.map((n) => ({
             data: {
               id: n.id,
-              label: n.label,
+              label: `${n.account_id} (${n.role})`,
               stateColor: STATE_COLOR[n.state_code] ?? "#94A3B8",
               isBridge: n.is_bridge ? "yes" : "no",
               role: n.role,
               risk: n.risk_score,
             },
+            position: positions.get(n.id) ?? { x: 0, y: 0 },
           })),
-          ...scanResult.graph_edges.map((e) => ({
+          ...moneyEdges.map((e) => ({
             data: {
               id: e.id,
               source: e.source,
               target: e.target,
-              edgeKind: e.edge_kind,
-              label:
-                e.edge_kind === "cross_state_link"
-                  ? `${(e.identifier_type ?? "ID").toUpperCase()} HASH MATCH`
-                  : e.amount > 0
-                    ? formatINR(e.amount)
-                    : "",
+              edgeKind: "money_flow",
+              label: e.amount > 0 ? formatINR(e.amount) : "",
+            },
+          })),
+          ...Array.from(consolidatedCrossLinks.values()).map((cl) => ({
+            data: {
+              id: cl.id,
+              source: cl.source,
+              target: cl.target,
+              edgeKind: "cross_state_link",
+              label: cl.types.join(" · "),
             },
           })),
         ],
@@ -176,13 +260,16 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
             style: {
               "background-color": "data(stateColor)",
               label: "data(label)",
-              color: "#F1F5F9",
-              "font-size": "10px",
+              color: "#E2E8F0",
+              "font-size": "11px",
               "font-family": "ui-monospace, monospace",
               "text-valign": "bottom",
-              "text-margin-y": 5,
-              width: 24,
-              height: 24,
+              "text-margin-y": 6,
+              "text-background-color": "#080C14",
+              "text-background-opacity": 0.85,
+              "text-background-padding": "2px",
+              width: 26,
+              height: 26,
               "border-width": 2,
               "border-color": "#0F1624",
             },
@@ -190,11 +277,12 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
           {
             selector: 'node[isBridge = "yes"]',
             style: {
-              width: 34,
-              height: 34,
+              width: 36,
+              height: 36,
               "border-width": 4,
               "border-color": "#F43F5E",
-              "background-opacity": 1,
+              "font-weight": "bold",
+              color: "#FFFFFF",
             },
           },
           {
@@ -205,7 +293,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
               "target-arrow-color": "#475569",
               "target-arrow-shape": "triangle",
               "curve-style": "bezier",
-              opacity: 0.75,
+              opacity: 0.65,
             },
           },
           {
@@ -215,23 +303,24 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
               "line-color": "#F43F5E",
               "line-style": "dashed",
               "target-arrow-shape": "none",
+              "curve-style": "unbundled-bezier",
+              "control-point-distances": [-45],
+              "control-point-weights": [0.5],
               label: "data(label)",
               color: "#FDA4AF",
-              "font-size": "9px",
+              "font-size": "10px",
               "font-weight": "bold",
               "text-background-color": "#080C14",
-              "text-background-opacity": 0.85,
-              "text-background-padding": "2px",
+              "text-background-opacity": 0.92,
+              "text-background-padding": "3px",
               opacity: 1,
             },
           },
         ],
         layout: {
-          name: "cose",
-          animate: false,
-          padding: 28,
-          nodeRepulsion: () => 5500,
-          idealEdgeLength: () => 95,
+          name: "preset",
+          fit: true,
+          padding: 36,
         },
       });
 
@@ -252,7 +341,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
         cyRef.current = null;
       }
     };
-  }, [scanResult, nodeMap]);
+  }, [scanResult, nodeMap, graphScope]);
 
   const handleDownloadAdvisory = () => {
     if (!scanResult) return;
@@ -464,35 +553,94 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                     <span>Combined Cross-State Syndicate Graph</span>
                   </h2>
                   <p className="text-xs text-[#8A9BB3]">
-                    Nodes are colored by state cyber cell; crimson-ringed nodes and dashed
-                    crimson links show shared SHA-256 mule/device bridges.
+                    Organized by state column; crimson-ringed nodes and dashed crimson
+                    arcs show shared SHA-256 mule/device bridges.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  {scanResult.state_nodes.map((s) => (
-                    <span
-                      key={s.case_id}
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.06] text-[#B6C4D8]"
+                  <div className="inline-flex rounded-lg bg-[#080C14] border border-white/[0.1] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setGraphScope("bridges")}
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                        graphScope === "bridges"
+                          ? "bg-[#22D3EE]/20 text-[#22D3EE]"
+                          : "text-[#8A9BB3] hover:text-[#F1F5F9]"
+                      }`}
                     >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{
-                          backgroundColor: STATE_COLOR[s.state_code] ?? "#94A3B8",
-                        }}
-                      />
-                      <span>{s.state_code}</span>
-                    </span>
-                  ))}
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#F43F5E]/15 text-[#FDA4AF] border border-[#F43F5E]/40">
-                    Bridge Link
-                  </span>
+                      Bridges &amp; Neighbors
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGraphScope("all")}
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                        graphScope === "all"
+                          ? "bg-[#22D3EE]/20 text-[#22D3EE]"
+                          : "text-[#8A9BB3] hover:text-[#F1F5F9]"
+                      }`}
+                    >
+                      All Nodes
+                    </button>
+                  </div>
+                  <div className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label="Zoom in"
+                      onClick={() => cyRef.current?.zoom(cyRef.current.zoom() * 1.2)}
+                      className="p-1.5 rounded-lg bg-white/[0.06] text-[#B6C4D8] hover:text-[#F1F5F9]"
+                    >
+                      <ZoomIn className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Zoom out"
+                      onClick={() => cyRef.current?.zoom(cyRef.current.zoom() * 0.85)}
+                      className="p-1.5 rounded-lg bg-white/[0.06] text-[#B6C4D8] hover:text-[#F1F5F9]"
+                    >
+                      <ZoomOut className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Fit graph"
+                      onClick={() => cyRef.current?.fit(undefined, 36)}
+                      className="p-1.5 rounded-lg bg-white/[0.06] text-[#B6C4D8] hover:text-[#F1F5F9]"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
+              </div>
+
+              {/* State Column Header Strip */}
+              <div
+                className="grid gap-2"
+                style={{
+                  gridTemplateColumns: `repeat(${Math.max(
+                    scanResult.state_nodes.length,
+                    1
+                  )}, minmax(0, 1fr))`,
+                }}
+              >
+                {scanResult.state_nodes.map((s) => (
+                  <div
+                    key={s.case_id}
+                    className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#080C14]/85 border border-white/[0.08] text-xs font-semibold text-[#F1F5F9]"
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: STATE_COLOR[s.state_code] ?? "#94A3B8",
+                      }}
+                    />
+                    <span className="truncate">{s.state_name}</span>
+                  </div>
+                ))}
               </div>
 
               <div
                 ref={graphContainerRef}
                 data-testid="nexus-syndicate-graph"
-                className="w-full h-[380px] rounded-xl bg-[#080C14]/85 border border-white/[0.08]"
+                className="w-full h-[460px] rounded-xl bg-[#080C14]/85 border border-white/[0.08]"
               />
             </div>
 
