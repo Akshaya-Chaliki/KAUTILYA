@@ -180,7 +180,7 @@ describe("LoginPage Two-Step Offline TOTP Gate", () => {
 });
 
 describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator)", () => {
-  it("shows 6 cards first with Recommended badge, slim success bar, search filter, and upload/generator flows", async () => {
+  it("shows uniform grid with Canonical Demo tag, FilterPopover, Import tile, and Demo Tools modal", async () => {
     const onLoadPreset = vi.fn().mockResolvedValue(undefined);
     const onUploadCustom = vi.fn().mockResolvedValue(undefined);
     const onGenerateSynthetic = vi.fn().mockResolvedValue(undefined);
@@ -204,15 +204,22 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     );
 
     const card = screen.getByTestId("preset-card-demo_case");
-    expect(card).toHaveTextContent("Recommended");
+    expect(card).toHaveTextContent("Canonical Demo");
+    expect(card).not.toHaveTextContent("Recommended");
     expect(card).toHaveTextContent("₹13,00,000");
     expect(card).toHaveTextContent("*******OR_Z");
 
-    // Shows 6 initially, Show more expands remaining 2
-    expect(screen.queryByTestId("preset-card-case_8")).not.toBeInTheDocument();
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /Show more/i }));
+    // Uniform grid shows all cases + Import Case Data tile immediately without Show more
     expect(screen.getByTestId("preset-card-case_8")).toBeInTheDocument();
+    expect(screen.getByTestId("import-case-tile")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Show more/i })
+    ).not.toBeInTheDocument();
+
+    // Cases count label sits next to title
+    expect(screen.getByTestId("cases-count-label")).toHaveTextContent("· 8");
+
+    const user = userEvent.setup();
 
     // Slim green success bar shows Open Money-Flow Graph
     const banner = screen.getByTestId("ingestion-report-banner");
@@ -225,13 +232,31 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     expect(dqReport).toHaveTextContent("1 flagged");
     expect(dqReport).toHaveTextContent("Negative amount rejected");
 
+    // FilterPopover filters by Typology and shows active badge count
+    await user.click(screen.getByTestId("filter-popover-trigger"));
+    const popover = screen.getByTestId("filter-popover-panel");
+    expect(popover).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^circular$/i }));
+    await user.click(screen.getByRole("button", { name: /^Apply$/i }));
+    expect(screen.getByTestId("filter-active-count")).toHaveTextContent("1");
+    expect(screen.getByTestId("preset-card-case_2")).toBeInTheDocument();
+    expect(screen.queryByTestId("preset-card-demo_case")).not.toBeInTheDocument();
+
+    // Clear resets filter
+    await user.click(screen.getByTestId("filter-popover-trigger"));
+    await user.click(screen.getByRole("button", { name: /^Clear$/i }));
+    expect(screen.queryByTestId("filter-active-count")).not.toBeInTheDocument();
+    expect(screen.getByTestId("preset-card-demo_case")).toBeInTheDocument();
+
     // Search filters down cleanly
     await user.type(screen.getByLabelText("Search test cases"), "Golden Hour");
     expect(screen.getByTestId("preset-card-demo_case")).toBeInTheDocument();
     expect(screen.queryByTestId("preset-card-case_2")).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Search test cases"));
 
-    // Switch to Import Case Data tab
-    await user.click(screen.getByRole("tab", { name: /Import Case Data/i }));
+    // Click Import Case Data tile to open modal
+    await user.click(screen.getByTestId("import-case-tile"));
+    expect(screen.getByTestId("import-case-modal")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Fill Sample CSV Ledger/i }));
     expect(screen.getByTestId("preflight-quality-panel")).toHaveTextContent(
       "Ready to analyze"
@@ -243,8 +268,10 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
       })
     );
 
-    // Switch to Demo Tools tab
-    await user.click(screen.getByRole("tab", { name: /Demo Tools/i }));
+    // Open Demo Tools via overflow menu button
+    await user.click(screen.getByTestId("ingestion-more-menu-btn"));
+    await user.click(screen.getByTestId("menu-item-demo-tools"));
+    expect(screen.getByTestId("demo-tools-modal")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Synthesize & Open Case/i }));
     expect(onGenerateSynthetic).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -291,7 +318,7 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     expect(dq).toHaveTextContent("MULE_UNKNOWN");
 
     const user = userEvent.setup({ applyAccept: false });
-    await user.click(screen.getByRole("tab", { name: /Import Case Data/i }));
+    await user.click(screen.getByTestId("import-case-tile"));
 
     // Paste CSV with a missing timestamp and duplicate txn_id
     const txInput = screen.getByLabelText("Transactions CSV content");

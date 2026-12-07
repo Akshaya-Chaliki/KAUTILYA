@@ -1,21 +1,20 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Database,
-  Download,
   FileSpreadsheet,
   FileText,
   FlaskConical,
   Loader2,
+  MoreHorizontal,
   Play,
   Search,
   ShieldCheck,
   Sparkles,
-  Star,
   Upload,
+  X,
   XCircle,
 } from "lucide-react";
 import type {
@@ -26,10 +25,12 @@ import type {
   PresetFilesResponse,
   Role,
 } from "../../api/types";
-import { getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR, formatSharePercent } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
 import { emitToast } from "../common/Toast";
+import { CaseCard } from "./CaseCard";
+import { FilterPopover, type SourceFilterType } from "./FilterPopover";
+import { ImportTile } from "./ImportTile";
 
 interface IngestionStudioProps {
   role: Role;
@@ -258,14 +259,16 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   onFetchPresetFiles,
   onGoToGraph,
 }) => {
-  const [studioTab, setStudioTab] = useState<"presets" | "upload" | "generator">(
-    "presets"
-  );
-  const [filterKind, setFilterKind] = useState<"all" | "pdf" | "fir" | "csv">(
-    "all"
-  );
+  const [sourceFilter, setSourceFilter] = useState<SourceFilterType>("all");
+  const [typologyFilters, setTypologyFilters] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [showAllCases, setShowAllCases] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [isGeneratorModalOpen, setIsGeneratorModalOpen] = useState(false);
+  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
+  const [downloadingPresetId, setDownloadingPresetId] = useState<string | null>(
+    null
+  );
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Custom Upload State
   const [caseName, setCaseName] = useState("Custom Cyber-Cell Case");
@@ -292,24 +295,110 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   const [inspectedBundle, setInspectedBundle] =
     useState<PresetFilesResponse | null>(null);
 
+  useEffect(() => {
+    if (!isMoreMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(e.target as Node)
+      ) {
+        setIsMoreMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMoreMenuOpen]);
+
+  useEffect(() => {
+    if (!isImportModalOpen && !isGeneratorModalOpen && !inspectedBundle) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsImportModalOpen(false);
+        setIsGeneratorModalOpen(false);
+        setInspectedBundle(null);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [isImportModalOpen, isGeneratorModalOpen, inspectedBundle]);
+
   const filteredPresets = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return presets.filter((p) => {
-      if (filterKind === "pdf" && !p.has_pdf) return false;
-      if (filterKind === "fir" && !p.has_complaint) return false;
-      if (filterKind === "csv" && p.source_kind !== "csv_bundle") return false;
+    const matched = presets.filter((p) => {
+      if (sourceFilter === "pdf" && !p.has_pdf) return false;
+      if (sourceFilter === "fir" && !p.has_complaint) return false;
+      if (sourceFilter === "csv" && p.source_kind !== "csv_bundle") return false;
+      if (typologyFilters.length > 0) {
+        const normalizedTypology = p.typology.toLowerCase().replace(/_/g, " ");
+        if (!typologyFilters.some((tf) => normalizedTypology.includes(tf))) {
+          return false;
+        }
+      }
       if (!q) return true;
       return (
         p.title.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
-        p.typology.toLowerCase().includes(q)
+        p.typology.toLowerCase().replace(/_/g, " ").includes(q)
       );
     });
-  }, [presets, filterKind, searchQuery]);
 
-  const visiblePresets = showAllCases
-    ? filteredPresets
-    : filteredPresets.slice(0, 6);
+    return [...matched].sort((a, b) => {
+      if (a.preset_id === "demo_case") return -1;
+      if (b.preset_id === "demo_case") return 1;
+      return 0;
+    });
+  }, [presets, sourceFilter, typologyFilters, searchQuery]);
+
+  const handleFilesDropped = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+
+    setUploadFormatError(null);
+    for (const file of files) {
+      const lowerName = file.name.toLowerCase();
+      if (isSupportedCsvFile(file)) {
+        const text = await readFileAsText(file);
+        if (lowerName.includes("account")) {
+          setAccountsCsv(text);
+        } else {
+          setTxnsCsv(text);
+        }
+      } else if (
+        lowerName.endsWith(".pdf") ||
+        file.type === "application/pdf"
+      ) {
+        const b64 = await readFileAsBase64(file);
+        if (!isSupportedPdfFile(file, b64)) {
+          setUploadFormatError(
+            `Invalid PDF file '${file.name}'. Please provide a valid %PDF document.`
+          );
+          continue;
+        }
+        setPdfBase64(b64);
+        setPdfFileName(file.name);
+      } else if (
+        lowerName.endsWith(".txt") ||
+        lowerName.endsWith(".log") ||
+        lowerName.endsWith(".md")
+      ) {
+        setComplaintText(await readFileAsText(file));
+      } else {
+        setUploadFormatError(
+          `Unsupported file format '${file.name}'. Drop a valid .pdf, .csv, or FIR .txt file.`
+        );
+      }
+    }
+    setIsImportModalOpen(true);
+  };
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -322,6 +411,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
       use_ocr: useOcr,
       auto_generate_accounts: true,
     });
+    setIsImportModalOpen(false);
   };
 
   const hasUploadInput = Boolean(
@@ -330,99 +420,97 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
 
   return (
     <div data-testid="ingestion-studio" className="space-y-4">
-      {/* Compact 2-Row Page Header (<= 96px total) */}
+      {/* Page Header */}
       <div className="space-y-3">
-        {/* Row 1 (36px): Title + Mode Segmented Control */}
-        <div className="min-h-[36px] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-baseline gap-3 min-w-0">
+        <div>
+          <div className="flex items-baseline gap-2">
             <h1 className="text-[20px] font-semibold text-[var(--text)] leading-tight">
               Cases &amp; intake
             </h1>
-            <p className="text-[13px] text-[var(--text-secondary)] truncate hidden xl:block">
-              Open a prepared scenario, import bank data, or generate a synthetic ring.
-            </p>
+            <span
+              data-testid="cases-count-label"
+              className="text-[14px] font-medium text-[var(--text-secondary)] tabular-nums"
+            >
+              · {presets.length}
+            </span>
           </div>
-          <div
-            role="tablist"
-            aria-label="Ingestion studio modes"
-            className="inline-flex flex-wrap rounded-[10px] glass-subtle p-0.5 gap-1"
-          >
-            {[
-              {
-                id: "presets" as const,
-                label: `Case vault (${presets.length})`,
-                icon: Database,
-              },
-              {
-                id: "upload" as const,
-                label: "Import Case Data",
-                icon: Upload,
-              },
-              {
-                id: "generator" as const,
-                label: "Demo Tools",
-                icon: FlaskConical,
-              },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = studioTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setStudioTab(item.id)}
-                  className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-[8px] text-[13px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--focus)] ${
-                    active
-                      ? "bg-[var(--surface-muted)] text-[var(--text)] border border-[var(--border)]"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text)] border border-transparent"
-                  }`}
-                >
-                  <Icon className="w-4 h-4" strokeWidth={1.5} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
+            Open a prepared scenario, import bank data, or generate a synthetic ring.
+          </p>
         </div>
 
-        {/* Row 2 (32px, 12px below Row 1): Filter chips left + Search right */}
-        {studioTab === "presets" && (
-          <div className="min-h-[32px] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["all", "pdf", "fir", "csv"] as const).map((kind) => {
-                const active = filterKind === kind;
-                return (
-                  <button
-                    key={kind}
-                    type="button"
-                    onClick={() => setFilterKind(kind)}
-                    className={`h-7 px-3 rounded-[8px] text-[13px] font-medium border transition-colors duration-150 uppercase focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--focus)] ${
-                      active
-                        ? "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text)]"
-                        : "glass-subtle text-[var(--text-secondary)] hover:text-[var(--text)]"
-                    }`}
-                  >
-                    {kind === "all" ? "All" : kind}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative w-full min-[1100px]:w-[260px]">
-              <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
-              <input
-                type="search"
-                aria-label="Search test cases"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search cases or typologies..."
-                className="w-full h-8 pl-9 pr-3 text-[13px]"
-              />
-            </div>
+        {/* Single-Line Toolbar (Search + Filter + Overflow Menu) */}
+        <div className="flex items-center gap-2.5">
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
+              strokeWidth={1.5}
+            />
+            <input
+              type="search"
+              aria-label="Search test cases"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search cases or typologies..."
+              className="h-10 w-full rounded-[8px] border border-[var(--border-control)] bg-[var(--surface)] pl-9 pr-3 text-[13px] text-[var(--text)] placeholder:text-[var(--text-secondary)] focus:border-[var(--primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+            />
           </div>
-        )}
+
+          <FilterPopover
+            sourceFilter={sourceFilter}
+            typologyFilters={typologyFilters}
+            onApply={(nextSource, nextTypologies) => {
+              setSourceFilter(nextSource);
+              setTypologyFilters(nextTypologies);
+            }}
+            onClear={() => {
+              setSourceFilter("all");
+              setTypologyFilters([]);
+            }}
+          />
+
+          <div ref={moreMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsMoreMenuOpen((prev) => !prev)}
+              aria-label="More case tools"
+              aria-haspopup="menu"
+              aria-expanded={isMoreMenuOpen}
+              data-testid="ingestion-more-menu-btn"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </button>
+
+            {isMoreMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Case tools"
+                className="absolute right-0 top-12 z-30 w-56 rounded-[10px] border border-[var(--border)] bg-[var(--overlay)] p-1.5"
+                style={{ boxShadow: "var(--shadow-overlay)" }}
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="menu-item-demo-tools"
+                  onClick={() => {
+                    setIsMoreMenuOpen(false);
+                    setIsGeneratorModalOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-[13px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-hover)]"
+                >
+                  <FlaskConical className="h-4 w-4 shrink-0 text-[var(--link)]" />
+                  <div>
+                    <div>Demo Tools</div>
+                    <div className="text-[11px] font-normal text-[var(--text-secondary)]">
+                      Synthetic ring generator
+                    </div>
+                  </div>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {/* Slim Summary + Data Quality Validation Panel */}
@@ -690,305 +778,193 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
           );
         })()}
 
-      {/* TAB 1: Case Vault */}
-      {studioTab === "presets" && (
-        <div className="space-y-4">
-          {presetsLoading ? (
-            <div className="grid grid-cols-1 min-[1100px]:grid-cols-2 min-[1440px]:grid-cols-3 gap-4">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="h-44 glass p-4 space-y-3">
-                  <div className="h-4 w-32 glass-skeleton" />
-                  <div className="h-5 w-48 glass-skeleton" />
-                  <div className="h-12 w-full glass-skeleton" />
-                </div>
-              ))}
-            </div>
-          ) : visiblePresets.length === 0 ? (
-            <div className="glass text-center py-10 px-6 space-y-3">
-              <p className="text-[14px] text-[var(--text-secondary)]">
-                {presets.length === 0
-                  ? "No cases in vault yet."
-                  : "No scenarios match your search filter."}
-              </p>
-              {presets.length === 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setStudioTab("generator")}
-                  className="btn-glass-primary h-9 px-4 text-[13px] font-medium"
-                >
-                  Generate synthetic case
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setFilterKind("all");
-                  }}
-                  className="h-8 px-3.5 rounded-[10px] glass-subtle text-[13px] text-[var(--text)] hover:border-[var(--border)]"
-                >
-                  Reset filters
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 min-[1100px]:grid-cols-2 min-[1440px]:grid-cols-3 gap-4">
-                {visiblePresets.map((p) => {
-                  const isDemo = p.preset_id === "demo_case";
-                  const collectorLabel = p.top_collector
-                    ? (() => {
-                        const col = getEntityDisplay(p.top_collector, role);
-                        return col.displayName !== col.idTag
-                          ? `${col.displayName} (${col.idTag})`
-                          : col.idTag;
-                      })()
-                    : "—";
-
-                  if (isDemo) {
-                    return (
-                      <div
-                        key={p.preset_id}
-                        data-testid={`preset-card-${p.preset_id}`}
-                        className="min-[1100px]:col-span-2 min-[1440px]:col-span-3 glass glass-interactive p-5 border-[var(--border)] flex flex-col gap-4"
-                      >
-                        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                          <div className="space-y-1.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[12px] font-medium px-2 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]">
-                                {p.typology.replace(/_/g, " ")}
-                              </span>
-                              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium px-2.5 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)]">
-                                <Star className="w-3.5 h-3.5 text-[var(--link)]" strokeWidth={1.5} />
-                                <span>Recommended starting case</span>
-                              </span>
-                            </div>
-                            <h3 className="text-[18px] font-semibold text-[var(--text)] leading-snug">
-                              {p.title}
-                            </h3>
-                            <p className="text-[14px] text-[var(--text-secondary)] truncate max-w-4xl">
-                              5 victims routed through 4 Pragati/Kaveri/Nagarik mules and 2 shell firms into Bluepeak Enterprises.
-                            </p>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            <button
-                              type="button"
-                              disabled={loading}
-                              onClick={() =>
-                                hasCaseLoaded && onContinueCase
-                                  ? onContinueCase()
-                                  : void onLoadPreset(p.preset_id)
-                              }
-                              className="btn-glass-primary h-9 px-4 text-[13px] font-medium inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
-                            >
-                              <Play className="w-4 h-4" strokeWidth={1.5} />
-                              <span>{hasCaseLoaded ? "Continue" : "Open case"}</span>
-                            </button>
-                            <button
-                              type="button"
-                              title="Download sample"
-                              aria-label={`Download sample for ${p.title}`}
-                              onClick={async () => {
-                                const files = await onFetchPresetFiles(p.preset_id);
-                                if (files) setInspectedBundle(files);
-                              }}
-                              className="h-9 w-9 rounded-[10px] glass-subtle inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border)] transition-colors shrink-0"
-                            >
-                              <Download className="w-4 h-4" strokeWidth={1.5} />
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-4 pt-3 border-t border-[var(--border)] tabular-nums">
-                          <div>
-                            <div className="text-[12px] text-[var(--text-secondary)]">
-                              Accounts / Txns
-                            </div>
-                            <div className="font-mono text-[14px] font-semibold text-[var(--text)]">
-                              {p.num_accounts} / {p.num_transactions}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[12px] text-[var(--text-secondary)]">
-                              Traced remaining
-                            </div>
-                            <div className="font-mono text-[14px] font-semibold text-[var(--safe)]">
-                              {formatINR(p.recoverable_amount)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[12px] text-[var(--text-secondary)]">
-                              Suspected collector
-                            </div>
-                            <div className="text-[14px] font-semibold text-[var(--text)] truncate">
-                              {collectorLabel}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div
-                      key={p.preset_id}
-                      data-testid={`preset-card-${p.preset_id}`}
-                      className="glass glass-interactive p-4 flex flex-col justify-between gap-3"
-                    >
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <span className="text-[12px] font-medium px-2 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]">
-                            {p.typology.replace(/_/g, " ")}
-                          </span>
-                          <div className="flex items-center gap-1">
-                            {p.has_pdf && (
-                              <span className="text-[12px] px-2 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]">
-                                PDF
-                              </span>
-                            )}
-                            {p.has_complaint && (
-                              <span className="text-[12px] px-2 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--high)]">
-                                FIR
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <h3 className="text-[15px] font-semibold text-[var(--text)] leading-snug">
-                          {p.title}
-                        </h3>
-                        <p className="text-[13px] text-[var(--text-secondary)] line-clamp-2">
-                          {p.description}
-                        </p>
-                      </div>
-
-                      <div className="space-y-3 pt-2.5 border-t border-[var(--border)]">
-                        <div className="grid grid-cols-3 gap-2 tabular-nums">
-                          <div>
-                            <div className="text-[12px] text-[var(--text-secondary)]">
-                              Accounts / Txns
-                            </div>
-                            <div className="font-mono text-[13px] font-semibold text-[var(--text)]">
-                              {p.num_accounts} / {p.num_transactions}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[12px] text-[var(--text-secondary)]">
-                              Recoverable
-                            </div>
-                            <div className="font-mono text-[13px] font-semibold text-[var(--safe)]">
-                              {formatINR(p.recoverable_amount)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[12px] text-[var(--text-secondary)]">
-                              Collector
-                            </div>
-                            <div className="text-[13px] font-semibold text-[var(--text)] truncate">
-                              {collectorLabel}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            disabled={loading}
-                            onClick={() => void onLoadPreset(p.preset_id)}
-                            className="h-8 px-3.5 rounded-[10px] glass-subtle text-[13px] font-medium text-[var(--text)] hover:border-[var(--border)] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                          >
-                            <Play className="w-3.5 h-3.5 text-[var(--link)]" strokeWidth={1.5} />
-                            <span>Open</span>
-                          </button>
-                          <button
-                            type="button"
-                            title="Download sample"
-                            aria-label={`Download sample for ${p.title}`}
-                            onClick={async () => {
-                              const files = await onFetchPresetFiles(
-                                p.preset_id
-                              );
-                              if (files) setInspectedBundle(files);
-                            }}
-                            className="h-8 w-8 rounded-[10px] glass-subtle inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border)] transition-colors shrink-0"
-                          >
-                            <Download className="w-4 h-4" strokeWidth={1.5} />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+      {/* Case Vault Grid */}
+      <div className="space-y-4">
+        {presetsLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="h-[212px] rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3"
+              >
+                <div className="h-4 w-28 glass-skeleton" />
+                <div className="h-5 w-48 glass-skeleton" />
+                <div className="h-10 w-full glass-skeleton" />
               </div>
-
-              {filteredPresets.length > 6 && (
-                <div className="flex justify-center pt-1">
+            ))}
+          </div>
+        ) : (
+          <>
+            {filteredPresets.length === 0 && (
+              <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-center py-6 px-6 space-y-3">
+                <p className="text-[14px] text-[var(--text-secondary)]">
+                  {presets.length === 0
+                    ? "No cases in vault yet."
+                    : "No scenarios match your search filter."}
+                </p>
+                {presets.length === 0 ? (
                   <button
                     type="button"
-                    onClick={() => setShowAllCases((s) => !s)}
-                    className="h-8 px-4 rounded-[10px] glass-subtle text-[13px] font-medium text-[var(--text)] hover:border-[var(--border)] transition-colors"
+                    onClick={() => setIsGeneratorModalOpen(true)}
+                    className="btn-glass-primary h-9 px-4 text-[13px] font-medium"
                   >
-                    {showAllCases
-                      ? "Show fewer cases"
-                      : `Show more (${filteredPresets.length - 6} remaining)`}
+                    Generate synthetic case
                   </button>
-                </div>
-              )}
-            </>
-          )}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setSourceFilter("all");
+                      setTypologyFilters([]);
+                    }}
+                    className="h-8 px-3.5 rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-muted)] text-[13px] font-medium text-[var(--text)] hover:border-[var(--primary)]"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
+            )}
 
-          {inspectedBundle && (
-            <div className="k-card space-y-3 k-page-enter">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm font-bold text-[var(--text)]">
-                  Bundle Files: {inspectedBundle.title}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
+            <div
+              data-testid="cases-grid"
+              className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+            >
+              {filteredPresets.map((p) => (
+                <CaseCard
+                  key={p.preset_id}
+                  preset={p}
+                  role={role}
+                  loading={loading}
+                  downloading={downloadingPresetId === p.preset_id}
+                  onOpen={(presetId) => {
+                    void onLoadPreset(presetId);
+                  }}
+                  onDownload={async (presetId) => {
+                    setDownloadingPresetId(presetId);
+                    try {
+                      const files = await onFetchPresetFiles(presetId);
+                      if (files) setInspectedBundle(files);
+                    } finally {
+                      setDownloadingPresetId(null);
+                    }
+                  }}
+                />
+              ))}
+
+              <ImportTile
+                onOpenImport={() => setIsImportModalOpen(true)}
+                onFilesDropped={(files) => {
+                  void handleFilesDropped(files);
+                }}
+              />
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Bundle Files Inspector Modal */}
+      {inspectedBundle && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Bundle Files: ${inspectedBundle.title}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] p-4"
+          onClick={() => setInspectedBundle(null)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4"
+            style={{ boxShadow: "var(--shadow-overlay)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[15px] font-semibold text-[var(--text)]">
+                Bundle Files: {inspectedBundle.title}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadTextFile(
+                      `${inspectedBundle.preset_id}_accounts.csv`,
+                      inspectedBundle.accounts_csv
+                    )
+                  }
+                  className="k-btn-secondary !h-9 text-xs"
+                >
+                  Download accounts.csv
+                </button>
+                {inspectedBundle.transactions_csv && (
                   <button
                     type="button"
                     onClick={() =>
                       downloadTextFile(
-                        `${inspectedBundle.preset_id}_accounts.csv`,
-                        inspectedBundle.accounts_csv
+                        `${inspectedBundle.preset_id}_transactions.csv`,
+                        inspectedBundle.transactions_csv
                       )
                     }
                     className="k-btn-secondary !h-9 text-xs"
                   >
-                    Download accounts.csv
+                    Download transactions.csv
                   </button>
-                  {inspectedBundle.transactions_csv && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        downloadTextFile(
-                          `${inspectedBundle.preset_id}_transactions.csv`,
-                          inspectedBundle.transactions_csv
-                        )
-                      }
-                      className="k-btn-secondary !h-9 text-xs"
-                    >
-                      Download transactions.csv
-                    </button>
-                  )}
-                </div>
+                )}
+                <button
+                  type="button"
+                  aria-label="Close bundle files modal"
+                  onClick={() => setInspectedBundle(null)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <pre className="text-xs font-mono text-[var(--text)] bg-[var(--surface-muted)] rounded-xl p-4 max-h-40 overflow-auto border border-[var(--border)]">
-                {inspectedBundle.transactions_csv ||
-                  inspectedBundle.complaint_text ||
-                  "Binary PDF bundle ready to load."}
-              </pre>
             </div>
-          )}
+            <pre className="text-xs font-mono text-[var(--text)] bg-[var(--surface-muted)] rounded-xl p-4 max-h-80 overflow-auto border border-[var(--border)]">
+              {inspectedBundle.transactions_csv ||
+                inspectedBundle.complaint_text ||
+                "Binary PDF bundle ready to load."}
+            </pre>
+          </div>
         </div>
       )}
 
-      {/* TAB 2: Import Case Data */}
-      {studioTab === "upload" && (
-        <form
-          onSubmit={handleUploadSubmit}
-          className="k-card space-y-6 k-page-enter"
+      {/* Modal: Import Case Data */}
+      {isImportModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Import Case Data"
+          data-testid="import-case-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] p-4"
+          onClick={() => setIsImportModalOpen(false)}
         >
+          <div
+            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 space-y-5"
+            style={{ boxShadow: "var(--shadow-overlay)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-3">
+              <div>
+                <h2 className="text-[17px] font-semibold text-[var(--text)]">
+                  Import Case Data
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">
+                  Upload CSV ledgers, bank statement PDFs, or FIR complaint transcripts.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close import modal"
+                onClick={() => setIsImportModalOpen(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleUploadSubmit}
+              className="space-y-6"
+            >
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="flex-1 min-w-[240px] space-y-1.5">
               <label
@@ -1244,12 +1220,46 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               <span>Analyze & Launch Case</span>
             </button>
           </div>
-        </form>
+            </form>
+          </div>
+        </div>
       )}
 
-      {/* TAB 3: Demo Tools — Synthetic Generator */}
-      {studioTab === "generator" && (
-        <div className="k-card space-y-6 k-page-enter">
+      {/* Modal: Demo Tools — Synthetic Generator */}
+      {isGeneratorModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Demo Tools"
+          data-testid="demo-tools-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] p-4"
+          onClick={() => setIsGeneratorModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 space-y-5"
+            style={{ boxShadow: "var(--shadow-overlay)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-3">
+              <div>
+                <h2 className="text-[17px] font-semibold text-[var(--text)]">
+                  Demo Tools · Synthetic Case Generator
+                </h2>
+                <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">
+                  Generate reproducible fraud rings and transaction ledgers for investigation demos.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close demo tools modal"
+                onClick={() => setIsGeneratorModalOpen(false)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
             <div className="md:col-span-2 space-y-1.5">
               <label
@@ -1341,15 +1351,16 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               <button
                 type="button"
                 disabled={generating || loading}
-                onClick={() =>
-                  void onGenerateSynthetic({
+                onClick={async () => {
+                  await onGenerateSynthetic({
                     typology: genTypology,
                     seed: genSeed,
                     noise_level: genNoise,
                     load_immediately: true,
                     include_complaint: genIncludeComplaint,
-                  })
-                }
+                  });
+                  setIsGeneratorModalOpen(false);
+                }}
                 className="k-btn-primary px-5"
               >
                 {generating ? (
@@ -1413,6 +1424,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               </pre>
             </div>
           )}
+            </div>
+          </div>
         </div>
       )}
     </div>

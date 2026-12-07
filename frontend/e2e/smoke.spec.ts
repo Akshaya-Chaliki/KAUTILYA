@@ -68,10 +68,10 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await page.getByRole("menuitem", { name: /Cases & Intake/i }).click();
   await expect(page.getByTestId("ingestion-studio")).toBeVisible();
   await expect(page.getByTestId("preset-card-demo_case")).toContainText(
-    "Recommended"
+    "Canonical Demo"
   );
 
-  await page.getByRole("tab", { name: /Import Case Data/i }).click();
+  await page.getByTestId("import-case-tile").click();
   await page.getByRole("button", { name: /Fill Sample CSV Ledger/i }).click();
   await page.getByRole("button", { name: /Analyze & Launch Case/i }).click();
   await expect(page.getByTestId("ingestion-report-banner")).toContainText(
