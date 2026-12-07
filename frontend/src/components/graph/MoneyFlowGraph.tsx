@@ -52,6 +52,114 @@ interface ViewportBox {
   y2: number;
 }
 
+function getCyTokenStyles() {
+  const cs =
+    typeof window !== "undefined"
+      ? getComputedStyle(document.documentElement)
+      : null;
+  const tok = (name: string, fallback: string) =>
+    cs?.getPropertyValue(name).trim() || fallback;
+  const surface = tok("--surface", "#171A20");
+  const bg = tok("--bg", "#0F1115");
+  const border = tok("--border", "#2A2F38");
+  const textPrimary = tok("--text-primary", "#E6E8EB");
+  const textSecondary = tok("--text-secondary", "#A7AEB8");
+  const accent = tok("--accent-blue", tok("--accent", "#2F6FE0"));
+  const critical = tok("--accent-coral", tok("--critical", "#F0646A"));
+
+  return [
+    {
+      selector: "node",
+      style: {
+        shape: "round-rectangle",
+        width: CARD_WIDTH,
+        height: CARD_HEIGHT,
+        "background-color": surface,
+        "background-image": "data(cardUri)",
+        "background-fit": "cover",
+        "background-clip": "node",
+        "border-width": 0,
+        label: "",
+      },
+    },
+    {
+      selector: "node.top-collector",
+      style: {
+        "overlay-color": critical,
+        "overlay-opacity": 0.08,
+      },
+    },
+    {
+      selector: "node.selected-node",
+      style: {
+        "overlay-color": accent,
+        "overlay-opacity": 0.12,
+      },
+    },
+    {
+      selector: "node.dimmed",
+      style: {
+        opacity: 0.3,
+      },
+    },
+    {
+      selector: "edge",
+      style: {
+        width: 1.9,
+        "line-color": textSecondary,
+        "line-style": "dashed",
+        "line-dash-pattern": [8, 6],
+        "target-arrow-color": textSecondary,
+        "target-arrow-shape": "triangle",
+        "arrow-scale": 1.15,
+        "curve-style": "bezier",
+        "control-point-step-size": 54,
+        "source-endpoint": "90deg",
+        "target-endpoint": "270deg",
+        label: "data(amountLabel)",
+        color: textPrimary,
+        "font-family": "ui-monospace, monospace",
+        "font-size": "9.5px",
+        "text-background-color": bg,
+        "text-background-opacity": 0.96,
+        "text-background-padding": "4px",
+        "text-background-shape": "roundrectangle",
+        "text-border-color": border,
+        "text-border-width": 1,
+        "text-border-opacity": 0.9,
+      },
+    },
+    {
+      selector: "edge.on-path-edge",
+      style: {
+        width: 2.6,
+        "line-color": accent,
+        "line-dash-pattern": [9, 5],
+        "target-arrow-color": accent,
+        "arrow-scale": 1.3,
+        color: textPrimary,
+        "text-border-color": accent,
+      },
+    },
+    {
+      selector: "edge.edge-hovered",
+      style: {
+        width: 3.6,
+        "line-color": textPrimary,
+        "target-arrow-color": textPrimary,
+        "text-border-color": textPrimary,
+        "z-index": 999,
+      },
+    },
+    {
+      selector: "edge.dimmed-edge",
+      style: {
+        opacity: 0.22,
+      },
+    },
+  ];
+}
+
 export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
   graph,
   role,
@@ -192,97 +300,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
         fit: true,
         padding: 56,
       },
-      style: [
-        {
-          selector: "node",
-          style: {
-            shape: "round-rectangle",
-            width: CARD_WIDTH,
-            height: CARD_HEIGHT,
-            "background-color": "#0B111E",
-            "background-image": "data(cardUri)",
-            "background-fit": "cover",
-            "background-clip": "node",
-            "border-width": 0,
-            label: "",
-          },
-        },
-        {
-          selector: "node.top-collector",
-          style: {
-            "overlay-color": "#EF4444",
-            "overlay-opacity": 0.08,
-          },
-        },
-        {
-          selector: "node.selected-node",
-          style: {
-            "overlay-color": "#22D3EE",
-            "overlay-opacity": 0.12,
-          },
-        },
-        {
-          selector: "node.dimmed",
-          style: {
-            opacity: 0.3,
-          },
-        },
-        {
-          selector: "edge",
-          style: {
-            width: 1.9,
-            "line-color": "#475569",
-            "line-style": "dashed",
-            "line-dash-pattern": [8, 6],
-            "target-arrow-color": "#94A3B8",
-            "target-arrow-shape": "triangle",
-            "arrow-scale": 1.15,
-            "curve-style": "bezier",
-            "control-point-step-size": 54,
-            "source-endpoint": "90deg",
-            "target-endpoint": "270deg",
-            label: "data(amountLabel)",
-            color: "#E2E8F0",
-            "font-family": "ui-monospace, monospace",
-            "font-size": "9.5px",
-            "text-background-color": "#080C14",
-            "text-background-opacity": 0.96,
-            "text-background-padding": "4px",
-            "text-background-shape": "roundrectangle",
-            "text-border-color": "#334155",
-            "text-border-width": 1,
-            "text-border-opacity": 0.9,
-          },
-        },
-        {
-          selector: "edge.on-path-edge",
-          style: {
-            width: 2.6,
-            "line-color": "#22D3EE",
-            "line-dash-pattern": [9, 5],
-            "target-arrow-color": "#22D3EE",
-            "arrow-scale": 1.3,
-            color: "#F1F5F9",
-            "text-border-color": "#22D3EE",
-          },
-        },
-        {
-          selector: "edge.edge-hovered",
-          style: {
-            width: 3.6,
-            "line-color": "#F1F5F9",
-            "target-arrow-color": "#F1F5F9",
-            "text-border-color": "#F1F5F9",
-            "z-index": 999,
-          },
-        },
-        {
-          selector: "edge.dimmed-edge",
-          style: {
-            opacity: 0.22,
-          },
-        },
-      ],
+      style: getCyTokenStyles() as cytoscape.StylesheetStyle[],
     });
 
     const syncViewport = () => {
@@ -354,6 +372,34 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
     nodesLocked,
   ]);
 
+  // Update Cytoscape styles and node SVG cards live when theme changes without resetting layout, zoom or selection
+  useEffect(() => {
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => {
+      const cy = cyRef.current;
+      if (!cy) return;
+      cy.batch(() => {
+        cy.nodes().forEach((node) => {
+          const data = node.data() as GraphNodeData;
+          const isTop = Boolean(
+            data.is_top_collector || data.id === graph.top_collector
+          );
+          const isSelected = data.id === selectedAccountId;
+          node.data(
+            "cardUri",
+            buildNodeCardDataUri(data, role, isTop, isSelected)
+          );
+        });
+      });
+      cy.style().fromJson(getCyTokenStyles() as cytoscape.StylesheetStyle[]).update();
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
+  }, [graph.top_collector, role, selectedAccountId]);
+
   const handleZoom = (factor: number) => {
     const cy = cyRef.current;
     if (!cy) return;
@@ -404,7 +450,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
               onClick={onOpenGeoMap}
               className="k-btn-secondary !h-9 !px-3.5 text-xs"
             >
-              <Globe2 className="w-3.5 h-3.5 text-[#22D3EE]" />
+              <Globe2 className="w-3.5 h-3.5 text-[var(--link)]" />
               <span>Open Geo-Flow Map</span>
             </button>
           ) : undefined
@@ -416,31 +462,31 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
           {/* Stage Progression Header Strip */}
           <div
             data-testid="graph-stage-strip"
-            className="px-4 py-3 bg-white/[0.03] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2"
+            className="px-4 py-3 bg-[var(--surface-muted)] border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2"
           >
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
               {stages.map((st, idx) => (
                 <React.Fragment key={st.tier}>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#080C14] border border-white/[0.1] text-[#CBD5E1]">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)]">
                     <span className="font-semibold">{st.label}</span>
-                    <span className="font-mono tabular-nums text-[#22D3EE] font-bold">
+                    <span className="font-mono tabular-nums text-[var(--link)] font-bold">
                       {st.count}
                     </span>
                   </span>
                   {idx < stages.length - 1 && (
-                    <ArrowRight className="w-3.5 h-3.5 text-[#22D3EE] shrink-0" />
+                    <ArrowRight className="w-3.5 h-3.5 text-[var(--link)] shrink-0" />
                   )}
                 </React.Fragment>
               ))}
             </div>
 
-            <div className="flex items-center gap-4 text-xs text-[#8A9BB3]">
+            <div className="flex items-center gap-4 text-xs text-[var(--text-secondary)]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-5 h-0.5 border-t-2 border-dashed border-[#22D3EE] inline-block" />
+                <span className="w-5 h-0.5 border-t-2 border-dashed border-[var(--primary)] inline-block" />
                 <span>Active Trail</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#EF4444] inline-block" />
+                <span className="w-2.5 h-2.5 rounded-sm bg-[var(--critical)] inline-block" />
                 <span>High Risk / Suspected Collector</span>
               </span>
             </div>
@@ -450,9 +496,9 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
           <div
             className="relative w-full h-[440px] sm:h-[520px] lg:h-[560px]"
             style={{
-              backgroundColor: "#080C14",
+              backgroundColor: "var(--canvas)",
               backgroundImage:
-                "radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)",
+                "radial-gradient(var(--border) 1px, transparent 1px)",
               backgroundSize: "22px 22px",
             }}
           >
@@ -465,8 +511,8 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
             {/* Top-Left Floating Controls + Hover Node Identity */}
             <div className="absolute top-3 left-3 right-3 sm:right-auto z-10 flex flex-col items-start gap-2 pointer-events-none">
               <div className="flex flex-wrap items-center gap-2 pointer-events-auto">
-                <div className="inline-flex items-center gap-2 rounded-xl bg-[#0F1624]/95 border border-white/[0.1] px-3 py-1.5 text-xs text-[#F1F5F9]">
-                  <span className="w-2 h-2 rounded-full bg-[#22D3EE]" />
+                <div className="inline-flex items-center gap-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--primary)]" />
                   <span className="font-medium tabular-nums">
                     Investigation Graph • {graph.nodes.length} Entities,{" "}
                     {graph.edges.length} Links
@@ -477,10 +523,10 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                   type="button"
                   onClick={() => setHighlightPaths((v) => !v)}
                   aria-pressed={highlightPaths}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${
                     highlightPaths
-                      ? "bg-[#22D3EE]/15 border-[#22D3EE]/60 text-[#22D3EE]"
-                      : "bg-[#0F1624]/95 border-white/[0.1] text-[#8A9BB3] hover:text-[#F1F5F9]"
+                      ? "bg-[var(--selected)] border-[var(--primary)] text-[var(--link)]"
+                      : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                   }`}
                 >
                   <Route className="w-3.5 h-3.5" />
@@ -493,15 +539,15 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                   type="button"
                   onClick={() => setFlowMotion((v) => !v)}
                   aria-pressed={flowMotion}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${
                     flowMotion
-                      ? "bg-[#162033] border-[#22D3EE]/50 text-[#F1F5F9]"
-                      : "bg-[#0F1624]/95 border-white/[0.1] text-[#8A9BB3] hover:text-[#F1F5F9]"
+                      ? "bg-[var(--surface-muted)] border-[var(--primary)] text-[var(--text)]"
+                      : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                   }`}
                 >
                   <Activity
                     className={`w-3.5 h-3.5 ${
-                      flowMotion ? "text-[#22D3EE]" : "text-[#8A9BB3]"
+                      flowMotion ? "text-[var(--link)]" : "text-[var(--text-secondary)]"
                     }`}
                   />
                   <span>Flow Motion: {flowMotion ? "Live" : "Paused"}</span>
@@ -512,15 +558,15 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                 (() => {
                   const hInfo = getEntityDisplay(hoveredNode.id, role);
                   return (
-                    <div className="rounded-xl bg-[#0F1624]/95 border border-[#22D3EE]/50 px-3.5 py-2 text-xs text-[#F1F5F9] space-y-0.5 shadow-lg">
+                    <div className="rounded-xl bg-[var(--surface-muted)] border border-[var(--primary)] px-3.5 py-2 text-xs text-[var(--text)] space-y-0.5 shadow-lg">
                       <div className="flex items-center gap-2 font-semibold">
                         <span>{hInfo.displayName}</span>
-                        <code className="font-mono px-1.5 py-0.5 rounded bg-[#080C14] text-[#22D3EE]">
+                        <code className="font-mono px-1.5 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--link)]">
                           {hInfo.idTag}
                         </code>
                       </div>
                       {hInfo.secondaryLine && (
-                        <div className="text-[#8A9BB3]">
+                        <div className="text-[var(--text-secondary)]">
                           {hInfo.secondaryLine}
                         </div>
                       )}
@@ -535,21 +581,21 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                 const srcInfo = getEntityDisplay(hoveredEdge.source, role);
                 const dstInfo = getEntityDisplay(hoveredEdge.target, role);
                 return (
-                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 max-w-[90vw] rounded-xl bg-[#0F1624]/95 border border-[#22D3EE]/50 px-4 py-2 text-xs text-[#F1F5F9] flex flex-wrap items-center justify-center gap-2.5 pointer-events-none tabular-nums shadow-xl">
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 max-w-[90vw] rounded-xl bg-[var(--surface-muted)] border border-[var(--primary)] px-4 py-2 text-xs text-[var(--text)] flex flex-wrap items-center justify-center gap-2.5 pointer-events-none tabular-nums shadow-xl">
                     <span className="font-semibold">
                       {srcInfo.displayName}{" "}
-                      <code className="font-mono text-[#8A9BB3]">
+                      <code className="font-mono text-[var(--text-secondary)]">
                         {srcInfo.idTag}
                       </code>{" "}
                       → {dstInfo.displayName}{" "}
-                      <code className="font-mono text-[#8A9BB3]">
+                      <code className="font-mono text-[var(--text-secondary)]">
                         {dstInfo.idTag}
                       </code>
                     </span>
-                    <span className="font-mono font-bold text-[#22D3EE]">
+                    <span className="font-mono font-bold text-[var(--link)]">
                       {formatINR(hoveredEdge.amount)}
                     </span>
-                    <span className="px-2 py-0.5 rounded bg-[#080C14] border border-white/[0.08] font-mono text-xs text-[#CBD5E1]">
+                    <span className="px-2 py-0.5 rounded bg-[var(--surface-muted)] border border-[var(--border)] font-mono text-xs text-[var(--text)]">
                       {formatUtrRef(
                         hoveredEdge.id,
                         hoveredEdge.channel ?? "NEFT",
@@ -558,7 +604,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                         role
                       )}
                     </span>
-                    <span className="font-mono text-[#8A9BB3]">
+                    <span className="font-mono text-[var(--text-secondary)]">
                       {formatIstTimestamp(hoveredEdge.timestamp)}
                     </span>
                   </div>
@@ -569,14 +615,14 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
             <div
               role="group"
               aria-label="Graph viewport controls"
-              className="absolute bottom-4 left-4 z-10 flex flex-col rounded-xl overflow-hidden border border-white/[0.12] bg-[#0F1624]/95 text-[#F1F5F9] shadow-lg"
+              className="absolute bottom-4 left-4 z-10 flex flex-col rounded-xl overflow-hidden border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text)] shadow-lg"
             >
               <button
                 type="button"
                 onClick={() => handleZoom(1.22)}
                 aria-label="Zoom in"
                 title="Zoom in"
-                className="p-2 hover:bg-[#162033] border-b border-white/[0.1] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#22D3EE]"
+                className="p-2 hover:bg-[var(--surface-muted)] border-b border-[var(--border)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -585,7 +631,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                 onClick={() => handleZoom(0.82)}
                 aria-label="Zoom out"
                 title="Zoom out"
-                className="p-2 hover:bg-[#162033] border-b border-white/[0.1] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#22D3EE]"
+                className="p-2 hover:bg-[var(--surface-muted)] border-b border-[var(--border)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]"
               >
                 <Minus className="w-4 h-4" />
               </button>
@@ -594,7 +640,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                 onClick={handleFit}
                 aria-label="Fit graph"
                 title="Fit view"
-                className="p-2 hover:bg-[#162033] border-b border-white/[0.1] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#22D3EE]"
+                className="p-2 hover:bg-[var(--surface-muted)] border-b border-[var(--border)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)]"
               >
                 <Maximize2 className="w-4 h-4" />
               </button>
@@ -606,10 +652,10 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                 }
                 aria-pressed={nodesLocked}
                 title={nodesLocked ? "Unlock nodes" : "Lock nodes"}
-                className={`p-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#22D3EE] ${
+                className={`p-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] ${
                   nodesLocked
-                    ? "bg-[#22D3EE] text-[#080C14]"
-                    : "hover:bg-[#162033]"
+                    ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                    : "hover:bg-[var(--surface-muted)]"
                 }`}
               >
                 {nodesLocked ? (
@@ -623,7 +669,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
             {/* Bottom-Right Live Minimap (hidden on narrow mobile) */}
             <div
               aria-hidden="true"
-              className="hidden sm:block absolute bottom-4 right-4 z-10 w-[184px] h-[118px] rounded-xl bg-[#0F1624]/95 border border-white/[0.12] overflow-hidden pointer-events-none shadow-lg"
+              className="hidden sm:block absolute bottom-4 right-4 z-10 w-[184px] h-[118px] rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] overflow-hidden pointer-events-none shadow-lg"
             >
               <svg
                 viewBox={`${minimapBounds.minX} ${minimapBounds.minY} ${minimapBounds.width} ${minimapBounds.height}`}
@@ -643,7 +689,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                       y1={p1.y}
                       x2={p2.x}
                       y2={p2.y}
-                      stroke={onPath ? "#22D3EE" : "#243149"}
+                      stroke={onPath ? "var(--primary)" : "var(--border)"}
                       strokeWidth={8}
                     />
                   );
@@ -663,7 +709,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                       width={CARD_WIDTH}
                       height={CARD_HEIGHT}
                       rx={14}
-                      fill={isTop ? "#EF4444" : roleStyle.accent}
+                      fill={isTop ? "var(--critical)" : roleStyle.accent}
                       fillOpacity={selectedAccountId === n.data.id ? 0.98 : 0.72}
                     />
                   );
@@ -674,8 +720,9 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                     y={viewportBox.y1}
                     width={Math.max(40, viewportBox.x2 - viewportBox.x1)}
                     height={Math.max(40, viewportBox.y2 - viewportBox.y1)}
-                    fill="rgba(34, 211, 238, 0.08)"
-                    stroke="#CBD5E1"
+                    fill="var(--selected)"
+                    fillOpacity={0.35}
+                    stroke="var(--text-secondary)"
                     strokeWidth={10}
                   />
                 )}
@@ -684,10 +731,10 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
           </div>
 
           {/* Footer: Traced Syndicate Path + Quick Node Inspect */}
-          <div className="px-4 py-3.5 bg-[#0F1624] border-t border-white/[0.08] space-y-2.5">
+          <div className="px-4 py-3.5 bg-[var(--surface-muted)] border-t border-[var(--border)] space-y-2.5">
             {samplePath.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-[#22D3EE] font-semibold mr-1">
+                <span className="text-[var(--link)] font-semibold mr-1">
                   Primary Traced Route:
                 </span>
                 {samplePath.map((nodeId, idx) => {
@@ -698,17 +745,17 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectAccount(nodeId)}
-                        className="inline-flex items-center gap-1.5 font-medium text-[#F1F5F9] hover:text-[#22D3EE] bg-[#080C14] border border-white/[0.09] rounded-lg px-2 py-0.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                        className="inline-flex items-center gap-1.5 font-medium text-[var(--text)] hover:text-[var(--link)] bg-[var(--surface-muted)] border border-[var(--border)] rounded-lg px-2 py-0.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
                       >
                         <span>
                           {isCol ? `★ ${pInfo.displayName}` : pInfo.displayName}
                         </span>
-                        <code className="font-mono text-[#8A9BB3]">
+                        <code className="font-mono text-[var(--text-secondary)]">
                           {pInfo.idTag}
                         </code>
                       </button>
                       {idx < samplePath.length - 1 && (
-                        <ArrowRight className="w-3.5 h-3.5 text-[#22D3EE]" />
+                        <ArrowRight className="w-3.5 h-3.5 text-[var(--link)]" />
                       )}
                     </React.Fragment>
                   );
@@ -717,7 +764,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
             )}
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-[#8A9BB3] mr-1">
+              <span className="text-xs text-[var(--text-secondary)] mr-1">
                 Quick Inspect:
               </span>
               {graph.nodes.map((n) => {
@@ -730,18 +777,18 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
                     key={n.data.id}
                     type="button"
                     onClick={() => onSelectAccount(n.data.id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${
                       selectedAccountId === n.data.id
-                        ? "bg-[#22D3EE]/16 border-[#22D3EE] text-[#22D3EE]"
+                        ? "bg-[var(--selected)] border-[var(--primary)] text-[var(--link)]"
                         : isTop
-                          ? "bg-[#162033] border-[#22D3EE]/45 text-[#F1F5F9]"
-                          : "bg-[#080C14] border-white/[0.08] text-[#CBD5E1] hover:border-[#22D3EE]/50"
+                          ? "bg-[var(--surface-muted)] border-[var(--primary)] text-[var(--text)]"
+                          : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)]"
                     }`}
                   >
                     <span className="font-medium">
                       {isTop ? `★ ${qInfo.displayName}` : qInfo.displayName}
                     </span>
-                    <code className="font-mono text-[#8A9BB3]">
+                    <code className="font-mono text-[var(--text-secondary)]">
                       {qInfo.idTag}
                     </code>
                   </button>

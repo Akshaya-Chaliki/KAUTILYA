@@ -20,19 +20,19 @@ export const LegalCitations: React.FC<LegalCitationsProps> = ({
       aria-label="Legal Basis"
       className="k-inspector-col k-inspector-col-law flex flex-col gap-3.5 min-h-0"
     >
-      <div className="pb-2 border-b border-white/[0.08] shrink-0">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#94A3B8]">
+      <div className="pb-2 border-b border-[var(--border)] shrink-0">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
           Law · Legal Basis
         </div>
       </div>
 
-      <div className="flex items-center gap-2 text-xs font-medium text-[#94A3B8]">
-        <BookOpen className="w-3.5 h-3.5 text-[#22D3EE]" />
+      <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+        <BookOpen className="w-3.5 h-3.5 text-[var(--link)]" />
         <span>Legal Citations (TF-IDF RAG)</span>
       </div>
 
       {citations.length === 0 ? (
-        <div className="k-tile !p-3 text-xs text-[#94A3B8]">
+        <div className="k-tile !p-3 text-xs text-[var(--text-secondary)]">
           No statutory chunks matched above threshold.
         </div>
       ) : (
@@ -42,18 +42,18 @@ export const LegalCitations: React.FC<LegalCitationsProps> = ({
             return (
               <div key={cit.chunk_id} className="k-tile !p-3 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-mono font-semibold text-[#F1F5F9]">
+                  <span className="font-mono font-semibold text-[var(--text)]">
                     {cit.document}
                   </span>
-                  <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[#22D3EE]/12 text-[#22D3EE] border border-[#22D3EE]/25 shrink-0">
+                  <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[var(--selected)] text-[var(--link)] border border-[var(--primary)] shrink-0">
                     score {cit.score.toFixed(2)}
                   </span>
                 </div>
-                <div className="text-xs font-medium text-[#CBD5E1] leading-snug">
+                <div className="text-xs font-medium text-[var(--text)] leading-snug">
                   {cit.section}
                 </div>
                 <p
-                  className={`text-xs text-[#94A3B8] leading-relaxed ${
+                  className={`text-xs text-[var(--text-secondary)] leading-relaxed ${
                     isOpen ? "" : "line-clamp-3"
                   }`}
                 >
@@ -62,7 +62,7 @@ export const LegalCitations: React.FC<LegalCitationsProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleExpand(cit.chunk_id)}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[#22D3EE] hover:text-[#7DD3FC] transition-colors"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--link)] hover:text-[var(--link)] transition-colors"
                 >
                   <span>{isOpen ? "Collapse" : "Expand"}</span>
                   {isOpen ? (

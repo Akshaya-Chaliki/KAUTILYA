@@ -29,7 +29,6 @@ import type {
 import { getEntityDisplay } from "../../utils/entityDirectory";
 import { formatINR, formatSharePercent } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
-import { PageHeader } from "../common/SkeletonLoader";
 import { emitToast } from "../common/Toast";
 
 interface IngestionStudioProps {
@@ -40,6 +39,8 @@ interface IngestionStudioProps {
   generating: boolean;
   ingestionReport: CustomUploadResponse | null;
   generatedBundle: PresetFilesResponse | null;
+  hasCaseLoaded?: boolean;
+  onContinueCase?: () => void;
   onLoadPreset: (presetId: string) => Promise<void>;
   onUploadCustom: (payload: CustomUploadRequest) => Promise<void>;
   onGenerateSynthetic: (payload: GenerateCaseRequest) => Promise<void>;
@@ -249,6 +250,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   generating,
   ingestionReport,
   generatedBundle,
+  hasCaseLoaded = false,
+  onContinueCase,
   onLoadPreset,
   onUploadCustom,
   onGenerateSynthetic,
@@ -326,21 +329,28 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   );
 
   return (
-    <div data-testid="ingestion-studio" className="space-y-6">
-      <PageHeader
-        eyebrow="Step 1 · Case Intake & Validation"
-        title="Cases & Data Intake"
-        description="Open pre-built demo cases, import your own bank CSVs or statement PDFs, or generate synthetic laundering rings for testing."
-        actions={
+    <div data-testid="ingestion-studio" className="space-y-4">
+      {/* Compact 2-Row Page Header (<= 96px total) */}
+      <div className="space-y-3">
+        {/* Row 1 (36px): Title + Mode Segmented Control */}
+        <div className="min-h-[36px] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-3 min-w-0">
+            <h1 className="text-[20px] font-semibold text-[var(--text)] leading-tight">
+              Cases &amp; intake
+            </h1>
+            <p className="text-[13px] text-[var(--text-secondary)] truncate hidden xl:block">
+              Open a prepared scenario, import bank data, or generate a synthetic ring.
+            </p>
+          </div>
           <div
             role="tablist"
             aria-label="Ingestion studio modes"
-            className="inline-flex flex-wrap rounded-xl bg-[#080C14]/85 p-1 border border-white/[0.1] gap-1"
+            className="inline-flex flex-wrap rounded-[10px] glass-subtle p-0.5 gap-1"
           >
             {[
               {
                 id: "presets" as const,
-                label: `Demo Cases (${presets.length})`,
+                label: `Case vault (${presets.length})`,
                 icon: Database,
               },
               {
@@ -363,20 +373,57 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setStudioTab(item.id)}
-                  className={`h-9 inline-flex items-center gap-2 px-3.5 rounded-lg text-xs sm:text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                  className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-[8px] text-[13px] font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--focus)] ${
                     active
-                      ? "bg-[#22D3EE]/16 text-[#22D3EE] border border-[#22D3EE]/45"
-                      : "text-[#B6C4D8] hover:text-[#F1F5F9] border border-transparent"
+                      ? "bg-[var(--surface-muted)] text-[var(--text)] border border-[var(--border)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text)] border border-transparent"
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4" strokeWidth={1.5} />
                   <span>{item.label}</span>
                 </button>
               );
             })}
           </div>
-        }
-      />
+        </div>
+
+        {/* Row 2 (32px, 12px below Row 1): Filter chips left + Search right */}
+        {studioTab === "presets" && (
+          <div className="min-h-[32px] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["all", "pdf", "fir", "csv"] as const).map((kind) => {
+                const active = filterKind === kind;
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => setFilterKind(kind)}
+                    className={`h-7 px-3 rounded-[8px] text-[13px] font-medium border transition-colors duration-150 uppercase focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--focus)] ${
+                      active
+                        ? "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text)]"
+                        : "glass-subtle text-[var(--text-secondary)] hover:text-[var(--text)]"
+                    }`}
+                  >
+                    {kind === "all" ? "All" : kind}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="relative w-full min-[1100px]:w-[260px]">
+              <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
+              <input
+                type="search"
+                aria-label="Search test cases"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search cases or typologies..."
+                className="w-full h-8 pl-9 pr-3 text-[13px]"
+              />
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Slim Summary + Data Quality Validation Panel */}
       {ingestionReport &&
@@ -408,22 +455,22 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               data-testid="ingestion-report-banner"
               className={`k-card space-y-4 k-page-enter ${
                 totalWarnings > 0
-                  ? "border-[#F59E0B]/45 bg-[#F59E0B]/[0.07]"
-                  : "border-[#10B981]/45 bg-[#10B981]/[0.07]"
+                  ? "border-[var(--high-border)] bg-[var(--high)]/[0.07]"
+                  : "border-[var(--success-border)] bg-[var(--safe)]/[0.07]"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   {totalWarnings > 0 ? (
-                    <AlertTriangle className="w-5 h-5 text-[#F59E0B] shrink-0" />
+                    <AlertTriangle className="w-5 h-5 text-[var(--high)] shrink-0" />
                   ) : (
-                    <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0" />
+                    <CheckCircle2 className="w-5 h-5 text-[var(--safe)] shrink-0" />
                   )}
-                  <div className="text-sm text-[#F1F5F9]">
+                  <div className="text-sm text-[var(--text)]">
                     <span className="font-semibold">
                       Opened {ingestionReport.case_name}
                     </span>
-                    <span className="text-[#CBD5E1] font-mono ml-2">
+                    <span className="text-[var(--text)] font-mono ml-2">
                       · {ingestionReport.num_accounts} accounts ·{" "}
                       {ingestionReport.num_transactions} txns ·{" "}
                       {formatINR(ingestionReport.recoverable_amount)} traced
@@ -443,11 +490,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               {/* Data Quality Validation Scorecard */}
               <div
                 data-testid="data-quality-report"
-                className="rounded-xl bg-[#080C14]/85 border border-white/[0.08] p-4 space-y-3"
+                className="rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] p-4 space-y-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#CBD5E1]">
-                    <ShieldCheck className="w-4 h-4 text-[#22D3EE]" />
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
+                    <ShieldCheck className="w-4 h-4 text-[var(--link)]" />
                     <span>Data-Quality Validation Report</span>
                   </div>
                   <span
@@ -464,19 +511,19 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
                   {/* 1. Schema & Row Errors */}
                   <div className="k-tile space-y-1">
-                    <div className="flex items-center justify-between text-[#8A9BB3]">
+                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
                       <span>Schema &amp; Row Parsing</span>
                       {ingestionReport.parse_errors.length === 0 ? (
-                        <span className="text-[#10B981] font-semibold">
+                        <span className="text-[var(--safe)] font-semibold">
                           Clean
                         </span>
                       ) : (
-                        <span className="text-[#F59E0B] font-semibold">
+                        <span className="text-[var(--high)] font-semibold">
                           {ingestionReport.parse_errors.length} flagged
                         </span>
                       )}
                     </div>
-                    <div className="text-[#E2E8F0] leading-relaxed">
+                    <div className="text-[var(--text)] leading-relaxed">
                       {ingestionReport.parse_errors.length === 0
                         ? "All transaction rows, timestamps, and rupee amounts parsed cleanly."
                         : `First issue (line ${ingestionReport.parse_errors[0]?.line_number}): ${ingestionReport.parse_errors[0]?.reason}`}
@@ -485,7 +532,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowParseErrorRows((v) => !v)}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#22D3EE] hover:underline pt-1"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--link)] hover:underline pt-1"
                       >
                         {showParseErrorRows ? (
                           <>
@@ -507,19 +554,19 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
 
                   {/* 2. Duplicate Records */}
                   <div className="k-tile space-y-1">
-                    <div className="flex items-center justify-between text-[#8A9BB3]">
+                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
                       <span>Duplicate Records</span>
                       {duplicatesRemoved === 0 ? (
-                        <span className="text-[#10B981] font-semibold">
+                        <span className="text-[var(--safe)] font-semibold">
                           0 removed
                         </span>
                       ) : (
-                        <span className="text-[#F59E0B] font-semibold">
+                        <span className="text-[var(--high)] font-semibold">
                           {duplicatesRemoved} removed
                         </span>
                       )}
                     </div>
-                    <div className="text-[#E2E8F0] leading-relaxed">
+                    <div className="text-[var(--text)] leading-relaxed">
                       {duplicatesRemoved === 0
                         ? "No duplicate transaction IDs detected."
                         : `Dropped duplicate txn_id(s): ${duplicateIds.slice(0, 4).join(", ")}${duplicateIds.length > 4 ? "…" : ""}`}
@@ -528,23 +575,23 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
 
                   {/* 3. Balance Conservation */}
                   <div className="k-tile space-y-1">
-                    <div className="flex items-center justify-between text-[#8A9BB3]">
+                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
                       <span>Balance Conservation</span>
                       {!conservation ? (
-                        <span className="text-[#8A9BB3] font-semibold">
+                        <span className="text-[var(--text-secondary)] font-semibold">
                           Summary
                         </span>
                       ) : conservation.conserved ? (
-                        <span className="text-[#10B981] font-semibold">
+                        <span className="text-[var(--safe)] font-semibold">
                           Balanced
                         </span>
                       ) : (
-                        <span className="text-[#EF4444] font-semibold">
+                        <span className="text-[var(--critical)] font-semibold">
                           Inconsistent
                         </span>
                       )}
                     </div>
-                    <div className="text-[#E2E8F0] leading-relaxed">
+                    <div className="text-[var(--text)] leading-relaxed">
                       {!conservation
                         ? `Traced remaining balance: ${formatINR(ingestionReport.recoverable_amount)}.`
                         : conservation.conserved
@@ -555,21 +602,21 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
 
                   {/* 4. Account Identifiers */}
                   <div className="k-tile space-y-1">
-                    <div className="flex items-center justify-between text-[#8A9BB3]">
+                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
                       <span>Account Identifiers</span>
                       {!ingestionReport.account_types_inferred &&
                       unrecognizedAccounts.length === 0 &&
                       invalidAccountTypes.length === 0 ? (
-                        <span className="text-[#10B981] font-semibold">
+                        <span className="text-[var(--safe)] font-semibold">
                           Verified
                         </span>
                       ) : (
-                        <span className="text-[#F59E0B] font-semibold">
+                        <span className="text-[var(--high)] font-semibold">
                           Review
                         </span>
                       )}
                     </div>
-                    <div className="text-[#E2E8F0] leading-relaxed">
+                    <div className="text-[var(--text)] leading-relaxed">
                       {unrecognizedAccounts.length > 0
                         ? `${unrecognizedAccounts.length} unrecognized account ID(s) in transactions auto-classified: ${unrecognizedAccounts.slice(0, 3).join(", ")}${unrecognizedAccounts.length > 3 ? "…" : ""}`
                         : invalidAccountTypes.length > 0
@@ -582,9 +629,9 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                 </div>
 
                 {showParseErrorRows && ingestionReport.parse_errors.length > 0 && (
-                  <div className="overflow-x-auto rounded-lg border border-white/[0.08] bg-[#0F1624]">
+                  <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]">
                     <table className="w-full text-left text-xs font-mono">
-                      <thead className="text-[#8A9BB3] border-b border-white/[0.08]">
+                      <thead className="text-[var(--text-secondary)] border-b border-[var(--border)]">
                         <tr>
                           <th className="py-2 px-3">Source</th>
                           <th className="py-2 px-3">Line</th>
@@ -592,12 +639,12 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           <th className="py-2 px-3">Raw Data</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-white/[0.06] text-[#CBD5E1]">
+                      <tbody className="divide-y divide-[var(--border)] text-[var(--text)]">
                         {ingestionReport.parse_errors.map((err, i) => (
                           <tr key={`${err.file}-${err.line_number}-${i}`}>
                             <td className="py-1.5 px-3">{err.file}</td>
                             <td className="py-1.5 px-3">{err.line_number}</td>
-                            <td className="py-1.5 px-3 text-[#FCD34D]">
+                            <td className="py-1.5 px-3 text-[var(--high)]">
                               {err.reason}
                             </td>
                             <td className="py-1.5 px-3 truncate max-w-[320px]">
@@ -611,10 +658,10 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                 )}
 
                 {ingestionReport.extracted_complaint && (
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-[#CBD5E1] pt-2 border-t border-white/[0.08]">
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text)] pt-2 border-t border-[var(--border)]">
                     <span>
                       FIR Amounts:{" "}
-                      <strong className="font-mono text-[#F1F5F9]">
+                      <strong className="font-mono text-[var(--text)]">
                         {ingestionReport.extracted_complaint.amounts
                           .map((a) => formatINR(a))
                           .join(", ") || "—"}
@@ -622,14 +669,14 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     </span>
                     <span>
                       Suspects:{" "}
-                      <strong className="font-mono text-[#F1F5F9]">
+                      <strong className="font-mono text-[var(--text)]">
                         {ingestionReport.extracted_complaint.suspect_accounts
                           .map((s) => maskAccountId(s, role))
                           .join(", ") || "—"}
                       </strong>
                     </span>
                     {ingestionReport.extracted_complaint.flagged_for_human && (
-                      <span className="text-[#FCD34D]">
+                      <span className="text-[var(--high)]">
                         Complaint ambiguity:{" "}
                         {ingestionReport.extracted_complaint.ambiguity_reasons.join(
                           "; "
@@ -643,185 +690,230 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
           );
         })()}
 
-      {/* TAB 1: Demo Cases */}
+      {/* TAB 1: Case Vault */}
       {studioTab === "presets" && (
         <div className="space-y-4">
-          {/* Search + Filter Chips */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {(["all", "pdf", "fir", "csv"] as const).map((kind) => {
-                const active = filterKind === kind;
-                return (
-                  <button
-                    key={kind}
-                    type="button"
-                    onClick={() => setFilterKind(kind)}
-                    className={`h-9 px-3.5 rounded-xl text-xs font-semibold border transition-colors duration-150 uppercase focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
-                      active
-                        ? "bg-[#22D3EE]/16 border-[#22D3EE]/55 text-[#22D3EE]"
-                        : "bg-[#0F1624] border-white/[0.09] text-[#B6C4D8] hover:border-[#22D3EE]/40 hover:text-[#F1F5F9]"
-                    }`}
-                  >
-                    {kind === "all" ? "All" : kind}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-[#8A9BB3] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                aria-label="Search test cases"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search cases or typologies..."
-                className="w-full h-10 pl-9 pr-3"
-              />
-            </div>
-          </div>
-
           {presetsLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 min-[1100px]:grid-cols-2 min-[1440px]:grid-cols-3 gap-4">
               {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="h-56 rounded-2xl bg-[#0F1624] border border-white/[0.08] k-shimmer"
-                />
+                <div key={i} className="h-44 glass p-4 space-y-3">
+                  <div className="h-4 w-32 glass-skeleton" />
+                  <div className="h-5 w-48 glass-skeleton" />
+                  <div className="h-12 w-full glass-skeleton" />
+                </div>
               ))}
             </div>
           ) : visiblePresets.length === 0 ? (
-            <div className="k-card text-center py-12 space-y-3">
-              <p className="text-sm text-[#8A9BB3]">
-                No demo cases match your search filter.
+            <div className="glass text-center py-10 px-6 space-y-3">
+              <p className="text-[14px] text-[var(--text-secondary)]">
+                {presets.length === 0
+                  ? "No cases in vault yet."
+                  : "No scenarios match your search filter."}
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setFilterKind("all");
-                }}
-                className="k-btn-secondary !h-9 text-xs"
-              >
-                Reset filters
-              </button>
+              {presets.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setStudioTab("generator")}
+                  className="btn-glass-primary h-9 px-4 text-[13px] font-medium"
+                >
+                  Generate synthetic case
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setFilterKind("all");
+                  }}
+                  className="h-8 px-3.5 rounded-[10px] glass-subtle text-[13px] text-[var(--text)] hover:border-[var(--border)]"
+                >
+                  Reset filters
+                </button>
+              )}
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {visiblePresets.map((p, idx) => {
+              <div className="grid grid-cols-1 min-[1100px]:grid-cols-2 min-[1440px]:grid-cols-3 gap-4">
+                {visiblePresets.map((p) => {
                   const isDemo = p.preset_id === "demo_case";
+                  const collectorLabel = p.top_collector
+                    ? (() => {
+                        const col = getEntityDisplay(p.top_collector, role);
+                        return col.displayName !== col.idTag
+                          ? `${col.displayName} (${col.idTag})`
+                          : col.idTag;
+                      })()
+                    : "—";
+
+                  if (isDemo) {
+                    return (
+                      <div
+                        key={p.preset_id}
+                        data-testid={`preset-card-${p.preset_id}`}
+                        className="min-[1100px]:col-span-2 min-[1440px]:col-span-3 glass glass-interactive p-5 border-[var(--border)] flex flex-col gap-4"
+                      >
+                        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-[12px] font-medium px-2 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]">
+                                {p.typology.replace(/_/g, " ")}
+                              </span>
+                              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium px-2.5 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)]">
+                                <Star className="w-3.5 h-3.5 text-[var(--link)]" strokeWidth={1.5} />
+                                <span>Recommended starting case</span>
+                              </span>
+                            </div>
+                            <h3 className="text-[18px] font-semibold text-[var(--text)] leading-snug">
+                              {p.title}
+                            </h3>
+                            <p className="text-[14px] text-[var(--text-secondary)] truncate max-w-4xl">
+                              5 victims routed through 4 Pragati/Kaveri/Nagarik mules and 2 shell firms into Bluepeak Enterprises.
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={loading}
+                              onClick={() =>
+                                hasCaseLoaded && onContinueCase
+                                  ? onContinueCase()
+                                  : void onLoadPreset(p.preset_id)
+                              }
+                              className="btn-glass-primary h-9 px-4 text-[13px] font-medium inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50"
+                            >
+                              <Play className="w-4 h-4" strokeWidth={1.5} />
+                              <span>{hasCaseLoaded ? "Continue" : "Open case"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              title="Download sample"
+                              aria-label={`Download sample for ${p.title}`}
+                              onClick={async () => {
+                                const files = await onFetchPresetFiles(p.preset_id);
+                                if (files) setInspectedBundle(files);
+                              }}
+                              className="h-9 w-9 rounded-[10px] glass-subtle inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border)] transition-colors shrink-0"
+                            >
+                              <Download className="w-4 h-4" strokeWidth={1.5} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-4 pt-3 border-t border-[var(--border)] tabular-nums">
+                          <div>
+                            <div className="text-[12px] text-[var(--text-secondary)]">
+                              Accounts / Txns
+                            </div>
+                            <div className="font-mono text-[14px] font-semibold text-[var(--text)]">
+                              {p.num_accounts} / {p.num_transactions}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[12px] text-[var(--text-secondary)]">
+                              Traced remaining
+                            </div>
+                            <div className="font-mono text-[14px] font-semibold text-[var(--safe)]">
+                              {formatINR(p.recoverable_amount)}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-[12px] text-[var(--text-secondary)]">
+                              Suspected collector
+                            </div>
+                            <div className="text-[14px] font-semibold text-[var(--text)] truncate">
+                              {collectorLabel}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div
                       key={p.preset_id}
                       data-testid={`preset-card-${p.preset_id}`}
-                      style={{ "--k-stagger": Math.min(idx, 8) } as React.CSSProperties}
-                      className={`k-card-interactive k-stagger-item flex flex-col justify-between gap-4 ${
-                        isDemo
-                          ? "md:col-span-2 xl:col-span-3 border-[#22D3EE]/55 bg-gradient-to-r from-[#0F1624] via-[#122036] to-[#0F1624] shadow-[0_0_32px_-12px_rgba(34,211,238,0.3)]"
-                          : ""
-                      }`}
+                      className="glass glass-interactive p-4 flex flex-col justify-between gap-3"
                     >
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span
-                            className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${typologyBadgeClass(
-                              p.typology
-                            )}`}
-                          >
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="text-[12px] font-medium px-2 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]">
                             {p.typology.replace(/_/g, " ")}
                           </span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {isDemo && (
-                              <span className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-0.5 rounded-full k-chip-accent">
-                                <Star className="w-3 h-3" />
-                                <span>Recommended Starting Case</span>
-                              </span>
-                            )}
+                          <div className="flex items-center gap-1">
                             {p.has_pdf && (
-                              <span className="text-xs px-2 py-0.5 rounded-full k-chip-neutral">
+                              <span className="text-[12px] px-2 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]">
                                 PDF
                               </span>
                             )}
                             {p.has_complaint && (
-                              <span className="text-xs px-2 py-0.5 rounded-full k-chip-warning">
+                              <span className="text-[12px] px-2 py-0.5 rounded-[8px] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--high)]">
                                 FIR
                               </span>
                             )}
                           </div>
                         </div>
 
-                        <h3 className="text-base sm:text-lg font-bold text-[#F1F5F9]">
+                        <h3 className="text-[15px] font-semibold text-[var(--text)] leading-snug">
                           {p.title}
                         </h3>
-                        <p className="text-sm text-[#8A9BB3] line-clamp-2">
-                          {isDemo
-                            ? "5 victims routed through 4 Pragati/Kaveri/Nagarik mules and 2 shell firms into Bluepeak Enterprises."
-                            : p.description}
+                        <p className="text-[13px] text-[var(--text-secondary)] line-clamp-2">
+                          {p.description}
                         </p>
                       </div>
 
-                      <div className="space-y-4 pt-3 border-t border-white/[0.08]">
-                        <div className="grid grid-cols-3 gap-3 text-sm tabular-nums">
+                      <div className="space-y-3 pt-2.5 border-t border-[var(--border)]">
+                        <div className="grid grid-cols-3 gap-2 tabular-nums">
                           <div>
-                            <div className="text-xs text-[#8A9BB3]">
+                            <div className="text-[12px] text-[var(--text-secondary)]">
                               Accounts / Txns
                             </div>
-                            <div className="font-mono font-semibold text-[#F1F5F9]">
+                            <div className="font-mono text-[13px] font-semibold text-[var(--text)]">
                               {p.num_accounts} / {p.num_transactions}
                             </div>
                           </div>
                           <div>
-                            <div className="text-xs text-[#8A9BB3]">
-                              Traced Remaining
+                            <div className="text-[12px] text-[var(--text-secondary)]">
+                              Recoverable
                             </div>
-                            <div className="font-mono font-semibold text-[#10B981]">
+                            <div className="font-mono text-[13px] font-semibold text-[var(--safe)]">
                               {formatINR(p.recoverable_amount)}
                             </div>
                           </div>
                           <div>
-                            <div className="text-xs text-[#8A9BB3]">
-                              Suspected Collector
+                            <div className="text-[12px] text-[var(--text-secondary)]">
+                              Collector
                             </div>
-                            <div className="font-medium text-[#F1F5F9] truncate">
-                              {p.top_collector
-                                ? (() => {
-                                    const col = getEntityDisplay(
-                                      p.top_collector,
-                                      role
-                                    );
-                                    return col.displayName !== col.idTag
-                                      ? `${col.displayName} (${col.idTag})`
-                                      : col.idTag;
-                                  })()
-                                : "—"}
+                            <div className="text-[13px] font-semibold text-[var(--text)] truncate">
+                              {collectorLabel}
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
                             disabled={loading}
                             onClick={() => void onLoadPreset(p.preset_id)}
-                            className="k-btn-primary flex-1"
+                            className="h-8 px-3.5 rounded-[10px] glass-subtle text-[13px] font-medium text-[var(--text)] hover:border-[var(--border)] inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                           >
-                            <Play className="w-4 h-4" />
-                            <span>Open Case</span>
+                            <Play className="w-3.5 h-3.5 text-[var(--link)]" strokeWidth={1.5} />
+                            <span>Open</span>
                           </button>
                           <button
                             type="button"
-                            title="Inspect or download case files"
-                            aria-label={`Download ${p.title}`}
+                            title="Download sample"
+                            aria-label={`Download sample for ${p.title}`}
                             onClick={async () => {
                               const files = await onFetchPresetFiles(
                                 p.preset_id
                               );
                               if (files) setInspectedBundle(files);
                             }}
-                            className="k-btn-secondary !w-10 !px-0"
+                            className="h-8 w-8 rounded-[10px] glass-subtle inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border)] transition-colors shrink-0"
                           >
-                            <Download className="w-4 h-4" />
+                            <Download className="w-4 h-4" strokeWidth={1.5} />
                           </button>
                         </div>
                       </div>
@@ -831,11 +923,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               </div>
 
               {filteredPresets.length > 6 && (
-                <div className="flex justify-center pt-2">
+                <div className="flex justify-center pt-1">
                   <button
                     type="button"
                     onClick={() => setShowAllCases((s) => !s)}
-                    className="k-btn-secondary px-5"
+                    className="h-8 px-4 rounded-[10px] glass-subtle text-[13px] font-medium text-[var(--text)] hover:border-[var(--border)] transition-colors"
                   >
                     {showAllCases
                       ? "Show fewer cases"
@@ -849,7 +941,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
           {inspectedBundle && (
             <div className="k-card space-y-3 k-page-enter">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm font-bold text-[#F1F5F9]">
+                <div className="text-sm font-bold text-[var(--text)]">
                   Bundle Files: {inspectedBundle.title}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -881,7 +973,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                   )}
                 </div>
               </div>
-              <pre className="text-xs font-mono text-[#CBD5E1] bg-[#080C14] rounded-xl p-4 max-h-40 overflow-auto border border-white/[0.08]">
+              <pre className="text-xs font-mono text-[var(--text)] bg-[var(--surface-muted)] rounded-xl p-4 max-h-40 overflow-auto border border-[var(--border)]">
                 {inspectedBundle.transactions_csv ||
                   inspectedBundle.complaint_text ||
                   "Binary PDF bundle ready to load."}
@@ -901,7 +993,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             <div className="flex-1 min-w-[240px] space-y-1.5">
               <label
                 htmlFor="upload-case-name"
-                className="block text-sm font-medium text-[#CBD5E1]"
+                className="block text-sm font-medium text-[var(--text)]"
               >
                 Investigation Case Name
               </label>
@@ -932,9 +1024,9 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             <div
               role="alert"
               data-testid="upload-format-error"
-              className="rounded-xl bg-[#EF4444]/12 border border-[#EF4444]/45 px-4 py-3 flex items-center gap-2.5 text-xs text-[#FCA5A5]"
+              className="rounded-xl bg-[var(--critical-soft)] border border-[var(--critical-border)] px-4 py-3 flex items-center gap-2.5 text-xs text-[var(--critical)]"
             >
-              <XCircle className="w-4 h-4 text-[#EF4444] shrink-0" />
+              <XCircle className="w-4 h-4 text-[var(--critical)] shrink-0" />
               <span>{uploadFormatError}</span>
             </div>
           )}
@@ -942,11 +1034,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="k-tile p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-                  <FileSpreadsheet className="w-4 h-4 text-[#22D3EE]" />
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                  <FileSpreadsheet className="w-4 h-4 text-[var(--link)]" />
                   <span>Transactions Ledger (.csv)</span>
                 </div>
-                <label className="cursor-pointer text-xs font-medium px-3 py-1.5 rounded-lg bg-[#162033] border border-white/[0.1] text-[#CBD5E1] hover:border-[#22D3EE]/60 hover:text-[#22D3EE] transition-colors">
+                <label className="cursor-pointer text-xs font-medium px-3 py-1.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--link)] transition-colors">
                   Browse CSV
                   <input
                     type="file"
@@ -980,11 +1072,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
 
             <div className="k-tile p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-                  <FileSpreadsheet className="w-4 h-4 text-[#8A9BB3]" />
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                  <FileSpreadsheet className="w-4 h-4 text-[var(--text-secondary)]" />
                   <span>Account Types CSV (Optional)</span>
                 </div>
-                <label className="cursor-pointer text-xs font-medium px-3 py-1.5 rounded-lg bg-[#162033] border border-white/[0.1] text-[#CBD5E1] hover:border-[#22D3EE]/60 hover:text-[#22D3EE] transition-colors">
+                <label className="cursor-pointer text-xs font-medium px-3 py-1.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--link)] transition-colors">
                   Browse CSV
                   <input
                     type="file"
@@ -1018,28 +1110,28 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
 
             <div className="k-tile p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-                  <FileText className="w-4 h-4 text-[#22D3EE]" />
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                  <FileText className="w-4 h-4 text-[var(--link)]" />
                   <span>Bank Statement PDF</span>
                 </div>
-                <label className="inline-flex items-center gap-2 text-xs text-[#CBD5E1] cursor-pointer">
+                <label className="inline-flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={useOcr}
                     onChange={(e) => setUseOcr(e.target.checked)}
-                    className="accent-[#22D3EE]"
+                    className="accent-[#2F6BFF]"
                   />
                   <span>OCR Fallback</span>
                 </label>
               </div>
-              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/[0.16] hover:border-[#22D3EE] bg-[#0F1624] p-5 cursor-pointer text-center space-y-1.5 transition-colors">
-                <Upload className="w-5 h-5 text-[#22D3EE]" />
-                <span className="text-sm font-medium text-[#F1F5F9]">
+              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border)] hover:border-[var(--primary)] bg-[var(--surface-muted)] p-5 cursor-pointer text-center space-y-1.5 transition-colors">
+                <Upload className="w-5 h-5 text-[var(--link)]" />
+                <span className="text-sm font-medium text-[var(--text)]">
                   {pdfFileName
                     ? `Selected: ${pdfFileName}`
                     : "Drop or choose .pdf statement"}
                 </span>
-                <span className="text-xs text-[#8A9BB3]">
+                <span className="text-xs text-[var(--text-secondary)]">
                   Parsed offline with pdfplumber
                 </span>
                 <input
@@ -1066,8 +1158,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             </div>
 
             <div className="k-tile p-4 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-                <FileText className="w-4 h-4 text-[#F59E0B]" />
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                <FileText className="w-4 h-4 text-[var(--high)]" />
                 <span>Victim Complaint / FIR Narrative</span>
               </div>
               <textarea
@@ -1086,8 +1178,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               data-testid="preflight-quality-panel"
               className={`rounded-xl border px-4 py-3 text-xs space-y-2 ${
                 preFlight.issueCount > 0
-                  ? "bg-[#F59E0B]/10 border-[#F59E0B]/40 text-[#FCD34D]"
-                  : "bg-[#10B981]/10 border-[#10B981]/40 text-[#34D399]"
+                  ? "bg-[var(--high-soft)] border-[var(--high-border)] text-[var(--high)]"
+                  : "bg-[var(--safe-soft)] border-[var(--success-border)] text-[var(--safe)]"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
@@ -1101,9 +1193,9 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     : `${preFlight.issueCount} potential issue(s) detected`}
                 </span>
               </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[#CBD5E1]">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--text)]">
                 {preFlight.missingHeaderCols.length > 0 && (
-                  <span className="text-[#FCD34D]">
+                  <span className="text-[var(--high)]">
                     Missing columns: {preFlight.missingHeaderCols.join(", ")}
                   </span>
                 )}
@@ -1134,8 +1226,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-white/[0.08]">
-            <span className="text-xs text-[#8A9BB3]">
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--border)]">
+            <span className="text-xs text-[var(--text-secondary)]">
               Amounts parsed strictly as integer Indian rupees; malformed rows
               flagged transparently.
             </span>
@@ -1162,7 +1254,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             <div className="md:col-span-2 space-y-1.5">
               <label
                 htmlFor="gen-typology"
-                className="block text-sm font-medium text-[#CBD5E1]"
+                className="block text-sm font-medium text-[var(--text)]"
               >
                 Fraud Typology
               </label>
@@ -1183,7 +1275,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             <div className="space-y-1.5">
               <label
                 htmlFor="gen-seed"
-                className="block text-sm font-medium text-[#CBD5E1]"
+                className="block text-sm font-medium text-[var(--text)]"
               >
                 Seed
               </label>
@@ -1199,7 +1291,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             <div className="space-y-1.5">
               <label
                 htmlFor="gen-noise"
-                className="block text-sm font-medium text-[#CBD5E1]"
+                className="block text-sm font-medium text-[var(--text)]"
               >
                 Retention Noise
               </label>
@@ -1216,13 +1308,13 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-white/[0.08]">
-            <label className="inline-flex items-center gap-2 text-sm text-[#CBD5E1] cursor-pointer">
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--border)]">
+            <label className="inline-flex items-center gap-2 text-sm text-[var(--text)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={genIncludeComplaint}
                 onChange={(e) => setGenIncludeComplaint(e.target.checked)}
-                className="accent-[#22D3EE]"
+                className="accent-[#2F6BFF]"
               />
               <span>Attach FIR complaint template</span>
             </label>
@@ -1242,7 +1334,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                 }
                 className="k-btn-secondary"
               >
-                <Sparkles className="w-4 h-4 text-[#22D3EE]" />
+                <Sparkles className="w-4 h-4 text-[var(--link)]" />
                 <span>Generate Files Only</span>
               </button>
 
@@ -1274,11 +1366,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             <div className="k-tile p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-bold text-[#F1F5F9]">
+                  <div className="text-sm font-bold text-[var(--text)]">
                     {generatedBundle.title}
                   </div>
                   {generatedBundle.loaded_case && (
-                    <div className="text-xs font-mono text-[#10B981]">
+                    <div className="text-xs font-mono text-[var(--safe)]">
                       Opened · Traced Remaining:{" "}
                       {formatINR(generatedBundle.loaded_case.recoverable_amount)}{" "}
                       (
@@ -1316,7 +1408,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                   </button>
                 </div>
               </div>
-              <pre className="text-xs font-mono text-[#CBD5E1] bg-[#080C14] rounded-xl p-4 max-h-40 overflow-auto border border-white/[0.08]">
+              <pre className="text-xs font-mono text-[var(--text)] bg-[var(--surface-muted)] rounded-xl p-4 max-h-40 overflow-auto border border-[var(--border)]">
                 {generatedBundle.transactions_csv}
               </pre>
             </div>

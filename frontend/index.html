@@ -3,13 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#0B0F17" />
+    <meta name="theme-color" content="#05070D" />
     <meta
       name="description"
-      content="Kautilya War Room — Air-gapped financial cyber-forensics, mule layering detection, and Golden-Hour fund-freeze console for RBI and CERT-In cyber cells."
+      content="Kautilya — Air-gapped financial cyber-forensics, mule layering detection, and Golden-Hour fund-freeze console for RBI and CERT-In cyber cells."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="Kautilya — War Room | Financial Cyber-Forensics" />
+    <meta property="og:title" content="Kautilya" />
     <meta
       property="og:description"
       content="Follow the money, trace mule layering rings, and freeze proceeds in the Golden Hour offline with cryptographic custody."
@@ -18,19 +18,38 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Kautilya — War Room" />
+    <meta name="twitter:title" content="Kautilya" />
     <meta
       name="twitter:description"
       content="Air-gapped AML forensic copilot and Golden-Hour fund recovery."
     />
     <meta name="twitter:image" content="/og-image.png" />
-    <title>Kautilya — War Room | Cyber-Forensic Fund Recovery</title>
+    <title>Kautilya</title>
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem("kautilya.theme") || "system";
+          var sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var resolved = pref === "light" || pref === "dark" ? pref : (sysDark ? "dark" : "light");
+          document.documentElement.setAttribute("data-theme", resolved);
+          document.documentElement.style.colorScheme = resolved;
+          if (resolved === "dark") {
+            document.documentElement.classList.add("dark");
+          } else {
+            document.documentElement.classList.remove("dark");
+          }
+        } catch (e) {
+          document.documentElement.setAttribute("data-theme", "dark");
+          document.documentElement.classList.add("dark");
+        }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
   </head>
-  <body class="bg-[#0B0F17] text-[#F1F5F9] antialiased selection:bg-[#22D3EE]/30 selection:text-[#F1F5F9]">
+  <body class="bg-[var(--bg)] text-[var(--text-primary)] antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

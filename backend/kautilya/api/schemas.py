@@ -49,6 +49,13 @@ class LegalCitation(BaseModel):
     chunk_id: str
     score: float
     text: str
+    act: str = ""
+    section_number: str = ""
+    heading: str = ""
+    source_file: str = ""
+    amended_up_to: str = ""
+    sha256: str = ""
+    matched_terms: List[str] = Field(default_factory=list)
 
 
 # ── Alerts ───────────────────────────────────────────────────────────
@@ -384,6 +391,43 @@ class CopilotQueryResponse(BaseModel):
 # ── Screen 10: Legal RAG ─────────────────────────────────────────────
 
 
+class IndexedActInfo(BaseModel):
+    """Summary of one indexed statutory document."""
+
+    document: str
+    act: str
+    chunk_count: int
+
+
+class DossierCitationRequest(BaseModel):
+    """POST /cases/{id}/legal/citations."""
+
+    chunk_id: str
+    account_id: Optional[str] = None
+    query_used: str = ""
+    actor: str = ""
+
+
+class DossierCitationItem(BaseModel):
+    """Officer-selected citation recorded in case dossier and audit hash chain."""
+
+    chunk_id: str
+    document: str
+    act: str
+    section_number: str
+    heading: str
+    section: str
+    source_file: str
+    amended_up_to: str
+    sha256: str
+    account_id: Optional[str] = None
+    query_used: str = ""
+    added_by: str
+    added_at: str
+    audit_block_index: int
+    audit_block_hash: str
+
+
 class LegalRagResponse(BaseModel):
     """GET /cases/{id}/legal."""
 
@@ -392,6 +436,8 @@ class LegalRagResponse(BaseModel):
     query_used: str
     total_chunks_indexed: int
     citations: List[LegalCitation]
+    indexed_acts: List[IndexedActInfo] = Field(default_factory=list)
+    saved_citations: List[DossierCitationItem] = Field(default_factory=list)
 
 
 class IngestionErrorOut(BaseModel):

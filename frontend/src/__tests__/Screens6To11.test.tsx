@@ -279,7 +279,7 @@ describe("Screens 6–11 Components", () => {
     expect(onRunQuery).toHaveBeenCalled();
   });
 
-  it("renders Screen 10 — Legal RAG retrieved statute cards", () => {
+  it("renders Screen 10 — Legal RAG retrieved statute cards", async () => {
     const rag: LegalRagResponse = {
       case_id: "c1",
       account_id: "A1",
@@ -297,6 +297,7 @@ describe("Screens 6–11 Components", () => {
       ],
     };
 
+    const user = userEvent.setup();
     render(
       <LegalRagPanel
         legalRag={rag}
@@ -307,12 +308,12 @@ describe("Screens 6–11 Components", () => {
         onSearchQuery={vi.fn()}
       />
     );
-    expect(screen.getByTestId("legal-rag-citations")).toHaveTextContent(
-      "pmla_2002.txt"
+    expect(screen.getByTestId("legal-hit-0")).toHaveTextContent(
+      "Section 4. Punishment for money-laundering."
     );
-    expect(screen.getByTestId("legal-rag-citations")).toHaveTextContent(
-      "0.3344"
-    );
+    expect(screen.getAllByText("pmla_2002.txt").length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("button", { name: /How this was retrieved/i }));
+    expect(screen.getByText(/0\.3344/)).toBeInTheDocument();
   });
 
   it("renders Screen 11 — Network Timeline slider and active accounts", () => {

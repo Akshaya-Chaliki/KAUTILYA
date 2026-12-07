@@ -16,7 +16,7 @@ const listeners = new Set<ToastListener>();
 let nextToastId = 1;
 
 /**
- * Emit a non-blocking status toast from anywhere in the War Room UI
+ * Emit a non-blocking status toast from anywhere in the dashboard UI
  * (e.g., hash copied, PDF signed, hold extended, case opened).
  */
 export function emitToast(toast: Omit<ToastMessage, "id">): void {
@@ -56,12 +56,12 @@ export const ToastViewport: React.FC = () => {
         const tone = item.tone ?? "success";
         const toneStyle =
           tone === "error"
-            ? "border-[#EF4444]/50 text-[#FCA5A5]"
+            ? "border-[var(--critical-border)] text-[var(--critical-text)]"
             : tone === "warning"
-              ? "border-[#F59E0B]/50 text-[#FCD34D]"
+              ? "border-[var(--high-border)] text-[var(--high-text)]"
               : tone === "info"
-                ? "border-[#22D3EE]/50 text-[#67E8F9]"
-                : "border-[#10B981]/50 text-[#6EE7B7]";
+                ? "border-[var(--info-border)] text-[var(--info-text)]"
+                : "border-[var(--success-border)] text-[var(--safe-text)]";
         const Icon =
           tone === "error" || tone === "warning"
             ? AlertCircle
@@ -79,11 +79,11 @@ export const ToastViewport: React.FC = () => {
             <div className="flex items-start gap-2.5 min-w-0">
               <Icon className="w-4 h-4 shrink-0 mt-0.5" />
               <div className="min-w-0 space-y-0.5">
-                <div className="text-xs font-semibold text-[#F1F5F9] truncate">
+                <div className="text-xs font-semibold text-[var(--text)] truncate">
                   {item.title}
                 </div>
                 {item.detail && (
-                  <div className="text-[11px] text-[#B6C4D8] leading-snug">
+                  <div className="text-[12px] text-[var(--text-secondary)] leading-snug">
                     {item.detail}
                   </div>
                 )}
@@ -93,7 +93,7 @@ export const ToastViewport: React.FC = () => {
               type="button"
               aria-label="Dismiss notification"
               onClick={() => dismiss(item.id)}
-              className="p-1 rounded-lg text-[#8A9BB3] hover:text-[#F1F5F9] transition-colors shrink-0"
+              className="p-1 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors shrink-0"
             >
               <X className="w-3.5 h-3.5" />
             </button>

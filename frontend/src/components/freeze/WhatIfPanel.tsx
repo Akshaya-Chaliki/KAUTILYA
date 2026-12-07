@@ -204,19 +204,19 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
     <div className="k-card space-y-6 tabular-nums">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-base font-bold text-[#F1F5F9]">
-            <Clock className="w-4 h-4 text-[#22D3EE]" />
+          <div className="flex items-center gap-2 text-base font-bold text-[var(--text)]">
+            <Clock className="w-4 h-4 text-[var(--link)]" />
             <Tooltip term="Golden Hour">
               <span>What-If Delay Simulator</span>
             </Tooltip>
           </div>
-          <p className="text-sm text-[#94A3B8] mt-1">
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
             Models fund leakage across 0–8 hours capped cleanly at current
             Traced Remaining Funds ({formatINR(totalRecoverable ?? 0)}).
           </p>
         </div>
 
-        <span className="font-mono text-sm font-semibold text-[#22D3EE] bg-[#1A2233] rounded-xl px-3.5 py-2">
+        <span className="font-mono text-sm font-semibold text-[var(--link)] bg-[var(--surface-muted)] rounded-xl px-3.5 py-2">
           Delay: {delayHours.toFixed(1)}h ({Math.round(delayHours * 60)} min)
         </span>
       </div>
@@ -236,7 +236,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
           onChange={(e) => onDelayChange(Number(e.target.value))}
           className="kautilya-slider"
         />
-        <div className="flex justify-between text-xs font-mono text-[#94A3B8]">
+        <div className="flex justify-between text-xs font-mono text-[var(--text-secondary)]">
           <span>0h (Now)</span>
           <span>2h</span>
           <span>4h</span>
@@ -250,50 +250,50 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
           {/* 3 Result Cards — Filled Tiles */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="k-tile p-4 space-y-1">
-              <div className="text-xs font-medium text-[#94A3B8]">
+              <div className="text-xs font-medium text-[var(--text-secondary)]">
                 Recoverable now (0h)
               </div>
               <div
                 data-testid="whatif-immediate"
-                className="text-xl font-bold font-mono text-[#10B981]"
+                className="text-xl font-bold font-mono text-[var(--safe)]"
               >
                 {formatINR(metrics.recoverableNow)}
               </div>
-              <div className="text-xs font-medium text-[#10B981]">
+              <div className="text-xs font-medium text-[var(--safe)]">
                 100% of current held pool
               </div>
             </div>
 
             <div className="k-tile p-4 space-y-1">
-              <div className="text-xs font-medium text-[#94A3B8]">
+              <div className="text-xs font-medium text-[var(--text-secondary)]">
                 Recoverable after delay ({delayHours.toFixed(1)}h)
               </div>
               <div
                 data-testid="whatif-delayed"
-                className="text-xl font-bold font-mono text-[#F1F5F9]"
+                className="text-xl font-bold font-mono text-[var(--text)]"
               >
                 {formatINR(metrics.recoverableAfterDelay)}
               </div>
               <div
                 data-testid="whatif-retained-pct"
-                className="text-xs font-medium text-[#22D3EE]"
+                className="text-xs font-medium text-[var(--link)]"
               >
                 {metrics.retainedPct}% Retained after delay
               </div>
             </div>
 
             <div className="k-tile p-4 space-y-1">
-              <div className="text-xs font-medium text-[#94A3B8]">
+              <div className="text-xs font-medium text-[var(--text-secondary)]">
                 Leakage loss
               </div>
               <div
                 data-testid="whatif-leakage"
-                className="text-xl font-bold font-mono text-[#EF4444]"
+                className="text-xl font-bold font-mono text-[var(--critical)]"
               >
                 {formatINR(metrics.leakageLoss)} ({metrics.leakagePct.toFixed(1)}
                 %)
               </div>
-              <div className="text-xs font-medium text-[#EF4444]">
+              <div className="text-xs font-medium text-[var(--critical)]">
                 -{metrics.leakagePct.toFixed(1)}% lost to off-ramp
               </div>
             </div>
@@ -304,11 +304,11 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
               <div
                 data-testid="whatif-peak-chart"
-                className="xl:col-span-5 rounded-2xl bg-[#080C14] border border-white/[0.08] p-4 flex items-center justify-center overflow-hidden min-h-[380px]"
+                className="xl:col-span-5 rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] p-4 flex items-center justify-center overflow-hidden min-h-[380px]"
               >
                 <PeakChart
                   width={296}
-                  accent="#22D3EE"
+                  accent="var(--primary)"
                   data={
                     peakMetricMode === "Held (₹L)"
                       ? chartPoints.map((pt) =>
@@ -349,18 +349,18 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
               <div
                 className="relative xl:col-span-7 k-glass-2 p-5 flex flex-col justify-between gap-3 overflow-hidden"
               >
-                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs text-[#94A3B8]">
-                  <span className="inline-flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-                    <TrendingDown className="w-4 h-4 text-[#22D3EE]" />
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                  <span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                    <TrendingDown className="w-4 h-4 text-[var(--link)]" />
                     <span>Recoverable Funds vs. Freeze Delay (0h – 8h)</span>
                   </span>
                   <div className="flex items-center gap-4">
-                    <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
-                      <span className="w-3 h-0.5 bg-[#22D3EE] rounded-full inline-block shadow-[0_0_8px_#22D3EE]" />
+                    <span className="inline-flex items-center gap-1.5 text-[var(--text)]">
+                      <span className="w-3 h-0.5 bg-[var(--primary)] rounded-full inline-block " />
                       <span>Retained curve</span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-[#CBD5E1]">
-                      <span className="w-3 h-3 rounded-sm bg-[#EF4444]/25 border border-[#EF4444]/55 inline-block" />
+                    <span className="inline-flex items-center gap-1.5 text-[var(--text)]">
+                      <span className="w-3 h-3 rounded-sm bg-[var(--critical-soft)] border border-[var(--critical-border)] inline-block" />
                       <span>Leakage window</span>
                     </span>
                   </div>
@@ -384,10 +384,10 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                         boxShadow: "0 10px 26px -8px rgba(0, 0, 0, 0.55)",
                       }}
                     >
-                      <span className="text-xs font-mono font-bold text-[#F1F5F9]">
+                      <span className="text-xs font-mono font-bold text-[var(--text)]">
                         {formatINR(activeAmt)}
                       </span>
-                      <span className="ml-2 text-[11px] font-mono text-[#22D3EE]">
+                      <span className="ml-2 text-[11px] font-mono text-[var(--link)]">
                         {activeHour.toFixed(1)}h · {activeRetainedPct}%
                       </span>
                     </div>
@@ -431,34 +431,34 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
 
                       {/* Smooth red leakage gradient above spline */}
                       <linearGradient id="kWhatIfLeakageGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#EF4444" stopOpacity="0.32" />
-                        <stop offset="100%" stopColor="#EF4444" stopOpacity="0.04" />
+                        <stop offset="0%" stopColor="var(--critical)" stopOpacity="0.32" />
+                        <stop offset="100%" stopColor="var(--critical)" stopOpacity="0.04" />
                       </linearGradient>
 
                       {/* Smooth cyan under-curve glow gradient */}
                       <linearGradient id="kWhatIfRetainedGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.24" />
-                        <stop offset="70%" stopColor="#1678ff" stopOpacity="0.08" />
-                        <stop offset="100%" stopColor="#08101a" stopOpacity="0" />
+                        <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.24" />
+                        <stop offset="70%" stopColor="var(--primary)" stopOpacity="0.08" />
+                        <stop offset="100%" stopColor="var(--canvas)" stopOpacity="0" />
                       </linearGradient>
 
                       {/* Tapered line gradient like PeakChart */}
                       <linearGradient id="kWhatIfLineGrad" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="#7DD3FC" stopOpacity="0.98" />
-                        <stop offset="55%" stopColor="#22D3EE" stopOpacity="1" />
-                        <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.55" />
+                        <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.98" />
+                        <stop offset="55%" stopColor="var(--primary)" stopOpacity="1" />
+                        <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.55" />
                       </linearGradient>
 
                       {/* Glowing orb radial halo + vertical 3-stop sphere gradient */}
                       <radialGradient id="kWhatIfOrbHalo" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.6" />
-                        <stop offset="50%" stopColor="#0ea5e9" stopOpacity="0.26" />
-                        <stop offset="100%" stopColor="#22D3EE" stopOpacity="0" />
+                        <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.6" />
+                        <stop offset="50%" stopColor="var(--primary)" stopOpacity="0.26" />
+                        <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
                       </radialGradient>
                       <linearGradient id="kWhatIfOrbBody" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#22D3EE" />
-                        <stop offset="48%" stopColor="#7DD3FC" />
-                        <stop offset="100%" stopColor="#E0F2FE" />
+                        <stop offset="0%" stopColor="var(--primary)" />
+                        <stop offset="48%" stopColor="var(--primary)" />
+                        <stop offset="100%" stopColor="var(--primary)" />
                       </linearGradient>
                     </defs>
 
@@ -471,7 +471,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                           y1={padT}
                           x2={xForHour(h)}
                           y2={padT + innerH}
-                          stroke="rgba(255, 255, 255, 0.06)"
+                          stroke="var(--border)"
                           strokeWidth="1"
                         />
                       ))}
@@ -482,7 +482,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                           y1={padT + innerH * (1 - frac)}
                           x2={chartW - padR}
                           y2={padT + innerH * (1 - frac)}
-                          stroke="rgba(255, 255, 255, 0.06)"
+                          stroke="var(--border)"
                           strokeWidth="1"
                         />
                       ))}
@@ -500,7 +500,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                           x={padL - 10}
                           y={yVal + 4}
                           textAnchor="end"
-                          fill="#94A3B8"
+                          fill="var(--text-secondary)"
                           fontSize="11"
                           fontFamily="JetBrains Mono, monospace"
                         >
@@ -538,7 +538,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                         strokeLinejoin="round"
                         className="k-chart-line-draw"
                         style={{
-                          filter: "drop-shadow(0 0 8px rgba(34, 211, 238, 0.55))",
+                          filter: "drop-shadow(0 0 8px rgba(47, 107, 255, 0.55))",
                         }}
                       />
                     )}
@@ -549,7 +549,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                       y1={padT}
                       x2={markerX}
                       y2={padT + innerH}
-                      stroke="#22D3EE"
+                      stroke="var(--primary)"
                       strokeDasharray="3 4"
                       strokeOpacity={0.5}
                     />
@@ -561,9 +561,9 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                         cx={xForHour(pt.hour)}
                         cy={yForAmt(pt.recoverableAfterDelay)}
                         r={3.5}
-                        fill="#7DD3FC"
+                        fill="var(--primary)"
                         fillOpacity={0.8}
-                        stroke="#08101a"
+                        stroke="var(--canvas)"
                         strokeWidth="1.5"
                       />
                     ))}
@@ -586,15 +586,15 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                                 width={88}
                                 height={20}
                                 rx={6}
-                                fill="rgba(245, 158, 11, 0.16)"
-                                stroke="rgba(245, 158, 11, 0.55)"
+                                fill="var(--high-soft)"
+                                stroke="var(--high-soft)"
                                 strokeWidth={1}
                               />
                               <text
                                 x={0}
                                 y={13}
                                 textAnchor="middle"
-                                fill="#FCD34D"
+                                fill="var(--high)"
                                 fontSize="10"
                                 fontFamily="JetBrains Mono, monospace"
                               >
@@ -615,15 +615,15 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                                 width={96}
                                 height={20}
                                 rx={6}
-                                fill="rgba(239, 68, 68, 0.18)"
-                                stroke="rgba(239, 68, 68, 0.55)"
+                                fill="var(--critical-soft)"
+                                stroke="var(--critical-soft)"
                                 strokeWidth={1}
                               />
                               <text
                                 x={-48}
                                 y={13}
                                 textAnchor="middle"
-                                fill="#FCA5A5"
+                                fill="var(--critical)"
                                 fontSize="10"
                                 fontFamily="JetBrains Mono, monospace"
                               >
@@ -641,7 +641,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                       <circle
                         r={12}
                         fill="none"
-                        stroke="#7DD3FC"
+                        stroke="var(--primary)"
                         strokeOpacity={0.4}
                         strokeWidth={1.5}
                       />
@@ -656,7 +656,7 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                         y={chartH - 10}
                         textAnchor="middle"
                         fill={
-                          Math.abs(h - activeHour) < 0.6 ? "#7DD3FC" : "#94A3B8"
+                          Math.abs(h - activeHour) < 0.6 ? "var(--primary)" : "var(--text-secondary)"
                         }
                         fontSize="11"
                         fontFamily="JetBrains Mono, monospace"
@@ -667,8 +667,8 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                   </svg>
                 </div>
 
-                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/[0.08] text-xs">
-                  <span className="text-[#94A3B8]">
+                <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border)] text-xs">
+                  <span className="text-[var(--text-secondary)]">
                     Click chart or jump to milestone:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -679,10 +679,10 @@ export const WhatIfPanel: React.FC<WhatIfPanelProps> = ({
                           key={pt.hour}
                           type="button"
                           onClick={() => onDelayChange(pt.hour)}
-                          className={`px-3 py-1 rounded-full font-mono text-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                          className={`px-3 py-1 rounded-full font-mono text-xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${
                             active
-                              ? "bg-[#22D3EE]/20 text-[#E0F2FE] border border-[#22D3EE]/70 shadow-[0_0_16px_-4px_rgba(34,211,238,0.6)]"
-                              : "bg-white/[0.07] text-[#CBD5E1] hover:bg-white/[0.12] hover:text-[#22D3EE] border border-white/[0.06]"
+                              ? "bg-[var(--selected)] text-[var(--link)] border border-[var(--primary)] "
+                              : "bg-[var(--surface-muted)] text-[var(--text)] hover:bg-[var(--surface-muted)] hover:text-[var(--link)] border border-[var(--border)]"
                           }`}
                         >
                           {pt.hour}h ({pt.retainedPct}%)

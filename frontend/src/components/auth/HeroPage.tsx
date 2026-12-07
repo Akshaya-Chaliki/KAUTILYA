@@ -1,13 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
-import {
-  ArrowRight,
-  GitFork,
-  Lock,
-  RotateCcw,
-  ShieldBan,
-  ShieldCheck,
-} from "lucide-react";
-import { Logo } from "../common/Logo";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 interface HeroPageProps {
   onEnterLogin: () => void;
@@ -23,203 +14,293 @@ export function shouldSkipHero(): boolean {
   return false;
 }
 
-const CAPABILITY_PILLARS = [
-  {
-    icon: GitFork,
-    title: "Multi-Hop Fund Tracing",
-    desc: "Map victim inflows across mule layers, shell entities, and VASP off-ramps with deterministic SHAP risk explanations.",
-  },
-  {
-    icon: ShieldBan,
-    title: "Golden-Hour Freeze Gate",
-    desc: "Prioritize accounts by recoverable impact, model delay leakage, and require supervisor approval before any freeze.",
-  },
-  {
-    icon: ShieldCheck,
-    title: "Tamper-Evident Custody",
-    desc: "Verify SHA-256 hash chains, Merkle evidence packs, exact fraction refunds, and offline PKCS#7 signed A4 PDFs.",
-  },
+const NS = "http://www.w3.org/2000/svg";
+const DUR = 6;
+const NODES: [number, number][] = [
+  [590, 342],
+  [712, 529],
+  [863, 435],
+  [955, 619],
+  [1112, 529],
+  [1287, 806],
 ];
+const LOCK_D =
+  "M1140 720 L1185 695 L1185 600 Q1195 535 1287 532 Q1380 535 1392 600 L1392 695 L1440 722 L1440 895 L1287 975 L1140 895 Z";
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const ease = (v: number) => {
+  const k = clamp01(v);
+  return k * k * (3 - 2 * k);
+};
+const setOp = (el: SVGElement | null, v: number) => {
+  if (el) el.setAttribute("opacity", String(clamp01(v)));
+};
 
 export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [videoEnded, setVideoEnded] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
+  const mgRef = useRef<SVGGElement | null>(null);
+  const pulseRef = useRef<SVGCircleElement | null>(null);
+  const sparkRef = useRef<SVGCircleElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const renderFnRef = useRef<((t: number) => void) | null>(null);
+  const frozenRef = useRef(false);
+  const startRef = useRef<number | null>(null);
+
+  const [ctaVisible, setCtaVisible] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
-  useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function"
-    ) {
-      setReducedMotion(
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      );
+  const cancelAnim = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
     }
   }, []);
 
-  const handleReplay = () => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    setVideoEnded(false);
-    vid.currentTime = 0;
-    void vid.play().catch(() => {});
-  };
+  const play = useCallback(() => {
+    cancelAnim();
+    startRef.current = null;
+    frozenRef.current = false;
+    setCtaVisible(false);
+
+    const loop = (now: number) => {
+      if (frozenRef.current) return;
+      if (startRef.current === null) startRef.current = now;
+      const cycle = DUR + 1.5;
+      const elapsed = ((now - startRef.current) / 1000) % cycle;
+      const t = Math.min(DUR, elapsed);
+      renderFnRef.current?.(t);
+      rafRef.current = requestAnimationFrame(loop);
+    };
+
+    rafRef.current = requestAnimationFrame(loop);
+  }, [cancelAnim]);
+
+  useEffect(() => {
+    const mg = mgRef.current;
+    if (!mg) return;
+
+    mg.replaceChildren();
+
+    const makeEl = (
+      tag: string,
+      attrs: Record<string, string | number>,
+      parent: SVGElement = mg
+    ) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k of Object.keys(attrs)) {
+        e.setAttribute(k, String(attrs[k]));
+      }
+      parent.appendChild(e);
+      return e;
+    };
+
+    // shield and map, with the nodes, route and lock cut out
+    const map = makeEl("g", {});
+    makeEl(
+      "rect",
+      { x: 380, y: 180, width: 1160, height: 880, fill: "#fff", filter: "url(#soft)" },
+      map
+    );
+    makeEl(
+      "polyline",
+      {
+        points: NODES.map((p) => p.join(",")).join(" "),
+        fill: "none",
+        stroke: "#000",
+        "stroke-width": 22,
+      },
+      map
+    );
+    NODES.slice(0, 5).forEach(([x, y]) =>
+      makeEl("circle", { cx: x, cy: y, r: 42, fill: "#000" }, map)
+    );
+    makeEl("path", { d: LOCK_D, fill: "#000" }, map);
+    [
+      [660, 90],
+      [822, 86],
+      [1022, 86],
+      [1170, 92],
+    ].forEach(([x, w]) =>
+      makeEl("rect", { x, y: 938, width: w, height: 215, fill: "#000" }, map)
+    );
+
+    const flag = makeEl("rect", { x: 960, y: 60, width: 0, height: 310, fill: "#fff" });
+    const lines = NODES.slice(1).map((q, i) => {
+      const p = NODES[i];
+      const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return {
+        p,
+        q,
+        len,
+        e: makeEl("line", {
+          x1: p[0],
+          y1: p[1],
+          x2: q[0],
+          y2: q[1],
+          stroke: "#fff",
+          "stroke-width": 46,
+          "stroke-dasharray": len,
+          "stroke-dashoffset": len,
+        }),
+      };
+    });
+    const dots = NODES.slice(0, 5).map(([x, y]) =>
+      makeEl("circle", { cx: x, cy: y, r: 0, fill: "#fff" })
+    );
+    const lock = makeEl("path", {
+      d: LOCK_D,
+      fill: "#fff",
+      stroke: "#fff",
+      "stroke-width": 14,
+    });
+    const pill = makeEl("rect", { x: 500, y: 1170, width: 920, height: 0, fill: "#fff" });
+    const word = makeEl("rect", { x: 640, y: 1172, width: 0, height: 90, fill: "#fff" });
+
+    // whole artwork at the end, minus the two corner labels
+    const all = makeEl("g", {});
+    makeEl("rect", { width: 1920, height: 1280, fill: "#fff" }, all);
+    makeEl("rect", { x: 0, y: 0, width: 340, height: 95, fill: "#000" }, all);
+    makeEl("rect", { x: 1520, y: 0, width: 400, height: 95, fill: "#000" }, all);
+
+    const render = (t: number) => {
+      setOp(map, ease(t / 1.2));
+      const f = ease((t - 0.5) / 1.1) * 540;
+      flag.setAttribute("x", String(960 - f));
+      flag.setAttribute("width", String(2 * f));
+
+      let spark: [number, number] | null = null;
+      lines.forEach((l, i) => {
+        const k = clamp01((t - 1.5 - i * 0.35) / 0.35);
+        l.e.setAttribute("stroke-dashoffset", String(l.len * (1 - k)));
+        setOp(l.e, k > 0 ? 1 : 0);
+        if (k > 0 && k < 1) {
+          spark = [
+            l.p[0] + (l.q[0] - l.p[0]) * k,
+            l.p[1] + (l.q[1] - l.p[1]) * k,
+          ];
+        }
+      });
+
+      dots.forEach((d, i) =>
+        d.setAttribute("r", String(44 * ease((t - 1.35 - i * 0.35) / 0.25)))
+      );
+
+      setOp(sparkRef.current, spark ? 1 : 0);
+      if (spark && sparkRef.current) {
+        sparkRef.current.setAttribute("cx", String(spark[0]));
+        sparkRef.current.setAttribute("cy", String(spark[1]));
+      }
+
+      setOp(lock, ease((t - 3.2) / 0.6));
+      const u = clamp01((t - 3.7) / 0.8);
+      if (pulseRef.current) {
+        pulseRef.current.setAttribute("r", String(20 + 130 * u));
+        setOp(pulseRef.current, u > 0 && u < 1 ? 1 - u : 0);
+      }
+
+      const h = ease((t - 3.9) / 0.7) * 230;
+      pill.setAttribute("y", String(1170 - h));
+      pill.setAttribute("height", String(h));
+      word.setAttribute("width", String(ease((t - 4.5) / 0.9) * 640));
+      setOp(all, ease((t - 5.3) / 0.7));
+      if (t >= DUR) setCtaVisible(true);
+    };
+
+    renderFnRef.current = render;
+    (window as unknown as { __seek?: (v: number) => void }).__seek = (v: number) => {
+      frozenRef.current = true;
+      cancelAnim();
+      render(v);
+    };
+
+    const prefersReduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setReducedMotion(prefersReduced);
+
+    if (prefersReduced) {
+      render(DUR);
+    } else {
+      render(0);
+      play();
+    }
+
+    return () => {
+      cancelAnim();
+      mg.replaceChildren();
+    };
+  }, [cancelAnim, play]);
 
   return (
     <div
       data-testid="hero-page"
-      className="relative min-h-screen w-full overflow-x-hidden bg-[#060A12] text-[#F1F5F9] flex flex-col justify-between"
+      className="min-h-screen w-full bg-[#0f151a] text-[#e6f2f5] flex flex-col items-center justify-center gap-3.5 px-4 py-6 box-border"
     >
-      {/* Tactical grid + radial spotlight */}
+      <svg
+        id="s"
+        viewBox="0 0 1920 1280"
+        role="img"
+        aria-label="Kautilya logo"
+        className="w-full max-w-[960px] h-auto max-h-[calc(100vh-200px)] block shrink-0"
+      >
+        <defs>
+          <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="6" />
+          </filter>
+          <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1280">
+            <g id="mg" ref={mgRef} />
+          </mask>
+        </defs>
+        <image
+          href="/kautilya-logo-bg.jpg"
+          width="1920"
+          height="1280"
+          mask="url(#m)"
+        />
+        <circle
+          id="pulse"
+          ref={pulseRef}
+          cx="1287"
+          cy="806"
+          r="20"
+          fill="none"
+          stroke="#22e6f2"
+          strokeWidth="6"
+          opacity="0"
+        />
+        <circle
+          id="spark"
+          ref={sparkRef}
+          r="11"
+          fill="#e6feff"
+          opacity="0"
+          filter="url(#soft)"
+        />
+      </svg>
+
+      <p className="m-0 text-center font-medium text-[clamp(14px,1.6vw,18px)] leading-[1.4] tracking-[0.02em] text-[#b7d2dc] max-w-[600px]">
+        The AI Investigator Copilot for Financial Crime
+      </p>
+
       <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0"
-        style={{
-          backgroundImage: [
-            "radial-gradient(58% 50% at 50% 40%, rgba(34, 211, 238, 0.11) 0%, rgba(15, 23, 42, 0.08) 45%, rgba(6, 10, 18, 0) 78%)",
-            "linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px)",
-            "linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px)",
-          ].join(", "),
-          backgroundSize: "100% 100%, 44px 44px, 44px 44px",
-        }}
-      />
-
-      <header className="relative z-20 w-full max-w-[1360px] mx-auto px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4">
-        <Logo variant="lockup" size="sm" />
-
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[#0F1624]/90 border border-white/[0.1] px-3.5 py-1.5 text-xs text-[#B6C4D8] backdrop-blur-md">
-            <Lock className="w-3.5 h-3.5 text-[#10B981]" />
-            <span>Air-Gapped · Offline Cyber-Fraud Desk</span>
-          </span>
-          <button
-            type="button"
-            onClick={onEnterLogin}
-            className="k-btn-secondary !h-9 px-4 text-xs"
-          >
-            Sign in
-          </button>
-        </div>
-      </header>
-
-      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-6 py-4 gap-5 max-w-[1160px] w-full mx-auto">
-        {/* Immediate Brand Value Proposition above Showcase */}
-        <div className="text-center space-y-2 max-w-2xl">
-          <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-[#22D3EE]">
-            Offline Cyber-Financial Forensics Workbench
-          </p>
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[#F1F5F9]">
-            Follow the Money in the Golden Hour
-          </h1>
-          <p className="text-sm text-[#B6C4D8] leading-relaxed">
-            Trace mule layering networks, rank bank freezes, compute exact victim refunds, and sign tamper-evident PDFs offline.
-          </p>
-        </div>
-
-        {/* Seamless Video / Static Emblem Showcase */}
-        <div className="relative w-full max-w-[740px] aspect-[16/9] flex items-center justify-center rounded-2xl overflow-hidden bg-[#060A12]">
-          {reducedMotion || videoFailed ? (
-            <div
-              data-testid="hero-static-fallback"
-              className="flex flex-col items-center justify-center text-center space-y-4 p-6 sm:p-10 k-page-enter"
-            >
-              <div className="p-5 rounded-3xl bg-[#0F1624]/80 border border-[#22D3EE]/25 shadow-[0_0_50px_-14px_rgba(34,211,238,0.45)]">
-                <Logo variant="animated" size="xl" />
-              </div>
-              <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#F1F5F9]">
-                Kautilya War Room
-              </div>
-            </div>
-          ) : (
-            <div className="relative w-full h-full flex items-center justify-center">
-              <video
-                ref={videoRef}
-                data-testid="hero-video"
-                src="/hero-kautilya.mp4"
-                poster="/og-image.png"
-                autoPlay
-                muted
-                playsInline
-                onEnded={() => setVideoEnded(true)}
-                onError={() => setVideoFailed(true)}
-                className="w-full h-full object-contain select-none"
-                style={{
-                  maskImage:
-                    "radial-gradient(ellipse 76% 74% at 50% 48%, #000 54%, transparent 94%)",
-                  WebkitMaskImage:
-                    "radial-gradient(ellipse 76% 74% at 50% 48%, #000 54%, transparent 94%)",
-                }}
-              />
-            </div>
-          )}
-
-          {!reducedMotion && !videoFailed && videoEnded && (
-            <button
-              type="button"
-              onClick={handleReplay}
-              className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[#0F1624]/90 border border-white/[0.12] px-3.5 py-1.5 text-xs text-[#CBD5E1] hover:text-[#22D3EE] hover:border-[#22D3EE]/50 backdrop-blur-md transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Replay intro</span>
-            </button>
-          )}
-        </div>
-
-        {/* Primary CTA + Trust Chips */}
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-[#B6C4D8]">
-            <span className="rounded-full bg-[#0F1624]/90 border border-white/[0.08] px-3.5 py-1">
-              Golden-Hour Fund Freeze
-            </span>
-            <span className="rounded-full bg-[#0F1624]/90 border border-white/[0.08] px-3.5 py-1">
-              Tamper-Evident SHA-256 Chain
-            </span>
-            <span className="rounded-full bg-[#0F1624]/90 border border-white/[0.08] px-3.5 py-1">
-              Offline TOTP Authentication
-            </span>
-          </div>
-
-          <button
-            type="button"
-            data-testid="hero-enter-btn"
-            onClick={onEnterLogin}
-            className="k-btn-primary !h-12 px-7 text-sm"
-          >
-            <span>Enter War Room</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* 3 Real Capability Pillars */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full pt-2">
-          {CAPABILITY_PILLARS.map((pillar) => {
-            const Icon = pillar.icon;
-            return (
-              <div
-                key={pillar.title}
-                className="k-glass-2 p-4 sm:p-5 text-left space-y-2 hover:border-[#22D3EE]/35 transition-colors"
-              >
-                <div className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#22D3EE]/12 border border-[#22D3EE]/30 text-[#22D3EE]">
-                  <Icon className="w-4 h-4" />
-                </div>
-                <h2 className="text-sm font-semibold text-[#F1F5F9]">
-                  {pillar.title}
-                </h2>
-                <p className="text-xs text-[#8A9BB3] leading-relaxed">
-                  {pillar.desc}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      </main>
-
-      <footer className="relative z-20 w-full max-w-[1360px] mx-auto px-4 sm:px-6 pb-6 pt-3 text-center">
-        <p className="text-xs text-[#8A9BB3]">
-          Offline · Air-gapped · Synthetic demo data
-        </p>
-      </footer>
+        id="cta"
+        aria-hidden={!ctaVisible}
+        className={[
+          "flex flex-wrap justify-center gap-3",
+          reducedMotion ? "" : "transition-all duration-500 ease-out",
+          ctaVisible
+            ? "opacity-100 translate-y-0 pointer-events-auto"
+            : "opacity-0 translate-y-1.5 pointer-events-none",
+        ].join(" ")}
+      >
+        <button
+          type="button"
+          data-testid="hero-enter-btn"
+          onClick={onEnterLogin}
+          className="inline-flex items-center justify-center font-semibold text-[15px] leading-none text-[#091318] bg-[#22e6f2] hover:bg-[#4df0fa] border border-[#6bf0f8] rounded-full px-6 py-3 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#22e6f2] focus-visible:outline-offset-2"
+        >
+          Dashboard
+        </button>
+      </div>
     </div>
   );
 };

@@ -143,10 +143,10 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
       data-testid="guided-demo-overlay"
       role="dialog"
       aria-label="30-second Guided Demo Walkthrough"
-      className="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] max-w-md k-glass-3 k-modal-enter !border-[#22D3EE]/55 p-5 sm:p-6 space-y-4 transition-all duration-150"
+      className="fixed bottom-4 sm:bottom-6 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] max-w-md k-glass-3 k-modal-enter !border-[var(--border-control)] p-5 sm:p-6 space-y-4 transition-all duration-150"
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#22D3EE]">
+        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--link)]">
           <Logo variant="mark" size="xs" />
           <span>Guided 30-Second Demo ({stepIdx + 1} / 4)</span>
         </div>
@@ -166,8 +166,8 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
             }
             className={`p-1.5 rounded-lg transition-colors ${
               voiceEnabled
-                ? "bg-[#22D3EE]/20 text-[#22D3EE]"
-                : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                ? "bg-[var(--selected)] text-[var(--link)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text)]"
             } disabled:opacity-40`}
           >
             {voiceEnabled ? (
@@ -180,7 +180,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close Guided Demo"
-            className="text-[#94A3B8] hover:text-[#F1F5F9] p-1 rounded-lg transition-colors"
+            className="text-[var(--text-secondary)] hover:text-[var(--text)] p-1 rounded-lg transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -188,24 +188,24 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
       </div>
 
       <div className="space-y-1.5">
-        <h3 className="text-base font-bold text-[#F1F5F9]">{current.title}</h3>
-        <p className="text-sm text-[#CBD5E1] leading-relaxed">
+        <h3 className="text-base font-bold text-[var(--text)]">{current.title}</h3>
+        <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
           {current.narration}
         </p>
-        <p className="text-xs text-[#22D3EE] font-medium pt-1">
+        <p className="text-xs text-[var(--link)] font-medium pt-1">
           {current.highlight}
         </p>
       </div>
 
       {/* Step progress bar */}
       <div className="space-y-1.5">
-        <div className="h-1.5 w-full rounded-full bg-[#0B0F17] overflow-hidden">
+        <div className="h-1.5 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden">
           <div
-            className="h-full bg-[#22D3EE] transition-all duration-300"
+            className="h-full bg-[var(--primary)] transition-all duration-300"
             style={{ width: `${Math.min(100, progressPct)}%` }}
           />
         </div>
-        <div className="flex items-center justify-between text-xs text-[#94A3B8]">
+        <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
           <span>
             Step {stepIdx + 1} of {GUIDED_STEPS.length}
           </span>

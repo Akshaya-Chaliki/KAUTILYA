@@ -559,7 +559,7 @@ Every implemented feature is documented below using the standard 8-part template
 
 ---
 
-### Feature 26: Operator Workspace Chrome, Command Palette, Performance Mode & All 12 War Room Screens
+### Feature 26: Operator Workspace Chrome, Command Palette, Performance Mode & All 12 Dashboard Screens
 
 - **Name and one-line purpose:** 12-Screen React Investigator UI — delivers two-step offline TOTP sign-in, keyboard navigation (`Ctrl/Cmd+K`), glassmorphism/reduced-transparency toggle, and an alternate Streamlit backup UI.
 - **What it does:** Opens with `HeroPage` and a two-step offline TOTP `LoginPage` (no role selector or demo bypass), then displays a signed-in user/role badge (`TopHeader`), 4-step progress bar (`WorkflowStepper`: `1 Ingest -> 2 Trace -> 3 Freeze -> 4 Audit`), `KpiRow`, `NavSidebar`, `Ctrl/Cmd+K` Command Palette, Guided Demo tour, live Golden-Hour leakage clock, and **Performance Mode**. Inside the workspace are **12 full screens**:
@@ -592,7 +592,7 @@ Every implemented feature is documented below using the standard 8-part template
 - **Real-world example:** `docker-compose.yml` mounts `./data:/app/data`, `./backend/models:/app/models`, and `./auth_data:/app/auth`, injects optional `KAUTILYA_TOTP_KEY` and `KAUTILYA_JWT_SECRET`, serves React via Nginx on port `8080` (`proxy_pass` to backend `:8000` with `X-Forwarded-Proto`), and exposes FastAPI on `:8000` and Streamlit on `:8501`.
 - **How it works (Technical detail):** [`docker/Dockerfile.backend`](../docker/Dockerfile.backend), [`docker/Dockerfile.frontend`](../docker/Dockerfile.frontend), [`docker/Dockerfile.streamlit`](../docker/Dockerfile.streamlit), [`docker/nginx.conf`](../docker/nginx.conf), [`docker-compose.yml`](../docker-compose.yml), and [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (`ruff check backend/kautilya/ --select E,F,W --ignore E501` + `pytest backend/tests/`). Automation helpers live in [`Makefile`](../Makefile), [`scripts/demo.sh`](../scripts/demo.sh), and [`scripts/demo.ps1`](../scripts/demo.ps1).
 - **Inputs and outputs:** *Input:* Repo source, `auth_data/` keys/certs, Docker engine or CI runner. *Output:* Running multi-service containers or pass/fail CI reports.
-- **Safety and limits:** GitHub CI currently runs backend Ruff lint + pytest only (does not run frontend Vitest or Playwright E2E). Older convenience scripts (`Makefile`, `scripts/demo.sh`, `scripts/demo.ps1`) invoke `python -m evaluation.evaluate` instead of `python -m kautilya.evaluation.evaluate` and launch Streamlit rather than the React War Room—see [Section 12](#12-corrections-found-docs-vs-actual-code).
+- **Safety and limits:** GitHub CI currently runs backend Ruff lint + pytest only (does not run frontend Vitest or Playwright E2E). Older convenience scripts (`Makefile`, `scripts/demo.sh`, `scripts/demo.ps1`) invoke `python -m evaluation.evaluate` instead of `python -m kautilya.evaluation.evaluate` and launch Streamlit rather than the React dashboard—see [Section 12](#12-corrections-found-docs-vs-actual-code).
 - **Proof:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), [`docker-compose.yml`](../docker-compose.yml), [`docker/nginx.conf`](../docker/nginx.conf).
 
 **Key takeaway:** Every active screen is powered by deterministic, inspectable math or local indexed rules—with zero external cloud APIs and mandatory human gating on freezes and signatures.
@@ -875,7 +875,7 @@ All UI and PDF screenshots have been captured from the live KAUTILYA stack (`144
 
 - **Header Banner (`docs/assets/`):** `docs/assets/kautilya-header.png`
 - **Captured Screens (`docs/screenshots/`):**
-  - `docs/screenshots/00-hero-page.png` — HeroPage landing screen (`Enter War Room`)
+  - `docs/screenshots/00-hero-page.png` — HeroPage landing screen (`Dashboard`)
   - `docs/screenshots/01-hero-and-login.png` — Two-step LoginPage (username + password, zero role picker)
   - `docs/screenshots/01b-totp-enrolment.png` — First-time Offline Authenticator QR & Base32 Setup Key
   - `docs/screenshots/02-ingestion-studio.png` — Screen 1: Ingestion Studio (11 Presets, Upload & Generator)

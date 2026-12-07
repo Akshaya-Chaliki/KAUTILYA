@@ -4,7 +4,28 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      name: "welcome-static-route",
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (req.url === "/welcome" || req.url === "/welcome/") {
+            req.url = "/welcome/index.html";
+          }
+          next();
+        });
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (req.url === "/welcome" || req.url === "/welcome/") {
+            req.url = "/welcome/index.html";
+          }
+          next();
+        });
+      },
+    },
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

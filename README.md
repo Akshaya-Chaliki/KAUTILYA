@@ -1,6 +1,6 @@
-![Kautilya War Room Header](docs/assets/kautilya-header.png)
+![Kautilya Header](docs/assets/kautilya-header.png)
 
-# KAUTILYA — Offline Cyber-Financial Forensics & Asset-Recovery Workbench
+# Kautilya: AI Investigator Copilot
 
 > **"Follow the money. Explain every step. Require human sign-off before action."**
 
@@ -111,7 +111,7 @@ flowchart LR
 - **Recovery & Trust:** Hold deadline tracker (`90d` window / `15d` SHO alert — `VERIFY`), What-If delay curve (`what_if()`), append-only SHA-256 audit hash chain, Merkle tree bundler + CLI verifier (`backend/scripts/verify_bundle.py`), TF-IDF Legal RAG, and 5-intent regex Copilot.
 - **263 Pytest Tests** across `27` test files (`262 passed, 1 pre-existing failure` in `test_reports.py` under rotated-watermark extraction).
 
-### 3. React 18 War Room Frontend (`frontend/` — TypeScript + Vite + Tailwind + Cytoscape.js)
+### 3. React 18 Frontend (`frontend/` — TypeScript + Vite + Tailwind + Cytoscape.js)
 - **Entry, Offline 2FA RBAC & Chrome:** `HeroPage.tsx`, two-step password + offline TOTP `LoginPage.tsx` (one-time QR enrolment + 6-digit code, 5-attempt temporary lockout, HttpOnly `SameSite=Strict` 15-min cookie session, double-submit CSRF token, and server-verified roles with no client role picker), Glassmorphism + `usePerformanceMode` (`prefers-reduced-transparency` fallback), `Ctrl/Cmd+K` Command Palette, live Golden-Hour leakage ticker, and Guided Demo tour.
 - **12 Interactive Investigation Screens:**
   1. **Ingestion Studio (`IngestionStudio.tsx`)**: 11-preset vault, CSV/PDF/FIR upload, row diagnostics, and synthetic generator.
@@ -129,9 +129,9 @@ flowchart LR
 
 ---
 
-## War Room Screenshots (`docs/screenshots/`)
+## Dashboard Screenshots (`docs/screenshots/`)
 
-Captured from the live React 18 War Room + FastAPI stack (`1440×900`, synthetic *Operation Golden Hour* data):
+Captured from the live React 18 dashboard + FastAPI stack (`1440×900`, synthetic *Operation Golden Hour* data):
 
 ### Offline Two-Step TOTP Login & QR Enrolment
 | Hero Landing | Operator Password Gate | One-Time Offline TOTP QR Enrolment |
@@ -282,7 +282,7 @@ Kautilya/
 │       ├── __tests__/       # 12 Vitest suites (50 tests)
 │       ├── api/             # Typed API client & TypeScript schemas
 │       ├── assets/          # Brand logo SVG & media
-│       ├── components/      # 12 War Room screens + Inspector, CommandPalette, PeakChart, GlassBackdrop
+│       ├── components/      # 12 dashboard screens + Inspector, CommandPalette, PeakChart, GlassBackdrop
 │       ├── data/            # Synthetic entity directory
 │       ├── hooks/           # useCaseData.ts state & API orchestration
 │       ├── pages/           # Hero & Login wrappers

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   approveFreeze,
   coverHoldLegalDirection,
@@ -153,7 +153,7 @@ export function useCaseData(
   authenticated = false
 ): UseCaseDataResult {
   const role = normalizeRole(serverRole);
-  const [activeTab, setActiveTab] = useState<ScreenTab>("alerts");
+  const [activeTab, setActiveTab] = useState<ScreenTab>("ingest");
 
   const [caseMeta, setCaseMeta] = useState<CaseLoadResponse | null>(null);
   const [caseTitle, setCaseTitle] = useState<string>("No Case Loaded");
@@ -209,12 +209,27 @@ export function useCaseData(
     useState<FreezeApprovalResponse | null>(null);
 
   const clearError = useCallback(() => setError(null), []);
+  const caseMetaRef = useRef<CaseLoadResponse | null>(null);
+  const holdAsOfRef = useRef<string>("");
+  caseMetaRef.current = caseMeta;
+  holdAsOfRef.current = holdAsOfDate;
 
   const refreshAudit = useCallback(async () => {
     if (!authenticated) return;
     try {
       const status = await verifyAudit();
       setAuditStatus(status);
+      const activeCase = caseMetaRef.current;
+      if (activeCase) {
+        const [updatedFreeze, agentsRes, evidenceRes] = await Promise.all([
+          getFreezeList(activeCase.case_id, holdAsOfRef.current || undefined),
+          getAgentsTrace(activeCase.case_id),
+          getEvidenceAudit(activeCase.case_id),
+        ]);
+        setFreezeList(updatedFreeze);
+        setAgentsTrace(agentsRes);
+        setEvidenceAudit(evidenceRes);
+      }
     } catch (err) {
       setError(extractApiError(err));
     }

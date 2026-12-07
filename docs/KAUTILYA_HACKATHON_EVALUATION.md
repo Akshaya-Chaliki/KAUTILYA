@@ -64,7 +64,7 @@
 | **User Value** | 15% | **9.2** | **1.38** | Translates ML jargon into plain English, maps inter-state BNSS §106 jurisdictions visually, tracks 90-day holds, and packages `.eml` freeze requisitions ready for bank nodal desks. |
 | **Creativity** | 10% | **9.2** | **0.92** | Synchronized Fund-Trail Replay on India States + Global Corridors 100% offline; **Federated Kautilya Head** pushes Creativity to **9.7**. |
 | **Team Understanding** | 10% | **8.7** | **0.87** | Deep BNSS/BSA/PMLA alignment and documented fraud math; every teammate should rehearse verbal answers cleanly under Q&A. |
-| **Demo** | 5% | **8.8** | **0.44** | Cohesive War Room flow with Recommended Demo Case & Replay trails; tightened 3-minute script maximizes score. |
+| **Demo** | 5% | **8.8** | **0.44** | Cohesive dashboard flow with Recommended Demo Case & Replay trails; tightened 3-minute script maximizes score. |
 
 ### **Current Final Judging Total: 89.5 / 100**
 
@@ -79,7 +79,7 @@
 
 | Strength | Why It Impresses | Evidence |
 |---|---|---|
-| **End-to-end working prototype** | Most hackathon projects stop at "we built the backend" or "we made UI mockups." Kautilya runs both. | 12 screens, live FastAPI API, React War Room |
+| **End-to-end working prototype** | Most hackathon projects stop at "we built the backend" or "we made UI mockups." Kautilya runs both. | 12 screens, live FastAPI API, React dashboard |
 | **Mathematical rigor** | `fractions.Fraction` + largest-remainder rounding is what production financial software uses. No floating-point rounding bugs. | `recovery/attribution.py` |
 | **263 backend tests** | Most hackathon projects have 0–5 tests. 263 is extraordinary. | `backend/tests/` |
 | **Self-correcting documentation** | The 12-item "Corrections Found" table that honestly says "our earlier docs were wrong, here's the truth" is unusual and impressive. | Section 12 of features doc |
@@ -322,7 +322,7 @@ The auth system is genuinely well-engineered. The main gap is that the *data lay
 | Time | Action | What to Say | Screen |
 |---|---|---|---|
 | 0:00 | Show Hero Page | "Kautilya is a GPS for stolen money. Five people lost ₹31 lakh this morning. Let me show you what happens." | Hero |
-| 0:20 | Click "Enter War Room" → Login | "Every operator needs a password AND a 6-digit code from their phone. No one can spoof a role." | Login |
+| 0:20 | Click "Dashboard" → Login | "Every operator needs a password AND a 6-digit code from their phone. No one can spoof a role." | Login |
 | 0:40 | Load Demo Case (Ingestion Studio) | "One click loads the case. 13 accounts, 14 transfers, ₹31 lakh stolen. The system verifies every rupee is accounted for — ₹18 lakh escaped to crypto, ₹13 lakh is still in banks." | Screen 1 |
 | 1:00 | Switch to Alert Queue | "These 4 mule accounts scored above 90 — they forwarded 97% of incoming money within 35 minutes. That's not how honest businesses behave." | Screen 2 |
 | 1:20 | Switch to Money-Flow Graph | ★ **This is the "wow" moment.** ★ "Here's the visual map. Five victims on the left. Four mules. Two shell companies. One collector — Bluepeak Enterprises. And one crypto off-ramp where ₹18 lakh vanished." | Screen 3 |
@@ -352,7 +352,7 @@ The auth system is genuinely well-engineered. The main gap is that the *data lay
 |---|---|---|
 | 1 | "Is this using ChatGPT?" | "Zero LLMs. Every number comes from deterministic math. We built an `OutputValidator` that rejects any invented digit — if an AI ever makes up ₹9,99,999 when the real balance is ₹4,00,000, the system crashes rather than printing it." |
 | 2 | "Can this accidentally freeze an innocent person?" | "No. The pipeline stops unconditionally at step 5. Only a human supervisor can click Approve. We call it the 'dead man's switch' — the system cannot proceed without a living human making a decision." |
-| 3 | "Did you build all this in 48 hours?" | "Six people. [Team Leader] built the scoring engine and graph. [Member 2] built the React War Room. [Member 3] did the PDF system and crypto watchlist. [Member 4] built the auth system. [Member 5] wrote tests. [Member 6] did documentation and synthetic data. We used pair programming and Git branching." *(Customize with real assignments.)* |
+| 3 | "Did you build all this in 48 hours?" | "Six people. [Team Leader] built the scoring engine and graph. [Member 2] built the React dashboard. [Member 3] did the PDF system and crypto watchlist. [Member 4] built the auth system. [Member 5] wrote tests. [Member 6] did documentation and synthetic data. We used pair programming and Git branching." *(Customize with real assignments.)* |
 | 4 | "Why don't you use a real database?" | "Cases currently live in memory — this is our top enhancement priority. Our auth system already uses SQLite. We deliberately kept the case layer simple to focus 48 hours on the *forensics math* being correct. Adding SQLite case persistence is a 4-hour task." |
 | 5 | "How do you know your numbers are right?" | "263 automated tests. 5-seed cross-validated evaluation. And an honest corrections log — we found 12 places where our own docs were wrong, and we documented every one." |
 | 6 | "What about privacy?" | "Observer accounts see `****A1` instead of real names. All demo data is synthetic. Legal texts are marked VERIFY. And the system runs 100% offline — zero data leaves the laptop." |

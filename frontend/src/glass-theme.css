@@ -1,0 +1,215 @@
+/* Kautilya Flat Theme Primitives — Token-only, Light & Dark */
+
+.k-glass-backdrop {
+  background-color: var(--bg);
+}
+
+.glass,
+.glass-strong,
+.glass-solid,
+.glass-alert-panel,
+.glass-subtle {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card, 6px);
+  box-shadow: var(--card-shadow, none);
+}
+
+.glass-interactive:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.glass-topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.glass-sidebar {
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+}
+
+/* Flat 2-Row CSS Grid App Shell */
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background-color: var(--bg);
+  color: var(--text-primary);
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "topbar topbar"
+      "sidebar main";
+    gap: 0;
+    padding: 0;
+    height: 100vh;
+    overflow: hidden;
+    transition: grid-template-columns 160ms ease-out;
+  }
+
+  .app-shell.app-shell-collapsed {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .app-topbar {
+    grid-area: topbar;
+  }
+
+  .app-sidebar {
+    grid-area: sidebar;
+    width: 220px;
+    min-width: 0;
+    height: 100%;
+    overflow-y: auto;
+  }
+
+  .app-shell.app-shell-collapsed .app-sidebar {
+    width: 64px;
+  }
+
+  .app-main {
+    grid-area: main;
+    flex: none;
+    min-width: 0;
+    height: 100%;
+    overflow-y: auto;
+  }
+}
+
+.glass-sidebar-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  padding: 6px 10px;
+  gap: 10px;
+  border-radius: var(--radius-control);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+.glass-sidebar-item:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.glass-sidebar-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.glass-sidebar-item-active {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 36px;
+  padding: 6px 10px;
+  gap: 10px;
+  border-radius: var(--radius-control);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--selected);
+  border: 1px solid transparent;
+}
+
+[data-theme="dark"] .glass-sidebar-item-active {
+  color: var(--text);
+  background: var(--selected);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.glass-sidebar-item-active:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+.glass-count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--text-secondary);
+  background: var(--icon-tile);
+  border: 1px solid var(--border);
+}
+
+.glass-count-pill-active {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: transparent;
+}
+
+[data-theme="dark"] .glass-count-pill-active {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: transparent;
+}
+
+.glass-group-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.btn-glass-primary {
+  background: var(--primary-gradient);
+  background-color: var(--primary);
+  border: 1px solid transparent;
+  color: var(--on-primary);
+  border-radius: var(--radius-control);
+  transition: opacity 140ms ease-out, background-color 140ms ease-out;
+}
+
+.btn-glass-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn-glass-primary:active:not(:disabled) {
+  background-color: var(--accent-pressed);
+}
+
+.glass-skeleton {
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.glass-sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.glass-sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.glass-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 6px;
+}

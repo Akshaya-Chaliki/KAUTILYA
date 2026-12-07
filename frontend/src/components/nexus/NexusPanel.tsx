@@ -30,22 +30,22 @@ interface NexusPanelProps {
 }
 
 const STATE_COLOR: Record<string, string> = {
-  TG: "#22D3EE",
-  KA: "#F59E0B",
-  MH: "#A78BFA",
-  TN: "#10B981",
-  DL: "#F43F5E",
-  GJ: "#38BDF8",
-  RJ: "#FB923C",
+  TG: "var(--primary)",
+  KA: "var(--high)",
+  MH: "var(--link)",
+  TN: "var(--safe)",
+  DL: "var(--critical)",
+  GJ: "var(--primary)",
+  RJ: "var(--high)",
   UP: "#818CF8",
-  WB: "#2DD4BF",
+  WB: "var(--primary)",
 };
 
 const ID_BADGE_CLASS: Record<string, string> = {
-  phone: "bg-[#22D3EE]/15 text-[#22D3EE] border-[#22D3EE]/40",
-  vpa: "bg-[#A78BFA]/15 text-[#C4B5FD] border-[#A78BFA]/40",
-  sim_id: "bg-[#F59E0B]/15 text-[#FCD34D] border-[#F59E0B]/40",
-  device_id: "bg-[#F43F5E]/15 text-[#FDA4AF] border-[#F43F5E]/40",
+  phone: "bg-[var(--selected)] text-[var(--link)] border-[var(--primary)]",
+  vpa: "bg-[var(--selected)] text-[var(--link)] border-[var(--primary)]",
+  sim_id: "bg-[var(--high-soft)] text-[var(--high)] border-[var(--high-border)]",
+  device_id: "bg-[var(--critical-soft)] text-[var(--critical)] border-[var(--critical-border)]",
 };
 
 export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
@@ -228,7 +228,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
             data: {
               id: n.id,
               label: `${n.account_id} (${n.role})`,
-              stateColor: STATE_COLOR[n.state_code] ?? "#94A3B8",
+              stateColor: STATE_COLOR[n.state_code] ?? "var(--text-secondary)",
               isBridge: n.is_bridge ? "yes" : "no",
               role: n.role,
               risk: n.risk_score,
@@ -254,69 +254,77 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
             },
           })),
         ],
-        style: [
-          {
-            selector: "node",
-            style: {
-              "background-color": "data(stateColor)",
-              label: "data(label)",
-              color: "#E2E8F0",
-              "font-size": "11px",
-              "font-family": "ui-monospace, monospace",
-              "text-valign": "bottom",
-              "text-margin-y": 6,
-              "text-background-color": "#080C14",
-              "text-background-opacity": 0.85,
-              "text-background-padding": "2px",
-              width: 26,
-              height: 26,
-              "border-width": 2,
-              "border-color": "#0F1624",
+        style: (() => {
+          const cs = typeof window !== "undefined" ? getComputedStyle(document.documentElement) : null;
+          const tok = (n: string, fb: string) => cs?.getPropertyValue(n).trim() || fb;
+          const text = tok("--text", "#111014");
+          const surface = tok("--surface", "#FDFDFF");
+          const borderCtrl = tok("--border-control", "#8A8CA8");
+          const critical = tok("--critical", "#B4232A");
+          return [
+            {
+              selector: "node",
+              style: {
+                "background-color": "data(stateColor)",
+                label: "data(label)",
+                color: text,
+                "font-size": "12px",
+                "font-family": "ui-monospace, monospace",
+                "text-valign": "bottom",
+                "text-margin-y": 6,
+                "text-background-color": surface,
+                "text-background-opacity": 0.9,
+                "text-background-padding": "2px",
+                width: 26,
+                height: 26,
+                "border-width": 2,
+                "border-color": surface,
+              },
             },
-          },
-          {
-            selector: 'node[isBridge = "yes"]',
-            style: {
-              width: 36,
-              height: 36,
-              "border-width": 4,
-              "border-color": "#F43F5E",
-              "font-weight": "bold",
-              color: "#FFFFFF",
+            {
+              selector: 'node[isBridge = "yes"]',
+              style: {
+                width: 36,
+                height: 36,
+                "border-width": 4,
+                "border-color": critical,
+                "font-weight": "bold",
+                color: text,
+              },
             },
-          },
-          {
-            selector: "edge",
-            style: {
-              width: 1.6,
-              "line-color": "#475569",
-              "target-arrow-color": "#475569",
-              "target-arrow-shape": "triangle",
-              "curve-style": "bezier",
-              opacity: 0.65,
+            {
+              selector: "edge",
+              style: {
+                width: 1.6,
+                "line-color": borderCtrl,
+                "target-arrow-color": borderCtrl,
+                "target-arrow-shape": "triangle",
+                "curve-style": "bezier",
+                opacity: 0.7,
+              },
             },
-          },
-          {
-            selector: 'edge[edgeKind = "cross_state_link"]',
-            style: {
-              width: 3,
-              "line-color": "#F43F5E",
-              "line-style": "dashed",
-              "target-arrow-shape": "none",
-              "curve-style": "unbundled-bezier",
-              "control-point-distances": [-45],
-              "control-point-weights": [0.5],
-              label: "data(label)",
-              color: "#FDA4AF",
-              "font-size": "10px",
-              "font-weight": "bold",
-              "text-background-color": "#080C14",
-              "text-background-opacity": 0.92,
-              "text-background-padding": "3px",
-              opacity: 1,
+            {
+              selector: 'edge[edgeKind = "cross_state_link"]',
+              style: {
+                width: 3,
+                "line-color": critical,
+                "line-style": "dashed",
+                "target-arrow-shape": "none",
+                "curve-style": "unbundled-bezier",
+                "control-point-distances": [-45],
+                "control-point-weights": [0.5],
+                label: "data(label)",
+                color: critical,
+                "font-size": "11px",
+                "font-weight": "bold",
+                "text-background-color": surface,
+                "text-background-opacity": 0.94,
+                "text-background-padding": "3px",
+                opacity: 1,
+              },
             },
-          },
-        ],
+          ];
+        })(),
         layout: {
           name: "preset",
           fit: true,
@@ -376,20 +384,20 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                 </span>
               </span>
               {role === "viewer" && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#F59E0B]/15 text-[#FCD34D] border border-[#F59E0B]/35">
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full bg-[var(--high-soft)] text-[var(--high)] border border-[var(--high-border)]">
                   Viewer PII Masked
                 </span>
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#F1F5F9]">
+            <h1 className="text-xl sm:text-2xl font-bold text-[var(--text)]">
               Multi-State Cyber-Cell Federation &amp; Syndicate Linker
             </h1>
-            <p className="text-xs sm:text-sm text-[#8A9BB3] max-w-3xl">
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-3xl">
               Load 2–4 state cyber-cell cases simultaneously, correlate salted SHA-256
-              hashes of <code className="text-[#22D3EE]">phone</code>,{" "}
-              <code className="text-[#C4B5FD]">vpa</code>,{" "}
-              <code className="text-[#FCD34D]">sim_id</code>, and{" "}
-              <code className="text-[#FDA4AF]">device_id</code>, visualize the combined
+              hashes of <code className="text-[var(--link)]">phone</code>,{" "}
+              <code className="text-[var(--link)]">vpa</code>,{" "}
+              <code className="text-[var(--high)]">sim_id</code>, and{" "}
+              <code className="text-[var(--critical)]">device_id</code>, visualize the combined
               cross-state syndicate graph, and issue a Joint Investigation Advisory.
             </p>
           </div>
@@ -412,27 +420,27 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
 
         {/* State Preset Selector */}
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-[#8A9BB3]">
+          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>
               Select 2–4 State Cyber-Cell Cases to Federate ({selectedIds.length}/4
               selected)
             </span>
             {scanResult && (
-              <span className="font-mono text-[11px] text-[#22D3EE]">
+              <span className="font-mono text-[11px] text-[var(--link)]">
                 Salt FP: {scanResult.salt_fingerprint}
               </span>
             )}
           </div>
 
           {loadingPresets ? (
-            <div className="text-xs text-[#8A9BB3] py-2">
+            <div className="text-xs text-[var(--text-secondary)] py-2">
               Loading state cyber-cell nodes...
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {presets.map((node) => {
                 const isSelected = selectedIds.includes(node.preset_id);
-                const stateColor = STATE_COLOR[node.state_code] ?? "#94A3B8";
+                const stateColor = STATE_COLOR[node.state_code] ?? "var(--text-secondary)";
                 return (
                   <button
                     key={node.preset_id}
@@ -441,8 +449,8 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                     onClick={() => handleTogglePreset(node.preset_id)}
                     className={`text-left p-3 rounded-xl border transition-all ${
                       isSelected
-                        ? "bg-[#22D3EE]/10 border-[#22D3EE]/55 text-[#F1F5F9]"
-                        : "bg-[#080C14]/60 border-white/[0.08] text-[#B6C4D8] hover:border-white/[0.2]"
+                        ? "bg-[var(--selected)] border-[var(--primary)] text-[var(--text)]"
+                        : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border)]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -453,18 +461,18 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                         />
                         <span>{node.state_name}</span>
                       </span>
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.07] text-[#B6C4D8]">
+                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text-secondary)]">
                         {node.fir_ref}
                       </span>
                     </div>
-                    <div className="mt-1 text-xs font-medium truncate text-[#F1F5F9]">
+                    <div className="mt-1 text-xs font-medium truncate text-[var(--text)]">
                       {node.title}
                     </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-[#8A9BB3] font-mono">
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)] font-mono">
                       <span>
                         {node.num_accounts} accts · {node.num_transactions} txns
                       </span>
-                      <span className="text-[#10B981]">
+                      <span className="text-[var(--safe)]">
                         {formatINR(node.recoverable_amount)}
                       </span>
                     </div>
@@ -479,9 +487,9 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
       {error && (
         <div
           role="alert"
-          className="rounded-xl bg-[#EF4444]/15 border border-[#EF4444]/45 px-4 py-3 text-sm text-[#FCA5A5] flex items-center gap-2"
+          className="rounded-xl bg-[var(--critical-soft)] border border-[var(--critical-border)] px-4 py-3 text-sm text-[var(--critical)] flex items-center gap-2"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0 text-[#EF4444]" />
+          <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--critical)]" />
           <span>{error}</span>
         </div>
       )}
@@ -491,53 +499,53 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
           {/* KPI Row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
             <div className="k-kpi-card space-y-1">
-              <div className="text-xs text-[#8A9BB3]">Federated State Nodes</div>
+              <div className="text-xs text-[var(--text-secondary)]">Federated State Nodes</div>
               <div
                 data-testid="nexus-kpi-states"
-                className="text-2xl font-bold font-mono text-[#F1F5F9]"
+                className="text-2xl font-bold font-mono text-[var(--text)]"
               >
                 {scanResult.states_count}
               </div>
-              <div className="text-[11px] text-[#8A9BB3]">
+              <div className="text-[11px] text-[var(--text-secondary)]">
                 {scanResult.state_nodes.map((s) => s.state_code).join(" · ")}
               </div>
             </div>
 
             <div className="k-kpi-card space-y-1">
-              <div className="text-xs text-[#8A9BB3]">Shared Salted-Hash Tokens</div>
+              <div className="text-xs text-[var(--text-secondary)]">Shared Salted-Hash Tokens</div>
               <div
                 data-testid="nexus-kpi-matches"
-                className="text-2xl font-bold font-mono text-[#22D3EE]"
+                className="text-2xl font-bold font-mono text-[var(--link)]"
               >
                 {scanResult.shared_entities_count}
               </div>
-              <div className="text-[11px] text-[#8A9BB3]">
+              <div className="text-[11px] text-[var(--text-secondary)]">
                 Cross-state phone / VPA / SIM / device hits
               </div>
             </div>
 
             <div className="k-kpi-card space-y-1">
-              <div className="text-xs text-[#8A9BB3]">Bridge Mule / Device Accounts</div>
+              <div className="text-xs text-[var(--text-secondary)]">Bridge Mule / Device Accounts</div>
               <div
                 data-testid="nexus-kpi-bridges"
-                className="text-2xl font-bold font-mono text-[#F43F5E]"
+                className="text-2xl font-bold font-mono text-[var(--critical)]"
               >
                 {scanResult.bridge_accounts_count}
               </div>
-              <div className="text-[11px] text-[#8A9BB3]">
+              <div className="text-[11px] text-[var(--text-secondary)]">
                 Accounts operating across multiple state FIRs
               </div>
             </div>
 
             <div className="k-kpi-card space-y-1">
-              <div className="text-xs text-[#8A9BB3]">Linked Syndicate Exposure</div>
+              <div className="text-xs text-[var(--text-secondary)]">Linked Syndicate Exposure</div>
               <div
                 data-testid="nexus-kpi-exposure"
-                className="text-2xl font-bold font-mono text-[#10B981]"
+                className="text-2xl font-bold font-mono text-[var(--safe)]"
               >
                 {formatINR(scanResult.total_linked_exposure)}
               </div>
-              <div className="text-[11px] text-[#8A9BB3]">
+              <div className="text-[11px] text-[var(--text-secondary)]">
                 Combined recoverable: {formatINR(scanResult.total_combined_recoverable)}
               </div>
             </div>
@@ -548,24 +556,24 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
             <div className="lg:col-span-2 k-card space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2">
-                    <Link2 className="w-4 h-4 text-[#F43F5E]" />
+                  <h2 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
+                    <Link2 className="w-4 h-4 text-[var(--critical)]" />
                     <span>Combined Cross-State Syndicate Graph</span>
                   </h2>
-                  <p className="text-xs text-[#8A9BB3]">
+                  <p className="text-xs text-[var(--text-secondary)]">
                     Organized by state column; crimson-ringed nodes and dashed crimson
                     arcs show shared SHA-256 mule/device bridges.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <div className="inline-flex rounded-lg bg-[#080C14] border border-white/[0.1] p-0.5">
+                  <div className="inline-flex rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] p-0.5">
                     <button
                       type="button"
                       onClick={() => setGraphScope("bridges")}
                       className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                         graphScope === "bridges"
-                          ? "bg-[#22D3EE]/20 text-[#22D3EE]"
-                          : "text-[#8A9BB3] hover:text-[#F1F5F9]"
+                          ? "bg-[var(--selected)] text-[var(--link)]"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                       }`}
                     >
                       Bridges &amp; Neighbors
@@ -575,8 +583,8 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                       onClick={() => setGraphScope("all")}
                       className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                         graphScope === "all"
-                          ? "bg-[#22D3EE]/20 text-[#22D3EE]"
-                          : "text-[#8A9BB3] hover:text-[#F1F5F9]"
+                          ? "bg-[var(--selected)] text-[var(--link)]"
+                          : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                       }`}
                     >
                       All Nodes
@@ -587,7 +595,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                       type="button"
                       aria-label="Zoom in"
                       onClick={() => cyRef.current?.zoom(cyRef.current.zoom() * 1.2)}
-                      className="p-1.5 rounded-lg bg-white/[0.06] text-[#B6C4D8] hover:text-[#F1F5F9]"
+                      className="p-1.5 rounded-lg bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                     >
                       <ZoomIn className="w-3.5 h-3.5" />
                     </button>
@@ -595,7 +603,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                       type="button"
                       aria-label="Zoom out"
                       onClick={() => cyRef.current?.zoom(cyRef.current.zoom() * 0.85)}
-                      className="p-1.5 rounded-lg bg-white/[0.06] text-[#B6C4D8] hover:text-[#F1F5F9]"
+                      className="p-1.5 rounded-lg bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                     >
                       <ZoomOut className="w-3.5 h-3.5" />
                     </button>
@@ -603,7 +611,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                       type="button"
                       aria-label="Fit graph"
                       onClick={() => cyRef.current?.fit(undefined, 36)}
-                      className="p-1.5 rounded-lg bg-white/[0.06] text-[#B6C4D8] hover:text-[#F1F5F9]"
+                      className="p-1.5 rounded-lg bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)]"
                     >
                       <Maximize2 className="w-3.5 h-3.5" />
                     </button>
@@ -624,12 +632,12 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                 {scanResult.state_nodes.map((s) => (
                   <div
                     key={s.case_id}
-                    className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#080C14]/85 border border-white/[0.08] text-xs font-semibold text-[#F1F5F9]"
+                    className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-xs font-semibold text-[var(--text)]"
                   >
                     <span
                       className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{
-                        backgroundColor: STATE_COLOR[s.state_code] ?? "#94A3B8",
+                        backgroundColor: STATE_COLOR[s.state_code] ?? "var(--text-secondary)",
                       }}
                     />
                     <span className="truncate">{s.state_name}</span>
@@ -640,14 +648,14 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
               <div
                 ref={graphContainerRef}
                 data-testid="nexus-syndicate-graph"
-                className="w-full h-[460px] rounded-xl bg-[#080C14]/85 border border-white/[0.08]"
+                className="w-full h-[460px] rounded-xl bg-[var(--surface-muted)] border border-[var(--border)]"
               />
             </div>
 
             {/* Selected Node or Bridge Summary */}
             <div className="k-card space-y-3">
-              <h2 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2">
-                <Fingerprint className="w-4 h-4 text-[#22D3EE]" />
+              <h2 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
+                <Fingerprint className="w-4 h-4 text-[var(--link)]" />
                 <span>
                   {selectedNode ? "Selected Syndicate Node" : "Detected Bridge Accounts"}
                 </span>
@@ -655,33 +663,33 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
 
               {selectedNode ? (
                 <div className="space-y-2.5 text-xs">
-                  <div className="p-3 rounded-xl bg-[#080C14]/75 border border-white/[0.08] space-y-1">
-                    <div className="font-mono font-bold text-sm text-[#F1F5F9]">
+                  <div className="p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-1">
+                    <div className="font-mono font-bold text-sm text-[var(--text)]">
                       {selectedNode.label}
                     </div>
-                    <div className="text-[#8A9BB3]">
+                    <div className="text-[var(--text-secondary)]">
                       {selectedNode.state_name} · Role:{" "}
-                      <span className="text-[#22D3EE] uppercase">
+                      <span className="text-[var(--link)] uppercase">
                         {selectedNode.role}
                       </span>
                     </div>
                     {selectedNode.is_bridge && (
-                      <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FDA4AF] mt-1">
-                        <ShieldAlert className="w-3.5 h-3.5 text-[#F43F5E]" />
+                      <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--critical)] mt-1">
+                        <ShieldAlert className="w-3.5 h-3.5 text-[var(--critical)]" />
                         <span>Cross-State Bridge Account</span>
                       </div>
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-2 font-mono">
-                    <div className="p-2.5 rounded-lg bg-white/[0.04]">
-                      <div className="text-[10px] text-[#8A9BB3]">Risk Score</div>
-                      <div className="text-sm font-bold text-[#F1F5F9]">
+                    <div className="p-2.5 rounded-lg bg-[var(--surface-muted)]">
+                      <div className="text-[10px] text-[var(--text-secondary)]">Risk Score</div>
+                      <div className="text-sm font-bold text-[var(--text)]">
                         {selectedNode.risk_score.toFixed(1)}
                       </div>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-white/[0.04]">
-                      <div className="text-[10px] text-[#8A9BB3]">Inflow</div>
-                      <div className="text-sm font-bold text-[#10B981]">
+                    <div className="p-2.5 rounded-lg bg-[var(--surface-muted)]">
+                      <div className="text-[10px] text-[var(--text-secondary)]">Inflow</div>
+                      <div className="text-sm font-bold text-[var(--safe)]">
                         {formatINR(selectedNode.inflow)}
                       </div>
                     </div>
@@ -697,28 +705,28 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
               ) : (
                 <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
                   {scanResult.bridge_accounts.length === 0 ? (
-                    <p className="text-xs text-[#8A9BB3]">
+                    <p className="text-xs text-[var(--text-secondary)]">
                       No shared bridge accounts detected across the selected cases.
                     </p>
                   ) : (
                     scanResult.bridge_accounts.map((b) => (
                       <div
                         key={`${b.case_id}-${b.account_id}`}
-                        className="p-2.5 rounded-xl bg-[#080C14]/75 border border-[#F43F5E]/30 space-y-1"
+                        className="p-2.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--critical-border)] space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[#F1F5F9]">
+                          <span className="font-mono text-xs font-bold text-[var(--text)]">
                             [{b.state_code}] {b.account_id}
                           </span>
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F43F5E]/15 text-[#FDA4AF]">
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--critical-soft)] text-[var(--critical)]">
                             Risk {b.risk_score.toFixed(1)}
                           </span>
                         </div>
-                        <div className="text-[11px] text-[#8A9BB3] flex items-center justify-between">
+                        <div className="text-[11px] text-[var(--text-secondary)] flex items-center justify-between">
                           <span>
                             {b.state_name} · {b.role}
                           </span>
-                          <span className="font-mono text-[#10B981]">
+                          <span className="font-mono text-[var(--safe)]">
                             {formatINR(b.inflow)}
                           </span>
                         </div>
@@ -732,11 +740,11 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
 
           {/* Cross-State Entity Resolution Matches */}
           <div className="k-card space-y-3">
-            <h2 className="text-sm font-bold text-[#F1F5F9]">
+            <h2 className="text-sm font-bold text-[var(--text)]">
               Cross-State Salted SHA-256 Entity Matches ({scanResult.matches.length})
             </h2>
             {scanResult.matches.length === 0 ? (
-              <p className="text-xs text-[#8A9BB3]">
+              <p className="text-xs text-[var(--text-secondary)]">
                 No overlapping SHA-256 tokens found between these cases. Try selecting
                 Telangana + Karnataka + Maharashtra presets to see live syndicate links.
               </p>
@@ -747,7 +755,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                   className="w-full text-left text-xs border-collapse"
                 >
                   <thead>
-                    <tr className="border-b border-white/[0.08] text-[#8A9BB3]">
+                    <tr className="border-b border-[var(--border)] text-[var(--text-secondary)]">
                       <th className="py-2 pr-3">Match</th>
                       <th className="py-2 pr-3">Identifier</th>
                       <th className="py-2 pr-3">Salted SHA-256 Token</th>
@@ -755,26 +763,26 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                       <th className="py-2 pr-3 text-right">Bridge Inflow</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {scanResult.matches.map((m) => (
                       <tr key={m.match_id} className="k-table-row">
-                        <td className="py-2.5 pr-3 font-mono font-bold text-[#F1F5F9]">
+                        <td className="py-2.5 pr-3 font-mono font-bold text-[var(--text)]">
                           {m.match_id}
                         </td>
                         <td className="py-2.5 pr-3">
                           <span
                             className={`inline-block font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
                               ID_BADGE_CLASS[m.identifier_type] ??
-                              "bg-white/10 text-[#F1F5F9] border-white/20"
+                              "bg-[var(--surface-muted)] text-[var(--text)] border-[var(--border)]"
                             }`}
                           >
                             {m.identifier_type}
                           </span>
-                          <div className="mt-1 text-[11px] font-mono text-[#B6C4D8]">
+                          <div className="mt-1 text-[11px] font-mono text-[var(--text-secondary)]">
                             {m.display_value}
                           </div>
                         </td>
-                        <td className="py-2.5 pr-3 font-mono text-[11px] text-[#22D3EE]">
+                        <td className="py-2.5 pr-3 font-mono text-[11px] text-[var(--link)]">
                           {m.token_preview}
                         </td>
                         <td className="py-2.5 pr-3">
@@ -782,13 +790,13 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                             {m.accounts.map((a) => (
                               <span
                                 key={`${m.match_id}-${a.case_id}-${a.account_id}`}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.06] font-mono text-[11px] text-[#F1F5F9]"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-muted)] font-mono text-[11px] text-[var(--text)]"
                               >
                                 <span
                                   className="w-2 h-2 rounded-full"
                                   style={{
                                     backgroundColor:
-                                      STATE_COLOR[a.state_code] ?? "#94A3B8",
+                                      STATE_COLOR[a.state_code] ?? "var(--text-secondary)",
                                   }}
                                 />
                                 {a.state_code}:{a.account_id} ({a.role})
@@ -796,7 +804,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                             ))}
                           </div>
                         </td>
-                        <td className="py-2.5 pr-3 text-right font-mono font-bold text-[#10B981]">
+                        <td className="py-2.5 pr-3 text-right font-mono font-bold text-[var(--safe)]">
                           {formatINR(m.combined_inflow)}
                         </td>
                       </tr>
@@ -810,7 +818,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
           {/* Detailed Joint Investigation Advisory Report */}
           <div
             data-testid="nexus-advisory-card"
-            className="k-card-spotlight border-[#10B981]/35 space-y-5"
+            className="k-card-spotlight border-[var(--success-border)] space-y-5"
           >
             <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
               <div className="space-y-1.5">
@@ -819,14 +827,14 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                     <FileText className="w-3.5 h-3.5" />
                     <span>Joint Investigation Advisory · Detailed Report</span>
                   </span>
-                  <span className="font-mono text-xs text-[#22D3EE]">
+                  <span className="font-mono text-xs text-[var(--link)]">
                     {scanResult.advisory.advisory_id}
                   </span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/[0.06] text-[#B6C4D8]">
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--text-secondary)]">
                     {scanResult.advisory.classification}
                   </span>
                 </div>
-                <h2 className="text-base sm:text-lg font-bold text-[#F1F5F9]">
+                <h2 className="text-base sm:text-lg font-bold text-[var(--text)]">
                   {scanResult.advisory.summary_headline}
                 </h2>
               </div>
@@ -837,7 +845,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                   onClick={() => window.print()}
                   className="k-btn-secondary h-10 px-4"
                 >
-                  <FileText className="w-4 h-4 text-[#10B981]" />
+                  <FileText className="w-4 h-4 text-[var(--safe)]" />
                   <span>Print Report</span>
                 </button>
                 <button
@@ -855,16 +863,16 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
             {/* Consolidated Financial & Jurisdiction Strip */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
               <div className="k-tile">
-                <div className="text-[11px] text-[#8A9BB3]">States &amp; FIRs Linked</div>
-                <div className="text-lg font-bold font-mono text-[#F1F5F9]">
+                <div className="text-[11px] text-[var(--text-secondary)]">States &amp; FIRs Linked</div>
+                <div className="text-lg font-bold font-mono text-[var(--text)]">
                   {scanResult.advisory.linked_state_cases?.length ??
                     scanResult.state_nodes.length}{" "}
                   States
                 </div>
               </div>
               <div className="k-tile">
-                <div className="text-[11px] text-[#8A9BB3]">Combined Ledger Volume</div>
-                <div className="text-lg font-bold font-mono text-[#F1F5F9]">
+                <div className="text-[11px] text-[var(--text-secondary)]">Combined Ledger Volume</div>
+                <div className="text-lg font-bold font-mono text-[var(--text)]">
                   {formatINR(
                     scanResult.advisory.total_combined_volume ??
                       scanResult.state_nodes.reduce((acc, s) => acc + s.total_volume, 0)
@@ -872,8 +880,8 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                 </div>
               </div>
               <div className="k-tile">
-                <div className="text-[11px] text-[#8A9BB3]">Linked Bridge Exposure</div>
-                <div className="text-lg font-bold font-mono text-[#F43F5E]">
+                <div className="text-[11px] text-[var(--text-secondary)]">Linked Bridge Exposure</div>
+                <div className="text-lg font-bold font-mono text-[var(--critical)]">
                   {formatINR(
                     scanResult.advisory.total_linked_exposure ??
                       scanResult.total_linked_exposure
@@ -881,8 +889,8 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                 </div>
               </div>
               <div className="k-tile">
-                <div className="text-[11px] text-[#8A9BB3]">Combined Recoverable Pool</div>
-                <div className="text-lg font-bold font-mono text-[#10B981]">
+                <div className="text-[11px] text-[var(--text-secondary)]">Combined Recoverable Pool</div>
+                <div className="text-lg font-bold font-mono text-[var(--safe)]">
                   {formatINR(
                     scanResult.advisory.total_combined_recoverable ??
                       scanResult.total_combined_recoverable
@@ -893,16 +901,16 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
 
             {/* State-by-State Linked Cases Breakdown */}
             <div className="space-y-2.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#22D3EE]">
+              <div className="text-xs font-bold uppercase tracking-wider text-[var(--link)]">
                 Cases Linked Across State Cyber Cells
               </div>
-              <div className="overflow-x-auto rounded-xl border border-white/[0.08] bg-[#080C14]/70">
+              <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]">
                 <table
                   data-testid="nexus-advisory-states-table"
                   className="w-full text-left text-xs border-collapse"
                 >
                   <thead>
-                    <tr className="border-b border-white/[0.08] text-[#8A9BB3] bg-white/[0.02]">
+                    <tr className="border-b border-[var(--border)] text-[var(--text-secondary)] bg-[var(--surface-muted)]">
                       <th className="py-2.5 px-3">State Cyber Cell</th>
                       <th className="py-2.5 px-3">FIR &amp; Case ID</th>
                       <th className="py-2.5 px-3">Case Title</th>
@@ -911,40 +919,40 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                       <th className="py-2.5 px-3">Bridge Accounts &amp; Peer Links</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.06]">
+                  <tbody className="divide-y divide-[var(--border)]">
                     {(scanResult.advisory.linked_state_cases ?? []).map((sc) => (
                       <tr key={sc.case_id} className="k-table-row">
                         <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-[#F1F5F9]">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
                             <span
                               className="w-2.5 h-2.5 rounded-full shrink-0"
                               style={{
                                 backgroundColor:
-                                  STATE_COLOR[sc.state_code] ?? "#94A3B8",
+                                  STATE_COLOR[sc.state_code] ?? "var(--text-secondary)",
                               }}
                             />
                             <span>
                               {sc.state_name} ({sc.state_code})
                             </span>
                           </span>
-                          <div className="text-[11px] text-[#8A9BB3] pl-4">
+                          <div className="text-[11px] text-[var(--text-secondary)] pl-4">
                             {sc.city}
                           </div>
                         </td>
                         <td className="py-2.5 px-3 font-mono whitespace-nowrap">
-                          <div className="text-[#22D3EE] font-semibold">{sc.fir_ref}</div>
-                          <div className="text-[10px] text-[#8A9BB3]">
+                          <div className="text-[var(--link)] font-semibold">{sc.fir_ref}</div>
+                          <div className="text-[10px] text-[var(--text-secondary)]">
                             {sc.case_id.slice(0, 12)}… · {sc.num_accounts}a /{" "}
                             {sc.num_transactions}t
                           </div>
                         </td>
-                        <td className="py-2.5 px-3 text-[#F1F5F9] max-w-[220px]">
+                        <td className="py-2.5 px-3 text-[var(--text)] max-w-[220px]">
                           {sc.case_name}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono text-[#B6C4D8] whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono text-[var(--text-secondary)] whitespace-nowrap">
                           {formatINR(sc.total_volume)}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-[#10B981] whitespace-nowrap">
+                        <td className="py-2.5 px-3 text-right font-mono font-bold text-[var(--safe)] whitespace-nowrap">
                           {formatINR(sc.recoverable_amount)}
                         </td>
                         <td className="py-2.5 px-3">
@@ -954,20 +962,20 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                                 {sc.bridge_account_ids.map((b) => (
                                   <span
                                     key={b}
-                                    className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F43F5E]/15 text-[#FDA4AF] border border-[#F43F5E]/30"
+                                    className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--critical-soft)] text-[var(--critical)] border border-[var(--critical-border)]"
                                   >
                                     {b}
                                   </span>
                                 ))}
                               </div>
                               {sc.linked_peer_states.length > 0 && (
-                                <div className="text-[10px] text-[#8A9BB3]">
+                                <div className="text-[10px] text-[var(--text-secondary)]">
                                   Linked to: {sc.linked_peer_states.join(", ")}
                                 </div>
                               )}
                             </div>
                           ) : (
-                            <span className="text-[#8A9BB3]">No shared bridge</span>
+                            <span className="text-[var(--text-secondary)]">No shared bridge</span>
                           )}
                         </td>
                       </tr>
@@ -980,37 +988,37 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
             {/* Cross-State Syndicate Link Trails */}
             {(scanResult.advisory.cross_state_links ?? []).length > 0 && (
               <div className="space-y-2.5">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#FDA4AF]">
+                <div className="text-xs font-bold uppercase tracking-wider text-[var(--critical)]">
                   Cross-State Syndicate Bridge Trails
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {(scanResult.advisory.cross_state_links ?? []).map((lk) => (
                     <div
                       key={lk.match_id}
-                      className="p-3 rounded-xl bg-[#080C14]/75 border border-[#F43F5E]/25 space-y-1.5 text-xs"
+                      className="p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--critical-border)] space-y-1.5 text-xs"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-[#F1F5F9]">
+                        <span className="font-mono font-bold text-[var(--text)]">
                           {lk.match_id} · {lk.identifier_type.toUpperCase()}
                         </span>
-                        <span className="font-mono text-[11px] font-bold text-[#10B981]">
+                        <span className="font-mono text-[11px] font-bold text-[var(--safe)]">
                           {formatINR(lk.combined_inflow)}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#22D3EE] font-medium">
+                      <div className="text-[11px] text-[var(--link)] font-medium">
                         {lk.states_chain}
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {lk.accounts_chain.map((ac, i) => (
                           <span
                             key={i}
-                            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-[#B6C4D8]"
+                            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text-secondary)]"
                           >
                             {ac}
                           </span>
                         ))}
                       </div>
-                      <div className="text-[10px] font-mono text-[#8A9BB3]">
+                      <div className="text-[10px] font-mono text-[var(--text-secondary)]">
                         Token: {lk.token_preview} · {lk.display_value}
                       </div>
                     </div>
@@ -1020,25 +1028,25 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-xl bg-[#080C14]/75 border border-white/[0.08] space-y-2">
-                <div className="font-bold text-[#F1F5F9]">
+              <div className="p-3.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-2">
+                <div className="font-bold text-[var(--text)]">
                   Key Cross-State Findings
                 </div>
-                <ul className="space-y-1.5 text-[#B6C4D8]">
+                <ul className="space-y-1.5 text-[var(--text-secondary)]">
                   {scanResult.advisory.key_findings.map((f, idx) => (
                     <li key={idx} className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#22D3EE] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--link)] shrink-0 mt-0.5" />
                       <span>{f}</span>
                     </li>
                   ))}
                 </ul>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#080C14]/75 border border-white/[0.08] space-y-2">
-                <div className="font-bold text-[#F1F5F9]">
+              <div className="p-3.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-2">
+                <div className="font-bold text-[var(--text)]">
                   Recommended Coordinated Enforcement Actions
                 </div>
-                <ul className="space-y-1.5 text-[#B6C4D8]">
+                <ul className="space-y-1.5 text-[var(--text-secondary)]">
                   {scanResult.advisory.recommended_actions.map((act, idx) => (
                     <li key={idx}>{act}</li>
                   ))}
@@ -1046,7 +1054,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#8A9BB3] pt-2 border-t border-white/[0.07]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-secondary)] pt-2 border-t border-[var(--border)]">
               <span>
                 Prepared by {scanResult.advisory.prepared_by} ·{" "}
                 {scanResult.advisory.generated_at_ist}

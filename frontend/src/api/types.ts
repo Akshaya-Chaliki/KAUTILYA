@@ -25,6 +25,13 @@ export interface LegalCitation {
   chunk_id: string;
   score: number;
   text: string;
+  act?: string;
+  section_number?: string;
+  heading?: string;
+  source_file?: string;
+  amended_up_to?: string;
+  sha256?: string;
+  matched_terms?: string[];
 }
 
 export interface RuleFlag {
@@ -305,12 +312,38 @@ export interface CopilotQueryResponse {
   error: string | null;
 }
 
+export interface IndexedActInfo {
+  document: string;
+  act: string;
+  chunk_count: number;
+}
+
+export interface DossierCitationItem {
+  chunk_id: string;
+  document: string;
+  act: string;
+  section_number: string;
+  heading: string;
+  section: string;
+  source_file: string;
+  amended_up_to: string;
+  sha256: string;
+  account_id: string | null;
+  query_used: string;
+  added_by: string;
+  added_at: string;
+  audit_block_index: number;
+  audit_block_hash: string;
+}
+
 export interface LegalRagResponse {
   case_id: string;
   account_id: string | null;
   query_used: string;
   total_chunks_indexed: number;
   citations: LegalCitation[];
+  indexed_acts?: IndexedActInfo[];
+  saved_citations?: DossierCitationItem[];
 }
 
 // ── Custom Ingestion, Presets & Synthetic Generator ───────────────────
@@ -721,5 +754,169 @@ export interface NexusScanResponse {
   graph_nodes: NexusGraphNode[];
   graph_edges: NexusGraphEdge[];
   advisory: NexusJointAdvisory;
+}
+
+// ── Maker-Checker Freeze Approval Workflow ───────────────────────────
+
+export type FreezeRequestStatus =
+  | "DRAFT"
+  | "SUBMITTED"
+  | "UNDER_REVIEW"
+  | "APPROVED"
+  | "REJECTED"
+  | "RETURNED_FOR_CHANGES"
+  | "LETTERS_SIGNED"
+  | "DISPATCHED"
+  | "HOLD_ACTIVE"
+  | "EXTENDED"
+  | "EXPIRED";
+
+export interface FreezeRequestTargetAccount {
+  account_id: string;
+  display_name: string;
+  bank_name: string;
+  ifsc?: string;
+  held_amount: number;
+  risk_score: number;
+  priority: number;
+}
+
+export interface FreezeRequestChecklist {
+  conservation_passed: boolean;
+  evidence_verified: boolean;
+  legal_basis_attached: boolean;
+}
+
+export interface FreezeRequestSignedLetter {
+  bank_name: string;
+  report_number: string;
+  filename: string;
+  pdf_sha256: string;
+  cert_fingerprint: string | null;
+  signed_by: string;
+  signed_at_ist: string;
+  account_ids: string[];
+  total_held: number;
+}
+
+export interface FreezeRequestEvent {
+  id: number;
+  old_status: string | null;
+  new_status: string;
+  actor: string;
+  actor_name: string;
+  role: string;
+  reason: string | null;
+  audit_block_hash: string;
+  timestamp: string;
+}
+
+export interface FreezeRequestSnapshot {
+  case_id: string;
+  case_fingerprint: string;
+  investigator_note: string;
+  conservation: {
+    conserved: boolean;
+    victim_outflow: number;
+    offramp_inflow: number;
+    intermediary_balances: number;
+  };
+  graph_summary: {
+    num_nodes: number;
+    num_edges: number;
+    top_collector: string | null;
+    victim_offramp_paths: string[][];
+    edges: {
+      txn_id: string;
+      from_account: string;
+      to_account: string;
+      amount: number;
+      timestamp: string;
+      channel: string;
+    }[];
+  };
+  balances: {
+    total_recoverable: number;
+    recovery_share: number;
+    targeted_total: number;
+    by_account: Record<string, number>;
+  };
+  bank_groups: {
+    bank_name: string;
+    account_ids: string[];
+    total_held: number;
+  }[];
+  account_reasons: {
+    account_id: string;
+    display_name: string;
+    bank_name: string;
+    role: string;
+    held_amount: number;
+    risk_score: number;
+    rules: { name: string; reason: string }[];
+    shap_reasons: ShapReason[];
+  }[];
+  what_if_curve: {
+    delay_hours: number;
+    recoverable: number;
+    leakage: number;
+    leakage_pct: number;
+  }[];
+  evidence: {
+    merkle_root: string;
+    merkle_valid: boolean;
+    audit_chain_valid: boolean;
+    latest_audit_hash: string;
+  };
+  legal_references: {
+    chunk_id?: string | null;
+    act?: string | null;
+    section_number?: string | null;
+    heading?: string | null;
+    source_file?: string | null;
+    sha256?: string | null;
+  }[];
+  statutory_hold_note: string;
+}
+
+export interface FreezeRequestItem {
+  id: string;
+  case_id: string;
+  created_by: string;
+  created_by_name: string;
+  created_by_role: string;
+  status: FreezeRequestStatus;
+  target_accounts: FreezeRequestTargetAccount[];
+  total_held_amount: number;
+  investigator_note: string;
+  checklist: FreezeRequestChecklist;
+  snapshot: FreezeRequestSnapshot | null;
+  snapshot_hash: string | null;
+  submitted_at: string | null;
+  review_started_at: string | null;
+  reviewed_by: string | null;
+  reviewed_by_name: string | null;
+  reviewed_at: string | null;
+  review_reason: string | null;
+  signed_letters: FreezeRequestSignedLetter[];
+  dispatched_by: string | null;
+  dispatched_at: string | null;
+  dispatch_channel: string | null;
+  dispatch_reference: string | null;
+  created_at: string;
+  updated_at: string;
+  pending_age_minutes: number | null;
+  review_alert_threshold_minutes: number;
+  review_alert_exceeded: boolean;
+  statutory_hold_note: string;
+  masked: boolean;
+  events: FreezeRequestEvent[];
+}
+
+export interface FreezeRequestListResponse {
+  items: FreezeRequestItem[];
+  review_alert_threshold_minutes: number;
+  statutory_hold_note: string;
+  masked: boolean;
 }
 

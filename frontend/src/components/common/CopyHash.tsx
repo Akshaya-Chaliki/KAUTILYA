@@ -41,7 +41,7 @@ export const CopyHash: React.FC<CopyHashProps> = ({
       <code
         data-testid={testId}
         title={value}
-        className="font-mono text-[13px] text-[#E2E8F0]"
+        className="font-mono text-[13px] text-[var(--text)]"
       >
         {formatShortHash(value)}
       </code>
@@ -50,10 +50,10 @@ export const CopyHash: React.FC<CopyHashProps> = ({
         onClick={() => void handleCopy()}
         aria-label={`Copy hash ${formatShortHash(value)}`}
         title="Copy full hash"
-        className="p-1 rounded-md text-[#8A9BB3] hover:text-[#22D3EE] hover:bg-[#162033] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+        className="p-1 rounded-md text-[var(--text-secondary)] hover:text-[var(--link)] hover:bg-[var(--surface-muted)] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
       >
         {copied ? (
-          <Check className="w-3.5 h-3.5 text-[#10B981]" />
+          <Check className="w-3.5 h-3.5 text-[var(--safe-text)]" />
         ) : (
           <Copy className="w-3.5 h-3.5" />
         )}

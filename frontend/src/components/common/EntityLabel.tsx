@@ -26,20 +26,20 @@ export const EntityLabel: React.FC<EntityLabelProps> = ({
       <div className="flex flex-wrap items-center gap-1.5">
         <span
           className={`text-sm font-semibold ${
-            highlightName ? "text-[#22D3EE]" : "text-[#F1F5F9]"
+            highlightName ? "text-[var(--link)]" : "text-[var(--text)]"
           } ${nameClassName}`}
         >
           {prefix ? `${prefix} ` : ""}
           {info.displayName}
         </span>
         {info.displayName !== info.idTag && (
-          <code className="text-xs font-mono px-1.5 py-0.5 rounded bg-[#1A2233] text-[#94A3B8]">
+          <code className="text-xs font-mono px-1.5 py-0.5 rounded bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]">
             {info.idTag}
           </code>
         )}
       </div>
       {showSecondary && info.secondaryLine && (
-        <div className="text-xs text-[#94A3B8] truncate mt-0.5">
+        <div className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
           {info.secondaryLine}
         </div>
       )}

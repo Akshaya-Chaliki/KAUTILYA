@@ -195,7 +195,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 onClick={() => void handleSimulateTampering()}
                 className="k-btn-secondary px-4"
               >
-                <AlertTriangle className="w-4 h-4 text-[#F59E0B]" />
+                <AlertTriangle className="w-4 h-4 text-[var(--high)]" />
                 <span>Simulate tampering</span>
               </button>
             )}
@@ -206,7 +206,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
               onClick={() => setDossierOpen(true)}
               className="k-btn-secondary px-4"
             >
-              <FileDown className="w-4 h-4 text-[#22D3EE]" />
+              <FileDown className="w-4 h-4 text-[var(--link)]" />
               <span>Export Court Dossier</span>
             </button>
 
@@ -229,10 +229,10 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         <div
           data-testid="tamper-alert-banner"
           role="alert"
-          className="rounded-2xl bg-[#EF4444]/15 border border-[#EF4444]/50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-[#FCA5A5] k-page-enter"
+          className="rounded-2xl bg-[var(--critical-soft)] border border-[var(--critical-border)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--critical)] k-page-enter"
         >
           <div className="flex items-center gap-2.5">
-            <ShieldAlert className="w-5 h-5 text-[#EF4444] shrink-0" />
+            <ShieldAlert className="w-5 h-5 text-[var(--critical)] shrink-0" />
             <span>{tamperDetail}</span>
           </div>
           <button
@@ -249,20 +249,20 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div
           className={`k-card flex items-start gap-4 ${
-            effectiveValid ? "" : "border-[#EF4444]/60"
+            effectiveValid ? "" : "border-[var(--critical-border)]"
           }`}
         >
           {effectiveValid ? (
-            <CheckCircle2 className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-8 h-8 text-[var(--safe)] shrink-0 mt-0.5" />
           ) : (
-            <ShieldAlert className="w-8 h-8 text-[#EF4444] shrink-0 mt-0.5" />
+            <ShieldAlert className="w-8 h-8 text-[var(--critical)] shrink-0 mt-0.5" />
           )}
           <div className="space-y-1">
-            <div className="text-xs font-medium text-[#8A9BB3]">Hash Chain</div>
+            <div className="text-xs font-medium text-[var(--text-secondary)]">Hash Chain</div>
             <div
               data-testid="evidence-chain-status"
               className={`text-lg font-bold ${
-                effectiveValid ? "text-[#F1F5F9]" : "text-[#EF4444]"
+                effectiveValid ? "text-[var(--text)]" : "text-[var(--critical)]"
               }`}
             >
               {effectiveValid
@@ -274,17 +274,17 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
 
         <div className="k-card flex items-start gap-4">
           {evidence.bundle_valid ? (
-            <CheckCircle2 className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-8 h-8 text-[var(--safe)] shrink-0 mt-0.5" />
           ) : (
-            <ShieldAlert className="w-8 h-8 text-[#EF4444] shrink-0 mt-0.5" />
+            <ShieldAlert className="w-8 h-8 text-[var(--critical)] shrink-0 mt-0.5" />
           )}
           <div className="space-y-1">
-            <div className="text-xs font-medium text-[#8A9BB3]">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
               Merkle Bundle
             </div>
             <div
               data-testid="evidence-bundle-status"
-              className="text-lg font-bold text-[#F1F5F9]"
+              className="text-lg font-bold text-[var(--text)]"
             >
               {evidence.bundle_valid
                 ? `VALID (${evidence.merkle_leaf_count} leaves)`
@@ -294,14 +294,14 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         </div>
 
         <div className="k-card flex items-start gap-4">
-          <ShieldCheck className="w-8 h-8 text-[#10B981] shrink-0 mt-0.5" />
+          <ShieldCheck className="w-8 h-8 text-[var(--safe)] shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <div className="text-xs font-medium text-[#8A9BB3]">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
               Tamper Check
             </div>
             <p
               data-testid="evidence-tamper-summary"
-              className="text-sm text-[#CBD5E1] leading-snug"
+              className="text-sm text-[var(--text)] leading-snug"
             >
               {tamperDetail ?? evidence.tamper_check_summary}
             </p>
@@ -312,9 +312,9 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
       {/* 12-Column Split: Merkle Root QR (4 cols) + Immutable Ledger Table (8 cols) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-4 k-card space-y-5">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
-            <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-[#F1F5F9]">
-              <QrCode className="w-4 h-4 text-[#22D3EE]" />
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+            <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-[var(--text)]">
+              <QrCode className="w-4 h-4 text-[var(--link)]" />
               <span>Evidence Pack &amp; Merkle QR</span>
             </div>
             <Logo variant="mark" size="xs" />
@@ -337,7 +337,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
 
             <div className="min-w-0 space-y-3 w-full">
               <div>
-                <div className="text-xs font-medium text-[#8A9BB3] mb-0.5">
+                <div className="text-xs font-medium text-[var(--text-secondary)] mb-0.5">
                   Merkle Root (SHA-256)
                 </div>
                 <CopyHash
@@ -346,18 +346,18 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 />
               </div>
               <div>
-                <div className="text-xs font-medium text-[#8A9BB3] mb-0.5">
+                <div className="text-xs font-medium text-[var(--text-secondary)] mb-0.5">
                   QR Payload
                 </div>
-                <div className="font-mono text-[11px] text-[#8A9BB3] break-all">
+                <div className="font-mono text-[11px] text-[var(--text-secondary)] break-all">
                   {evidence.qr_data}
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="space-y-2 pt-3 border-t border-white/[0.08]">
-            <div className="text-xs font-medium text-[#8A9BB3]">
+          <div className="space-y-2 pt-3 border-t border-[var(--border)]">
+            <div className="text-xs font-medium text-[var(--text-secondary)]">
               Merkle Leaves ({evidence.merkle_leaf_count})
             </div>
             <div className="space-y-1.5">
@@ -366,7 +366,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                   key={lf.index}
                   className="k-tile !py-2 !px-3 flex items-center justify-between gap-2 text-xs"
                 >
-                  <span className="font-mono text-[#F1F5F9] truncate">
+                  <span className="font-mono text-[var(--text)] truncate">
                     #{lf.index} {lf.item_id}
                   </span>
                   <CopyHash value={lf.data_hash} />
@@ -378,12 +378,12 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
 
         {/* Ledger Table (8 cols so hashes do not clip horizontally) */}
         <div className="xl:col-span-8 k-glass-solid p-5 sm:p-6 space-y-4">
-          <h2 className="text-base font-bold text-[#F1F5F9]">
+          <h2 className="text-base font-bold text-[var(--text)]">
             Immutable SHA-256 Custody Ledger ({displayedBlocks.length})
           </h2>
-          <div className="overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl border border-white/[0.08]">
+          <div className="overflow-x-auto max-h-[460px] overflow-y-auto rounded-xl border border-[var(--border)]">
             <table className="w-full text-[12.5px] text-left tabular-nums">
-              <thead className="text-xs font-semibold text-[#8A9BB3] border-b border-white/[0.08] sticky top-0 bg-[#162033] z-10">
+              <thead className="text-xs font-semibold text-[var(--text-secondary)] border-b border-[var(--border)] sticky top-0 bg-[var(--surface-muted)] z-10">
                 <tr>
                   <th className="py-3 px-2.5">#</th>
                   <th className="py-3 px-2.5">Timestamp (IST)</th>
@@ -392,7 +392,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                   <th className="py-3 px-2.5">Block Hash</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-[var(--border)]">
                 {displayedBlocks.map((blk, rowIdx) => {
                   const isBroken = effectiveBrokenIndex === blk.index;
                   const isLitGreen =
@@ -407,45 +407,45 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                       }
                       className={`transition-colors duration-150 ${
                         isBroken
-                          ? "bg-[#EF4444]/15 border-l-4 border-l-[#EF4444] text-[#FCA5A5]"
+                          ? "bg-[var(--critical-soft)] border-l-4 border-l-[#EF4444] text-[var(--critical)]"
                           : isLitGreen && verifying
-                            ? "bg-[#10B981]/15 border-l-2 border-l-[#10B981] text-[#F1F5F9]"
-                            : "text-[#CBD5E1] even:bg-[#162033]/35 hover:bg-[#162033]/70"
+                            ? "bg-[var(--safe-soft)] border-l-2 border-l-[#10B981] text-[var(--text)]"
+                            : "text-[var(--text)] even:bg-[var(--surface-muted)] hover:bg-[var(--surface-muted)]"
                       }`}
                     >
                       <td className="py-2.5 px-2.5 font-mono">
                         <div className="flex items-center gap-1.5">
                           <span>{blk.index}</span>
                           {isBroken && (
-                            <span className="text-[11px] font-sans font-semibold px-1.5 py-0.5 rounded bg-[#EF4444]/25 text-[#FCA5A5]">
+                            <span className="text-[11px] font-sans font-semibold px-1.5 py-0.5 rounded bg-[var(--critical-soft)] text-[var(--critical)]">
                               BROKEN
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="py-2.5 px-2.5 font-mono text-xs text-[#8A9BB3] whitespace-nowrap">
+                      <td className="py-2.5 px-2.5 font-mono text-xs text-[var(--text-secondary)] whitespace-nowrap">
                         {formatIstTimestamp(blk.timestamp)}
                       </td>
                       <td className="py-2.5 px-2.5">
                         <div
                           className={`font-mono font-semibold ${
-                            isBroken ? "text-[#EF4444]" : "text-[#F1F5F9]"
+                            isBroken ? "text-[var(--critical)]" : "text-[var(--text)]"
                           }`}
                         >
                           {String(blk.payload?.action ?? "event")}
                         </div>
-                        <div className="text-[11px] text-[#8A9BB3]">
+                        <div className="text-[11px] text-[var(--text-secondary)]">
                           ({String(blk.payload?.actor ?? "system")})
                         </div>
                         {typeof blk.payload?.account_id === "string" && (
-                          <div className="text-[11px] text-[#22D3EE] mt-0.5">
+                          <div className="text-[11px] text-[var(--link)] mt-0.5">
                             {
                               getEntityDisplay(
                                 blk.payload.account_id,
                                 "supervisor"
                               ).displayName
                             }{" "}
-                            <code className="font-mono text-[#8A9BB3]">
+                            <code className="font-mono text-[var(--text-secondary)]">
                               {blk.payload.account_id}
                             </code>
                           </div>
@@ -473,19 +473,19 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
           aria-modal="true"
           aria-label="Court-Ready Evidence Dossier"
           onClick={() => setDossierOpen(false)}
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[var(--backdrop-scrim)] flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-2xl k-glass-3 k-modal-enter p-6 space-y-5 max-h-[85vh] overflow-y-auto print:bg-white print:text-black"
           >
-            <div className="flex items-start justify-between gap-4 pb-3 border-b border-white/[0.08]">
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[var(--border)]">
               <div className="space-y-1">
                 <Logo variant="lockup" size="sm" />
-                <h3 className="text-lg font-bold text-[#F1F5F9] pt-1">
+                <h3 className="text-lg font-bold text-[var(--text)] pt-1">
                   Court-Ready Chain-of-Custody Evidence Dossier
                 </h3>
-                <p className="text-xs text-[#8A9BB3]">
+                <p className="text-xs text-[var(--text-secondary)]">
                   Generated offline · BSA 2023 §63 / IT Act §65B verifiable Merkle
                   &amp; SHA-256 seal
                 </p>
@@ -494,7 +494,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 type="button"
                 onClick={() => setDossierOpen(false)}
                 aria-label="Close Evidence Dossier"
-                className="text-[#8A9BB3] hover:text-[#F1F5F9] p-1.5 rounded-lg print:hidden"
+                className="text-[var(--text-secondary)] hover:text-[var(--text)] p-1.5 rounded-lg print:hidden"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -502,16 +502,16 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#8A9BB3]">Chain Integrity</div>
-                <div className="font-mono font-bold text-[#10B981]">
+                <div className="text-[var(--text-secondary)]">Chain Integrity</div>
+                <div className="font-mono font-bold text-[var(--safe)]">
                   {effectiveValid
                     ? `INTACT (${displayedBlocks.length} blocks)`
                     : `TAMPERED (#${effectiveBrokenIndex})`}
                 </div>
               </div>
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#8A9BB3]">Merkle Bundle</div>
-                <div className="font-mono font-bold text-[#F1F5F9]">
+                <div className="text-[var(--text-secondary)]">Merkle Bundle</div>
+                <div className="font-mono font-bold text-[var(--text)]">
                   {evidence.bundle_valid
                     ? `VALID (${evidence.merkle_leaf_count} leaves)`
                     : "FAILED"}
@@ -530,32 +530,32 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                 />
               </div>
               <div className="min-w-0 space-y-1 text-xs">
-                <div className="font-medium text-[#8A9BB3]">
+                <div className="font-medium text-[var(--text-secondary)]">
                   Merkle Root (SHA-256)
                 </div>
-                <div className="font-mono text-[#F1F5F9] break-all">
+                <div className="font-mono text-[var(--text)] break-all">
                   {evidence.merkle_root}
                 </div>
-                <div className="font-mono text-[#8A9BB3] break-all">
+                <div className="font-mono text-[var(--text-secondary)] break-all">
                   {evidence.qr_data}
                 </div>
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-[#8A9BB3]">
+              <div className="text-xs font-semibold text-[var(--text-secondary)]">
                 Custody Block Summary ({displayedBlocks.length} blocks)
               </div>
-              <div className="rounded-xl border border-white/[0.08] divide-y divide-white/[0.06] max-h-48 overflow-y-auto text-xs">
+              <div className="rounded-xl border border-[var(--border)] divide-y divide-[var(--border)] max-h-48 overflow-y-auto text-xs">
                 {displayedBlocks.map((blk) => (
                   <div
                     key={`dossier-blk-${blk.index}`}
                     className="px-3 py-2 flex items-center justify-between gap-3"
                   >
-                    <span className="font-mono text-[#F1F5F9]">
+                    <span className="font-mono text-[var(--text)]">
                       #{blk.index} · {String(blk.payload?.action ?? "event")}
                     </span>
-                    <span className="font-mono text-[#8A9BB3]">
+                    <span className="font-mono text-[var(--text-secondary)]">
                       {formatIstTimestamp(blk.timestamp)}
                     </span>
                   </div>
@@ -563,7 +563,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--border)]">
               <ReportPdfActions
                 caseId={evidence.case_id}
                 role={role}

@@ -46,10 +46,10 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
       <div className="k-card space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Bot className="w-5 h-5 text-[#22D3EE]" />
-            <h2 className="text-base font-bold text-[#F1F5F9]">
+            <Bot className="w-5 h-5 text-[var(--link)]" />
+            <h2 className="text-base font-bold text-[var(--text)]">
               Case State:{" "}
-              <span className="font-mono text-[#22D3EE]">
+              <span className="font-mono text-[var(--link)]">
                 {agentsTrace.case_status}
               </span>
             </h2>
@@ -65,12 +65,14 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
               <span>
                 {isSupervisor
                   ? "Review & Approve at Freeze Gate"
-                  : "View Freeze Gate (Supervisor Only)"}
+                  : role === "investigator"
+                    ? "Submit Freeze Request at Gate"
+                    : "View Freeze Gate (Read-Only)"}
               </span>
             </button>
           ) : (
             <div className="inline-flex items-center gap-2 rounded-xl k-chip-success px-3.5 py-2 text-xs">
-              <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+              <CheckCircle2 className="w-4 h-4 text-[var(--safe)]" />
               <span>
                 Approved by <strong>{agentsTrace.approved_by}</strong>
               </span>
@@ -89,14 +91,14 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
               data-testid={`agent-card-${ag.name}`}
               className={`rounded-xl border p-4 space-y-2 transition-colors ${
                 ag.status === "AWAITING_APPROVAL"
-                  ? "bg-[#EF4444]/10 border-[#EF4444]/65 shadow-laser"
+                  ? "bg-[var(--critical-soft)] border-[var(--critical-border)] "
                   : ag.status === "COMPLETED"
-                    ? "bg-[#080C14]/85 border-white/[0.1]"
-                    : "bg-[#080C14]/55 border-white/[0.06] opacity-85"
+                    ? "bg-[var(--surface-muted)] border-[var(--border)]"
+                    : "bg-[var(--surface-muted)] border-[var(--border)] opacity-85"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-mono text-[#8A9BB3]">
+                <span className="text-[10px] font-mono text-[var(--text-secondary)]">
                   AGENT 0{ag.order}
                 </span>
                 <span
@@ -107,11 +109,11 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
                   {ag.status}
                 </span>
               </div>
-              <div className="font-mono font-bold text-sm text-[#F1F5F9]">
+              <div className="font-mono font-bold text-sm text-[var(--text)]">
                 {ag.name}
               </div>
-              <div className="text-[11px] text-[#8A9BB3]">{ag.role}</div>
-              <p className="text-xs text-[#CBD5E1] pt-1.5 border-t border-white/[0.06] leading-relaxed">
+              <div className="text-[11px] text-[var(--text-secondary)]">{ag.role}</div>
+              <p className="text-xs text-[var(--text)] pt-1.5 border-t border-[var(--border)] leading-relaxed">
                 {ag.summary}
               </p>
             </div>
@@ -122,30 +124,30 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
             data-testid="human-approval-gate-card"
             className={`rounded-xl border p-4 space-y-2 ${
               agentsTrace.approval_granted
-                ? "bg-[#10B981]/10 border-[#10B981]/45"
-                : "bg-[#EF4444]/14 border-[#EF4444] shadow-laser"
+                ? "bg-[var(--safe-soft)] border-[var(--success-border)]"
+                : "bg-[var(--critical-soft)] border-[var(--critical-border)]"
             }`}
           >
             <div className="flex items-center justify-between gap-2">
               <span
                 className={`text-[10px] font-mono font-bold ${
                   agentsTrace.approval_granted
-                    ? "text-[#6EE7B7]"
-                    : "text-[#FCA5A5]"
+                    ? "text-[var(--safe)]"
+                    : "text-[var(--critical)]"
                 }`}
               >
                 MANDATORY GATE
               </span>
               {agentsTrace.approval_granted ? (
-                <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+                <CheckCircle2 className="w-4 h-4 text-[var(--safe)]" />
               ) : (
-                <Lock className="w-4 h-4 text-[#EF4444]" />
+                <Lock className="w-4 h-4 text-[var(--critical)]" />
               )}
             </div>
-            <div className="font-bold text-sm text-[#F1F5F9]">
+            <div className="font-bold text-sm text-[var(--text)]">
               Human Approval Gate
             </div>
-            <p className="text-xs text-[#CBD5E1] leading-relaxed">
+            <p className="text-xs text-[var(--text)] leading-relaxed">
               {agentsTrace.approval_granted
                 ? `Released by ${agentsTrace.approved_by} for ${agentsTrace.approved_accounts
                     .map((a) => maskAccountId(a, role))
@@ -160,7 +162,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
       {agentsTrace.approval_granted && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <div className="k-glass-solid p-5 space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#22D3EE]">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--link)]">
               <FileText className="w-4 h-4" />
               <span>
                 LegalAgent Drafted Notices ({agentsTrace.legal_notices.length})
@@ -170,7 +172,7 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
               {agentsTrace.legal_notices.map((notice, i) => (
                 <div
                   key={i}
-                  className="k-tile p-3 text-xs text-[#CBD5E1] leading-relaxed"
+                  className="k-tile p-3 text-xs text-[var(--text)] leading-relaxed"
                 >
                   {notice}
                 </div>
@@ -180,30 +182,30 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
 
           {agentsTrace.final_report && (
             <div className="k-glass-solid p-5 space-y-3 tabular-nums">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#10B981]">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--safe)]">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>ReportAgent Sealed Dossier</span>
               </div>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="k-tile p-3">
-                  <div className="text-[#8A9BB3]">Total Victim Loss</div>
-                  <div className="font-mono font-bold text-[#F1F5F9] text-sm mt-0.5">
+                  <div className="text-[var(--text-secondary)]">Total Victim Loss</div>
+                  <div className="font-mono font-bold text-[var(--text)] text-sm mt-0.5">
                     {formatINR(
                       Number(agentsTrace.final_report.total_victim_loss ?? 0)
                     )}
                   </div>
                 </div>
                 <div className="k-tile p-3">
-                  <div className="text-[#8A9BB3]">Approved Freeze Sum</div>
-                  <div className="font-mono font-bold text-[#10B981] text-sm mt-0.5">
+                  <div className="text-[var(--text-secondary)]">Approved Freeze Sum</div>
+                  <div className="font-mono font-bold text-[var(--safe)] text-sm mt-0.5">
                     {formatINR(
                       Number(agentsTrace.final_report.total_recovered ?? 0)
                     )}
                   </div>
                 </div>
                 <div className="k-tile p-3">
-                  <div className="text-[#8A9BB3]">Suspected Collector</div>
-                  <div className="font-mono font-bold text-[#F1F5F9] mt-0.5">
+                  <div className="text-[var(--text-secondary)]">Suspected Collector</div>
+                  <div className="font-mono font-bold text-[var(--text)] mt-0.5">
                     {maskAccountId(
                       String(agentsTrace.final_report.top_collector ?? "—"),
                       role
@@ -211,8 +213,8 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
                   </div>
                 </div>
                 <div className="k-tile p-3">
-                  <div className="text-[#8A9BB3]">Logged Trace Events</div>
-                  <div className="font-mono font-bold text-[#F1F5F9] mt-0.5">
+                  <div className="text-[var(--text-secondary)]">Logged Trace Events</div>
+                  <div className="font-mono font-bold text-[var(--text)] mt-0.5">
                     {String(agentsTrace.final_report.audit_trail_events ?? 0)}
                   </div>
                 </div>
@@ -224,12 +226,12 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
 
       {/* Per-Step Execution Log */}
       <div className="k-glass-solid p-5 space-y-3">
-        <h3 className="text-sm font-bold text-[#F1F5F9]">
+        <h3 className="text-sm font-bold text-[var(--text)]">
           Per-Step Agent &amp; Tool Execution Log ({agentsTrace.step_logs.length})
         </h3>
         <div className="overflow-x-auto max-h-72 overflow-y-auto">
           <table className="w-full text-xs text-left tabular-nums">
-            <thead className="text-[#8A9BB3] border-b border-white/[0.08] sticky top-0 bg-[#0F1624]">
+            <thead className="text-[var(--text-secondary)] border-b border-[var(--border)] sticky top-0 bg-[var(--surface-muted)]">
               <tr>
                 <th className="py-2.5 pr-3">Timestamp</th>
                 <th className="py-2.5 pr-3">Agent</th>
@@ -238,23 +240,23 @@ export const AgentPipelinePanel: React.FC<AgentPipelinePanelProps> = ({
                 <th className="py-2.5">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06]">
+            <tbody className="divide-y divide-[var(--border)]">
               {agentsTrace.step_logs.map((log, idx) => (
                 <tr
                   key={idx}
-                  className="text-[#CBD5E1] hover:bg-white/[0.03]"
+                  className="text-[var(--text)] hover:bg-[var(--surface-muted)]"
                 >
-                  <td className="py-2 pr-3 font-mono text-[#8A9BB3] whitespace-nowrap">
+                  <td className="py-2 pr-3 font-mono text-[var(--text-secondary)] whitespace-nowrap">
                     {log.timestamp.slice(0, 19).replace("T", " ")}
                   </td>
-                  <td className="py-2 pr-3 font-mono font-semibold text-[#F1F5F9]">
+                  <td className="py-2 pr-3 font-mono font-semibold text-[var(--text)]">
                     {log.agent}
                   </td>
-                  <td className="py-2 pr-3 font-mono text-[#22D3EE]">
+                  <td className="py-2 pr-3 font-mono text-[var(--link)]">
                     {log.action}
                   </td>
                   <td className="py-2 pr-3 font-mono">{log.status}</td>
-                  <td className="py-2 font-mono text-[11px] text-[#8A9BB3] truncate max-w-md">
+                  <td className="py-2 font-mono text-[11px] text-[var(--text-secondary)] truncate max-w-md">
                     {JSON.stringify(log.details)}
                   </td>
                 </tr>

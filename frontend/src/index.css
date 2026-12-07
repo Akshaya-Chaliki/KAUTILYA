@@ -1,61 +1,61 @@
 @import "./styles/tokens.css";
+@import "./glass-theme.css";
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
+
   html,
   body {
-    background-color: var(--k-bg);
-    color: var(--k-text-primary);
-    font-family: var(--k-font-sans);
+    background-color: var(--bg);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
     font-size: 14px;
-    line-height: 1.5;
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
   }
 
-  /* Dark glass-solid inputs with crisp cyan focus halo */
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
-    background-color: var(--glass-solid-bg);
-    color: var(--k-text-primary);
-    border: 1px solid var(--k-border);
-    border-radius: var(--k-radius-control);
+    background-color: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-control);
     font-size: 14px;
-    transition: border-color 150ms var(--k-ease-out),
-      box-shadow 150ms var(--k-ease-out),
-      background-color 150ms var(--k-ease-out);
+    transition: border-color 150ms ease-out,
+      box-shadow 150ms ease-out,
+      background-color 150ms ease-out;
   }
 
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"])::placeholder,
   textarea::placeholder {
-    color: var(--k-text-muted);
+    color: var(--text-secondary);
   }
 
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):hover:not(:disabled),
   select:hover:not(:disabled),
   textarea:hover:not(:disabled) {
-    border-color: var(--k-border-strong);
+    border-color: var(--text);
   }
 
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):focus,
   select:focus,
   textarea:focus {
     outline: none;
-    border-color: var(--k-accent);
-    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.22);
+    border-color: var(--focus);
+    box-shadow: 0 0 0 2px var(--selected);
   }
 
   option {
-    background-color: var(--k-surface);
-    color: var(--k-text-primary);
+    background-color: var(--surface);
+    color: var(--text-primary);
   }
 
-  /* Thin precision scrollbars */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -66,89 +66,66 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.24);
-    border-radius: 9999px;
+    background: var(--border);
+    border-radius: 6px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(34, 211, 238, 0.55);
+    background: var(--border-strong);
   }
 }
 
 @layer components {
-  /* Glass Level 1: Persistent Shell (Header, Sidebar, Stepper) */
   .k-glass-1 {
-    background-color: var(--glass-1-bg);
-    backdrop-filter: blur(var(--glass-1-blur)) saturate(var(--glass-1-sat));
-    -webkit-backdrop-filter: blur(var(--glass-1-blur)) saturate(var(--glass-1-sat));
-    border-color: var(--glass-1-border);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--card-shadow);
   }
 
-  /* Glass Level 2: Section Cards & KPI Panels */
   .k-glass-2 {
-    background-color: var(--glass-2-bg);
-    backdrop-filter: blur(var(--glass-2-blur));
-    -webkit-backdrop-filter: blur(var(--glass-2-blur));
-    border: 1px solid var(--glass-2-border);
-    box-shadow: var(--glass-2-highlight), 0 12px 32px -14px rgba(0, 0, 0, 0.45);
-    border-radius: var(--k-radius-card);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--card-shadow);
+    border-radius: var(--radius-card);
   }
 
-  /* Glass Level 3: Drawers, Dropdowns, Modals, Login, Tooltips */
   .k-glass-3 {
-    background-color: var(--glass-3-bg);
-    backdrop-filter: blur(var(--glass-3-blur)) saturate(135%);
-    -webkit-backdrop-filter: blur(var(--glass-3-blur)) saturate(135%);
-    border: 1px solid var(--glass-3-border);
-    box-shadow: var(--glass-3-shadow), var(--glass-2-highlight);
-    border-radius: var(--k-radius-card);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-overlay);
+    border-radius: var(--radius-card);
   }
 
-  /* Glass Solid: Dense Data Tables, Ledgers, Lists, Graph Container */
   .k-glass-solid {
-    background-color: var(--glass-solid-bg);
-    backdrop-filter: blur(var(--glass-solid-blur));
-    -webkit-backdrop-filter: blur(var(--glass-solid-blur));
-    border: 1px solid var(--glass-solid-border);
-    box-shadow: var(--glass-2-highlight), 0 10px 28px -14px rgba(0, 0, 0, 0.4);
-    border-radius: var(--k-radius-card);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--card-shadow);
+    border-radius: var(--radius-card);
   }
 
   .k-card {
-    background-color: var(--glass-2-bg);
-    backdrop-filter: blur(var(--glass-2-blur));
-    -webkit-backdrop-filter: blur(var(--glass-2-blur));
-    border: 1px solid var(--glass-2-border);
-    box-shadow: var(--glass-2-highlight), 0 14px 34px -14px rgba(0, 0, 0, 0.42);
-    border-radius: var(--k-radius-card);
-    padding: var(--k-pad-card);
-    transition: border-color 160ms var(--k-ease-out),
-      box-shadow 160ms var(--k-ease-out);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--card-shadow);
+    border-radius: var(--radius-card);
+    padding: 16px;
+    transition: background-color 180ms ease-out, border-color 180ms ease-out;
   }
 
   .k-card-interactive {
     @apply k-card;
-    transition: transform 160ms var(--k-ease-out),
-      border-color 160ms var(--k-ease-out),
-      box-shadow 160ms var(--k-ease-out);
   }
 
   .k-card-interactive:hover {
-    transform: translateY(-2px);
-    border-color: rgba(34, 211, 238, 0.36);
-    box-shadow: var(--glass-2-highlight), 0 18px 40px -16px rgba(6, 182, 212, 0.2);
+    border-color: var(--border-control);
+    background: var(--surface-muted);
   }
 
   .k-card-spotlight {
     @apply k-card;
     position: relative;
-    overflow: hidden;
-    border-color: rgba(34, 211, 238, 0.28);
-    background: linear-gradient(
-      145deg,
-      rgba(17, 24, 39, 0.84) 0%,
-      rgba(11, 16, 27, 0.92) 100%
-    );
+    border-color: var(--border-control);
+    background: var(--surface);
   }
 
   .k-card-spotlight::before {
@@ -157,14 +134,8 @@
     top: 0;
     left: 24px;
     right: 24px;
-    height: 1.5px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(34, 211, 238, 0.75),
-      rgba(129, 140, 248, 0.55),
-      transparent
-    );
+    height: 2px;
+    background-color: var(--primary);
   }
 
   .k-table-row {
@@ -172,14 +143,13 @@
   }
 
   .k-table-row:hover {
-    background-color: rgba(255, 255, 255, 0.03);
+    background-color: var(--surface-muted);
   }
 
-  /* Dense child tile: NO backdrop-filter to preserve 15W laptop CPU budget */
   .k-tile {
-    background-color: rgba(11, 16, 27, 0.82);
-    border: 1px solid var(--k-border-subtle);
-    border-radius: 12px;
+    background-color: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control);
     padding: 12px 14px;
     transition: border-color 150ms var(--k-ease-out),
       background-color 150ms var(--k-ease-out);
@@ -188,104 +158,76 @@
   .k-kpi-card {
     position: relative;
     overflow: hidden;
-    background-color: var(--glass-2-bg);
-    backdrop-filter: blur(var(--glass-2-blur));
-    -webkit-backdrop-filter: blur(var(--glass-2-blur));
-    border: 1px solid var(--glass-2-border);
-    box-shadow: var(--glass-2-highlight), 0 12px 28px -12px rgba(0, 0, 0, 0.4);
-    border-radius: var(--k-radius-card);
-    padding: 18px 20px;
-    transition: transform 160ms var(--k-ease-out),
-      border-color 160ms var(--k-ease-out),
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--card-shadow);
+    border-radius: var(--radius-card);
+    padding: 16px;
+    transition: border-color 160ms var(--k-ease-out),
       box-shadow 160ms var(--k-ease-out);
   }
 
-  .k-kpi-card::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 16px;
-    right: 16px;
-    height: 2px;
-    border-radius: 9999px;
-    background: linear-gradient(
-      90deg,
-      rgba(34, 211, 238, 0.85),
-      rgba(129, 140, 248, 0.35),
-      transparent
-    );
-  }
-
   .k-kpi-card:hover {
-    transform: translateY(-2px);
-    border-color: rgba(34, 211, 238, 0.32);
-    box-shadow: var(--glass-2-highlight), 0 18px 32px -14px rgba(34, 211, 238, 0.16);
+    border-color: var(--border-control);
   }
 
-  /* Selected glass row/nav item */
   .k-selected-glass {
-    background-color: rgba(34, 211, 238, 0.12);
-    border: 1px solid rgba(34, 211, 238, 0.52);
-    box-shadow: inset 3px 0 0 #22d3ee, 0 4px 18px -6px rgba(34, 211, 238, 0.25);
+    background-color: var(--selected);
+    color: var(--on-selected);
+    border: 1px solid var(--focus);
+    box-shadow: inset 3px 0 0 var(--focus);
   }
 
-  /* Semantic Risk & Status Chips */
   .k-chip-danger {
-    background-color: var(--k-danger-muted);
-    border: 1px solid rgba(239, 68, 68, 0.42);
-    color: var(--k-danger-soft);
+    background-color: var(--critical-soft);
+    border: 1px solid var(--critical-border);
+    color: var(--critical-text);
   }
 
   .k-chip-warning {
-    background-color: var(--k-warning-muted);
-    border: 1px solid rgba(245, 158, 11, 0.42);
-    color: var(--k-warning-soft);
+    background-color: var(--high-soft);
+    border: 1px solid var(--high-border);
+    color: var(--high-text);
   }
 
   .k-chip-success {
-    background-color: var(--k-success-muted);
-    border: 1px solid rgba(16, 185, 129, 0.42);
-    color: var(--k-success-soft);
+    background-color: var(--safe-soft);
+    border: 1px solid var(--success-border);
+    color: var(--safe-text);
   }
 
   .k-chip-accent {
-    background-color: var(--k-accent-muted);
-    border: 1px solid rgba(34, 211, 238, 0.42);
-    color: var(--k-accent-soft);
+    background-color: var(--info-soft);
+    border: 1px solid var(--info-border);
+    color: var(--info-text);
   }
 
   .k-chip-neutral {
-    background-color: rgba(148, 163, 184, 0.1);
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    color: var(--k-text-secondary);
+    background-color: var(--surface-muted);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
   }
 
-  /* Buttons with crisp tactile press & accessible focus rings */
   .k-btn-primary {
     height: var(--k-btn-height);
     padding-left: 16px;
     padding-right: 16px;
-    border-radius: var(--k-radius-control);
-    background: linear-gradient(135deg, #22d3ee 0%, #06b6d4 100%);
-    color: #06101a;
-    font-weight: 700;
+    border-radius: var(--radius-control);
+    background: var(--primary-gradient);
+    background-color: var(--primary);
+    color: var(--on-primary);
+    font-weight: 600;
     font-size: 13.5px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28),
-      0 6px 18px -6px rgba(34, 211, 238, 0.45);
-    transition: transform 120ms var(--k-ease-out),
-      box-shadow 150ms var(--k-ease-out),
-      opacity 150ms var(--k-ease-out),
-      filter 150ms var(--k-ease-out);
+    transition: opacity 150ms var(--k-ease-out),
+      background-color 150ms var(--k-ease-out);
   }
 
   .k-btn-primary:hover:not(:disabled) {
-    filter: brightness(1.07);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35),
-      0 10px 24px -6px rgba(34, 211, 238, 0.55);
+    opacity: 0.92;
   }
 
   .k-btn-primary:active:not(:disabled) {
@@ -294,7 +236,7 @@
 
   .k-btn-primary:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--k-bg), 0 0 0 4px var(--k-accent);
+    box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--focus);
   }
 
   .k-btn-primary:disabled {
@@ -307,26 +249,24 @@
     height: var(--k-btn-height);
     padding-left: 14px;
     padding-right: 14px;
-    border-radius: var(--k-radius-control);
-    background-color: var(--glass-2-bg);
-    border: 1px solid var(--glass-2-border);
-    box-shadow: var(--glass-2-highlight);
-    color: var(--k-text-primary);
+    border-radius: var(--radius-control);
+    background-color: var(--surface);
+    border: 1px solid var(--border-control);
+    color: var(--text);
     font-weight: 600;
     font-size: 13.5px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    transition: transform 120ms var(--k-ease-out),
-      border-color 150ms var(--k-ease-out),
+    transition: border-color 150ms var(--k-ease-out),
       background-color 150ms var(--k-ease-out),
       color 150ms var(--k-ease-out);
   }
 
   .k-btn-secondary:hover:not(:disabled) {
-    border-color: rgba(34, 211, 238, 0.5);
-    background-color: rgba(34, 211, 238, 0.08);
+    border-color: var(--focus);
+    background-color: var(--surface-muted);
   }
 
   .k-btn-secondary:active:not(:disabled) {
@@ -335,7 +275,7 @@
 
   .k-btn-secondary:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--k-bg), 0 0 0 4px var(--k-accent);
+    box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--focus);
   }
 
   .k-btn-secondary:disabled {
@@ -347,10 +287,10 @@
     height: var(--k-btn-height);
     padding-left: 12px;
     padding-right: 12px;
-    border-radius: var(--k-radius-control);
+    border-radius: var(--radius-control);
     background-color: transparent;
     border: 1px solid transparent;
-    color: var(--k-text-secondary);
+    color: var(--text-secondary);
     font-weight: 500;
     font-size: 13.5px;
     display: inline-flex;
@@ -358,13 +298,12 @@
     justify-content: center;
     gap: 8px;
     transition: background-color 150ms var(--k-ease-out),
-      color 150ms var(--k-ease-out),
-      transform 120ms var(--k-ease-out);
+      color 150ms var(--k-ease-out);
   }
 
   .k-btn-ghost:hover:not(:disabled) {
-    background-color: rgba(255, 255, 255, 0.07);
-    color: var(--k-text-primary);
+    background-color: var(--surface-muted);
+    color: var(--text);
   }
 
   .k-btn-ghost:active:not(:disabled) {
@@ -373,15 +312,15 @@
 
   .k-btn-ghost:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 2px var(--k-accent);
+    box-shadow: 0 0 0 2px var(--focus);
   }
 
   .k-section-label {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.1em;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: var(--k-text-muted);
+    color: var(--text-secondary);
   }
 
   input[type="range"].kautilya-slider {
@@ -390,14 +329,14 @@
     width: 100%;
     height: 8px;
     border-radius: 9999px;
-    background: var(--glass-solid-bg);
-    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: var(--surface-muted);
+    border: 1px solid var(--border-control);
     outline: none;
     cursor: pointer;
   }
 
   input[type="range"].kautilya-slider:focus-visible {
-    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.25);
+    box-shadow: 0 0 0 3px var(--selected);
   }
 
   input[type="range"].kautilya-slider::-webkit-slider-thumb {
@@ -406,9 +345,8 @@
     width: 20px;
     height: 20px;
     border-radius: 9999px;
-    background: var(--k-accent);
-    border: 2px solid var(--k-bg);
-    box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+    background: var(--primary);
+    border: 2px solid var(--surface);
     cursor: pointer;
     transition: transform 150ms var(--k-ease-out);
   }
@@ -421,38 +359,44 @@
     width: 20px;
     height: 20px;
     border-radius: 9999px;
-    background: var(--k-accent);
-    border: 2px solid var(--k-bg);
+    background: var(--primary);
+    border: 2px solid var(--surface);
     cursor: pointer;
   }
 }
 
 /* ── Shared 3-Orb Atmospheric Backdrop (60s transform-only drift) ────────── */
 @keyframes k-orb-drift-1 {
+
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
+
   50% {
     transform: translate3d(6vw, 4vh, 0) scale(1.06);
   }
 }
 
 @keyframes k-orb-drift-2 {
+
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
+
   50% {
     transform: translate3d(-7vw, -5vh, 0) scale(1.05);
   }
 }
 
 @keyframes k-orb-drift-3 {
+
   0%,
   100% {
     transform: translate3d(0, 0, 0) scale(1);
   }
+
   50% {
     transform: translate3d(4vw, -6vh, 0) scale(0.96);
   }
@@ -471,7 +415,7 @@
   height: 560px;
   top: -140px;
   left: -100px;
-  background: radial-gradient(circle, rgba(34, 211, 238, 0.16) 0%, transparent 72%);
+  background: radial-gradient(circle, rgba(47, 107, 255, 0.16) 0%, transparent 72%);
   animation: k-orb-drift-1 60s ease-in-out infinite;
 }
 
@@ -499,6 +443,7 @@
     stroke-dashoffset: 320;
     opacity: 0.35;
   }
+
   to {
     stroke-dashoffset: 0;
     opacity: 1;
@@ -509,6 +454,7 @@
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -520,6 +466,7 @@
     letter-spacing: 0.38em;
     transform: translateY(4px);
   }
+
   to {
     opacity: 1;
     letter-spacing: 0.14em;
@@ -531,6 +478,7 @@
   from {
     transform: scaleX(0);
   }
+
   to {
     transform: scaleX(1);
   }
@@ -541,10 +489,12 @@
     transform: scaleX(0.1);
     opacity: 1;
   }
+
   70% {
     transform: scaleX(0.88);
     opacity: 1;
   }
+
   100% {
     transform: scaleX(1);
     opacity: 0;
@@ -556,6 +506,7 @@
     opacity: 0;
     transform: translateY(8px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -567,6 +518,7 @@
     opacity: 0;
     transform: scale(0.97) translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: scale(1) translateY(0);
@@ -578,6 +530,7 @@
     opacity: 0;
     transform: translateX(-14px);
   }
+
   to {
     opacity: 1;
     transform: translateX(0);
@@ -604,6 +557,7 @@
   .k-inspector-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
   .k-inspector-col-law {
     grid-column: 1 / -1;
   }
@@ -613,26 +567,32 @@
   .k-inspector-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
   .k-inspector-col {
     overflow-y: auto;
     padding-right: 0.25rem;
   }
+
   .k-inspector-col-law {
     grid-column: auto;
   }
 }
 
 @keyframes k-shake-x {
+
   0%,
   100% {
     transform: translateX(0);
   }
+
   25% {
     transform: translateX(-6px);
   }
+
   50% {
     transform: translateX(6px);
   }
+
   75% {
     transform: translateX(-4px);
   }
@@ -642,26 +602,31 @@
   from {
     transform: translateX(-100%);
   }
+
   to {
     transform: translateX(100%);
   }
 }
 
 @keyframes k-network-float-a {
+
   0%,
   100% {
     transform: translate3d(0, 0, 0);
   }
+
   50% {
     transform: translate3d(14px, -10px, 0);
   }
 }
 
 @keyframes k-network-float-b {
+
   0%,
   100% {
     transform: translate3d(0, 0, 0);
   }
+
   50% {
     transform: translate3d(-12px, 12px, 0);
   }
@@ -671,6 +636,7 @@
   from {
     stroke-dashoffset: 1200;
   }
+
   to {
     stroke-dashoffset: 0;
   }
@@ -804,6 +770,7 @@ html.k-perf-mode .k-orb-backdrop {
     --glass-3-bg: rgba(13, 19, 31, 0.98);
     --glass-solid-bg: rgba(11, 16, 27, 0.98);
   }
+
   .k-glass-1,
   .k-glass-2,
   .k-glass-3,
@@ -817,6 +784,7 @@ html.k-perf-mode .k-orb-backdrop {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .k-logo-stroke-shield,
   .k-logo-stroke-k,
   .k-logo-stroke-arc,
@@ -848,6 +816,7 @@ html.k-perf-mode .k-orb-backdrop {
 
 /* ── Print Stylesheet: Disable Glass, Clean Crisp Evidence & Freeze Letters ── */
 @media print {
+
   html,
   body {
     background: #ffffff !important;
@@ -892,5 +861,36 @@ html.k-perf-mode .k-orb-backdrop {
   .chrome-divider {
     background-color: var(--k-border);
     height: 1px;
+  }
+
+  .k-no-slashed-zero {
+    font-feature-settings: "zero" 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .k-login-field:focus {
+    outline: none;
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px var(--focus-ring-soft);
+  }
+
+  .k-ribbon-pulse {
+    stroke-dasharray: 96 640;
+    animation: k-ribbon-pulse 8s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .k-ribbon-pulse {
+      animation: none;
+    }
+  }
+}
+
+@keyframes k-ribbon-pulse {
+  from {
+    stroke-dashoffset: 736;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }

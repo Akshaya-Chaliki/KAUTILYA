@@ -43,6 +43,8 @@ from kautilya.api.schemas import (
     CryptoWatchlistResponse,
     CytoscapeEdge,
     CytoscapeNode,
+    DossierCitationItem,
+    DossierCitationRequest,
     EvidenceAuditResponse,
     FreezeApprovalRequest,
     FreezeApprovalResponse,
@@ -54,6 +56,7 @@ from kautilya.api.schemas import (
     HoldExtendRequest,
     HoldLegalDirectionRequest,
     HoldingAccountShareOut,
+    IndexedActInfo,
     LegalCitation,
     LegalRagResponse,
     MerkleLeafItem,
@@ -341,6 +344,7 @@ def _redact_text_id(text: str, raw_id: str, masked_id: str) -> str:
 
 from kautilya.api.auth_routes import create_auth_router  # noqa: E402
 from kautilya.api.dispatch_routes import create_dispatch_router  # noqa: E402
+from kautilya.api.freeze_request_routes import create_freeze_request_router  # noqa: E402
 from kautilya.api.ingestion_routes import create_ingestion_router  # noqa: E402
 from kautilya.api.nexus_routes import create_nexus_router  # noqa: E402
 from kautilya.api.report_routes import create_report_router  # noqa: E402
@@ -349,6 +353,7 @@ app.include_router(create_auth_router())
 app.include_router(create_ingestion_router(_register_loaded_case))
 app.include_router(create_report_router(_cases, _signed_reports))
 app.include_router(create_dispatch_router(_cases, _signed_reports, _dispatch_outbox))
+app.include_router(create_freeze_request_router(_cases, _signed_reports, _dispatch_outbox))
 app.include_router(create_nexus_router(_cases, _register_loaded_case))
 
 
@@ -1342,13 +1347,99 @@ def get_case_legal(
         hits = rag.query_with_citations(q_used, top_k=top_k, threshold=0.05)
         citations = [LegalCitation(**h) for h in hits]
 
+    act_counts: Dict[str, Dict[str, Any]] = {}
+    for ch in rag.chunks:
+        entry = act_counts.setdefault(
+            ch.document,
+            {"document": ch.document, "act": ch.act or ch.document, "chunk_count": 0},
+        )
+        entry["chunk_count"] += 1
+
+    saved_raw = case.get("dossier_citations", [])
+    saved_items = [
+        DossierCitationItem(
+            **{
+                **item,
+                "account_id": mask_account(item["account_id"])
+                if (is_viewer and item.get("account_id"))
+                else item.get("account_id"),
+            }
+        )
+        for item in saved_raw
+    ]
+
     return LegalRagResponse(
         case_id=case_id,
         account_id=mask_account(account_id) if (is_viewer and account_id) else account_id,
         query_used=q_used,
         total_chunks_indexed=len(rag.chunks),
         citations=citations,
+        indexed_acts=[IndexedActInfo(**v) for v in act_counts.values()],
+        saved_citations=saved_items,
     )
+
+
+@app.post("/cases/{case_id}/legal/citations", response_model=DossierCitationItem)
+def add_legal_citation_to_dossier(
+    case_id: str,
+    req: DossierCitationRequest,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> DossierCitationItem:
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    if Role(user.role) == Role.VIEWER:
+        raise HTTPException(403, "Viewer role cannot add citations to case dossier")
+
+    case = _cases[case_id]
+    rag = get_legal_rag()
+    chunk = next((c for c in rag.chunks if c.chunk_id == req.chunk_id), None)
+    if chunk is None:
+        raise HTTPException(404, "Statute chunk not found in index")
+
+    dossier_list: List[Dict[str, Any]] = case.setdefault("dossier_citations", [])
+    existing = next((d for d in dossier_list if d["chunk_id"] == chunk.chunk_id), None)
+    if existing is not None:
+        return DossierCitationItem(**existing)
+
+    actor_name = req.actor.strip() or user.display_name
+    ts = datetime.now(timezone.utc).isoformat()
+    block = audit_log.log_action(
+        action="legal_citation_added",
+        actor=actor_name,
+        case_id=case_id,
+        account_id=req.account_id,
+        model_version="v1.0.0",
+        details={
+            "chunk_id": chunk.chunk_id,
+            "act": chunk.act,
+            "section_number": chunk.section_number,
+            "heading": chunk.heading,
+            "source_file": chunk.source_file,
+            "chunk_sha256": chunk.sha256,
+            "query_used": req.query_used,
+            "username": user.username,
+        },
+        timestamp=ts,
+    )
+    record = {
+        "chunk_id": chunk.chunk_id,
+        "document": chunk.document,
+        "act": chunk.act,
+        "section_number": chunk.section_number,
+        "heading": chunk.heading,
+        "section": chunk.section,
+        "source_file": chunk.source_file,
+        "amended_up_to": chunk.amended_up_to,
+        "sha256": chunk.sha256,
+        "account_id": req.account_id,
+        "query_used": req.query_used,
+        "added_by": actor_name,
+        "added_at": ts,
+        "audit_block_index": block.index,
+        "audit_block_hash": block.hash,
+    }
+    dossier_list.append(record)
+    return DossierCitationItem(**record)
 
 
 def _build_attribution_response(

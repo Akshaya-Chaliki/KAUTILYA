@@ -133,54 +133,54 @@ function curveSvgPath(
 function arcColor(stage: GeoFlowArc["stage"]): string {
   switch (stage) {
     case "victim_hop":
-      return "#F43F5E"; // coral red: victim loss departure
+      return "var(--critical)"; // coral red: victim loss departure
     case "layering":
-      return "#F59E0B"; // amber: inter-state mule hops
+      return "var(--high)"; // amber: inter-state mule hops
     case "collection":
-      return "#22D3EE"; // cyan: collector consolidation
+      return "var(--primary)"; // cyan: collector consolidation
     case "offramp":
-      return "#A855F7"; // violet: cross-border off-ramp exit
+      return "var(--link)"; // violet: cross-border off-ramp exit
   }
 }
 
 function stateFillColor(stats?: StateJurisdictionStats, isSelected = false): string {
-  if (!stats) return "#111A2B";
+  if (!stats) return "var(--surface)";
   if (isSelected) {
     switch (stats.dominantRole) {
       case "victim":
-        return "rgba(244, 63, 94, 0.42)";
+        return "var(--critical-soft)";
       case "control":
-        return "rgba(16, 185, 129, 0.42)";
+        return "var(--safe-soft)";
       case "offramp":
-        return "rgba(168, 85, 247, 0.42)";
+        return "var(--info-soft)";
       default:
-        return "rgba(245, 158, 11, 0.40)";
+        return "var(--high-soft)";
     }
   }
   switch (stats.dominantRole) {
     case "victim":
-      return "rgba(244, 63, 94, 0.22)";
+      return "var(--critical-soft)";
     case "control":
-      return "rgba(16, 185, 129, 0.24)";
+      return "var(--safe-soft)";
     case "offramp":
-      return "rgba(168, 85, 247, 0.24)";
+      return "var(--info-soft)";
     default:
-      return "rgba(245, 158, 11, 0.20)";
+      return "var(--high-soft)";
   }
 }
 
 function stateStrokeColor(stats?: StateJurisdictionStats, isSelected = false): string {
-  if (isSelected) return "#22D3EE";
-  if (!stats) return "rgba(148, 163, 184, 0.22)";
+  if (isSelected) return "var(--primary)";
+  if (!stats) return "var(--border-control)";
   switch (stats.dominantRole) {
     case "victim":
-      return "rgba(244, 63, 94, 0.65)";
+      return "var(--critical-soft)";
     case "control":
-      return "rgba(16, 185, 129, 0.72)";
+      return "var(--safe-soft)";
     case "offramp":
-      return "rgba(168, 85, 247, 0.72)";
+      return "var(--info-soft)";
     default:
-      return "rgba(245, 158, 11, 0.60)";
+      return "var(--high-soft)";
   }
 }
 
@@ -399,7 +399,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
               role="group"
               aria-label="Geographic scope"
               data-testid="geo-view-toggle"
-              className="inline-flex rounded-xl bg-[#0B101B] border border-white/[0.1] p-1"
+              className="inline-flex rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] p-1"
             >
               <button
                 type="button"
@@ -408,8 +408,8 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                 aria-pressed={scope === "india"}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   scope === "india"
-                    ? "bg-[#22D3EE]/18 text-[#22D3EE] border border-[#22D3EE]/40"
-                    : "text-[#B6C4D8] hover:text-[#F1F5F9]"
+                    ? "bg-[var(--primary)]/18 text-[var(--link)] border border-[var(--primary)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                 }`}
               >
                 <MapIcon className="w-3.5 h-3.5" />
@@ -422,8 +422,8 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                 aria-pressed={scope === "global"}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   scope === "global"
-                    ? "bg-[#A855F7]/20 text-[#E9D5FF] border border-[#A855F7]/45"
-                    : "text-[#B6C4D8] hover:text-[#F1F5F9]"
+                    ? "bg-[var(--selected)] text-[var(--link)] border border-[var(--primary)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                 }`}
               >
                 <Globe2 className="w-3.5 h-3.5" />
@@ -437,40 +437,40 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
       {/* Jurisdiction Telemetry Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
         <div className="k-tile p-4 space-y-1">
-          <div className="text-xs font-medium text-[#8A9BB3]">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
             Registered Complaint States
           </div>
-          <div className="text-2xl font-bold font-mono text-[#FDA4AF]">
+          <div className="text-2xl font-bold font-mono text-[var(--critical)]">
             {geoModel.registeredStateCount}{" "}
-            <span className="text-xs font-sans font-normal text-[#8A9BB3]">
+            <span className="text-xs font-sans font-normal text-[var(--text-secondary)]">
               states filed
             </span>
           </div>
         </div>
         <div className="k-tile p-4 space-y-1">
-          <div className="text-xs font-medium text-[#8A9BB3]">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
             Jurisdictions Crossed
           </div>
-          <div className="text-2xl font-bold font-mono text-[#FCD34D]">
+          <div className="text-2xl font-bold font-mono text-[var(--high)]">
             {geoModel.domesticStateCount}{" "}
-            <span className="text-xs font-sans font-normal text-[#8A9BB3]">
+            <span className="text-xs font-sans font-normal text-[var(--text-secondary)]">
               states · {geoModel.crossStateHopCount} cross-state hops
             </span>
           </div>
         </div>
         <div className="k-tile p-4 space-y-1">
-          <div className="text-xs font-medium text-[#8A9BB3]">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
             Cross-Border Off-Ramp Volume
           </div>
-          <div className="text-2xl font-bold font-mono text-[#C084FC]">
+          <div className="text-2xl font-bold font-mono text-[var(--link)]">
             {formatINR(geoModel.crossBorderVolume)}
           </div>
         </div>
-        <div className="k-tile p-4 space-y-1 border-[#10B981]/30">
-          <div className="text-xs font-medium text-[#8A9BB3]">
+        <div className="k-tile p-4 space-y-1 border-[var(--success-border)]">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
             Inter-State Freezable Pool
           </div>
-          <div className="text-2xl font-bold font-mono text-[#6EE7B7]">
+          <div className="text-2xl font-bold font-mono text-[var(--safe)]">
             {formatINR(totalFreezable)}
           </div>
         </div>
@@ -480,22 +480,22 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         <div className="xl:col-span-8 k-card p-4 sm:p-5 space-y-4">
           {/* Map Canvas Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
             <div className="flex flex-wrap items-center gap-3 text-xs">
-              <span className="inline-flex items-center gap-1.5 text-[#FDA4AF]">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#F43F5E]" />
+              <span className="inline-flex items-center gap-1.5 text-[var(--critical)]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--critical)]" />
                 Victim / Case Registered
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#FCD34D]">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]" />
+              <span className="inline-flex items-center gap-1.5 text-[var(--high)]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--high)]" />
                 Mule / Shell Hop
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#6EE7B7]">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
+              <span className="inline-flex items-center gap-1.5 text-[var(--safe)]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--safe)]" />
                 Collector Hub (Freeze)
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[#E9D5FF]">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#A855F7]" />
+              <span className="inline-flex items-center gap-1.5 text-[var(--link)]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[var(--primary)]" />
                 Cross-Border Off-Ramp
               </span>
             </div>
@@ -508,8 +508,8 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                 onClick={() => setShowRegistrations((v) => !v)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
                   showRegistrations
-                    ? "bg-[#22D3EE]/14 border-[#22D3EE]/40 text-[#22D3EE]"
-                    : "bg-[#0F1624] border-white/[0.08] text-[#B6C4D8]"
+                    ? "bg-[var(--primary)]/14 border-[var(--primary)] text-[var(--link)]"
+                    : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text-secondary)]"
                 }`}
               >
                 <MapPin className="w-3.5 h-3.5" />
@@ -519,27 +519,27 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           </div>
 
           {/* Interactive SVG Canvas */}
-          <div className="relative rounded-2xl bg-[#070B13] border border-white/[0.08] overflow-hidden">
+          <div className="relative rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] overflow-hidden">
             {hoveredStateName && (
-              <div className="absolute top-3 left-3 z-10 pointer-events-none rounded-lg bg-[#0F1624]/95 border border-white/[0.12] px-3 py-1.5 text-xs text-[#F1F5F9] shadow-lg">
+              <div className="absolute top-3 left-3 z-10 pointer-events-none rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text)] shadow-lg">
                 {hoveredStateName}
               </div>
             )}
 
             {hoveredArc && (
-              <div className="absolute top-3 right-3 z-10 pointer-events-none rounded-xl bg-[#0F1624]/95 border border-[#22D3EE]/35 px-3.5 py-2 text-xs space-y-0.5 shadow-xl">
-                <div className="font-semibold text-[#F1F5F9] flex items-center gap-1.5">
+              <div className="absolute top-3 right-3 z-10 pointer-events-none rounded-xl bg-[var(--surface-muted)] border border-[var(--primary)] px-3.5 py-2 text-xs space-y-0.5 shadow-xl">
+                <div className="font-semibold text-[var(--text)] flex items-center gap-1.5">
                   <span>{hoveredArc.fromGeo.city}</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#22D3EE]" />
+                  <ArrowRight className="w-3.5 h-3.5 text-[var(--link)]" />
                   <span>
                     {hoveredArc.toGeo.isDomestic
                       ? hoveredArc.toGeo.city
                       : `${hoveredArc.toGeo.city}, ${hoveredArc.toGeo.countryName}`}
                   </span>
                 </div>
-                <div className="font-mono text-[#22D3EE] font-bold">
+                <div className="font-mono text-[var(--link)] font-bold">
                   {formatINR(hoveredArc.amount)}{" "}
-                  <span className="text-[#8A9BB3] font-normal">
+                  <span className="text-[var(--text-secondary)] font-normal">
                     ({hoveredArc.txnCount} txn{hoveredArc.txnCount > 1 ? "s" : ""} ·{" "}
                     {hoveredArc.channels.join("/") || "Bank"})
                   </span>
@@ -557,8 +557,8 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
               >
                 <defs>
                   <radialGradient id="kGeoGlowCyan" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="#22D3EE" stopOpacity="0.35" />
-                    <stop offset="100%" stopColor="#22D3EE" stopOpacity="0" />
+                    <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.35" />
+                    <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
                   </radialGradient>
                 </defs>
 
@@ -598,15 +598,15 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                       width={108}
                       height={195}
                       rx={12}
-                      fill="rgba(168, 85, 247, 0.12)"
-                      stroke="rgba(168, 85, 247, 0.45)"
+                      fill="var(--info-soft)"
+                      stroke="var(--info-soft)"
                       strokeDasharray="4 3"
                     />
                     <text
                       x={549}
                       y={263}
                       textAnchor="middle"
-                      fill="#E9D5FF"
+                      fill="var(--link)"
                       fontSize="9.5"
                       fontWeight="700"
                     >
@@ -686,8 +686,8 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                           width={7}
                           height={7}
                           rx={1.5}
-                          fill="#22D3EE"
-                          stroke="#06101A"
+                          fill="var(--primary)"
+                          stroke="var(--canvas)"
                           strokeWidth={1}
                         />
                       </g>
@@ -699,12 +699,12 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                   {cityClusters.map((c) => {
                     const color =
                       c.roleKind === "control"
-                        ? "#10B981"
+                        ? "var(--safe)"
                         : c.roleKind === "offramp"
-                          ? "#A855F7"
+                          ? "var(--link)"
                           : c.roleKind === "victim"
-                            ? "#F43F5E"
-                            : "#F59E0B";
+                            ? "var(--critical)"
+                            : "var(--high)";
                     const radius = c.roleKind === "control" ? 7.5 : 5.5;
                     return (
                       <g
@@ -723,7 +723,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                         <circle
                           r={radius}
                           fill={color}
-                          stroke="#080C14"
+                          stroke="var(--canvas)"
                           strokeWidth={1.6}
                         />
                         <text
@@ -733,7 +733,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                           fontSize="8.5"
                           fontWeight="600"
                           paintOrder="stroke"
-                          stroke="#070B13"
+                          stroke="var(--canvas)"
                           strokeWidth="2.6"
                         >
                           {c.isDomestic
@@ -768,17 +768,17 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                         (f.id === "344" && s.countryCode === "HK")
                     );
                     const fill = isIndia
-                      ? "rgba(34, 211, 238, 0.34)"
+                      ? "rgba(47, 107, 255, 0.34)"
                       : hasActiveExit
-                        ? "rgba(168, 85, 247, 0.38)"
+                        ? "var(--info-soft)"
                         : targetLabel
-                          ? "rgba(148, 163, 184, 0.16)"
-                          : "#111A2B";
+                          ? "var(--border-control)"
+                          : "var(--surface)";
                     const stroke = isIndia
-                      ? "#22D3EE"
+                      ? "var(--primary)"
                       : hasActiveExit
-                        ? "#C084FC"
-                        : "rgba(148, 163, 184, 0.22)";
+                        ? "var(--link)"
+                        : "var(--border-control)";
                     return (
                       <path
                         key={`${f.id}-${i}`}
@@ -843,12 +843,12 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                     if (!pt) return null;
                     const color =
                       c.roleKind === "offramp"
-                        ? "#A855F7"
+                        ? "var(--link)"
                         : c.roleKind === "control"
-                          ? "#10B981"
+                          ? "var(--safe)"
                           : c.roleKind === "victim"
-                            ? "#F43F5E"
-                            : "#F59E0B";
+                            ? "var(--critical)"
+                            : "var(--high)";
                     return (
                       <g
                         key={`g-${c.cityKey}`}
@@ -864,18 +864,18 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                         <circle
                           r={4.5}
                           fill={color}
-                          stroke="#070B13"
+                          stroke="var(--canvas)"
                           strokeWidth={1.4}
                         />
                         {!c.isDomestic && (
                           <text
                             y={-9}
                             textAnchor="middle"
-                            fill="#E9D5FF"
+                            fill="var(--link)"
                             fontSize="10"
                             fontWeight="700"
                             paintOrder="stroke"
-                            stroke="#070B13"
+                            stroke="var(--canvas)"
                             strokeWidth="3"
                           >
                             {c.cityLabel}
@@ -893,7 +893,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           {totalSteps > 0 && (
             <div
               data-testid="geo-replay-controls"
-              className="rounded-xl bg-[#0B1220] border border-white/[0.08] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+              className="rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
             >
               <div className="flex items-center gap-2">
                 <button
@@ -936,15 +936,15 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                     setIsPlaying(false);
                     setReplayStep(Number(e.target.value));
                   }}
-                  className="w-full accent-[#22D3EE]"
+                  className="w-full accent-[#2F6BFF]"
                 />
-                <span className="font-mono text-xs text-[#CBD5E1] shrink-0">
+                <span className="font-mono text-xs text-[var(--text)] shrink-0">
                   Hop {replayStep}/{totalSteps}
                 </span>
               </div>
 
               {activeReplayEvent && (
-                <div className="text-xs font-mono text-[#22D3EE] shrink-0">
+                <div className="text-xs font-mono text-[var(--link)] shrink-0">
                   {activeReplayEvent.from_account} → {activeReplayEvent.to_account}{" "}
                   ({formatINR(activeReplayEvent.amount)})
                 </div>
@@ -953,8 +953,8 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           )}
 
           {/* Transparency & Forensics Disclaimer */}
-          <div className="flex items-start gap-2 rounded-xl bg-[#0F1624]/80 border border-white/[0.06] px-3.5 py-2.5 text-[11px] text-[#8A9BB3]">
-            <Info className="w-3.5 h-3.5 text-[#22D3EE] shrink-0 mt-0.5" />
+          <div className="flex items-start gap-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] px-3.5 py-2.5 text-[11px] text-[var(--text-secondary)]">
+            <Info className="w-3.5 h-3.5 text-[var(--link)] shrink-0 mt-0.5" />
             <span>
               <strong>Offline Geo-Intelligence:</strong> Map boundaries are
               embedded locally with zero network requests. Domestic city hubs reflect
@@ -972,12 +972,12 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
             data-testid="geo-jurisdiction-card"
             className="k-card p-5 space-y-4 tabular-nums"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3">
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[#22D3EE]">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--link)]">
                   Selected Jurisdiction
                 </div>
-                <h2 className="text-lg font-bold text-[#F1F5F9]">
+                <h2 className="text-lg font-bold text-[var(--text)]">
                   {selectedState
                     ? `${selectedState.stateName}, ${selectedState.countryName}`
                     : "Click any state on map"}
@@ -989,7 +989,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                   onClick={onGoToFreeze}
                   className="k-btn-secondary !h-8 !px-2.5 text-xs shrink-0"
                 >
-                  <ShieldBan className="w-3.5 h-3.5 text-[#10B981]" />
+                  <ShieldBan className="w-3.5 h-3.5 text-[var(--safe)]" />
                   <span>Freeze</span>
                 </button>
               )}
@@ -999,21 +999,21 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
               <>
                 <div className="grid grid-cols-2 gap-2.5 text-xs">
                   <div className="k-tile p-3">
-                    <div className="text-[#8A9BB3]">Victim Loss Filed</div>
-                    <div className="font-mono font-bold text-[#FDA4AF] text-sm mt-0.5">
+                    <div className="text-[var(--text-secondary)]">Victim Loss Filed</div>
+                    <div className="font-mono font-bold text-[var(--critical)] text-sm mt-0.5">
                       {formatINR(selectedState.totalOutboundLoss)}
                     </div>
                   </div>
                   <div className="k-tile p-3">
-                    <div className="text-[#8A9BB3]">Freezable Here</div>
-                    <div className="font-mono font-bold text-[#6EE7B7] text-sm mt-0.5">
+                    <div className="text-[var(--text-secondary)]">Freezable Here</div>
+                    <div className="font-mono font-bold text-[var(--safe)] text-sm mt-0.5">
                       {formatINR(selectedState.freezableBalance)}
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                  <div className="text-xs font-semibold text-[#8A9BB3]">
+                  <div className="text-xs font-semibold text-[var(--text-secondary)]">
                     Accounts in Jurisdiction ({selectedState.accounts.length})
                   </div>
                   {selectedState.accounts.map((acc) => (
@@ -1021,24 +1021,24 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                       key={acc.accountId}
                       type="button"
                       onClick={() => onInspectAccount(acc.accountId)}
-                      className="w-full text-left k-tile !p-3 hover:border-[#22D3EE]/50 transition-colors space-y-1"
+                      className="w-full text-left k-tile !p-3 hover:border-[var(--primary)] transition-colors space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-[#F1F5F9] truncate">
+                        <span className="text-xs font-semibold text-[var(--text)] truncate">
                           {acc.displayLabel}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] text-[#22D3EE] shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--link)] shrink-0">
                           <GitFork className="w-3 h-3" />
                           Graph
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8A9BB3] font-mono">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--text-secondary)] font-mono">
                         <span className="capitalize">
                           {acc.accountType}
                           {acc.bankName ? ` · ${acc.bankName}` : ""}
                         </span>
                         {acc.freezableBalance > 0 && (
-                          <span className="text-[#6EE7B7]">
+                          <span className="text-[var(--safe)]">
                             Hold {formatINR(acc.freezableBalance)}
                           </span>
                         )}
@@ -1048,9 +1048,9 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                 </div>
               </>
             ) : (
-              <p className="text-xs text-[#8A9BB3] py-2">
+              <p className="text-xs text-[var(--text-secondary)] py-2">
                 No accounts in the currently active case are domiciled in{" "}
-                <strong className="text-[#CBD5E1]">
+                <strong className="text-[var(--text)]">
                   {selectedState?.stateName ?? "this region"}
                 </strong>
                 . Select a highlighted state or switch to another registered case
@@ -1062,11 +1062,11 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           {/* Active States Breakdown */}
           <div className="k-card p-5 space-y-3 tabular-nums">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-[#F59E0B]" />
+              <h3 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-[var(--high)]" />
                 <span>State-by-State Breakdown</span>
               </h3>
-              <span className="text-xs font-mono text-[#8A9BB3]">
+              <span className="text-xs font-mono text-[var(--text-secondary)]">
                 {domesticStates.length} states
               </span>
             </div>
@@ -1078,13 +1078,13 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                   onClick={() => setSelectedStateId(st.stateId)}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs border transition-colors ${
                     selectedStateId === st.stateId
-                      ? "bg-[#162033] border-[#22D3EE]/50 text-[#F1F5F9]"
-                      : "bg-[#0B101B] border-white/[0.06] text-[#CBD5E1] hover:border-white/[0.16]"
+                      ? "bg-[var(--surface-muted)] border-[var(--primary)] text-[var(--text)]"
+                      : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text)] hover:border-[var(--border)]"
                   }`}
                 >
                   <div className="text-left min-w-0">
                     <div className="font-semibold truncate">{st.stateName}</div>
-                    <div className="text-[11px] text-[#8A9BB3]">
+                    <div className="text-[11px] text-[var(--text-secondary)]">
                       {st.victimCount > 0 ? `${st.victimCount} victim` : ""}
                       {st.victimCount > 0 && st.muleCount + st.collectorCount > 0
                         ? " · "
@@ -1097,11 +1097,11 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                   </div>
                   <div className="text-right font-mono shrink-0">
                     {st.freezableBalance > 0 ? (
-                      <span className="text-[#6EE7B7] font-semibold">
+                      <span className="text-[var(--safe)] font-semibold">
                         Hold {formatINR(st.freezableBalance)}
                       </span>
                     ) : (
-                      <span className="text-[#FDA4AF]">
+                      <span className="text-[var(--critical)]">
                         Loss {formatINR(st.totalOutboundLoss)}
                       </span>
                     )}
@@ -1118,11 +1118,11 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
               className="k-card p-5 space-y-3 tabular-nums"
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#F1F5F9] flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#22D3EE]" />
+                <h3 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[var(--link)]" />
                   <span>Where Demo Cases Are Registered</span>
                 </h3>
-                <span className="text-xs font-mono text-[#22D3EE]">
+                <span className="text-xs font-mono text-[var(--link)]">
                   {presetPins.length} cases
                 </span>
               </div>
@@ -1133,10 +1133,10 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                     className="k-tile !p-3 flex items-center justify-between gap-2.5"
                   >
                     <div className="min-w-0 space-y-0.5">
-                      <div className="text-xs font-semibold text-[#F1F5F9] truncate">
+                      <div className="text-xs font-semibold text-[var(--text)] truncate">
                         {preset.title}
                       </div>
-                      <div className="text-[11px] text-[#8A9BB3] truncate">
+                      <div className="text-[11px] text-[var(--text-secondary)] truncate">
                         {policeStationLabel} · {formatINR(preset.total_volume)}
                       </div>
                     </div>
@@ -1146,7 +1146,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                         onClick={() => void onLoadPreset(preset.preset_id)}
                         className="k-btn-secondary !h-7 !px-2.5 text-[11px] shrink-0"
                       >
-                        <FolderOpen className="w-3 h-3 text-[#22D3EE]" />
+                        <FolderOpen className="w-3 h-3 text-[var(--link)]" />
                         <span>Open</span>
                       </button>
                     )}

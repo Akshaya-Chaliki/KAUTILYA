@@ -44,12 +44,12 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
 
       <div className="k-card space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
-            <Clock className="w-4 h-4 text-[#22D3EE]" />
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+            <Clock className="w-4 h-4 text-[var(--link)]" />
             <span>Chronological Expansion Slider</span>
           </div>
           {firstStep && currentStep && (
-            <div className="font-mono text-xs bg-[#080C14] border border-white/[0.1] rounded-xl px-3 py-1.5 text-[#CBD5E1] tabular-nums">
+            <div className="font-mono text-xs bg-[var(--surface-muted)] border border-[var(--border)] rounded-xl px-3 py-1.5 text-[var(--text)] tabular-nums">
               {firstStep.timestamp} → {currentStep.timestamp}
             </div>
           )}
@@ -67,7 +67,7 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
           />
           <span
             data-testid="timeline-counter"
-            className="font-mono text-xs text-[#22D3EE] font-bold tabular-nums shrink-0"
+            className="font-mono text-xs text-[var(--link)] font-bold tabular-nums shrink-0"
           >
             {clampedIdx} / {replay.total_steps} txns
           </span>
@@ -75,23 +75,23 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs tabular-nums">
           <div className="k-tile p-3.5">
-            <div className="text-[#8A9BB3]">Active Accounts</div>
+            <div className="text-[var(--text-secondary)]">Active Accounts</div>
             <div
               data-testid="timeline-active-accounts"
-              className="text-xl font-bold font-mono text-[#F1F5F9] mt-0.5"
+              className="text-xl font-bold font-mono text-[var(--text)] mt-0.5"
             >
               {activeAccounts.length}
             </div>
           </div>
           <div className="k-tile p-3.5">
-            <div className="text-[#8A9BB3]">Visible Edges</div>
-            <div className="text-xl font-bold font-mono text-[#22D3EE] mt-0.5">
+            <div className="text-[var(--text-secondary)]">Visible Edges</div>
+            <div className="text-xl font-bold font-mono text-[var(--link)] mt-0.5">
               {visibleSteps.length}
             </div>
           </div>
           <div className="k-tile p-3.5">
-            <div className="text-[#8A9BB3]">Latest Channel</div>
-            <div className="text-xl font-bold font-mono text-[#F1F5F9] mt-0.5">
+            <div className="text-[var(--text-secondary)]">Latest Channel</div>
+            <div className="text-xl font-bold font-mono text-[var(--text)] mt-0.5">
               {currentStep?.channel ?? "—"}
             </div>
           </div>
@@ -100,11 +100,11 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-5 k-glass-solid p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#F1F5F9]">
+          <h3 className="text-sm font-bold text-[var(--text)]">
             Active Entities ({activeAccounts.length})
           </h3>
           {activeAccounts.length === 0 ? (
-            <p className="text-xs text-[#8A9BB3] py-6 text-center">
+            <p className="text-xs text-[var(--text-secondary)] py-6 text-center">
               Move the slider above to inspect active syndicate accounts.
             </p>
           ) : (
@@ -119,7 +119,7 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
                     role={role}
                     showSecondary={false}
                   />
-                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-white/[0.06] text-[#8A9BB3] shrink-0">
+                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-[var(--surface-muted)] text-[var(--text-secondary)] shrink-0">
                     {accountTypes[aid] ?? "unknown"}
                   </span>
                 </div>
@@ -129,12 +129,12 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
         </div>
 
         <div className="lg:col-span-7 k-glass-solid p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#F1F5F9]">
+          <h3 className="text-sm font-bold text-[var(--text)]">
             Edges Appearing Up To Step {clampedIdx}
           </h3>
           <div className="overflow-x-auto max-h-80 overflow-y-auto">
             <table className="w-full text-xs text-left tabular-nums">
-              <thead className="text-[#8A9BB3] border-b border-white/[0.08] sticky top-0 bg-[#0F1624]">
+              <thead className="text-[var(--text-secondary)] border-b border-[var(--border)] sticky top-0 bg-[var(--surface-muted)]">
                 <tr>
                   <th className="py-2.5 pr-2">Txn</th>
                   <th className="py-2.5 pr-2">From → To</th>
@@ -143,24 +143,24 @@ export const NetworkTimelinePanel: React.FC<NetworkTimelinePanelProps> = ({
                   <th className="py-2.5">Timestamp</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-[var(--border)]">
                 {visibleSteps.map((s) => (
                   <tr
                     key={s.txn_id}
-                    className="text-[#CBD5E1] hover:bg-white/[0.03]"
+                    className="text-[var(--text)] hover:bg-[var(--surface-muted)]"
                   >
-                    <td className="py-2 pr-2 font-mono font-semibold text-[#22D3EE]">
+                    <td className="py-2 pr-2 font-mono font-semibold text-[var(--link)]">
                       {s.txn_id}
                     </td>
-                    <td className="py-2 pr-2 font-mono text-[#F1F5F9]">
+                    <td className="py-2 pr-2 font-mono text-[var(--text)]">
                       {maskAccountId(s.from_account, role)} →{" "}
                       {maskAccountId(s.to_account, role)}
                     </td>
-                    <td className="py-2 pr-2 font-mono text-right font-semibold text-[#F1F5F9]">
+                    <td className="py-2 pr-2 font-mono text-right font-semibold text-[var(--text)]">
                       {formatINR(s.amount)}
                     </td>
                     <td className="py-2 pr-2 font-mono">{s.channel}</td>
-                    <td className="py-2 font-mono text-[#8A9BB3] whitespace-nowrap">
+                    <td className="py-2 font-mono text-[var(--text-secondary)] whitespace-nowrap">
                       {s.timestamp}
                     </td>
                   </tr>

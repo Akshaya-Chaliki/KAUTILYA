@@ -90,7 +90,7 @@ export const ServerQrPreview: React.FC<ServerQrPreviewProps> = ({
       <div
         data-testid={testId}
         style={{ width: size, height: size }}
-        className="rounded-lg bg-white/95 border border-white/20 flex items-center justify-center text-[10px] font-mono text-[#334155] text-center p-1.5"
+        className="rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center text-[12px] font-mono text-[var(--text-secondary)] text-center p-1.5"
       >
         QR Seal Ready
       </div>
@@ -104,7 +104,7 @@ export const ServerQrPreview: React.FC<ServerQrPreviewProps> = ({
       alt={`Verification QR code ${meta.report_number}`}
       width={size}
       height={size}
-      className="rounded-lg bg-white p-1 shrink-0"
+      className="rounded-lg bg-[var(--surface)] border border-[var(--border)] p-1 shrink-0"
     />
   );
 };
@@ -257,7 +257,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
             onClick={() => void handleDraftPdf(false)}
             className="k-btn-secondary !h-9 px-3 text-xs"
           >
-            <ExternalLink className="w-3.5 h-3.5 text-[#22D3EE]" />
+            <ExternalLink className="w-3.5 h-3.5 text-[var(--link)]" />
             <span>Open Draft PDF</span>
           </button>
         )}
@@ -272,16 +272,16 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
               : "Supervisor role required to approve and sign PDFs"
           }
           onClick={() => void handleSignPdf()}
-          className={`inline-flex items-center gap-1.5 rounded-xl font-semibold transition-colors !h-9 px-3 text-xs ${
+          className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] font-semibold transition-colors !h-9 px-3 text-xs ${
             isSupervisor
-              ? "bg-[#10B981]/20 border border-[#10B981]/50 text-[#6EE7B7] hover:bg-[#10B981]/30"
-              : "bg-[#1A2233] border border-white/[0.08] text-[#94A3B8] opacity-55 cursor-not-allowed"
+              ? "bg-[var(--safe-soft)] border border-[var(--success-border)] text-[var(--safe-text)] hover:opacity-90"
+              : "bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)] opacity-55 cursor-not-allowed"
           }`}
         >
           {signing ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
           ) : isSupervisor ? (
-            <ShieldCheck className="w-3.5 h-3.5 text-[#10B981]" />
+            <ShieldCheck className="w-3.5 h-3.5 text-[var(--safe-text)]" />
           ) : (
             <Lock className="w-3.5 h-3.5" />
           )}
@@ -294,9 +294,9 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
             data-testid={`download-signed-pdf-${reportType}`}
             disabled={downloading}
             onClick={() => void handleDownloadSigned()}
-            className="k-btn-secondary !h-9 px-3 text-xs border-[#10B981]/40 text-[#6EE7B7]"
+            className="k-btn-secondary !h-9 px-3 text-xs border-[var(--success-border)] text-[var(--safe-text)]"
           >
-            <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
+            <CheckCircle2 className="w-3.5 h-3.5 text-[var(--safe-text)]" />
             <span>Signed PDF</span>
           </button>
         )}
@@ -305,7 +305,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
       {signedMeta && (
         <div
           data-testid={`signed-pdf-status-${reportType}`}
-          className="text-[11px] font-mono text-[#6EE7B7]"
+          className="text-[12px] font-mono text-[var(--safe-text)]"
         >
           Signed by {signedMeta.signed_by} · {signedMeta.report_number} · Cert{" "}
           {signedMeta.cert_fingerprint?.slice(0, 12)}...
@@ -313,7 +313,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
       )}
 
       {errorMsg && (
-        <div role="alert" className="text-xs text-[#FCA5A5]">
+        <div role="alert" className="text-xs text-[var(--critical-text)]">
           {errorMsg}
         </div>
       )}

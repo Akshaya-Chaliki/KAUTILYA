@@ -20,7 +20,6 @@ describe("Logo single-source-of-truth component", () => {
     const lockup = screen.getByTestId("kautilya-logo");
     expect(lockup).toHaveAttribute("data-variant", "lockup");
     expect(lockup).toHaveTextContent("KAUTILYA");
-    expect(lockup).toHaveTextContent("WAR ROOM");
 
     rerender(<Logo variant="animated" size="xl" />);
     const animated = screen.getByTestId("kautilya-logo");
@@ -68,13 +67,16 @@ describe("SplashScreen entrance animation and skip flags", () => {
 });
 
 describe("HeroPage landing showcase", () => {
-  it("renders hero video and handles Enter War Room without role bypass", async () => {
+  it("renders welcome logo animation and handles Dashboard entry without role bypass", async () => {
     const onEnterLogin = vi.fn();
     render(<HeroPage onEnterLogin={onEnterLogin} />);
 
     expect(screen.getByTestId("hero-page")).toBeInTheDocument();
-    const video = screen.getByTestId("hero-video") as HTMLVideoElement;
-    expect(video.getAttribute("src")).toBe("/hero-kautilya.mp4");
+    expect(screen.getByRole("img", { name: "Kautilya logo" })).toBeInTheDocument();
+    expect(
+      screen.getByText("The AI Investigator Copilot for Financial Crime")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Replay" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("hero-quick-demo-btn")).not.toBeInTheDocument();
 
     const user = userEvent.setup();

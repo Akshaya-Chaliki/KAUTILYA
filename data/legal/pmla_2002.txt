@@ -35,9 +35,6 @@ Section 12. Obligation to maintain records.
 (c) verify the identity of its clients in such manner and within such time, as may be prescribed;
 (d) identify the beneficial owner, if any, of such of its clients, as may be prescribed;
 
-Section 12A. Reporting entity to report suspicious transactions.
-(1) Every reporting entity shall furnish to the Director, a report of such transactions, whether or not made in cash, as may be prescribed, which give rise to a reasonable ground of suspicion that the transaction may involve proceeds of crime.
-
 Section 13. Powers of Director.
 (1) The Director shall, for the purposes of this Act, have the same powers as are vested in a civil court under the Code of Civil Procedure, 1908 while trying a suit in respect of the following matters, namely:—
 (a) discovery and inspection;

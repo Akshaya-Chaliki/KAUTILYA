@@ -30,49 +30,67 @@ export function getRoleVisualStyle(
   data: GraphNodeData,
   isTopCollector: boolean
 ): RoleVisualStyle {
+  const cs =
+    typeof window !== "undefined"
+      ? getComputedStyle(document.documentElement)
+      : null;
+  const tok = (name: string, fallback: string) =>
+    cs?.getPropertyValue(name).trim() || fallback;
+
+  const criticalText = tok("--critical-text", "#A3202F");
+  const criticalSoft = tok("--critical-soft", "#FDE8EA");
+  const criticalBar = tok("--accent-coral", criticalText);
+  const highText = tok("--high-text", "#7A4B00");
+  const highSoft = tok("--high-soft", "#FBF0DC");
+  const infoText = tok("--info-text", "#2F4A9E");
+  const infoSoft = tok("--info-soft", "#E8EEFC");
+  const mutedBg = tok("--surface-muted", "#F7F7F9");
+  const textSecondary = tok("--text-secondary", "#565A66");
+  const borderCol = tok("--border", "#E4E4EA");
+
   if (isTopCollector) {
     return {
       tag: "SUSPECTED COLLECTOR",
-      accent: "#67E8F9",
-      border: "#EF4444",
-      badgeBg: "#2B0C14",
+      accent: criticalText,
+      border: criticalBar,
+      badgeBg: criticalSoft,
     };
   }
   switch (data.type) {
     case "victim":
       return {
         tag: "VICTIM",
-        accent: "#CBD5E1",
-        border: "#475569",
-        badgeBg: "#131C2B",
+        accent: textSecondary,
+        border: borderCol,
+        badgeBg: mutedBg,
       };
     case "mule":
       return {
         tag: "RECIPIENT (MULE)",
-        accent: "#FCA5A5",
-        border: "#DC2626",
-        badgeBg: "#260B12",
+        accent: criticalText,
+        border: criticalBar,
+        badgeBg: criticalSoft,
       };
     case "company":
       return {
         tag: "SHELL ENTITY",
-        accent: "#FCD34D",
-        border: "#D97706",
-        badgeBg: "#251A09",
+        accent: highText,
+        border: highText,
+        badgeBg: highSoft,
       };
     case "offramp":
       return {
         tag: data.crypto_offramp?.matched ? "CRYPTO OFF-RAMP" : "OFF-RAMP",
-        accent: "#FCA5A5",
-        border: "#E11D48",
-        badgeBg: "#280B13",
+        accent: criticalText,
+        border: criticalBar,
+        badgeBg: criticalSoft,
       };
     default:
       return {
         tag: "ACCOUNT",
-        accent: "#94A3B8",
-        border: "#334155",
-        badgeBg: "#151C2B",
+        accent: infoText,
+        border: infoText,
+        badgeBg: infoSoft,
       };
   }
 }
@@ -137,47 +155,67 @@ export function buildNodeCardDataUri(
       ? `Net: ${balanceVal}`
       : `Held: ${balanceVal}`;
 
+  const cs =
+    typeof window !== "undefined"
+      ? getComputedStyle(document.documentElement)
+      : null;
+  const tok = (name: string, fallback: string) =>
+    cs?.getPropertyValue(name).trim() || fallback;
+
+  const surface = tok("--surface", "#FFFFFF");
+  const borderToken = tok("--border", "#E4E4EA");
+  const textPrimary = tok("--text", "#16171B");
+  const textSecondary = tok("--text-secondary", "#565A66");
+  const linkColor = tok("--link", "#2F4A9E");
+  const criticalText = tok("--critical-text", "#A3202F");
+  const criticalBar = tok("--accent-coral", criticalText);
+
   let footerRight = `PTR ${formatPtr(data.ptr ?? 0)}`;
-  let footerRightColor = "#CBD5E1";
+  let footerRightColor = textSecondary;
 
   if (data.crypto_offramp?.matched) {
     footerRight = truncateText(
       data.crypto_offramp.asset || "Digital Asset",
       18
     );
-    footerRightColor = "#FCA5A5";
+    footerRightColor = criticalText;
   } else if (data.type === "victim") {
     footerRight = "Complaint Origin";
-    footerRightColor = "#94A3B8";
+    footerRightColor = textSecondary;
   } else if (typeof data.dwell_minutes === "number" && data.dwell_minutes <= 60) {
     footerRight = `PTR ${formatPtr(data.ptr ?? 0)} · ${data.dwell_minutes}m`;
-    footerRightColor = "#FCA5A5";
+    footerRightColor = criticalText;
   } else if (isTopCollector) {
     footerRight = `PTR ${formatPtr(data.ptr ?? 0)} · Sink`;
-    footerRightColor = "#67E8F9";
+    footerRightColor = linkColor;
   }
 
-  const borderColor = isSelected ? "#22D3EE" : style.border;
-  const strokeWidth = isSelected || isTopCollector ? 2.2 : 1.3;
-  const badgeWidth = Math.max(66, Math.min(112, badgeText.length * 6.4 + 16));
+  const borderColor = isSelected ? linkColor : borderToken;
+  const strokeWidth = isSelected ? 2.2 : 1.2;
+  const topBarColor = isSelected
+    ? linkColor
+    : isTopCollector
+      ? criticalBar
+      : style.border;
+  const badgeWidth = Math.max(70, Math.min(116, badgeText.length * 6.6 + 16));
   const badgeX = CARD_WIDTH - badgeWidth - 12;
 
   const hasLeftPort = data.type !== "victim";
   const hasRightPort = data.type !== "offramp";
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
-  <rect x="1" y="1" width="${CARD_WIDTH - 2}" height="${CARD_HEIGHT - 2}" rx="10" fill="#0B111E" stroke="${borderColor}" stroke-width="${strokeWidth}"/>
-  <rect x="2" y="2" width="${CARD_WIDTH - 4}" height="3" rx="1.5" fill="${isSelected ? "#22D3EE" : isTopCollector ? "#EF4444" : style.border}" opacity="0.95"/>
-  <text x="14" y="23" fill="${style.accent}" font-family="system-ui, -apple-system, sans-serif" font-size="9.5" font-weight="700" letter-spacing="0.7">${escapeXml(style.tag)}</text>
-  <rect x="${badgeX}" y="11" width="${badgeWidth}" height="16" rx="5" fill="${style.badgeBg}" stroke="${style.border}" stroke-width="0.75"/>
-  <text x="${badgeX + badgeWidth / 2}" y="22" text-anchor="middle" fill="${isTopCollector ? "#FCA5A5" : style.accent}" font-family="ui-monospace, monospace" font-size="8.8" font-weight="700">${escapeXml(badgeText)}</text>
-  <text x="14" y="47" fill="#F1F5F9" font-family="system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700">${escapeXml(truncateText(titleText, 24))}</text>
-  <text x="14" y="64" fill="#8A9BB3" font-family="system-ui, -apple-system, sans-serif" font-size="10.5">${escapeXml(truncateText(subtitleText, 35))}</text>
-  <line x1="12" y1="76" x2="${CARD_WIDTH - 12}" y2="76" stroke="#1E293B" stroke-width="1"/>
-  <text x="14" y="95" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="10.5">${escapeXml(truncateText(footerLeft, 20))}</text>
-  <text x="${CARD_WIDTH - 14}" y="95" text-anchor="end" fill="${footerRightColor}" font-family="ui-monospace, monospace" font-size="10" font-weight="600">${escapeXml(truncateText(footerRight, 20))}</text>
-  ${hasLeftPort ? `<circle cx="3" cy="${CARD_HEIGHT / 2}" r="4" fill="#CBD5E1" stroke="#080C14" stroke-width="1.5"/>` : ""}
-  ${hasRightPort ? `<circle cx="${CARD_WIDTH - 3}" cy="${CARD_HEIGHT / 2}" r="4" fill="#22D3EE" stroke="#080C14" stroke-width="1.5"/>` : ""}
+  <rect x="1" y="1" width="${CARD_WIDTH - 2}" height="${CARD_HEIGHT - 2}" rx="12" fill="${surface}" stroke="${borderColor}" stroke-width="${strokeWidth}"/>
+  <rect x="2" y="2" width="${CARD_WIDTH - 4}" height="4" rx="2" fill="${topBarColor}"/>
+  <text x="14" y="24" fill="${style.accent}" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="10" font-weight="700" letter-spacing="0.6">${escapeXml(style.tag)}</text>
+  <rect x="${badgeX}" y="11" width="${badgeWidth}" height="17" rx="8.5" fill="${style.badgeBg}"/>
+  <text x="${badgeX + badgeWidth / 2}" y="23" text-anchor="middle" fill="${isTopCollector ? criticalText : style.accent}" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">${escapeXml(badgeText)}</text>
+  <text x="14" y="48" fill="${textPrimary}" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700">${escapeXml(truncateText(titleText, 22))}</text>
+  <text x="14" y="66" fill="${textSecondary}" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12">${escapeXml(truncateText(subtitleText, 30))}</text>
+  <line x1="12" y1="77" x2="${CARD_WIDTH - 12}" y2="77" stroke="${borderToken}" stroke-width="1"/>
+  <text x="14" y="96" fill="${textPrimary}" font-family="ui-monospace, monospace" font-size="12">${escapeXml(truncateText(footerLeft, 18))}</text>
+  <text x="${CARD_WIDTH - 14}" y="96" text-anchor="end" fill="${footerRightColor}" font-family="ui-monospace, monospace" font-size="12" font-weight="600">${escapeXml(truncateText(footerRight, 18))}</text>
+  ${hasLeftPort ? `<circle cx="3" cy="${CARD_HEIGHT / 2}" r="4" fill="${textSecondary}" stroke="${surface}" stroke-width="1.5"/>` : ""}
+  ${hasRightPort ? `<circle cx="${CARD_WIDTH - 3}" cy="${CARD_HEIGHT / 2}" r="4" fill="${linkColor}" stroke="${surface}" stroke-width="1.5"/>` : ""}
 </svg>`;
 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;

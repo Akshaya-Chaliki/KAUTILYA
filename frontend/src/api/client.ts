@@ -16,6 +16,7 @@ import type {
   DispatchOutboxListResponse,
   DispatchOutboxRecord,
   DispatchSendRequest,
+  DossierCitationItem,
   EnrollmentStartResponse,
   EvidenceAuditResponse,
   FreezeApprovalRequest,
@@ -369,6 +370,22 @@ export async function getLegalRag(
   return data;
 }
 
+export async function addLegalCitationToDossier(
+  caseId: string,
+  payload: {
+    chunk_id: string;
+    account_id?: string | null;
+    query_used?: string;
+    actor?: string;
+  }
+): Promise<DossierCitationItem> {
+  const { data } = await apiHttp.post<DossierCitationItem>(
+    `/cases/${encodeURIComponent(caseId)}/legal/citations`,
+    payload
+  );
+  return data;
+}
+
 export async function listPresets(): Promise<PresetsListResponse> {
   const { data } = await apiHttp.get<PresetsListResponse>("/cases/presets");
   return data;
@@ -577,5 +594,141 @@ export async function runNexusScan(
     { timeout: 30000 }
   );
   return data;
+}
+
+// ── Maker-Checker Freeze Requests ────────────────────────────────────
+
+export async function listFreezeRequests(
+  caseId?: string
+): Promise<import("./types").FreezeRequestListResponse> {
+  const { data } = await apiHttp.get<import("./types").FreezeRequestListResponse>(
+    "/freeze-requests",
+    { params: caseId ? { case_id: caseId } : undefined }
+  );
+  return data;
+}
+
+export async function getFreezeRequestDetail(
+  requestId: string
+): Promise<import("./types").FreezeRequestItem> {
+  const { data } = await apiHttp.get<import("./types").FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}`
+  );
+  return data;
+}
+
+export async function createFreezeRequestDraft(body: {
+  case_id: string;
+  account_ids?: string[];
+  investigator_note: string;
+  checklist: import("./types").FreezeRequestChecklist;
+}): Promise<import("./types").FreezeRequestItem> {
+  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+    "/freeze-requests",
+    body
+  );
+  return data;
+}
+
+export async function updateFreezeRequestDraft(
+  requestId: string,
+  body: {
+    account_ids?: string[];
+    investigator_note: string;
+    checklist: import("./types").FreezeRequestChecklist;
+  }
+): Promise<import("./types").FreezeRequestItem> {
+  const { data } = await apiHttp.put<import("./types").FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}`,
+    body
+  );
+  return data;
+}
+
+export async function submitFreezeRequest(
+  requestId: string,
+  body?: {
+    investigator_note?: string;
+    checklist?: import("./types").FreezeRequestChecklist;
+  }
+): Promise<import("./types").FreezeRequestItem> {
+  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}/submit`,
+    body ?? {}
+  );
+  return data;
+}
+
+export async function startFreezeRequestReview(
+  requestId: string
+): Promise<import("./types").FreezeRequestItem> {
+  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}/start-review`,
+    {}
+  );
+  return data;
+}
+
+export async function approveFreezeRequest(
+  requestId: string,
+  reason: string
+): Promise<import("./types").FreezeRequestItem> {
+  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}/approve`,
+    { reason },
+    { timeout: 60000 }
+  );
+  return data;
+}
+
+export async function rejectFreezeRequest(
+  requestId: string,
+  reason: string
+): Promise<import("./types").FreezeRequestItem> {
+  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}/reject`,
+    { reason }
+  );
+  return data;
+}
+
+export async function returnFreezeRequest(
+  requestId: string,
+  reason: string
+): Promise<import("./types").FreezeRequestItem> {
+  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}/return`,
+    { reason }
+  );
+  return data;
+}
+
+export async function dispatchFreezeRequest(
+  requestId: string,
+  body: { channel?: string; reference?: string; reason?: string }
+): Promise<import("./types").FreezeRequestItem> {
+  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}/dispatch`,
+    body
+  );
+  return data;
+}
+
+export async function downloadFreezeRequestLetterPdf(
+  requestId: string,
+  reportNumber: string
+): Promise<{ blob: Blob; filename: string }> {
+  const res = await apiHttp.get<Blob>(
+    `/freeze-requests/${encodeURIComponent(requestId)}/letters/${encodeURIComponent(
+      reportNumber
+    )}/pdf`,
+    { responseType: "blob", timeout: 30000 }
+  );
+  const disp = String(res.headers["content-disposition"] ?? "");
+  const m = disp.match(/filename="([^"]+)"/i);
+  return {
+    blob: res.data,
+    filename: m?.[1] ?? `kautilya_${reportNumber}_signed.pdf`,
+  };
 }
 

@@ -37,7 +37,7 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await page.goto("/");
 
   await expect(page.getByTestId("hero-page")).toBeVisible();
-  await expect(page.getByTestId("hero-video")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Kautilya logo" })).toBeVisible();
   await page.getByTestId("hero-enter-btn").click();
 
   await expect(page.getByTestId("login-page")).toBeVisible();
@@ -61,7 +61,6 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
     .trim();
 
   await page.getByTestId("totp-code-input").fill(otp);
-  await page.getByTestId("totp-submit-btn").click();
   await expect(page.getByTestId("signed-in-role-badge")).toHaveText("supervisor");
 
   // 1. Open Ingestion via Case dropdown menu, verify Demo Cases & upload custom CSV
@@ -99,7 +98,7 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await expect(page.getByTestId("nav-badge-alerts")).toHaveText("6");
   await expect(
     page.getByTestId("synthetic-disclaimer-footer")
-  ).toContainText("Synthetic demo data - no real persons or institutions");
+  ).toContainText(/Synthetic demo data[.\s-]+no real persons or institutions/i);
 
   // 3. Navigate to Money-Flow Graph (Slim Summary Bar) -> Slide-in 440px Drawer + ESC close
   await page.getByRole("tab", { name: /Money-Flow Graph/i }).click();
@@ -239,10 +238,12 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await expect(page.locator("html")).not.toHaveClass(/k-perf-mode/);
 
   // 8. Launch Guided Demo overlay from Header, then Sign Out
+  await page.getByTestId("user-menu-trigger").click();
   await page.getByRole("button", { name: /Guided Demo/i }).click();
   await expect(page.getByTestId("guided-demo-overlay")).toBeVisible();
   await page.getByRole("button", { name: /Close Guided Demo/i }).click();
   await expect(page.getByTestId("guided-demo-overlay")).toBeHidden();
+  await page.getByTestId("user-menu-trigger").click();
   await page.getByRole("button", { name: /Sign Out/i }).click();
   await expect(page.getByTestId("login-page")).toBeVisible();
 });

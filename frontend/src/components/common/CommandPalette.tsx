@@ -167,7 +167,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: "action-guided-demo",
       category: "Action",
       label: "Start 30-Second Guided Demo",
-      sublabel: "Auto-narrated walkthrough across key War Room screens",
+      sublabel: "Auto-narrated walkthrough across key dashboard screens",
       keywords: "guided demo tour walkthrough voice".toLowerCase(),
       icon: Compass,
       onSelect: () => {
@@ -244,18 +244,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       data-testid="command-palette"
       role="dialog"
       aria-modal="true"
-      aria-label="War Room Command Palette"
+      aria-label="Command Palette"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-[12vh] px-4"
+      className="fixed inset-0 z-50 bg-[var(--backdrop-scrim)] flex items-start justify-center pt-[12vh] px-4"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
-        className="w-full max-w-xl k-glass-3 k-modal-enter overflow-hidden shadow-2xl border border-[#22D3EE]/35"
+        className="w-full max-w-xl k-glass-3 k-modal-enter overflow-hidden shadow-2xl border border-[var(--border-control)]"
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08]">
-          <Search className="w-4 h-4 text-[#22D3EE] shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border)]">
+          <Search className="w-4 h-4 text-[var(--link)] shrink-0" />
           <input
             ref={inputRef}
             data-testid="command-palette-input"
@@ -263,16 +263,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Jump to screen, entity (Bluepeak, Z), or scenario..."
-            className="flex-1 !bg-transparent !border-0 !p-0 !h-auto text-sm text-[#E8EEF7] placeholder:text-[#6B7C93] focus:!ring-0 focus:outline-none"
+            className="flex-1 !bg-transparent !border-0 !p-0 !h-auto text-sm text-[var(--text)] placeholder:text-[var(--text-secondary)] focus:!ring-0 focus:outline-none"
           />
-          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[11px] font-mono text-[#9FB0C8] bg-white/[0.06] border border-white/[0.1] rounded">
+          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[12px] font-mono text-[var(--text-secondary)] bg-[var(--surface-muted)] border border-[var(--border)] rounded">
             ESC
           </kbd>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close command palette"
-            className="text-[#9FB0C8] hover:text-[#E8EEF7] p-1 rounded-lg"
+            className="text-[var(--text-secondary)] hover:text-[var(--text)] p-1 rounded-lg"
           >
             <X className="w-4 h-4" />
           </button>
@@ -281,7 +281,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         {/* Results */}
         <div className="max-h-[360px] overflow-y-auto p-2 space-y-1">
           {filtered.length === 0 ? (
-            <div className="py-8 text-center text-sm text-[#9FB0C8]">
+            <div className="py-8 text-center text-sm text-[var(--text-secondary)]">
               No matching screens, entities, or scenarios found.
             </div>
           ) : (
@@ -295,13 +295,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   onMouseEnter={() => setSelectedIdx(idx)}
                   onClick={item.onSelect}
                   className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${active
-                      ? "bg-[#22D3EE]/15 border border-[#22D3EE]/45 text-[#E8EEF7]"
-                      : "border border-transparent text-[#CBD5E1] hover:bg-white/[0.05]"
+                      ? "bg-[var(--selected)] border border-[var(--focus)] text-[var(--on-selected)]"
+                      : "border border-transparent text-[var(--text)] hover:bg-[var(--surface-muted)]"
                     }`}
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${active ? "text-[#22D3EE]" : "text-[#9FB0C8]"
+                      className={`w-4 h-4 shrink-0 ${active ? "text-[var(--link)]" : "text-[var(--text-secondary)]"
                         }`}
                     />
                     <div className="min-w-0">
@@ -309,13 +309,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         {item.label}
                       </div>
                       {item.sublabel && (
-                        <div className="text-xs text-[#9FB0C8] truncate">
+                        <div className="text-xs text-[var(--text-secondary)] truncate">
                           {item.sublabel}
                         </div>
                       )}
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-white/[0.06] text-[#9FB0C8] shrink-0">
+                  <span className="text-[12px] font-mono px-2 py-0.5 rounded-md bg-[var(--surface-muted)] text-[var(--text-secondary)] shrink-0">
                     {item.category}
                   </span>
                 </button>
@@ -325,7 +325,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Footer hint */}
-        <div className="px-4 py-2 border-t border-white/[0.08] bg-white/[0.02] flex items-center justify-between text-[11px] text-[#9FB0C8]">
+        <div className="px-4 py-2 border-t border-[var(--border)] bg-[var(--surface-muted)] flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
           <span>↑↓ navigate · ↵ select</span>
           <span className="font-mono">Ctrl+K / ⌘K</span>
         </div>

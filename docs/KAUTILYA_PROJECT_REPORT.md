@@ -1,6 +1,6 @@
 # KAUTILYA — Complete Project Documentation & Engineering Report
 
-> **Project Name:** KAUTILYA — AI-Powered Cyber-Fraud Investigation & Golden-Hour Recovery War Room  
+> **Project Name:** Kautilya: AI Investigator Copilot  
 > **Target Domain:** Indian Law Enforcement / Cyber Crime Cells / RBI / FIU-IND / CERT-In  
 > **Runtime Profile:** 100% On-Premise · Air-Gapped · CPU-Only · Integer Indian Rupees (`₹`) · Synthetic Demo Data  
 > **Repository Root:** `c:\Users\danni\OneDrive\Desktop\Kautilya`  
@@ -43,12 +43,12 @@ Unlike cloud-dependent LLM tools, Kautilya runs **100% locally on CPU** with **s
    - **Block D (`e747e89`):** Federated learning simulation (`FedAvg`) and GNN structural features vs. XGBoost comparison (`backend/kautilya/federated/`).
    - **Block E (`9adf40d`, `a57da9c`):** Network timeline slider, GitHub Actions CI, `CHANGELOG.md`, `CLAIMS_VS_BUILT.md`.
 
-### Phase B — Forensic APIs & React 18 War Room Screens 1–11 (`048808a` → `1eea746`)
+### Phase B — Forensic APIs & React 18 Dashboard Screens 1–11 (`048808a` → `1eea746`)
 4. **Read-Only Forensic & Screens 6–10 APIs (`048808a`, `b7ffaa2`)**
    - Added `/cases/{id}/accounts/{aid}`, `/replay`, `/what-if`, `/audit/verify`, `/agents`, `/evidence`, `/crypto`, `/copilot`, `/legal`.
    - Fixed Copilot `query_engine.py` for single-letter IDs (`Z`) and `24 hours` time windows.
 5. **React 18 + TypeScript + Vite + Tailwind Frontend (`263c6c6` → `a7f6a15`)**
-   - Implemented **11 interactive War Room screens**:
+   - Implemented **11 interactive dashboard screens**:
      1. Ingestion & Case Vault (`IngestionStudio`)
      2. Alert Queue (`AlertQueue`)
      3. Money-Flow Graph & Node Inspector (`MoneyFlowGraph`, `NodeInspector`)

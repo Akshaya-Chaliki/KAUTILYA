@@ -128,7 +128,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
       {/* Controls + Visual Live Trail Map */}
       <div className="k-card space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="text-base font-bold text-[#F1F5F9]">
+          <div className="text-base font-bold text-[var(--text)]">
             Chronological Replay Map
           </div>
 
@@ -137,17 +137,17 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
             role="group"
             aria-label="Replay speed"
           >
-            <span className="text-xs text-[#8A9BB3] mr-1">Speed:</span>
+            <span className="text-xs text-[var(--text-secondary)] mr-1">Speed:</span>
             {REPLAY_SPEEDS.map((spd: ReplaySpeed) => (
               <button
                 key={spd}
                 type="button"
                 onClick={() => setState((s) => ({ ...s, speed: spd }))}
                 aria-pressed={state.speed === spd}
-                className={`px-3 py-1.5 rounded-xl text-xs font-mono border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-mono border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${
                   state.speed === spd
-                    ? "bg-[#22D3EE]/16 border-[#22D3EE] text-[#22D3EE] font-semibold"
-                    : "bg-[#080C14] border-white/[0.1] text-[#CBD5E1] hover:border-[#22D3EE]/40"
+                    ? "bg-[var(--selected)] border-[var(--primary)] text-[var(--link)] font-semibold"
+                    : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)]"
                 }`}
               >
                 {spd}x
@@ -157,7 +157,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
         </div>
 
         {/* Live SVG Step Topology Preview */}
-        <div className="rounded-xl bg-[#080C14] border border-white/[0.08] p-3">
+        <div className="rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] p-3">
           <svg
             viewBox="0 0 840 240"
             className="w-full h-44 sm:h-48"
@@ -175,7 +175,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                   y1={p1.y}
                   x2={p2.x}
                   y2={p2.y}
-                  stroke={isCurrent ? "#22D3EE" : "#475569"}
+                  stroke={isCurrent ? "var(--primary)" : "#475569"}
                   strokeWidth={isCurrent ? 3 : 1.5}
                   strokeDasharray={isCurrent ? "6 4" : undefined}
                   opacity={isCurrent ? 1 : 0.65}
@@ -200,11 +200,11 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                         ? "#0C2432"
                         : active
                           ? "#111827"
-                          : "#080C14"
+                          : "var(--canvas)"
                     }
                     stroke={
                       isCurrentReceiver
-                        ? "#22D3EE"
+                        ? "var(--primary)"
                         : isCurrentSender
                           ? "#E2E8F0"
                           : active
@@ -231,9 +231,9 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
         </div>
 
         {/* Cyan Progress Bar */}
-        <div className="h-1.5 w-full rounded-full bg-[#080C14] border border-white/[0.08] overflow-hidden">
+        <div className="h-1.5 w-full rounded-full bg-[var(--surface-muted)] border border-[var(--border)] overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-[#06B6D4] to-[#22D3EE] transition-all duration-200"
+            className="h-full from-[var(--primary)] to-[var(--primary)] transition-all duration-200"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -321,7 +321,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
             />
             <span
               data-testid="replay-step-counter"
-              className="text-xs font-mono font-semibold text-[#22D3EE] shrink-0 tabular-nums"
+              className="text-xs font-mono font-semibold text-[var(--link)] shrink-0 tabular-nums"
             >
               Step {state.currentStep} / {replay.total_steps}
             </span>
@@ -339,10 +339,10 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
             return (
               <div
                 data-testid="replay-active-txn"
-                className="rounded-xl bg-[#080C14] border border-[#22D3EE]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-4 tabular-nums"
+                className="rounded-xl bg-[var(--surface-muted)] border border-[var(--primary)] px-4 py-3 flex flex-wrap items-center justify-between gap-4 tabular-nums"
               >
                 <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-                  <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-[#162033] text-[#22D3EE]">
+                  <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] text-[var(--link)]">
                     {formatUtrRef(
                       currentStepData.txn_id,
                       currentStepData.channel,
@@ -352,35 +352,35 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                     )}
                   </span>
 
-                  <div className="px-3 py-1.5 rounded-xl bg-[#0F1624] border border-white/[0.08] text-sm">
-                    <span className="font-semibold text-[#F1F5F9]">
+                  <div className="px-3 py-1.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-sm">
+                    <span className="font-semibold text-[var(--text)]">
                       {fromInfo.displayName}
                     </span>{" "}
-                    <code className="font-mono text-xs text-[#8A9BB3]">
+                    <code className="font-mono text-xs text-[var(--text-secondary)]">
                       {fromInfo.idTag}
                     </code>
                   </div>
 
                   <div className="flex items-center gap-2 text-xs font-mono">
-                    <span className="hidden sm:inline-block w-6 border-t-2 border-dashed border-[#22D3EE]" />
-                    <span className="px-2.5 py-1 rounded-lg bg-[#22D3EE]/15 text-[#22D3EE] font-bold">
+                    <span className="hidden sm:inline-block w-6 border-t-2 border-dashed border-[var(--primary)]" />
+                    <span className="px-2.5 py-1 rounded-lg bg-[var(--selected)] text-[var(--link)] font-bold">
                       {formatINR(currentStepData.amount)} ·{" "}
                       {currentStepData.channel}
                     </span>
-                    <ArrowRight className="w-4 h-4 text-[#22D3EE]" />
+                    <ArrowRight className="w-4 h-4 text-[var(--link)]" />
                   </div>
 
-                  <div className="px-3 py-1.5 rounded-xl bg-[#0F1624] border border-[#22D3EE]/40 text-sm">
-                    <span className="font-semibold text-[#F1F5F9]">
+                  <div className="px-3 py-1.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--primary)] text-sm">
+                    <span className="font-semibold text-[var(--text)]">
                       {toInfo.displayName}
                     </span>{" "}
-                    <code className="font-mono text-xs text-[#8A9BB3]">
+                    <code className="font-mono text-xs text-[var(--text-secondary)]">
                       {toInfo.idTag}
                     </code>
                   </div>
                 </div>
 
-                <span className="font-mono text-xs text-[#CBD5E1]">
+                <span className="font-mono text-xs text-[var(--text)]">
                   {formatIstTimestamp(currentStepData.timestamp)}
                 </span>
               </div>
@@ -391,12 +391,12 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
       {/* Split View: Appearing Edges vs Cumulative Balances */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="k-glass-solid p-5 sm:p-6">
-          <h3 className="text-base font-bold text-[#F1F5F9] mb-3">
+          <h3 className="text-base font-bold text-[var(--text)] mb-3">
             Visible Transfers ({visibleSteps.length} / {replay.total_steps})
           </h3>
           <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
             <table className="w-full text-[13px] text-left tabular-nums">
-              <thead className="text-xs font-semibold text-[#8A9BB3] border-b border-white/[0.08] sticky top-0 bg-[#0F1624]">
+              <thead className="text-xs font-semibold text-[var(--text-secondary)] border-b border-[var(--border)] sticky top-0 bg-[var(--surface-muted)]">
                 <tr>
                   <th className="py-2.5 pr-2">UTR / Ref</th>
                   <th className="py-2.5 pr-2">From → To</th>
@@ -404,7 +404,7 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                   <th className="py-2.5 pr-2">Time (IST)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-[var(--border)]">
                 {visibleSteps.map((s) => {
                   const isCurrent = s.step === state.currentStep;
                   const fInfo = getEntityDisplay(s.from_account, role);
@@ -414,26 +414,26 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                       key={s.txn_id}
                       className={
                         isCurrent
-                          ? "bg-[#22D3EE]/12 text-[#F1F5F9]"
-                          : "text-[#CBD5E1] hover:bg-white/[0.03]"
+                          ? "bg-[var(--selected)] text-[var(--text)]"
+                          : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
                       }
                     >
-                      <td className="py-2.5 pr-2 font-mono text-xs text-[#8A9BB3]">
+                      <td className="py-2.5 pr-2 font-mono text-xs text-[var(--text-secondary)]">
                         <div>{s.txn_id}</div>
                         <div>{s.channel}</div>
                       </td>
                       <td className="py-2.5 pr-2">
-                        <div className="font-medium text-[#F1F5F9]">
+                        <div className="font-medium text-[var(--text)]">
                           {fInfo.displayName} → {tInfo.displayName}
                         </div>
-                        <div className="font-mono text-xs text-[#8A9BB3]">
+                        <div className="font-mono text-xs text-[var(--text-secondary)]">
                           {fInfo.idTag} → {tInfo.idTag}
                         </div>
                       </td>
-                      <td className="py-2.5 pr-2 font-mono text-right font-semibold text-[#F1F5F9]">
+                      <td className="py-2.5 pr-2 font-mono text-right font-semibold text-[var(--text)]">
                         {formatINR(s.amount)}
                       </td>
-                      <td className="py-2.5 font-mono text-xs text-[#8A9BB3] whitespace-nowrap">
+                      <td className="py-2.5 font-mono text-xs text-[var(--text-secondary)] whitespace-nowrap">
                         {formatIstTimestamp(s.timestamp)}
                       </td>
                     </tr>
@@ -445,12 +445,12 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
         </div>
 
         <div className="k-glass-solid p-5 sm:p-6">
-          <h3 className="text-base font-bold text-[#F1F5F9] mb-3">
+          <h3 className="text-base font-bold text-[var(--text)] mb-3">
             Cumulative Account Balances at Step {state.currentStep}
           </h3>
           <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
             <table className="w-full text-[13px] text-left tabular-nums">
-              <thead className="text-xs font-semibold text-[#8A9BB3] border-b border-white/[0.08] sticky top-0 bg-[#0F1624]">
+              <thead className="text-xs font-semibold text-[var(--text-secondary)] border-b border-[var(--border)] sticky top-0 bg-[var(--surface-muted)]">
                 <tr>
                   <th className="py-2.5 pr-2">Account</th>
                   <th className="py-2.5 pr-2">Role</th>
@@ -458,40 +458,40 @@ export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
                   <th className="py-2.5 text-right">Activity</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-[var(--border)]">
                 {balanceRows.map((row) => (
                   <tr
                     key={row.accountId}
                     className={
                       row.isReceiver
-                        ? "bg-[#22D3EE]/[0.08]"
+                        ? "bg-[var(--primary)]/[0.08]"
                         : row.isSender
-                          ? "bg-[#162033]/65"
-                          : "hover:bg-white/[0.03]"
+                          ? "bg-[var(--surface-muted)]"
+                          : "hover:bg-[var(--surface-muted)]"
                     }
                   >
                     <td className="py-2.5 pr-2">
                       <EntityLabel accountId={row.accountId} role={role} />
                     </td>
-                    <td className="py-2.5 pr-2 capitalize text-[#8A9BB3]">
+                    <td className="py-2.5 pr-2 capitalize text-[var(--text-secondary)]">
                       {row.type}
                     </td>
                     <td
                       className={`py-2.5 pr-2 font-mono text-right font-semibold ${
                         row.balance > 0
-                          ? "text-[#F1F5F9]"
-                          : "text-[#8A9BB3]"
+                          ? "text-[var(--text)]"
+                          : "text-[var(--text-secondary)]"
                       }`}
                     >
                       {formatINR(row.balance)}
                     </td>
                     <td className="py-2.5 text-right text-xs font-medium">
                       {row.isReceiver ? (
-                        <span className="text-[#22D3EE]">Credited</span>
+                        <span className="text-[var(--link)]">Credited</span>
                       ) : row.isSender ? (
-                        <span className="text-[#CBD5E1]">Debited</span>
+                        <span className="text-[var(--text)]">Debited</span>
                       ) : (
-                        <span className="text-[#6B7C93]">—</span>
+                        <span className="text-[var(--text-secondary)]">—</span>
                       )}
                     </td>
                   </tr>

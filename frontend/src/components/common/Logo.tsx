@@ -7,7 +7,6 @@ interface LogoProps {
   variant?: LogoVariant;
   size?: LogoSize;
   className?: string;
-  showCaption?: boolean;
   tone?: "accent" | "inherit";
 }
 
@@ -31,12 +30,11 @@ export const Logo: React.FC<LogoProps> = ({
   variant = "mark",
   size = "md",
   className = "",
-  showCaption = true,
   tone = "accent",
 }) => {
   const isAnimated = variant === "animated";
   const isLockup = variant === "lockup" || variant === "animated";
-  const iconColor = tone === "accent" ? "text-[#22D3EE]" : "text-current";
+  const iconColor = tone === "accent" ? "text-[var(--link)]" : "text-current";
 
   const svgMark = (
     <svg
@@ -161,15 +159,6 @@ export const Logo: React.FC<LogoProps> = ({
         >
           KAUTILYA
         </span>
-        {showCaption && (
-          <span
-            className={`text-[11px] font-medium tracking-[0.18em] opacity-75 mt-1 ${
-              isAnimated ? "k-tagline-enter" : ""
-            }`}
-          >
-            WAR ROOM
-          </span>
-        )}
       </span>
     </span>
   );

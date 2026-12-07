@@ -53,17 +53,17 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       onClick={dismiss}
       role="button"
       tabIndex={0}
-      aria-label="Kautilya War Room loading splash screen, click or press any key to skip"
-      className="fixed inset-0 z-50 bg-[#0B0F17] text-[#F1F5F9] flex flex-col items-center justify-center p-6 cursor-pointer select-none"
+      aria-label="Kautilya loading splash screen, click or press any key to skip"
+      className="fixed inset-0 z-50 bg-[var(--canvas)] text-[var(--text)] flex flex-col items-center justify-center p-6 cursor-pointer select-none"
     >
       <div className="flex flex-col items-center gap-6">
         <Logo variant="animated" size="xl" />
 
-        <div className="w-60 h-0.5 rounded-full bg-[#1A2233] overflow-hidden">
-          <div className="h-full w-full bg-[#22D3EE] k-splash-bar" />
+        <div className="w-60 h-0.5 rounded-full bg-[var(--border)] overflow-hidden">
+          <div className="h-full w-full bg-[var(--primary)] k-splash-bar" />
         </div>
 
-        <p className="text-xs text-[#94A3B8] k-tagline-enter">
+        <p className="text-xs text-[var(--text-secondary)] k-tagline-enter">
           Follow the money · Click or press any key to continue
         </p>
       </div>

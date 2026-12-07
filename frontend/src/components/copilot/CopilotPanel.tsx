@@ -136,7 +136,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
             </form>
 
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-[#8A9BB3] mr-1">Examples:</span>
+              <span className="text-[var(--text-secondary)] mr-1">Examples:</span>
               {SAMPLE_QUESTIONS.map((q) => (
                 <button
                   key={q}
@@ -145,7 +145,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                     setQuery(q);
                     void execute(q);
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-[#162033] border border-white/[0.08] hover:border-[#22D3EE]/50 hover:text-[#22D3EE] text-[#CBD5E1] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                  className="px-3 py-1.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--link)] text-[var(--text)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
                 >
                   {q}
                 </button>
@@ -157,10 +157,10 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
             <div
               data-testid="copilot-result-card"
               className={`k-glass-solid p-5 sm:p-6 space-y-4 ${
-                result.accepted ? "" : "!border-[#EF4444]/60"
+                result.accepted ? "" : "!border-[var(--critical-border)]"
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span
@@ -170,22 +170,22 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                     >
                       {result.accepted ? "Accepted plan" : "Rejected"}
                     </span>
-                    <span className="font-mono text-xs text-[#F1F5F9] font-semibold">
+                    <span className="font-mono text-xs text-[var(--text)] font-semibold">
                       {result.intent}
                     </span>
                   </div>
-                  <p className="text-sm text-[#8A9BB3]">
+                  <p className="text-sm text-[var(--text-secondary)]">
                     {streamedDesc}
                     {streaming ? (
                       <span
                         aria-hidden="true"
-                        className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-[#22D3EE] animate-pulse"
+                        className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-[var(--primary)] animate-pulse"
                       />
                     ) : null}
                   </p>
                 </div>
 
-                <div className="k-tile text-xs font-mono text-[#CBD5E1] max-w-full overflow-x-auto">
+                <div className="k-tile text-xs font-mono text-[var(--text)] max-w-full overflow-x-auto">
                   {JSON.stringify(result.parameters)}
                 </div>
               </div>
@@ -193,15 +193,15 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
               {!result.accepted && result.rejection_reason && (
                 <div
                   data-testid="copilot-rejection-banner"
-                  className="rounded-xl bg-[#EF4444]/14 border border-[#EF4444]/40 p-4 text-sm text-[#FCA5A5] flex items-start gap-2.5"
+                  className="rounded-xl bg-[var(--critical-soft)] border border-[var(--critical-border)] p-4 text-sm text-[var(--critical)] flex items-start gap-2.5"
                 >
-                  <ShieldAlert className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
+                  <ShieldAlert className="w-4 h-4 text-[var(--critical)] shrink-0 mt-0.5" />
                   <span>{result.rejection_reason}</span>
                 </div>
               )}
 
               {result.accepted && result.error && (
-                <div className="rounded-xl bg-[#F59E0B]/14 border border-[#F59E0B]/40 p-3 text-sm text-[#FCD34D]">
+                <div className="rounded-xl bg-[var(--high-soft)] border border-[var(--high-border)] p-3 text-sm text-[var(--high)]">
                   {result.error}
                 </div>
               )}
@@ -209,14 +209,14 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
               {result.accepted && Array.isArray(result.data) && (
                 <div className="space-y-3">
                   {result.data.length === 0 ? (
-                    <p className="text-sm text-[#8A9BB3]">
+                    <p className="text-sm text-[var(--text-secondary)]">
                       Query executed cleanly with 0 matching records.
                     </p>
                   ) : typeof result.data[0] === "object" &&
                     result.data[0] !== null ? (
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm text-left tabular-nums">
-                        <thead className="text-xs font-semibold text-[#8A9BB3] border-b border-white/[0.08]">
+                        <thead className="text-xs font-semibold text-[var(--text-secondary)] border-b border-[var(--border)]">
                           <tr>
                             {Object.keys(
                               result.data[0] as Record<string, unknown>
@@ -227,17 +227,17 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                             ))}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-white/[0.06]">
+                        <tbody className="divide-y divide-[var(--border)]">
                           {(result.data as Record<string, unknown>[]).map(
                             (row, i) => (
                               <tr
                                 key={i}
-                                className="text-[#E2E8F0] hover:bg-white/[0.03]"
+                                className="text-[var(--text)] hover:bg-[var(--surface-muted)]"
                               >
                                 {Object.entries(row).map(([k, v]) => (
                                   <td key={k} className="py-2.5 pr-4">
                                     {k === "amount" || k === "total_inflow" ? (
-                                      <span className="font-mono font-semibold text-[#F1F5F9]">
+                                      <span className="font-mono font-semibold text-[var(--text)]">
                                         {formatINR(Number(v))}
                                       </span>
                                     ) : k === "sender" || k === "account" ? (
@@ -265,10 +265,10 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                           key={aid}
                           type="button"
                           onClick={() => onHighlightInGraph(aid)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#162033] border border-white/[0.08] hover:border-[#22D3EE]/50 hover:text-[#22D3EE] px-3 py-1.5 text-xs font-mono text-[#F1F5F9] transition-colors"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--link)] px-3 py-1.5 text-xs font-mono text-[var(--text)] transition-colors"
                         >
                           <span>{maskAccountId(aid, role)}</span>
-                          <ArrowUpRight className="w-3.5 h-3.5 text-[#22D3EE]" />
+                          <ArrowUpRight className="w-3.5 h-3.5 text-[var(--link)]" />
                         </button>
                       ))}
                     </div>
@@ -280,7 +280,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 !Array.isArray(result.data) &&
                 typeof result.data === "object" &&
                 result.data !== null && (
-                  <div className="k-tile text-xs font-mono text-[#CBD5E1] overflow-x-auto">
+                  <div className="k-tile text-xs font-mono text-[var(--text)] overflow-x-auto">
                     {Object.keys(result.data as Record<string, unknown>)
                       .length === 0
                       ? "No shared hardware or director clusters found."
@@ -289,7 +289,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 )}
             </div>
           ) : (
-            <div className="k-card text-center py-10 text-sm text-[#8A9BB3]">
+            <div className="k-card text-center py-10 text-sm text-[var(--text-secondary)]">
               Run a question or pick an example above to inspect graph matches.
             </div>
           )}
@@ -298,7 +298,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
         {/* Right Column: Matched Nodes & Query History */}
         <div className="lg:col-span-4 space-y-6">
           <div className="k-card space-y-3">
-            <h2 className="text-sm font-bold text-[#F1F5F9]">Matched nodes</h2>
+            <h2 className="text-sm font-bold text-[var(--text)]">Matched nodes</h2>
             {result?.accepted && result.highlight_nodes.length > 0 ? (
               <div className="space-y-2">
                 {result.highlight_nodes.map((nid) => (
@@ -306,15 +306,15 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                     key={nid}
                     type="button"
                     onClick={() => onHighlightInGraph(nid)}
-                    className="w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#162033] border border-white/[0.08] hover:border-[#22D3EE]/45 hover:bg-[#22D3EE]/12 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                    className="w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] hover:border-[var(--primary)] hover:bg-[var(--selected)] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
                   >
                     <EntityLabel accountId={nid} role={role} />
-                    <ArrowUpRight className="w-4 h-4 text-[#22D3EE] shrink-0" />
+                    <ArrowUpRight className="w-4 h-4 text-[var(--link)] shrink-0" />
                   </button>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-[#8A9BB3]">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Matched accounts from an accepted query appear here for quick
                 graph inspection.
               </p>
@@ -322,12 +322,12 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           </div>
 
           <div className="k-card space-y-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#F1F5F9]">
-              <History className="w-4 h-4 text-[#22D3EE]" />
+            <div className="flex items-center gap-2 text-sm font-bold text-[var(--text)]">
+              <History className="w-4 h-4 text-[var(--link)]" />
               <span>Query history</span>
             </div>
             {history.length === 0 ? (
-              <p className="text-xs text-[#8A9BB3]">
+              <p className="text-xs text-[var(--text-secondary)]">
                 No queries executed in this session yet.
               </p>
             ) : (
@@ -340,7 +340,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                         setQuery(item);
                         void execute(item);
                       }}
-                      className="w-full text-left k-tile text-xs text-[#CBD5E1] hover:border-[#22D3EE]/40 hover:text-[#22D3EE] transition-colors truncate"
+                      className="w-full text-left k-tile text-xs text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--link)] transition-colors truncate"
                     >
                       {item}
                     </button>

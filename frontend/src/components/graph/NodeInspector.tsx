@@ -71,14 +71,14 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
 
   const riskBadgeClass =
     detail?.risk_level === "HIGH"
-      ? "bg-[#EF4444]/15 text-[#FCA5A5] border-[#EF4444]/40"
+      ? "bg-[var(--critical-soft)] text-[var(--critical)] border-[var(--critical-border)]"
       : detail?.risk_level === "MEDIUM"
-        ? "bg-[#F59E0B]/15 text-[#FCD34D] border-[#F59E0B]/40"
-        : "bg-[#10B981]/15 text-[#6EE7B7] border-[#10B981]/40";
+        ? "bg-[var(--high-soft)] text-[var(--high)] border-[var(--high-border)]"
+        : "bg-[var(--safe-soft)] text-[var(--safe)] border-[var(--success-border)]";
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+      className="fixed inset-0 z-50 bg-[var(--backdrop-scrim)] flex items-center justify-center p-3 sm:p-5"
       onClick={onClose}
     >
       <aside
@@ -91,31 +91,31 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
         className="w-[90vw] max-w-[1400px] max-h-[85vh] k-glass-3 k-modal-enter flex flex-col overflow-hidden"
       >
         {/* Full-Width Sticky Header */}
-        <div className="sticky top-0 z-10 bg-[rgba(18,24,38,0.92)] border-b border-white/[0.08] px-6 py-4 flex items-start justify-between gap-4 shrink-0">
+        <div className="sticky top-0 z-10 bg-[var(--surface-muted)] border-b border-[var(--border)] px-6 py-4 flex items-start justify-between gap-4 shrink-0">
           {loading || !detail || !entityInfo ? (
             <div className="space-y-1.5">
-              <div className="h-5 w-48 rounded bg-[#1A2233] animate-pulse" />
-              <div className="h-4 w-64 rounded bg-[#1A2233] animate-pulse" />
+              <div className="h-5 w-48 rounded bg-[var(--surface-muted)] animate-pulse" />
+              <div className="h-4 w-64 rounded bg-[var(--surface-muted)] animate-pulse" />
             </div>
           ) : (
             <div className="space-y-1 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold text-[#F1F5F9]">
+                <h2 className="text-lg font-bold text-[var(--text)]">
                   {entityInfo.displayName}
                 </h2>
-                <code className="text-xs font-mono px-2 py-0.5 rounded bg-[#1A2233] text-[#CBD5E1]">
+                <code className="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text)]">
                   {entityInfo.idTag}
                 </code>
-                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#1A2233] text-[#CBD5E1] capitalize">
+                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--text)] capitalize">
                   {detail.role}
                 </span>
                 {isTopCollector && (
-                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#22D3EE]/15 text-[#22D3EE]">
+                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[var(--selected)] text-[var(--link)]">
                     Suspected Collector
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
                 {entityInfo.secondaryLine && (
                   <span>{entityInfo.secondaryLine}</span>
                 )}
@@ -134,7 +134,7 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close node inspector"
-            className="p-2 rounded-xl bg-[#1A2233] text-[#94A3B8] hover:text-[#F1F5F9] transition-colors focus:outline-none focus:ring-2 focus:ring-[#22D3EE] shrink-0"
+            className="p-2 rounded-xl bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--focus)] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -145,9 +145,9 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
           <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-5">
             {[0, 1, 2].map((col) => (
               <div key={col} className="space-y-3">
-                <div className="h-4 w-32 rounded bg-[#1A2233] k-shimmer" />
-                <div className="h-32 rounded-xl bg-[#1A2233] k-shimmer" />
-                <div className="h-28 rounded-xl bg-[#1A2233] k-shimmer" />
+                <div className="h-4 w-32 rounded bg-[var(--surface-muted)] k-shimmer" />
+                <div className="h-32 rounded-xl bg-[var(--surface-muted)] k-shimmer" />
+                <div className="h-28 rounded-xl bg-[var(--surface-muted)] k-shimmer" />
               </div>
             ))}
           </div>

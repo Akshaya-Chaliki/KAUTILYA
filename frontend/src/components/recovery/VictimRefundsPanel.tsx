@@ -131,10 +131,10 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
         <div
           data-testid="attribution-error-banner"
           role="alert"
-          className="k-card border-[#EF4444]/45 bg-[#EF4444]/10 flex flex-wrap items-center justify-between gap-4"
+          className="k-card border-[var(--critical-border)] bg-[var(--critical-soft)] flex flex-wrap items-center justify-between gap-4"
         >
-          <div className="flex items-center gap-3 text-sm text-[#FCA5A5]">
-            <AlertCircle className="w-5 h-5 text-[#EF4444] shrink-0" />
+          <div className="flex items-center gap-3 text-sm text-[var(--critical)]">
+            <AlertCircle className="w-5 h-5 text-[var(--critical)] shrink-0" />
             <span>{error}</span>
           </div>
           {onRetry && (
@@ -143,7 +143,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
               onClick={onRetry}
               className="k-btn-secondary px-4 text-xs"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-[#22D3EE]" />
+              <RefreshCw className="w-3.5 h-3.5 text-[var(--link)]" />
               <span>Retry</span>
             </button>
           )}
@@ -193,11 +193,11 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
       return (
         <span className="inline-flex items-center gap-1.5">
           {typeof fallbackIndex === "number" && (
-            <span className="text-xs font-medium text-[#CBD5E1]">
+            <span className="text-xs font-medium text-[var(--text)]">
               Victim #{fallbackIndex + 1}
             </span>
           )}
-          <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-[#162033] text-[#CBD5E1]">
+          <code className="font-mono text-xs px-1.5 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text)]">
             {masked}
           </code>
         </span>
@@ -235,7 +235,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             <div
               role="group"
               aria-label="Attribution method"
-              className="inline-flex rounded-xl bg-[#080C14]/85 border border-white/[0.1] p-1 gap-1"
+              className="inline-flex rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] p-1 gap-1"
             >
               <button
                 type="button"
@@ -244,8 +244,8 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                 onClick={() => onMethodChange("traced")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   method === "traced"
-                    ? "bg-[#22D3EE]/18 text-[#22D3EE] border border-[#22D3EE]/50"
-                    : "text-[#B6C4D8] hover:text-[#F1F5F9]"
+                    ? "bg-[var(--primary)]/18 text-[var(--link)] border border-[var(--primary)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                 }`}
               >
                 Traced pro-rata
@@ -257,8 +257,8 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                 onClick={() => onMethodChange("loss_pro_rata")}
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                   method === "loss_pro_rata"
-                    ? "bg-[#22D3EE]/18 text-[#22D3EE] border border-[#22D3EE]/50"
-                    : "text-[#B6C4D8] hover:text-[#F1F5F9]"
+                    ? "bg-[var(--primary)]/18 text-[var(--link)] border border-[var(--primary)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                 }`}
               >
                 Loss pro-rata
@@ -285,10 +285,10 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
         <div
           data-testid="attribution-error-banner"
           role="alert"
-          className="rounded-2xl bg-[#EF4444]/12 border border-[#EF4444]/45 px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[#FCA5A5]"
+          className="rounded-2xl bg-[var(--critical-soft)] border border-[var(--critical-border)] px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-[var(--critical)]"
         >
           <span className="inline-flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-[#EF4444]" />
+            <AlertCircle className="w-4 h-4 text-[var(--critical)]" />
             <span>{error}</span>
           </span>
           {onRetry && (
@@ -305,45 +305,45 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[#B6C4D8]">Total Lost</div>
+          <div className="text-xs font-medium text-[var(--text-secondary)]">Total Lost</div>
           <div
             data-testid="attribution-total-loss"
-            className="text-2xl font-bold font-mono text-[#F1F5F9]"
+            className="text-2xl font-bold font-mono text-[var(--text)]"
           >
             {formatINR(attribution.total_victim_loss)}
           </div>
         </div>
 
         <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[#B6C4D8]">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
             Total Held (Proposed share)
           </div>
           <div
             data-testid="attribution-total-held"
-            className="text-2xl font-bold font-mono text-[#10B981]"
+            className="text-2xl font-bold font-mono text-[var(--safe)]"
           >
             {formatINR(attribution.total_held)}
           </div>
         </div>
 
         <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[#B6C4D8]">Held Share</div>
+          <div className="text-xs font-medium text-[var(--text-secondary)]">Held Share</div>
           <div
             data-testid="attribution-held-share"
-            className="text-2xl font-bold font-mono text-[#22D3EE]"
+            className="text-2xl font-bold font-mono text-[var(--link)]"
           >
             {heldSharePct}%
           </div>
         </div>
 
         <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[#B6C4D8]">
+          <div className="text-xs font-medium text-[var(--text-secondary)]">
             Victims · Unattributed
           </div>
           <div className="flex items-baseline gap-2">
             <span
               data-testid="attribution-victim-count"
-              className="text-2xl font-bold font-mono text-[#F1F5F9]"
+              className="text-2xl font-bold font-mono text-[var(--text)]"
             >
               {attribution.victims.length}
             </span>
@@ -351,8 +351,8 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
               data-testid="attribution-unattributed"
               className={`text-xs font-mono ${
                 attribution.unattributed_amount > 0
-                  ? "text-[#F59E0B]"
-                  : "text-[#8A9BB3]"
+                  ? "text-[var(--high)]"
+                  : "text-[var(--text-secondary)]"
               }`}
             >
               {formatINR(attribution.unattributed_amount)} unattributed
@@ -365,10 +365,10 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
         <div
           data-testid="attribution-warnings"
           role="alert"
-          className="rounded-2xl bg-[#F59E0B]/12 border border-[#F59E0B]/45 px-5 py-3.5 space-y-1 text-sm text-[#FDE68A]"
+          className="rounded-2xl bg-[var(--high-soft)] border border-[var(--high-border)] px-5 py-3.5 space-y-1 text-sm text-[#FDE68A]"
         >
           <div className="flex items-center gap-2 font-semibold">
-            <AlertTriangle className="w-4 h-4 text-[#F59E0B]" />
+            <AlertTriangle className="w-4 h-4 text-[var(--high)]" />
             <span>Unattributed Shortfall Warning</span>
           </div>
           {attribution.warnings.map((w, idx) => (
@@ -382,9 +382,9 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
       {attribution.total_held === 0 && (
         <div
           data-testid="attribution-zero-held"
-          className="k-tile p-4 flex items-center gap-3 text-xs text-[#FCD34D] border border-[#F59E0B]/35"
+          className="k-tile p-4 flex items-center gap-3 text-xs text-[var(--high)] border border-[var(--high-border)]"
         >
-          <AlertTriangle className="w-4 h-4 text-[#F59E0B] shrink-0" />
+          <AlertTriangle className="w-4 h-4 text-[var(--high)] shrink-0" />
           <span>
             No held intermediary funds remain in this case (₹0 recoverable). All
             proposed shares are ₹0.
@@ -395,7 +395,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
       {victims.length === 0 ? (
         <div
           data-testid="attribution-empty-victims"
-          className="k-card p-8 text-center text-sm text-[#8A9BB3]"
+          className="k-card p-8 text-center text-sm text-[var(--text-secondary)]"
         >
           No victim accounts are recorded for this case.
         </div>
@@ -406,11 +406,11 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             data-testid="victim-refunds-table"
             className="k-glass-2 p-5 space-y-3"
           >
-            <div className="pb-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-[#CBD5E1]">
+            <div className="pb-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-[var(--text)]">
                 1. Victims ({victims.length})
               </div>
-              <span className="text-[11px] text-[#8A9BB3]">
+              <span className="text-[11px] text-[var(--text-secondary)]">
                 Click to inspect trail
               </span>
             </div>
@@ -441,10 +441,10 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                     data-testid={`victim-row-${v.victim_id}`}
                     aria-pressed={isSelected}
                     onClick={() => setSelectedIndex(idx)}
-                    className={`w-full text-left rounded-xl p-3.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                    className={`w-full text-left rounded-xl p-3.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${
                       isSelected
                         ? "k-selected-glass"
-                        : "bg-[#111827]/75 hover:bg-[#162033] border border-white/[0.06]"
+                        : "bg-[var(--surface-muted)] hover:bg-[var(--surface-muted)] border border-[var(--border)]"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -453,10 +453,10 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                         isViewer ? idx : undefined
                       )}
                       <div className="text-right font-mono text-[11px] shrink-0 space-y-0.5">
-                        <div className="text-[#22D3EE]">
+                        <div className="text-[var(--link)]">
                           {v.share_pct.toFixed(2)}% share of held pool
                         </div>
-                        <div className="text-[#8A9BB3]">
+                        <div className="text-[var(--text-secondary)]">
                           {(
                             v.loss_recovery_pct ??
                             (v.loss > 0
@@ -470,29 +470,29 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                     </div>
 
                     <div className="mt-2 flex items-baseline justify-between gap-2 text-xs">
-                      <span className="text-[#8A9BB3]">
+                      <span className="text-[var(--text-secondary)]">
                         Loss:{" "}
-                        <span className="font-mono text-[#F1F5F9]">
+                        <span className="font-mono text-[var(--text)]">
                           {formatINR(v.loss)}
                         </span>
                       </span>
                       <span
                         data-testid={`victim-share-${v.victim_id}`}
-                        className="font-mono font-bold text-sm text-[#10B981]"
+                        className="font-mono font-bold text-sm text-[var(--safe)]"
                       >
                         {formatINR(v.proposed_share)}
                       </span>
                     </div>
 
-                    <div className="mt-2 h-1.5 w-full rounded-full bg-[#080C14]/85 overflow-hidden">
+                    <div className="mt-2 h-1.5 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#22D3EE]"
+                        className="h-full rounded-full bg-[var(--primary)]"
                         style={{ width: `${barWidth}%` }}
                       />
                     </div>
 
                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[11px]">
-                      <span className="text-[#8A9BB3]">
+                      <span className="text-[var(--text-secondary)]">
                         Proposed share, for investigating officer review
                       </span>
                       {diff !== null && (
@@ -500,10 +500,10 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                           data-testid={`victim-diff-${v.victim_id}`}
                           className={`font-mono ${
                             diff > 0
-                              ? "text-[#6EE7B7]"
+                              ? "text-[var(--safe)]"
                               : diff < 0
-                                ? "text-[#FCD34D]"
-                                : "text-[#8A9BB3]"
+                                ? "text-[var(--high)]"
+                                : "text-[var(--text-secondary)]"
                           }`}
                         >
                           {diff > 0
@@ -522,27 +522,27 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
 
             <div
               data-testid="attribution-totals-row"
-              className="pt-3 border-t border-white/[0.08] space-y-1 text-xs"
+              className="pt-3 border-t border-[var(--border)] space-y-1 text-xs"
             >
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-[#F1F5F9]">
+                <span className="font-semibold text-[var(--text)]">
                   Total allocated across victims
                 </span>
-                <span className="font-mono font-bold text-[#10B981]">
+                <span className="font-mono font-bold text-[var(--safe)]">
                   {formatINR(victimsSum)}
                 </span>
               </div>
               {attribution.unattributed_amount > 0 && (
-                <div className="flex items-center justify-between text-[#F59E0B]">
+                <div className="flex items-center justify-between text-[var(--high)]">
                   <span>Unattributed pool</span>
                   <span className="font-mono">
                     {formatINR(attribution.unattributed_amount)}
                   </span>
                 </div>
               )}
-              <div className="flex items-center justify-between text-[#8A9BB3]">
+              <div className="flex items-center justify-between text-[var(--text-secondary)]">
                 <span>Matches held pool total</span>
-                <span className="font-mono font-semibold text-[#F1F5F9]">
+                <span className="font-mono font-semibold text-[var(--text)]">
                   {formatINR(attribution.total_held)}
                 </span>
               </div>
@@ -554,12 +554,12 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             data-testid="victim-trail-panel"
             className="k-glass-2 p-5 space-y-3.5"
           >
-            <div className="pb-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-[#CBD5E1]">
+            <div className="pb-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-[var(--text)]">
                 2. Trail to Holding Accounts
               </div>
               {selectedVictim && (
-                <span className="text-xs font-mono text-[#22D3EE]">
+                <span className="text-xs font-mono text-[var(--link)]">
                   {selectedVictim.paths.length}{" "}
                   {selectedVictim.paths.length === 1 ? "path" : "paths"}
                 </span>
@@ -567,7 +567,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             </div>
 
             {!selectedVictim ? null : selectedVictim.paths.length === 0 ? (
-              <div className="k-tile p-4 text-xs text-[#8A9BB3]">
+              <div className="k-tile p-4 text-xs text-[var(--text-secondary)]">
                 No held fund trail paths recorded for this victim under the
                 selected method.
               </div>
@@ -575,20 +575,20 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
               <div className="space-y-3">
                 {selectedVictim.paths.map((path, pIdx) => (
                   <div key={pIdx} className="k-tile p-3.5 space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono text-[#F1F5F9]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono text-[var(--text)]">
                       {path.map((node, nIdx) => (
                         <React.Fragment key={`${node}-${nIdx}`}>
-                          <span className="px-1.5 py-0.5 rounded bg-[#080C14]/85 border border-white/[0.06]">
+                          <span className="px-1.5 py-0.5 rounded bg-[var(--surface-muted)] border border-[var(--border)]">
                             {formatPathNode(node)}
                           </span>
                           {nIdx < path.length - 1 && (
-                            <ArrowRight className="w-3.5 h-3.5 text-[#22D3EE]" />
+                            <ArrowRight className="w-3.5 h-3.5 text-[var(--link)]" />
                           )}
                         </React.Fragment>
                       ))}
                     </div>
 
-                    <div className="space-y-1.5 pt-1.5 border-t border-white/[0.07]">
+                    <div className="space-y-1.5 pt-1.5 border-t border-[var(--border)]">
                       {path.slice(0, -1).map((fromNode, hIdx) => {
                         const toNode = path[hIdx + 1];
                         const edgeKey = `${fromNode}->${toNode}`;
@@ -604,20 +604,20 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                             key={`${edgeKey}-${hIdx}`}
                             className="flex flex-wrap items-center justify-between gap-2 text-xs"
                           >
-                            <span className="font-mono text-[#CBD5E1]">
+                            <span className="font-mono text-[var(--text)]">
                               {formatPathNode(fromNode)} →{" "}
                               {formatPathNode(toNode)}
                             </span>
                             {matchedSteps.length > 0 ? (
-                              <span className="font-mono text-[#F1F5F9]">
+                              <span className="font-mono text-[var(--text)]">
                                 {formatINR(hopTotal)}
-                                <span className="text-[#8A9BB3] ml-1.5">
+                                <span className="text-[var(--text-secondary)] ml-1.5">
                                   ({primaryStep.channel} ·{" "}
                                   {formatIstTimestamp(primaryStep.timestamp)})
                                 </span>
                               </span>
                             ) : (
-                              <span className="text-[#8A9BB3]">
+                              <span className="text-[var(--text-secondary)]">
                                 Traced hop
                               </span>
                             )}
@@ -636,36 +636,36 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             data-testid="victim-report-summary-panel"
             className="k-glass-2 k-inspector-col-law p-5 space-y-4"
           >
-            <div className="pb-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-[#CBD5E1]">
+            <div className="pb-2.5 border-b border-[var(--border)] flex items-center justify-between gap-2">
+              <div className="text-xs font-semibold text-[var(--text)]">
                 3. Report &amp; Holding Accounts
               </div>
-              <Scale className="w-3.5 h-3.5 text-[#22D3EE]" />
+              <Scale className="w-3.5 h-3.5 text-[var(--link)]" />
             </div>
 
             {selectedVictim && (
               <>
                 <div className="k-tile p-3.5 space-y-1">
-                  <div className="text-xs text-[#8A9BB3]">
+                  <div className="text-xs text-[var(--text-secondary)]">
                     Proposed share, for investigating officer review
                   </div>
-                  <div className="text-xl font-bold font-mono text-[#10B981]">
+                  <div className="text-xl font-bold font-mono text-[var(--safe)]">
                     {formatINR(selectedVictim.proposed_share)}
                   </div>
-                  <div className="text-xs text-[#CBD5E1]">
+                  <div className="text-xs text-[var(--text)]">
                     Method:{" "}
-                    <span className="font-mono text-[#22D3EE]">
+                    <span className="font-mono text-[var(--link)]">
                       {method === "traced" ? "Traced pro-rata" : "Loss pro-rata"}
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <div className="text-xs font-medium text-[#8A9BB3]">
+                  <div className="text-xs font-medium text-[var(--text-secondary)]">
                     Holding Accounts ({selectedVictim.holding_accounts.length})
                   </div>
                   {selectedVictim.holding_accounts.length === 0 ? (
-                    <div className="k-tile p-3 text-xs text-[#8A9BB3]">
+                    <div className="k-tile p-3 text-xs text-[var(--text-secondary)]">
                       No held balances for this victim.
                     </div>
                   ) : (
@@ -676,7 +676,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                           className="k-tile p-3 flex items-center justify-between gap-3 text-xs"
                         >
                           {renderAccountRef(h.account_id)}
-                          <span className="font-mono font-semibold text-[#F1F5F9]">
+                          <span className="font-mono font-semibold text-[var(--text)]">
                             {formatINR(h.amount)}
                           </span>
                         </div>
@@ -686,12 +686,12 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                 </div>
 
                 <div className="k-tile p-3 space-y-1 text-xs">
-                  <div className="text-[#8A9BB3]">Evidence Hash (SHA-256)</div>
+                  <div className="text-[var(--text-secondary)]">Evidence Hash (SHA-256)</div>
                   {activeEvidenceHash ? (
                     isViewer ? (
                       <code
                         data-testid="officer-summary-evidence-hash"
-                        className="font-mono text-[#CBD5E1]"
+                        className="font-mono text-[var(--text)]"
                       >
                         {displayEvidenceHash} (Copy restricted for Viewer)
                       </code>
@@ -702,13 +702,13 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                       />
                     )
                   ) : (
-                    <span className="font-mono text-[#8A9BB3]">
+                    <span className="font-mono text-[var(--text-secondary)]">
                       Generated on report print
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 text-xs text-[#6EE7B7]">
+                <div className="flex items-center gap-2 text-xs text-[var(--safe)]">
                   <ShieldCheck className="w-4 h-4 shrink-0" />
                   <span>Report generation is logged to SHA-256 hash chain</span>
                 </div>
@@ -725,19 +725,19 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
           aria-modal="true"
           aria-label="Investigating Officer Victim Refund Report"
           onClick={() => setReportVictim(null)}
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[var(--backdrop-scrim)] flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-2xl k-glass-3 k-modal-enter p-6 space-y-5 max-h-[85vh] overflow-y-auto print:bg-white print:text-black"
           >
-            <div className="flex items-start justify-between gap-4 pb-3 border-b border-white/[0.08]">
+            <div className="flex items-start justify-between gap-4 pb-3 border-b border-[var(--border)]">
               <div className="space-y-1">
                 <Logo variant="lockup" size="sm" />
-                <h3 className="text-lg font-bold text-[#F1F5F9] pt-1">
+                <h3 className="text-lg font-bold text-[var(--text)] pt-1">
                   Investigating Officer Refund Attribution Report
                 </h3>
-                <p className="text-xs text-[#22D3EE]">
+                <p className="text-xs text-[var(--link)]">
                   Proposed share, for investigating officer review
                 </p>
               </div>
@@ -745,7 +745,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                 type="button"
                 onClick={() => setReportVictim(null)}
                 aria-label="Close officer report"
-                className="text-[#8A9BB3] hover:text-[#F1F5F9] p-1.5 rounded-lg print:hidden"
+                className="text-[var(--text-secondary)] hover:text-[var(--text)] p-1.5 rounded-lg print:hidden"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -753,24 +753,24 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#8A9BB3]">Case ID</div>
-                <div className="font-mono text-[#F1F5F9] break-all">
+                <div className="text-[var(--text-secondary)]">Case ID</div>
+                <div className="font-mono text-[var(--text)] break-all">
                   {attribution.case_id}
                 </div>
               </div>
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#8A9BB3]">Attribution Method</div>
-                <div className="font-mono font-semibold text-[#22D3EE]">
+                <div className="text-[var(--text-secondary)]">Attribution Method</div>
+                <div className="font-mono font-semibold text-[var(--link)]">
                   {method === "traced" ? "Traced pro-rata" : "Loss pro-rata"}
                 </div>
               </div>
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#8A9BB3]">Victim Account</div>
+                <div className="text-[var(--text-secondary)]">Victim Account</div>
                 <div>{renderAccountRef(reportVictim.victim_id)}</div>
               </div>
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#8A9BB3]">Generated Timestamp</div>
-                <div className="font-mono text-[#F1F5F9]">
+                <div className="text-[var(--text-secondary)]">Generated Timestamp</div>
+                <div className="font-mono text-[var(--text)]">
                   {formatIstTimestamp(
                     reportMeta?.generated_at ?? new Date().toISOString()
                   )}
@@ -780,25 +780,25 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#8A9BB3]">Victim Loss</div>
-                <div className="font-mono font-bold text-[#F1F5F9] text-sm">
+                <div className="text-[var(--text-secondary)]">Victim Loss</div>
+                <div className="font-mono font-bold text-[var(--text)] text-sm">
                   {formatINR(reportVictim.loss)}
                 </div>
               </div>
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#8A9BB3]">
+                <div className="text-[var(--text-secondary)]">
                   Proposed share, for investigating officer review
                 </div>
-                <div className="font-mono font-bold text-[#10B981] text-sm">
+                <div className="font-mono font-bold text-[var(--safe)] text-sm">
                   {formatINR(reportVictim.proposed_share)}
                 </div>
               </div>
               <div className="k-tile p-3 space-y-1">
-                <div className="text-[#8A9BB3]">Refund Shares</div>
-                <div className="font-mono font-bold text-[#22D3EE] text-xs">
+                <div className="text-[var(--text-secondary)]">Refund Shares</div>
+                <div className="font-mono font-bold text-[var(--link)] text-xs">
                   {reportVictim.share_pct.toFixed(2)}% share of held pool
                 </div>
-                <div className="font-mono text-[#CBD5E1] text-xs">
+                <div className="font-mono text-[var(--text)] text-xs">
                   {(
                     reportVictim.loss_recovery_pct ??
                     (reportVictim.loss > 0
@@ -814,12 +814,12 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="font-semibold text-[#8A9BB3]">
+              <div className="font-semibold text-[var(--text-secondary)]">
                 Holding Accounts
               </div>
               <div className="k-tile p-3 space-y-1.5">
                 {reportVictim.holding_accounts.length === 0 ? (
-                  <span className="text-[#8A9BB3]">No held balances</span>
+                  <span className="text-[var(--text-secondary)]">No held balances</span>
                 ) : (
                   reportVictim.holding_accounts.map((h, i) => (
                     <div
@@ -827,7 +827,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                       className="flex items-center justify-between gap-2"
                     >
                       {renderAccountRef(h.account_id)}
-                      <span className="font-mono text-[#F1F5F9]">
+                      <span className="font-mono text-[var(--text)]">
                         {formatINR(h.amount)}
                       </span>
                     </div>
@@ -837,10 +837,10 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             </div>
 
             <div className="space-y-2 text-xs">
-              <div className="font-semibold text-[#8A9BB3]">Traced Trail</div>
-              <div className="k-tile p-3 space-y-1.5 font-mono text-[#CBD5E1]">
+              <div className="font-semibold text-[var(--text-secondary)]">Traced Trail</div>
+              <div className="k-tile p-3 space-y-1.5 font-mono text-[var(--text)]">
                 {reportVictim.paths.length === 0 ? (
-                  <span className="text-[#8A9BB3]">No direct paths</span>
+                  <span className="text-[var(--text-secondary)]">No direct paths</span>
                 ) : (
                   reportVictim.paths.map((p, idx) => (
                     <div key={idx}>{p.map(formatPathNode).join(" -> ")}</div>
@@ -850,12 +850,12 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             </div>
 
             <div className="k-tile p-3 space-y-1 text-xs">
-              <div className="text-[#8A9BB3]">Evidence Hash (SHA-256)</div>
+              <div className="text-[var(--text-secondary)]">Evidence Hash (SHA-256)</div>
               {activeEvidenceHash ? (
                 isViewer ? (
                   <code
                     data-testid="officer-report-evidence-hash"
-                    className="font-mono text-[#CBD5E1]"
+                    className="font-mono text-[var(--text)]"
                   >
                     {displayEvidenceHash}
                   </code>
@@ -866,22 +866,22 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                   />
                 )
               ) : (
-                <span className="font-mono text-[#8A9BB3]">
+                <span className="font-mono text-[var(--text-secondary)]">
                   Pending audit record
                 </span>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--border)]">
               <div className="space-y-2">
-                <div className="inline-flex rounded-lg bg-[#080C14]/85 border border-white/[0.08] p-0.5 text-[11px]">
+                <div className="inline-flex rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] p-0.5 text-[11px]">
                   <button
                     type="button"
                     onClick={() => setConsolidatedReport(false)}
                     className={`px-2.5 py-1 rounded-md font-medium ${
                       !consolidatedReport
-                        ? "bg-[#22D3EE]/20 text-[#22D3EE]"
-                        : "text-[#B6C4D8]"
+                        ? "bg-[var(--selected)] text-[var(--link)]"
+                        : "text-[var(--text-secondary)]"
                     }`}
                   >
                     This Victim PDF
@@ -892,8 +892,8 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                     onClick={() => setConsolidatedReport(true)}
                     className={`px-2.5 py-1 rounded-md font-medium ${
                       consolidatedReport
-                        ? "bg-[#22D3EE]/20 text-[#22D3EE]"
-                        : "text-[#B6C4D8]"
+                        ? "bg-[var(--selected)] text-[var(--link)]"
+                        : "text-[var(--text-secondary)]"
                     }`}
                   >
                     Consolidated Case PDF

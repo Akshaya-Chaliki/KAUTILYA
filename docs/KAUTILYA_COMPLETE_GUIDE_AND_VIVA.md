@@ -72,12 +72,12 @@ flowchart TD
         G1 --> CP["Allow-Listed Read-Only Copilot\n(5 Safe Query Intents)"]
     end
 
-    subgraph L5["Layer 5: RBAC War Room, Audit Chain & Signed A4 PDFs"]
+    subgraph L5["Layer 5: RBAC Dashboard, Audit Chain & Signed A4 PDFs"]
         AG --> HG{{"Supervisor Approval Gate\n(viewer / investigator -> 403 Forbidden)"}}
         HG -- "Approve Freezes / Sign PDFs" --> HC["SHA-256 Hash Chain & 5-Leaf Merkle Tree"]
         HC --> PDF["ReportLab A4 PDF Engine + Bundled DejaVu Fonts\n(ISO 18004 QR + DRAFT Watermark)"]
         PDF --> SIG["pyHanko PKCS#7 / CMS Signature\n(Cert Key Outside Git & Frontend)"]
-        HC --> UI["React 18 + TypeScript + Cytoscape.js War Room\n(12 Screens + PII Masking)"]
+        HC --> UI["React 18 + TypeScript + Cytoscape.js Dashboard\n(12 Screens + PII Masking)"]
     end
 ```
 
@@ -98,7 +98,7 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
-    participant UI as React 18 War Room
+    participant UI as React 18 Dashboard
     participant API as FastAPI RBAC Router
     participant SVC as Report Service
     participant RPT as ReportLab + qrcode
@@ -145,7 +145,7 @@ sequenceDiagram
 
 ---
 
-### B. Frontend War Room Screens (`frontend/src/`)
+### B. Frontend Dashboard Screens (`frontend/src/`)
 
 | # | Screen / Component | Key Capabilities |
 |---|---|---|
@@ -192,7 +192,7 @@ sequenceDiagram
 - **ReportLab** (`4.4.6`), **pyHanko** (`0.38.2`), **pyhanko-certvalidator** (`0.33.0`), **qrcode** (`8.2`), **cryptography** (`50.0.2`), **PyMuPDF (`fitz`)**, **OpenCV (`cv2`)**, local **DejaVuSans** TTF font family — A4 vector PDF layout (`₹` embedding), ISO 18004 QR codes, PKCS#7/CMS signatures, automated verification.
 
 ### Frontend (`frontend/package.json`)
-- **React 18** (`^18.3.1`), **TypeScript** (`^5.6.3`), **Vite** (`^5.4.11`), **Tailwind CSS** (`^3.4.15`) — air-gapped War Room SPA & glassmorphism design system.
+- **React 18** (`^18.3.1`), **TypeScript** (`^5.6.3`), **Vite** (`^5.4.11`), **Tailwind CSS** (`^3.4.15`) — air-gapped dashboard SPA & design system.
 - **Cytoscape.js** (`^3.30.2`) — interactive financial trail topology.
 - **Axios** (`^1.7.7`), **Lucide React** (`^0.460.0`) — typed HTTP client with `X-Kautilya-Role` header injection & binary PDF Blob downloads.
 
