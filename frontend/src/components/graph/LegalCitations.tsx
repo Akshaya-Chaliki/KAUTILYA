@@ -18,21 +18,22 @@ export const LegalCitations: React.FC<LegalCitationsProps> = ({
   return (
     <section
       aria-label="Legal Basis"
-      className="k-inspector-col k-inspector-col-law flex flex-col gap-3.5 min-h-0"
+      className="flex flex-col gap-2"
     >
-      <div className="pb-2 border-b border-[var(--border)] shrink-0">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
-          Law · Legal Basis
-        </div>
-      </div>
+      <h3 className="border-b border-[var(--hairline)] pb-1 text-[13px] font-semibold text-[var(--ink)]">
+        Legal basis
+      </h3>
 
-      <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
-        <BookOpen className="w-3.5 h-3.5 text-[var(--link)]" />
+      <div className="flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
+        <BookOpen className="w-3.5 h-3.5 text-[var(--violet)]" />
         <span>Legal Citations (TF-IDF RAG)</span>
       </div>
+      <p className="text-[11px] text-[var(--ink-muted)]">
+        Matched by text similarity. Verify with a legal source.
+      </p>
 
       {citations.length === 0 ? (
-        <div className="k-tile !p-3 text-xs text-[var(--text-secondary)]">
+        <div className="border-b border-[var(--hairline)] pb-2 text-xs text-[var(--ink-muted)]">
           No statutory chunks matched above threshold.
         </div>
       ) : (
@@ -40,29 +41,28 @@ export const LegalCitations: React.FC<LegalCitationsProps> = ({
           {citations.map((cit) => {
             const isOpen = Boolean(expanded[cit.chunk_id]);
             return (
-              <div key={cit.chunk_id} className="k-tile !p-3 space-y-1.5">
+              <div key={cit.chunk_id} className="border-b border-[var(--hairline)] pb-2 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-mono font-semibold text-[var(--text)]">
+                  <span className="font-semibold text-[var(--ink)]">
                     {cit.document}
                   </span>
-                  <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-[var(--selected)] text-[var(--link)] border border-[var(--primary)] shrink-0">
+                  <span className="text-[11px] px-2 py-0.5 rounded-[var(--r-input)] bg-[var(--violet-tint)] text-[var(--violet)] shrink-0">
                     score {cit.score.toFixed(2)}
                   </span>
                 </div>
-                <div className="text-xs font-medium text-[var(--text)] leading-snug">
+                <div className="text-xs font-medium text-[var(--ink)] leading-snug">
                   {cit.section}
                 </div>
                 <p
-                  className={`text-xs text-[var(--text-secondary)] leading-relaxed ${
-                    isOpen ? "" : "line-clamp-3"
-                  }`}
+                  className={`text-xs text-[var(--ink-muted)] leading-relaxed ${isOpen ? "" : "line-clamp-3"
+                    }`}
                 >
                   {cit.text}
                 </p>
                 <button
                   type="button"
                   onClick={() => toggleExpand(cit.chunk_id)}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--link)] hover:text-[var(--link)] transition-colors"
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--violet)] hover:text-[var(--violet)] transition-colors"
                 >
                   <span>{isOpen ? "Collapse" : "Expand"}</span>
                   {isOpen ? (

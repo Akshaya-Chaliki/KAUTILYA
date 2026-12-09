@@ -1,16 +1,13 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Check,
-  Clock,
   Copy,
   ExternalLink,
-  Landmark,
-  ShieldCheck,
-  TrendingUp,
 } from "lucide-react";
 import type {
   AlertItem,
@@ -47,6 +44,22 @@ interface AlertQueueProps {
 type RiskFilter = "high" | "all";
 type RoleFilter = "all" | "mule" | "company" | "control" | "offramp";
 type SortMode = "risk" | "freezable";
+type CopyState = "idle" | "copied" | "failed";
+
+const SEGMENT_GROUP =
+  "inline-flex rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] p-0.5";
+
+function segmentClass(active: boolean): string {
+  return `h-7 rounded-[var(--r-input)] px-2.5 text-[12px] font-medium ${active
+    ? "bg-[var(--violet-tint)] text-[var(--ink)]"
+    : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+    }`;
+}
+
+function sortClass(active: boolean): string {
+  return `inline-flex items-center gap-1 font-medium hover:text-[var(--ink)] ${active ? "text-[var(--ink)]" : ""
+    }`;
+}
 
 function mapNodeRole(item: AlertItem, topCollector: string): {
   glyph: NodeRoleType;
@@ -69,33 +82,22 @@ function mapNodeRole(item: AlertItem, topCollector: string): {
   }
 }
 
-function getTierMeta(score: number): {
-  label: string;
-  textClass: string;
-  pillClass: string;
-  ringColor: string;
-} {
+function getTierMeta(score: number): { label: string; pillClass: string } {
   if (score >= 90) {
     return {
       label: "Critical",
-      textClass: "text-[var(--accent-coral-text)]",
-      pillClass: "bg-[var(--accent-coral-soft)] text-[var(--accent-coral-text)]",
-      ringColor: "var(--accent-coral)",
+      pillClass: "bg-[var(--critical-tint)] text-[var(--critical-text)]",
     };
   }
   if (score >= 70) {
     return {
       label: "High",
-      textClass: "text-[var(--amber-text)]",
-      pillClass: "bg-[var(--amber-soft)] text-[var(--amber-text)]",
-      ringColor: "var(--amber-text)",
+      pillClass: "bg-[var(--high-tint)] text-[var(--high-text)]",
     };
   }
   return {
     label: "Standard",
-    textClass: "text-[var(--text-secondary)]",
-    pillClass: "bg-[var(--surface-muted)] text-[var(--text-secondary)]",
-    ringColor: "var(--border-strong)",
+    pillClass: "bg-[var(--surface-subtle)] text-[var(--ink-muted)]",
   };
 }
 
@@ -201,7 +203,8 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
   const [sortMode, setSortMode] = useState<SortMode>("risk");
   const [showTechnicalXai, setShowTechnicalXai] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [copiedNote, setCopiedNote] = useState(false);
+  const [copyState, setCopyState] = useState<CopyState>("idle");
+  const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
 
   const [focusedId, setFocusedId] = useState<string | null>(() => {
     if (typeof window !== "undefined") {
@@ -299,19 +302,26 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
     : null;
 
   const totalRecoverable = freezeList?.total_recoverable ?? allFreezableSum;
-  const shareRatio = freezeList ? freezeList.recovery_share : 0.419;
-  const sharePct = `${(shareRatio * 100).toFixed(1)}%`;
+  const sharePct = freezeList
+    ? `${(freezeList.recovery_share * 100).toFixed(1)}%`
+    : "—";
   const hrCount = highRiskCount ?? highRiskAlerts.length;
 
   const handleRowKeyDown = (e: React.KeyboardEvent, idx: number, id: string) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
       const next = visibleAlerts[Math.min(visibleAlerts.length - 1, idx + 1)];
-      if (next) setFocusedId(next.account_id);
+      if (next) {
+        setFocusedId(next.account_id);
+        rowRefs.current[next.account_id]?.focus();
+      }
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       const prev = visibleAlerts[Math.max(0, idx - 1)];
-      if (prev) setFocusedId(prev.account_id);
+      if (prev) {
+        setFocusedId(prev.account_id);
+        rowRefs.current[prev.account_id]?.focus();
+      }
     } else if (e.key === "Enter") {
       e.preventDefault();
       onInspectAccount(id);
@@ -321,7 +331,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
   const renderDetailContent = () => {
     if (!activeAlert || !activeDisplay) {
       return (
-        <div className="p-4 text-[13px] text-[var(--text-secondary)]">
+        <div className="p-4 text-[13px] text-[var(--ink-muted)]">
           Select an account from the table to inspect its risk verdict and flag reasons.
         </div>
       );
@@ -330,254 +340,228 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
     const roleInfo = mapNodeRole(activeAlert, topCollector);
     const tier = getTierMeta(activeAlert.risk_score);
     const freezable = computeFreezable(activeAlert);
+    const shownId = maskAccountId(activeAlert.account_id, role);
     const trailNodes = buildTrailForAccount(activeAlert.account_id, graph);
     const sortedShap = [...activeAlert.shap_reasons].sort(
       (a, b) => Math.abs(b.contribution_pct) - Math.abs(a.contribution_pct)
     );
+    const shownShap = showTechnicalXai ? sortedShap : sortedShap.slice(0, 5);
+    const hiddenCount = sortedShap.length - shownShap.length;
+    const maxContribution = Math.max(
+      1,
+      ...sortedShap.map((s) => Math.abs(s.contribution_pct))
+    );
 
     const handleCopyNote = () => {
-      const note = `${activeDisplay.displayName} (${activeAlert.account_id}) · Score ${formatScore(activeAlert.risk_score)}/100 · ${formatPlainAlertExplanation(activeAlert, role)} · Freezable: ${formatINR(freezable)}`;
-      void navigator.clipboard?.writeText(note);
-      setCopiedNote(true);
-      window.setTimeout(() => setCopiedNote(false), 1500);
+      const note = `${activeDisplay.displayName} (${shownId}). Score ${formatScore(activeAlert.risk_score)}/100. ${formatPlainAlertExplanation(activeAlert, role)}. Freezable: ${formatINR(freezable)}`;
+      const done = (state: CopyState) => {
+        setCopyState(state);
+        window.setTimeout(() => setCopyState("idle"), 1500);
+      };
+      if (!navigator.clipboard) {
+        done("failed");
+        return;
+      }
+      navigator.clipboard.writeText(note).then(
+        () => done("copied"),
+        () => done("failed")
+      );
     };
 
     return (
-      <div
-        data-testid="xai-spotlight-card"
-        className="flex flex-col h-full"
-      >
-        {/* Header: Name + Coral Risk Ring & Pill */}
-        <div className="p-5 border-b border-[var(--border)] flex items-start justify-between gap-4">
+      <div data-testid="xai-spotlight-card" className="flex h-full min-h-0 flex-col">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--hairline)] p-4">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <RoleGlyph role={roleInfo.glyph} color="var(--text-secondary)" />
-              <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+              <RoleGlyph role={roleInfo.glyph} color="var(--ink-muted)" />
+              <h2 className="text-[15px] font-semibold text-[var(--ink)]">
                 {activeDisplay.displayName}
               </h2>
-              <span className="font-mono text-[12px] px-2 py-0.5 rounded-[var(--radius-pill)] bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]">
-                {activeAlert.account_id}
-              </span>
+              <span className="font-mono text-[12px] text-[var(--ink-muted)]">{shownId}</span>
             </div>
-            <div className="text-[12px] text-[var(--text-secondary)]">
-              {roleInfo.label} · {activeDisplay.bankName ?? "Domestic Bank"} ·{" "}
-              {activeDisplay.maskedAccount ?? maskAccountId(activeAlert.account_id, role)} ·{" "}
-              {activeDisplay.kycStatus ?? "Minimum KYC"}
-            </div>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-[12px]">
+              <dt className="text-[var(--ink-muted)]">Role</dt>
+              <dd className="text-[var(--ink)]">{roleInfo.label}</dd>
+              <dt className="text-[var(--ink-muted)]">Bank</dt>
+              <dd className="text-[var(--ink)]">
+                {activeDisplay.bankName ?? "Not recorded"}
+                {activeDisplay.maskedAccount ? `, ${activeDisplay.maskedAccount}` : ""}
+              </dd>
+              <dt className="text-[var(--ink-muted)]">KYC</dt>
+              <dd className="text-[var(--ink)]">{activeDisplay.kycStatus ?? "Not recorded"}</dd>
+            </dl>
           </div>
-
-          <div className="flex flex-col items-end gap-1.5 shrink-0">
-            <div className="relative w-12 h-12 flex items-center justify-center">
-              <svg viewBox="0 0 44 44" className="w-12 h-12 -rotate-90" aria-hidden="true">
-                <circle
-                  cx="22"
-                  cy="22"
-                  r="18"
-                  fill="none"
-                  stroke="var(--border)"
-                  strokeWidth="4"
-                />
-                <circle
-                  cx="22"
-                  cy="22"
-                  r="18"
-                  fill="none"
-                  stroke={tier.ringColor}
-                  strokeWidth="4"
-                  strokeLinecap="round"
-                  strokeDasharray={`${Math.max(0, Math.min(100, activeAlert.risk_score)) * 1.131} 113.1`}
-                />
-              </svg>
-              <span className="absolute font-sans tabular-nums text-[13px] font-semibold text-[var(--text-primary)]">
-                {formatScore(activeAlert.risk_score)}
-              </span>
-            </div>
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-[var(--radius-pill)] text-[12px] font-medium ${tier.pillClass}`}
-            >
-              {tier.label}
-            </span>
-          </div>
+          <span
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-[var(--r-input)] px-2 py-1 text-[12px] font-medium tabular-nums ${tier.pillClass}`}
+          >
+            <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+            {tier.label} {formatScore(activeAlert.risk_score)}
+          </span>
         </div>
 
-        {/* Body: One-line summary, Money path, Stacked flag reasons */}
-        <div className="p-5 space-y-4 flex-1">
-          <p
-            data-testid="xai-plain-verdict"
-            className="text-[14px] text-[var(--text-primary)] leading-snug"
-          >
-            <span className="sr-only">In plain words: </span>
-            {activeAlert.risk_level === "HIGH" && (
-              <span data-testid={`alert-text-${activeAlert.account_id}`} className="sr-only">
-                HIGH RISK —{" "}
-              </span>
-            )}
-            Forwarded {(activeAlert.ptr * 100).toFixed(1)}% of{" "}
-            {formatINR(activeAlert.inflow)} within {activeAlert.dwell_minutes}{" "}
-            minutes; {formatINR(freezable)} freezable now.
-          </p>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          <div className="space-y-1">
+            <p data-testid="xai-plain-verdict" className="text-[13px] leading-5 text-[var(--ink)]">
+              <span className="sr-only">In plain words: </span>
+              {activeAlert.risk_level === "HIGH" && (
+                <span data-testid={`alert-text-${activeAlert.account_id}`} className="sr-only">
+                  HIGH RISK —{" "}
+                </span>
+              )}
+              Forwarded {(activeAlert.ptr * 100).toFixed(1)}% of{" "}
+              {formatINR(activeAlert.inflow)} within {activeAlert.dwell_minutes}{" "}
+              minutes; {formatINR(freezable)} freezable now.
+            </p>
+            <p className="text-[12px] tabular-nums text-[var(--ink-muted)]">
+              Received {formatINR(activeAlert.inflow)}, forwarded{" "}
+              {formatINR(activeAlert.outflow)}
+            </p>
+          </div>
 
-          {/* Money summary & path separated by thin dividers */}
-          <div className="py-3 border-y border-[var(--border)] space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] tabular-nums">
-              <span className="text-[var(--text-secondary)]">
-                Received <strong className="font-semibold text-[var(--text-primary)]">{formatINR(activeAlert.inflow)}</strong>
-              </span>
-              <span className="text-[var(--text-secondary)]">
-                Forwarded <strong className="font-semibold text-[var(--high)]">{formatINR(activeAlert.outflow)}</strong>
-              </span>
-              <span className="text-[var(--text-secondary)]">
-                Freezable <strong className="font-semibold text-[var(--safe)]">{formatINR(freezable)}</strong>
-              </span>
-              <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                <Clock className="w-3.5 h-3.5" strokeWidth={1.5} />
-                <span>{activeAlert.dwell_minutes} min</span>
-              </span>
-            </div>
+          <div className="flex items-baseline justify-between gap-3 border-y border-[var(--hairline)] py-2">
+            <span className="text-[12px] text-[var(--ink-muted)]">Freezable now</span>
+            <strong className="text-[20px] font-semibold tabular-nums text-[var(--ink)]">
+              {formatINR(freezable)}
+            </strong>
+          </div>
 
-            {trailNodes.length > 1 && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[12px]">
-                <span className="text-[var(--text-secondary)] mr-1">Path:</span>
+          {trailNodes.length > 1 && (
+            <div className="space-y-1">
+              <h3 className="text-[12px] font-medium text-[var(--ink-muted)]">
+                Money path (largest transfers)
+              </h3>
+              <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
                 {trailNodes.map((nid, idx) => (
                   <React.Fragment key={nid}>
                     <span
-                      className={`font-mono px-2 py-0.5 rounded-[var(--radius-pill)] border ${
-                        nid === activeAlert.account_id
-                          ? "border-[var(--accent-blue-text)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue-text)] font-semibold"
-                          : "border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-secondary)]"
-                      }`}
+                      title={getEntityDisplay(nid, role).displayName}
+                      className={`rounded-[var(--r-input)] px-1.5 py-0.5 font-mono ${nid === activeAlert.account_id
+                        ? "bg-[var(--violet-tint)] font-semibold text-[var(--ink)]"
+                        : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]"
+                        }`}
                     >
-                      {nid}
+                      {maskAccountId(nid, role)}
                     </span>
                     {idx < trailNodes.length - 1 && (
-                      <ArrowRight className="w-3 h-3 text-[var(--text-secondary)]" strokeWidth={1.5} />
+                      <ArrowRight className="h-3 w-3 text-[var(--ink-muted)]" aria-hidden="true" />
                     )}
                   </React.Fragment>
                 ))}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
-          {/* Why this was flagged — fully visible stacked list */}
-          <div className="space-y-3">
+          <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                Why this was flagged
-              </h3>
-              <div className="inline-flex rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-[12px]">
+              <h3 className="text-[13px] font-semibold text-[var(--ink)]">Why this was flagged</h3>
+              <div className={SEGMENT_GROUP}>
                 <button
                   type="button"
+                  aria-pressed={!showTechnicalXai}
                   onClick={() => setShowTechnicalXai(false)}
-                  className={`px-2.5 py-0.5 rounded-[var(--radius-pill)] font-medium transition-colors ${
-                    !showTechnicalXai
-                      ? "bg-[var(--accent)] text-[var(--accent-text)]"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  }`}
+                  className={segmentClass(!showTechnicalXai)}
                 >
                   Plain English
                 </button>
                 <button
                   type="button"
                   data-testid="xai-mode-technical"
+                  aria-pressed={showTechnicalXai}
                   onClick={() => setShowTechnicalXai(true)}
-                  className={`px-2.5 py-0.5 rounded-[var(--radius-pill)] font-medium transition-colors ${
-                    showTechnicalXai
-                      ? "bg-[var(--accent)] text-[var(--accent-text)]"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  }`}
+                  className={segmentClass(showTechnicalXai)}
                 >
                   Technical
                 </button>
               </div>
             </div>
 
-            <ul className="divide-y divide-[var(--border)]">
-              {sortedShap.map((shap) => {
+            <ul className="space-y-2.5">
+              {shownShap.map((shap) => {
                 const desc = describeShapFeature(shap);
-                const matchedRule = matchRuleForFeature(
-                  shap.feature,
-                  activeAlert.rules
-                );
+                const matchedRule = matchRuleForFeature(shap.feature, activeAlert.rules);
                 const describedRule = matchedRule
                   ? describeRule(matchedRule.name, matchedRule.reason)
                   : null;
-                const increasesRisk = desc.increasesRisk;
+                const up = desc.increasesRisk;
+                const width = (Math.abs(shap.contribution_pct) / maxContribution) * 100;
 
                 return (
-                  <li key={shap.feature} className="py-2 first:pt-0 last:pb-0 space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-[13px] font-medium text-[var(--text-primary)]">
+                  <li key={shap.feature} className="space-y-1">
+                    <div className="flex items-start justify-between gap-2 text-[12px]">
+                      <span className="font-medium text-[var(--ink)]">
                         {showTechnicalXai ? shap.feature : desc.label}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-0.5 tabular-nums text-[12px] font-semibold shrink-0 ${
-                          increasesRisk
-                            ? "text-[var(--critical)]"
-                            : "text-[var(--text-secondary)]"
-                        }`}
+                        className={`inline-flex shrink-0 items-center gap-0.5 font-semibold tabular-nums ${up ? "text-[var(--critical-text)]" : "text-[var(--ink-muted)]"
+                          }`}
                       >
-                        {increasesRisk ? (
-                          <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        {up ? (
+                          <ArrowUpRight className="h-3.5 w-3.5" aria-label="Raises risk" />
                         ) : (
-                          <ArrowDownRight className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          <ArrowDownRight className="h-3.5 w-3.5" aria-label="Lowers risk" />
                         )}
                         {showTechnicalXai
                           ? `SHAP ${desc.shapDeltaFormatted}`
                           : `${shap.contribution_pct.toFixed(1)}%`}
                       </span>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-                      <span className="font-mono">
-                        {showTechnicalXai
-                          ? `${shap.feature}=${shap.value}`
-                          : desc.formattedValue}
-                      </span>
-                      {matchedRule && describedRule && (
-                        <span>
-                          · {showTechnicalXai ? matchedRule.name : describedRule.title}
-                        </span>
-                      )}
+                    <div className="h-1.5 rounded-[2px] bg-[var(--surface-subtle)]" aria-hidden="true">
+                      <div
+                        style={{ width: `${width}%` }}
+                        className={`h-full rounded-[2px] ${up ? "bg-[var(--critical-text)]" : "bg-[var(--hairline-strong)]"
+                          }`}
+                      />
+                    </div>
+                    <div className="text-[11px] text-[var(--ink-muted)]">
+                      {showTechnicalXai ? `${shap.feature}=${shap.value}` : desc.formattedValue}
+                      {matchedRule && describedRule
+                        ? `, ${showTechnicalXai ? matchedRule.name : describedRule.title}`
+                        : ""}
                     </div>
                   </li>
                 );
               })}
             </ul>
 
+            {hiddenCount > 0 && (
+              <p className="text-[11px] text-[var(--ink-muted)]">
+                {hiddenCount} smaller factors are listed under Technical.
+              </p>
+            )}
             {showTechnicalXai && activeAlert.rules.length > 0 && (
-              <div className="text-[12px] text-[var(--text-secondary)] font-mono pt-1">
+              <p className="font-mono text-[11px] text-[var(--ink-muted)]">
                 Rules: {activeAlert.rules.map((r) => r.name).join(", ")}
-              </div>
+              </p>
             )}
           </div>
         </div>
 
-        {/* Footer Actions: Secondary Inspect in graph + Ghost Copy note */}
-        <div className="border-t border-[var(--border)] px-5 py-3.5 flex items-center justify-between gap-2">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--hairline)] px-4 py-2.5">
           <button
             type="button"
             onClick={handleCopyNote}
-            className="h-8 px-3 rounded-[var(--radius-pill)] text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] px-2.5 text-[13px] font-medium text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           >
-            {copiedNote ? (
-              <>
-                <Check className="w-3.5 h-3.5 text-[var(--safe)]" strokeWidth={1.5} />
-                <span>Copied note</span>
-              </>
+            {copyState === "copied" ? (
+              <Check className="h-3.5 w-3.5" />
             ) : (
-              <>
-                <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
-                <span>Copy case note</span>
-              </>
+              <Copy className="h-3.5 w-3.5" />
             )}
+            <span aria-live="polite">
+              {copyState === "copied"
+                ? "Copied note"
+                : copyState === "failed"
+                  ? "Copy failed"
+                  : "Copy case note"}
+            </span>
           </button>
-
           <button
             type="button"
             onClick={() => onInspectAccount(activeAlert.account_id)}
-            className="h-8 px-3.5 rounded-[var(--radius-pill)] border border-[var(--border-strong)] bg-[var(--surface)] text-[13px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
           >
             <span>Inspect in graph</span>
-            <ExternalLink className="w-3.5 h-3.5 text-[var(--accent-blue-text)]" strokeWidth={1.5} />
+            <ExternalLink className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
@@ -585,344 +569,244 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
   };
 
   return (
-    <section aria-label="Alert queue and case overview" className="space-y-4">
-      {/* 1. PAGE HEADER */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section
+      aria-label="Alert queue and case overview"
+      className="flex flex-col gap-3 min-[1100px]:h-[calc(100dvh-264px)] min-[1100px]:min-h-[440px]"
+    >
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[20px] font-semibold text-[var(--text-primary)]">
-            Alert queue
-          </h1>
-          <p className="text-[13px] text-[var(--text-secondary)]">
+          <h1 className="text-[20px] font-semibold text-[var(--ink)]">Alert queue</h1>
+          <p className="text-[13px] text-[var(--ink-muted)]">
             Ranked by laundering risk. Select an account to review its flag drivers.
           </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
           <div
-            role="group"
-            aria-label="Filter alerts"
-            className="inline-flex rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] p-0.5 shadow-[var(--card-shadow)]"
+            data-testid="kpi-row"
+            className="mt-1 flex flex-wrap gap-x-4 text-[12px] tabular-nums text-[var(--ink-muted)]"
           >
-            <button
-              type="button"
-              onClick={() => setRiskFilter("high")}
-              aria-pressed={riskFilter === "high"}
-              className={`h-7 px-3 rounded-[var(--radius-pill)] text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
-                riskFilter === "high"
-                  ? "bg-[var(--accent)] text-[var(--accent-text)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              High risk ({highRiskAlerts.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setRiskFilter("all")}
-              aria-pressed={riskFilter === "all"}
-              className={`h-7 px-3 rounded-[var(--radius-pill)] text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
-                riskFilter === "all"
-                  ? "bg-[var(--accent)] text-[var(--accent-text)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              All ({alerts.length})
-            </button>
-          </div>
-
-          <select
-            aria-label="Filter by role"
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value as RoleFilter)}
-            className="h-8 px-3 text-[13px] rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface)] text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-          >
-            <option value="all">Role: All</option>
-            <option value="mule">Role: Mule</option>
-            <option value="company">Role: Shell firm</option>
-            <option value="control">Role: Collector</option>
-            <option value="offramp">Role: Off-ramp</option>
-          </select>
-
-          <div
-            role="group"
-            aria-label="Sort alerts"
-            className="inline-flex rounded-[var(--radius-pill)] border border-[var(--border)] bg-[var(--surface)] p-0.5 shadow-[var(--card-shadow)]"
-          >
-            <button
-              type="button"
-              onClick={() => setSortMode("risk")}
-              className={`h-7 px-3 rounded-[var(--radius-pill)] text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
-                sortMode === "risk"
-                  ? "bg-[var(--accent)] text-[var(--accent-text)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              Sort: Risk
-            </button>
-            <button
-              type="button"
-              onClick={() => setSortMode("freezable")}
-              className={`h-7 px-3 rounded-[var(--radius-pill)] text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
-                sortMode === "freezable"
-                  ? "bg-[var(--accent)] text-[var(--accent-text)]"
-                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              }`}
-            >
-              Freezable
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. SUMMARY CARDS (stat cards with tinted icon square, small label, large value) */}
-      <div
-        data-testid="kpi-row"
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
-      >
-        <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)] p-4 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-[var(--radius-control)] bg-[var(--icon-tile)] text-[var(--primary)] flex items-center justify-center shrink-0">
-            <ShieldCheck className="w-5 h-5" strokeWidth={1.6} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[12px] font-medium text-[var(--text-secondary)] truncate">
-              Freezable across traced
-            </div>
-            <strong
-              data-testid="kpi-recoverable"
-              className="block mt-0.5 tabular-nums text-[22px] leading-tight font-semibold text-[var(--safe)]"
-            >
-              {formatINR(totalRecoverable)}
-            </strong>
-          </div>
-        </div>
-
-        <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)] p-4 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-[var(--radius-control)] bg-[var(--icon-tile)] text-[var(--primary)] flex items-center justify-center shrink-0">
-            <TrendingUp className="w-5 h-5" strokeWidth={1.6} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[12px] font-medium text-[var(--text-secondary)] truncate">
-              Victim loss recoverable
-            </div>
-            <strong
-              data-testid="kpi-share"
-              className="block mt-0.5 tabular-nums text-[18px] leading-tight font-semibold text-[var(--text)]"
-            >
-              {sharePct}
-            </strong>
-          </div>
-        </div>
-
-        <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)] p-4 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-[var(--radius-control)] bg-[var(--icon-tile)] text-[var(--primary)] flex items-center justify-center shrink-0">
-            <Landmark className="w-5 h-5" strokeWidth={1.6} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-[12px] font-medium text-[var(--text-secondary)] truncate">
-              Collector
-            </div>
-            <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
-              <strong className="text-[14px] font-semibold text-[var(--text)] truncate">
-                {collectorDisplay ? collectorDisplay.displayName : "—"}
+            <span>
+              Freezable across traced{" "}
+              <strong data-testid="kpi-recoverable" className="font-semibold text-[var(--ink)]">
+                {formatINR(totalRecoverable)}
               </strong>
-              <span
-                data-testid="kpi-top-collector"
-                className="font-mono text-[12px] text-[var(--text-secondary)] shrink-0"
-              >
-                {topCollector || "—"}
+            </span>
+            <span>
+              Victim loss recoverable{" "}
+              <strong data-testid="kpi-share" className="font-semibold text-[var(--ink)]">
+                {sharePct}
+              </strong>
+            </span>
+            <span>
+              Collector {collectorDisplay ? collectorDisplay.displayName : ""}{" "}
+              <span data-testid="kpi-top-collector" className="font-mono">
+                {topCollector ? maskAccountId(topCollector, role) : "—"}
               </span>
-            </div>
+            </span>
+            <span>
+              High-risk accounts <strong className="font-semibold text-[var(--ink)]">{hrCount}</strong>
+            </span>
+            {graph && (
+              <span data-testid="kpi-topology" className="sr-only">
+                {graph.nodes.length} accounts · {graph.edges.length} transactions
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)] p-4 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-[var(--radius-control)] bg-[var(--critical-soft)] text-[var(--critical)] flex items-center justify-center shrink-0">
-            <AlertTriangle className="w-5 h-5" strokeWidth={1.6} />
-          </div>
-          <div className="min-w-0">
-            <div className="text-[12px] font-medium text-[var(--text-secondary)] truncate">
-              High-risk accounts
-            </div>
-            <strong className="block mt-0.5 tabular-nums text-[18px] leading-tight font-semibold text-[var(--critical)]">
-              {hrCount}
-            </strong>
-          </div>
-        </div>
-
-        {graph && (
-          <span data-testid="kpi-topology" className="sr-only">
-            {graph.nodes.length} accounts · {graph.edges.length} transactions
-          </span>
+        {onContinueToFreeze && (
+          <button
+            type="button"
+            onClick={onContinueToFreeze}
+            className="inline-flex h-9 items-center gap-2 rounded-[var(--r-input)] bg-[var(--violet)] px-4 text-[13px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)]"
+          >
+            <span>Continue to Freeze plan</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
         )}
       </div>
 
-      {/* 3. MASTER-DETAIL (Table left + ~420px Detail Panel right) */}
-      <div className="flex flex-col min-[1100px]:flex-row items-start gap-4">
-        {/* LEFT: TABLE */}
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div role="group" aria-label="Filter alerts" className={SEGMENT_GROUP}>
+          <button
+            type="button"
+            onClick={() => setRiskFilter("high")}
+            aria-pressed={riskFilter === "high"}
+            className={segmentClass(riskFilter === "high")}
+          >
+            High risk ({highRiskAlerts.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setRiskFilter("all")}
+            aria-pressed={riskFilter === "all"}
+            className={segmentClass(riskFilter === "all")}
+          >
+            All ({alerts.length})
+          </button>
+        </div>
+        <select
+          aria-label="Filter by role"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value as RoleFilter)}
+          className="h-8 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] pl-2.5 pr-7 text-[13px] text-[var(--ink)]"
+        >
+          <option value="all">Role: All</option>
+          <option value="mule">Role: Mule</option>
+          <option value="company">Role: Shell firm</option>
+          <option value="control">Role: Collector</option>
+          <option value="offramp">Role: Off-ramp</option>
+        </select>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 min-[1100px]:flex-row">
         <div
           data-testid="alert-queue-list"
-          className="w-full min-[1100px]:flex-1 min-w-0 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)] overflow-hidden"
+          className="flex min-h-0 w-full min-w-0 flex-col rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] min-[1100px]:flex-1"
         >
           {visibleAlerts.length === 0 ? (
-            <div className="p-8 text-center space-y-3">
-              <p className="text-[14px] text-[var(--text-secondary)]">
-                No accounts match these filters.
-              </p>
+            <div className="space-y-3 p-8 text-center">
+              <p className="text-[13px] text-[var(--ink-muted)]">No accounts match these filters.</p>
               <button
                 type="button"
                 onClick={() => {
                   setRiskFilter("all");
                   setRoleFilter("all");
                 }}
-                className="h-8 px-3 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] text-[13px] text-[var(--text-primary)]"
+                className="h-8 rounded-[var(--r-input)] border border-[var(--hairline-strong)] px-3 text-[13px] text-[var(--ink)]"
               >
                 Clear filters
               </button>
             </div>
           ) : (
             <>
-              <table className="w-full border-collapse text-left text-[13px]">
-                <thead className="sticky top-0 bg-[var(--surface)] border-b border-[var(--border)]">
-                  <tr className="text-[12px] font-medium text-[var(--text-secondary)]">
-                    <th className="py-2.5 pl-4 pr-2 w-10">Rank</th>
-                    <th className="py-2.5 px-2">Account</th>
-                    <th className="py-2.5 px-2">Risk</th>
-                    <th className="py-2.5 px-2 text-right">Forwarded %</th>
-                    <th className="py-2.5 pl-2 pr-4 text-right">Freezable</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--border)]">
-                  {visibleAlerts.map((item, idx) => {
-                    const isFocused = activeAlert?.account_id === item.account_id;
-                    const disp = getEntityDisplay(item.account_id, role);
-                    const roleInfo = mapNodeRole(item, topCollector);
-                    const tier = getTierMeta(item.risk_score);
-                    const freezable = computeFreezable(item);
-                    const fwdPct = Math.min(100, Math.max(0, item.ptr * 100));
-
-                    return (
-                      <tr
-                        key={item.account_id}
-                        data-testid={`alert-card-${item.account_id}`}
-                        tabIndex={0}
-                        onClick={() => {
-                          setFocusedId(item.account_id);
-                          if (window.innerWidth < 1100) setDrawerOpen(true);
-                        }}
-                        onKeyDown={(e) => handleRowKeyDown(e, idx, item.account_id)}
-                        className={`cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)] ${
-                          isFocused
-                            ? "bg-[var(--accent-blue-soft)] shadow-[inset_3px_0_0_var(--accent-blue-text)]"
-                            : "hover:bg-[var(--surface-hover)]"
-                        }`}
-                      >
-                        <td className="py-3 pl-4 pr-2 tabular-nums text-[12px] text-[var(--text-secondary)] align-top">
-                          {idx + 1}
-                        </td>
-                        <td className="py-3 px-2">
-                          <div className="flex items-center gap-2">
-                            <RoleGlyph role={roleInfo.glyph} color="var(--text-secondary)" />
-                            <span className="text-[14px] font-semibold text-[var(--text-primary)]">
-                              {disp.displayName}
-                            </span>
-                            <span className="font-mono text-[12px] text-[var(--text-secondary)]">
-                              {item.account_id}
-                            </span>
-                          </div>
-                          <div className="text-[12px] text-[var(--text-secondary)] mt-0.5 pl-6">
-                            {roleInfo.label} · {disp.bankName ?? "Bank"} ·{" "}
-                            {disp.maskedAccount ?? maskAccountId(item.account_id, role)}
-                          </div>
-                        </td>
-                        <td className="py-3 px-2 whitespace-nowrap align-top">
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[var(--radius-pill)] ${tier.pillClass}`}
-                          >
-                            <span
-                              data-testid={`alert-score-${item.account_id}`}
-                              className="tabular-nums text-[13px] font-semibold"
-                            >
-                              {formatScore(item.risk_score)}
-                            </span>
-                            <span className="text-[12px] font-medium">
-                              {tier.label}
-                            </span>
-                          </span>
-                        </td>
-                        <td className="py-3 px-2 text-right tabular-nums text-[13px] text-[var(--text-primary)] align-top whitespace-nowrap">
-                          {fwdPct.toFixed(1)}%
-                          <span className="sr-only">{formatPtr(item.ptr)}</span>
-                        </td>
-                        <td
-                          className={`py-3 pl-2 pr-4 text-right tabular-nums text-[13px] font-semibold align-top whitespace-nowrap ${
-                            freezable > 0
-                              ? "text-[var(--safe)]"
-                              : "text-[var(--text-secondary)]"
-                          }`}
+              <div className="min-h-0 flex-1 overflow-auto">
+                <table className="w-full border-collapse text-left text-[13px] tabular-nums">
+                  <thead className="sticky top-0 z-10 bg-[var(--surface)]">
+                    <tr className="h-8 border-b border-[var(--hairline)] text-[12px] text-[var(--ink-muted)]">
+                      <th className="w-12 pl-3 pr-2 font-medium">Rank</th>
+                      <th className="px-2 font-medium">Account</th>
+                      <th className="px-2 font-medium">Role</th>
+                      <th className="px-2 font-medium" aria-sort={sortMode === "risk" ? "descending" : "none"}>
+                        <button
+                          type="button"
+                          aria-label="Sort: Risk"
+                          onClick={() => setSortMode("risk")}
+                          className={sortClass(sortMode === "risk")}
                         >
-                          {formatINR(freezable)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          Risk{sortMode === "risk" && <ArrowDown className="h-3 w-3" />}
+                        </button>
+                      </th>
+                      <th className="px-2 text-right font-medium">Forwarded %</th>
+                      <th className="pl-2 pr-3 text-right font-medium" aria-sort={sortMode === "freezable" ? "descending" : "none"}>
+                        <button
+                          type="button"
+                          onClick={() => setSortMode("freezable")}
+                          className={sortClass(sortMode === "freezable")}
+                        >
+                          Freezable{sortMode === "freezable" && <ArrowDown className="h-3 w-3" />}
+                        </button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--hairline)]">
+                    {visibleAlerts.map((item, idx) => {
+                      const isFocused = activeAlert?.account_id === item.account_id;
+                      const disp = getEntityDisplay(item.account_id, role);
+                      const tier = getTierMeta(item.risk_score);
+                      const roleInfo = mapNodeRole(item, topCollector);
+                      const fwdPct = Math.min(100, Math.max(0, item.ptr * 100));
 
-              {/* Table Footer */}
-              <div className="border-t border-[var(--border)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--text-secondary)]">
+                      return (
+                        <tr
+                          key={item.account_id}
+                          ref={(el) => {
+                            rowRefs.current[item.account_id] = el;
+                          }}
+                          data-testid={`alert-card-${item.account_id}`}
+                          tabIndex={0}
+                          aria-selected={isFocused}
+                          onClick={() => {
+                            setFocusedId(item.account_id);
+                            if (window.innerWidth < 1100) setDrawerOpen(true);
+                          }}
+                          onKeyDown={(e) => handleRowKeyDown(e, idx, item.account_id)}
+                          className={`h-8 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--violet)] ${isFocused ? "bg-[var(--violet-tint)]" : "hover:bg-[var(--surface-subtle)]"
+                            }`}
+                        >
+                          <td className="pl-3 pr-2 text-[12px] text-[var(--ink-muted)]">{idx + 1}</td>
+                          <td className="whitespace-nowrap px-2 text-[var(--ink)]">
+                            <span className="font-medium">{disp.displayName}</span>{" "}
+                            <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+                              {maskAccountId(item.account_id, role)}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-2 text-[var(--ink-muted)]">
+                            <span className="inline-flex items-center gap-1.5">
+                              <RoleGlyph role={roleInfo.glyph} color="var(--ink-muted)" />
+                              {roleInfo.label}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-2">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-[var(--r-input)] px-1.5 text-[12px] leading-5 ${tier.pillClass}`}
+                            >
+                              <span data-testid={`alert-score-${item.account_id}`} className="font-semibold">
+                                {formatScore(item.risk_score)}
+                              </span>
+                              <span>{tier.label}</span>
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-2 text-right text-[var(--ink)]">
+                            {fwdPct.toFixed(1)}%
+                            <span className="sr-only">{formatPtr(item.ptr)}</span>
+                          </td>
+                          <td className="whitespace-nowrap pl-2 pr-3 text-right font-medium text-[var(--ink)]">
+                            {formatINR(computeFreezable(item))}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] px-3 py-2 text-[12px] text-[var(--ink-muted)]">
                 <span>
-                  <strong className="tabular-nums text-[var(--text-primary)]">
+                  <strong className="tabular-nums text-[var(--ink)]">
                     {formatINR(flaggedFreezableSum)}
                   </strong>{" "}
                   freezable across {highRiskAlerts.length} flagged accounts
                 </span>
-                {collectorAlert && collectorFreezable > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRiskFilter("all");
-                      setRoleFilter("all");
-                      setSortMode("freezable");
-                    }}
-                    className="text-[var(--accent-link)] hover:underline font-medium"
-                  >
-                    + {formatINR(collectorFreezable)} at collector{" "}
-                    {collectorAlert.account_id} (show all)
-                  </button>
-                )}
+                {collectorAlert &&
+                  collectorAlert.risk_level !== "HIGH" &&
+                  collectorFreezable > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRiskFilter("all");
+                        setRoleFilter("all");
+                        setSortMode("freezable");
+                      }}
+                      className="font-medium text-[var(--violet)] hover:underline"
+                    >
+                      + {formatINR(collectorFreezable)} at collector{" "}
+                      {maskAccountId(collectorAlert.account_id, role)} (show all)
+                    </button>
+                  )}
               </div>
             </>
           )}
         </div>
 
-        {/* RIGHT: ~420px DETAIL PANEL */}
-        <div className="hidden min-[1100px]:block w-[420px] shrink-0 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
+        <div className="hidden min-h-0 w-[400px] shrink-0 rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] min-[1100px]:block">
           {renderDetailContent()}
         </div>
       </div>
 
-      {/* Narrow-width Drawer (< 1100px) */}
       <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <DrawerContent className="p-0 bg-[var(--surface)] border-l border-[var(--border)]">
+        <DrawerContent className="border-l border-[var(--hairline)] bg-[var(--surface)] p-0">
           {renderDetailContent()}
         </DrawerContent>
       </Dialog>
-
-      {/* 4. BOTTOM BAR — ONE PRIMARY ACTION */}
-      <div className="border-t border-[var(--border)] pt-3 flex items-center justify-between gap-3">
-        <span className="text-[13px] text-[var(--text-secondary)]">
-          {hrCount} high-risk accounts reviewed
-        </span>
-        {onContinueToFreeze && (
-          <button
-            type="button"
-            onClick={onContinueToFreeze}
-            className="h-9 px-5 rounded-[var(--radius-pill)] bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-[13px] font-medium inline-flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
-          >
-            <span>Continue to Freeze plan</span>
-            <ArrowRight className="w-4 h-4" strokeWidth={1.5} />
-          </button>
-        )}
-      </div>
     </section>
   );
 };

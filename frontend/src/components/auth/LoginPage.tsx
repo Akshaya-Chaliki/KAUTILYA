@@ -217,48 +217,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   return (
     <div
       data-testid="login-page"
-      className="relative min-h-screen w-full overflow-x-hidden bg-[var(--bg)] text-[var(--text)] flex flex-col justify-between k-no-slashed-zero"
+      className="relative min-h-screen w-full overflow-x-hidden bg-[var(--bg)] text-[var(--ink)] flex flex-col justify-between k-no-slashed-zero"
     >
-      {/* Ambient static lights */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
-        <div
-          className="absolute -top-[180px] -left-[160px] w-[600px] h-[600px] rounded-full"
-          style={{
-            background:
-              "radial-gradient(circle, var(--seal-glow-1) 0%, transparent 70%)",
-          }}
-        />
-        <div
-          className="absolute -bottom-[160px] -right-[140px] w-[500px] h-[500px] rounded-full"
-          style={{
-            background:
-              "radial-gradient(circle, var(--seal-glow-2) 0%, transparent 70%)",
-          }}
-        />
-        {/* Faint static SVG film grain */}
-        <svg
-          className="w-full h-full opacity-[var(--grain-opacity)]"
-        >
-          <filter id="seal-grain">
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.8"
-              numOctaves="3"
-              stitchTiles="stitch"
-            />
-          </filter>
-          <rect width="100%" height="100%" filter="url(#seal-grain)" />
-        </svg>
-      </div>
-
       {/* Top Bar: Brand mark + 3-way Theme Control */}
       <header className="relative z-20 w-full max-w-[1280px] mx-auto px-5 sm:px-8 pt-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <Logo variant="mark" size="sm" />
-          <span className="text-[14px] font-semibold tracking-tight text-[var(--text)] whitespace-nowrap">
+          <span className="text-[14px] font-semibold tracking-tight text-[var(--ink)] whitespace-nowrap">
             Kautilya
           </span>
         </div>
@@ -272,62 +237,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           aria-label="Kautilya session seal overview"
           className="hidden min-[1100px]:flex relative w-[55%] flex-col justify-between self-stretch py-2 pr-4"
         >
-          {/* Faint Money-Flow Ribbon Silhouette behind Left Panel */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 640 520"
-            fill="none"
-            className="pointer-events-none absolute inset-0 w-full h-full opacity-[var(--ribbon-opacity)]"
-          >
-            {/* Five victim-palette curved ribbons merging into one critical off-ramp */}
-            <path
-              d="M 48 80 C 220 80, 340 260, 560 260"
-              stroke="var(--victim-1)"
-              strokeWidth="16"
-              strokeLinecap="round"
-            />
-            <path
-              d="M 48 170 C 220 170, 340 260, 560 260"
-              stroke="var(--victim-2)"
-              strokeWidth="14"
-              strokeLinecap="round"
-            />
-            <path
-              d="M 48 260 C 220 260, 340 260, 560 260"
-              stroke="var(--victim-3)"
-              strokeWidth="18"
-              strokeLinecap="round"
-            />
-            <path
-              d="M 48 350 C 220 350, 340 260, 560 260"
-              stroke="var(--victim-4)"
-              strokeWidth="14"
-              strokeLinecap="round"
-            />
-            <path
-              d="M 48 440 C 220 440, 340 260, 560 260"
-              stroke="var(--victim-5)"
-              strokeWidth="16"
-              strokeLinecap="round"
-            />
-            {/* Single slow 8s CSS pulse along one ribbon */}
-            <path
-              d="M 48 170 C 220 170, 340 260, 560 260"
-              stroke="var(--link)"
-              strokeWidth="4"
-              strokeLinecap="round"
-              className="k-ribbon-pulse"
-            />
-            {/* Five source column nodes */}
-            <circle cx="48" cy="80" r="10" fill="var(--victim-1)" />
-            <circle cx="48" cy="170" r="10" fill="var(--victim-2)" />
-            <circle cx="48" cy="260" r="10" fill="var(--victim-3)" />
-            <circle cx="48" cy="350" r="10" fill="var(--victim-4)" />
-            <circle cx="48" cy="440" r="10" fill="var(--victim-5)" />
-            {/* Critical off-ramp node */}
-            <circle cx="560" cy="260" r="16" fill="var(--critical)" />
-          </svg>
-
           {/* Center: Seal Emblem + Caption + Story Copy */}
           <div className="relative z-10 flex flex-col items-start gap-5 my-auto py-4">
             <div className="flex flex-col items-center gap-2">
@@ -337,8 +246,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 innerFilled={sealed}
                 sealed={sealed}
               />
-              <p className="text-[13px] text-[var(--text-secondary)]">
-                Session seal · nonce{" "}
+              <p className="text-[13px] text-[var(--ink-muted)]">
+                Session seal nonce{" "}
                 <span className="font-mono text-[12px] k-no-slashed-zero">
                   {nonceLabel}
                 </span>
@@ -346,36 +255,36 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             </div>
 
             <div className="space-y-3">
-              <h1 className="text-[38px] font-light leading-[1.1] tracking-tight text-[var(--text)]">
+              <h1 className="text-[28px] font-semibold leading-[1.2] text-[var(--ink)]">
                 Follow the money.
-                <span className="block text-[var(--link)]">
+                <span className="block">
                   Prove every step.
                 </span>
               </h1>
-              <p className="text-[15px] text-[var(--text-secondary)] max-w-[50ch] leading-relaxed">
+              <p className="text-[15px] text-[var(--ink-muted)] max-w-[50ch] leading-relaxed">
                 Operators sign in with a local password and a one-time code.
                 Every sign-in is written to a tamper-evident ledger.
               </p>
             </div>
 
-            <ul className="space-y-2 text-[13px] text-[var(--text-secondary)]">
+            <ul className="space-y-2 text-[13px] text-[var(--ink-muted)]">
               <li className="flex items-center gap-2.5">
                 <WifiOff
-                  className="w-4 h-4 text-[var(--link)] shrink-0"
+                  className="w-4 h-4 text-[var(--violet)] shrink-0"
                   strokeWidth={1.75}
                 />
                 <span>Runs fully offline</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Smartphone
-                  className="w-4 h-4 text-[var(--link)] shrink-0"
+                  className="w-4 h-4 text-[var(--violet)] shrink-0"
                   strokeWidth={1.75}
                 />
                 <span>Two-factor with an authenticator app</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Link2
-                  className="w-4 h-4 text-[var(--link)] shrink-0"
+                  className="w-4 h-4 text-[var(--violet)] shrink-0"
                   strokeWidth={1.75}
                 />
                 <span>SHA-256 custody chain for every action</span>
@@ -384,7 +293,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </div>
 
           {/* Bottom-left disclaimer */}
-          <p className="relative z-10 text-[12px] text-[var(--text-tertiary)]">
+          <p className="relative z-10 text-[12px] text-[var(--ink-muted)]">
             Synthetic demo data. No real persons or institutions.
           </p>
         </section>
@@ -393,16 +302,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         <section className="w-full min-[1100px]:w-[45%] flex items-center justify-center">
           <main
             data-testid="login-card"
-            className={`w-full max-w-[420px] bg-[var(--surface)] border border-[var(--border)] rounded-[16px] p-8 shadow-[var(--card-shadow)] space-y-6 k-page-enter ${
-              shaking ? "k-shake" : ""
-            }`}
+            className={`w-full max-w-[420px] bg-[var(--surface)] border border-[var(--hairline)] rounded-[var(--r-float)] p-6 space-y-5 k-page-enter ${shaking ? "k-shake" : ""
+              }`}
           >
             {/* Card Header */}
             <div className="space-y-1">
-              <h2 className="text-[22px] font-semibold tracking-tight text-[var(--text)]">
+              <h2 className="text-[20px] font-semibold text-[var(--ink)]">
                 Sign in
               </h2>
-              <p className="text-[13px] text-[var(--text-secondary)]">
+              <p className="text-[13px] text-[var(--ink-muted)]">
                 {step === "password" && "Use your local operator credentials."}
                 {step === "enroll" &&
                   "Set up your offline authenticator app to seal your account."}
@@ -419,11 +327,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <div className="flex items-center gap-2 shrink-0">
                 <span
                   aria-hidden="true"
-                  className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-semibold transition-colors ${
-                    isSecondStep
-                      ? "bg-[var(--safe)] text-[var(--on-primary)]"
-                      : "bg-[var(--primary)] text-[var(--on-primary)]"
-                  }`}
+                  className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-semibold transition-colors ${isSecondStep
+                    ? "bg-[var(--verified-text)] text-[var(--on-primary)]"
+                    : "bg-[var(--violet)] text-[var(--on-primary)]"
+                    }`}
                 >
                   {isSecondStep ? (
                     <Check className="w-3 h-3" strokeWidth={2.5} />
@@ -432,11 +339,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   )}
                 </span>
                 <span
-                  className={`text-[12px] font-medium ${
-                    !isSecondStep
-                      ? "text-[var(--text)]"
-                      : "text-[var(--text-secondary)]"
-                  }`}
+                  className={`text-[12px] font-medium ${!isSecondStep
+                    ? "text-[var(--ink)]"
+                    : "text-[var(--ink-muted)]"
+                    }`}
                 >
                   Password
                 </span>
@@ -444,21 +350,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
               <div
                 aria-hidden="true"
-                className={`flex-1 h-px transition-colors ${
-                  isSecondStep ? "bg-[var(--primary)]" : "bg-[var(--border)]"
-                }`}
+                className={`flex-1 h-px transition-colors ${isSecondStep ? "bg-[var(--violet)]" : "bg-[var(--hairline)]"
+                  }`}
               />
 
               <div className="flex items-center gap-2 shrink-0">
                 <span
                   aria-hidden="true"
-                  className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-semibold transition-colors ${
-                    sealed
-                      ? "bg-[var(--safe)] text-[var(--on-primary)]"
-                      : isSecondStep
-                      ? "bg-[var(--primary)] text-[var(--on-primary)]"
-                      : "border border-[var(--border-control)] text-[var(--text-secondary)]"
-                  }`}
+                  className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-semibold transition-colors ${sealed
+                    ? "bg-[var(--verified-text)] text-[var(--on-primary)]"
+                    : isSecondStep
+                      ? "bg-[var(--violet)] text-[var(--on-primary)]"
+                      : "border border-[var(--hairline-strong)] text-[var(--ink-muted)]"
+                    }`}
                 >
                   {sealed ? (
                     <Check className="w-3 h-3" strokeWidth={2.5} />
@@ -467,11 +371,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   )}
                 </span>
                 <span
-                  className={`text-[12px] font-medium ${
-                    isSecondStep
-                      ? "text-[var(--text)]"
-                      : "text-[var(--text-secondary)]"
-                  }`}
+                  className={`text-[12px] font-medium ${isSecondStep
+                    ? "text-[var(--ink)]"
+                    : "text-[var(--ink-muted)]"
+                    }`}
                 >
                   Authenticator code
                 </span>
@@ -481,7 +384,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
             {notice && !formError && step === "password" && (
               <div
                 data-testid="login-notice-banner"
-                className="rounded-[10px] bg-[var(--high-soft)] border border-[var(--high-border)] px-3.5 py-2.5 text-[12px] text-[var(--high-text)]"
+                className="rounded-[var(--r-input)] bg-[var(--high-tint)] border border-[var(--high-rule)] px-3.5 py-2.5 text-[12px] text-[var(--high-text)]"
               >
                 {notice}
               </div>
@@ -496,7 +399,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 <div className="space-y-1.5">
                   <label
                     htmlFor="login-username"
-                    className="block text-[13px] font-medium text-[var(--text)]"
+                    className="block text-[13px] font-medium text-[var(--ink)]"
                   >
                     Username
                   </label>
@@ -509,14 +412,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder="Enter username"
-                    className="w-full h-[44px] px-3.5 rounded-[10px] border border-[var(--border-control)] bg-[var(--surface)] text-[14px] text-[var(--text)] font-sans k-login-field"
+                    className="w-full h-9 px-3.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] text-[14px] text-[var(--ink)] font-sans k-login-field"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <label
                     htmlFor="login-password"
-                    className="block text-[13px] font-medium text-[var(--text)]"
+                    className="block text-[13px] font-medium text-[var(--ink)]"
                   >
                     Password
                   </label>
@@ -531,13 +434,13 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       onKeyDown={handlePasswordKeyEvent}
                       onKeyUp={handlePasswordKeyEvent}
                       placeholder="Enter password"
-                      className="w-full h-[44px] pl-3.5 pr-10 rounded-[10px] border border-[var(--border-control)] bg-[var(--surface)] text-[14px] text-[var(--text)] font-sans k-login-field"
+                      className="w-full h-9 pl-3.5 pr-10 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] text-[14px] text-[var(--ink)] font-sans k-login-field"
                     />
                     <button
                       type="button"
                       aria-label="Toggle password visibility"
                       onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--text-secondary)] hover:text-[var(--text)] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -561,7 +464,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   <div
                     role="alert"
                     data-testid="login-error-alert"
-                    className="rounded-[10px] bg-[var(--critical-soft)] border border-[var(--critical-border)] px-3.5 py-2.5 text-[12px] text-[var(--critical-text)]"
+                    className="rounded-[var(--r-input)] bg-[var(--critical-tint)] border border-[var(--critical-rule)] px-3.5 py-2.5 text-[12px] text-[var(--critical-text)]"
                   >
                     {formError}
                   </div>
@@ -571,7 +474,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   type="submit"
                   data-testid="login-password-submit"
                   disabled={submitting}
-                  className="w-full h-[44px] rounded-[10px] bg-[var(--primary)] hover:bg-[var(--accent-hover)] text-[var(--on-primary)] text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+                  className="w-full h-9 rounded-[var(--r-input)] bg-[var(--violet)] hover:bg-[var(--violet-hover)] text-[var(--on-primary)] text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>Continue</span>
@@ -588,20 +491,20 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                 {step === "enroll" && enrollData ? (
                   <div className="space-y-4">
                     {/* Enrolment Step 1: QR Code */}
-                    <div className="space-y-2.5 rounded-[12px] bg-[var(--surface-muted)] border border-[var(--border)] p-4">
-                      <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--text)]">
-                        <span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[11px] font-semibold inline-flex items-center justify-center shrink-0">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--ink)]">
+                        <span className="w-5 h-5 rounded-full bg-[var(--violet)] text-[var(--on-primary)] text-[11px] font-semibold inline-flex items-center justify-center shrink-0">
                           1
                         </span>
                         <span>Scan this QR code</span>
                       </div>
                       <div className="flex justify-center">
-                        <div className="bg-white p-3 rounded-xl border border-[var(--border)] inline-flex">
+                        <div className="bg-white p-3 rounded-xl border border-[var(--hairline)] inline-flex">
                           <img
                             data-testid="totp-qr-image"
                             src={enrollData.qr_data_uri}
                             alt="Authenticator setup QR code"
-                            className="w-[168px] h-[168px] object-contain"
+                            className="w-[136px] h-[136px] object-contain"
                           />
                         </div>
                       </div>
@@ -609,35 +512,34 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                         type="button"
                         data-testid="totp-manual-key-btn"
                         onClick={() => setShowManualKey((v) => !v)}
-                        className="text-[12px] text-[var(--link)] hover:underline inline-flex items-center gap-1.5"
+                        className="text-[12px] text-[var(--violet)] hover:underline inline-flex items-center gap-1.5"
                       >
                         <KeyRound className="w-3.5 h-3.5" />
                         <span>
                           {showManualKey
                             ? "Hide setup key"
-                            : "Can't scan? Show setup key once"}
+                            : "Can't scan? Show setup key"}
                         </span>
                       </button>
                       {showManualKey && (
                         <p
                           data-testid="totp-manual-key"
-                          className="text-[12px] font-mono k-no-slashed-zero text-[var(--text)] bg-[var(--surface)] border border-[var(--border)] rounded-[8px] px-2.5 py-2 break-all select-all"
+                          className="text-[12px] font-mono k-no-slashed-zero text-[var(--ink)] bg-[var(--surface)] border border-[var(--hairline)] rounded-[var(--r-input)] px-2.5 py-2 break-all select-all"
                         >
                           {enrollData.manual_key}
                         </p>
                       )}
-                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed flex items-start gap-1.5">
-                        <ShieldCheck className="w-3.5 h-3.5 text-[var(--safe)] shrink-0 mt-0.5" />
+                      <p className="text-[11px] text-[var(--ink-muted)] leading-relaxed flex items-start gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[var(--verified-text)] shrink-0 mt-0.5" />
                         <span>
-                          Shown once. Ensure both devices use accurate local
-                          time.
+                          Make sure both devices show the correct time.
                         </span>
                       </p>
                     </div>
 
                     {/* Enrolment Step 2 label */}
-                    <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--text)]">
-                      <span className="w-5 h-5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[11px] font-semibold inline-flex items-center justify-center shrink-0">
+                    <div className="flex items-center gap-2 text-[13px] font-medium text-[var(--ink)]">
+                      <span className="w-5 h-5 rounded-full bg-[var(--violet)] text-[var(--on-primary)] text-[11px] font-semibold inline-flex items-center justify-center shrink-0">
                         2
                       </span>
                       <label htmlFor="totp-code-input">
@@ -646,14 +548,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <p className="text-[13px] text-[var(--text-secondary)]">
+                  <p className="text-[13px] text-[var(--ink-muted)]">
                     Enter the 6-digit code from your authenticator app.
                   </p>
                 )}
 
                 {/* 6-box OTP Input with overlaid accessible input */}
                 <div
-                  className="relative flex justify-between gap-1.5"
+                  className="relative flex justify-center gap-2"
                   onClick={() => otpInputRef.current?.focus()}
                 >
                   {Array.from({ length: 6 }, (_, idx) => {
@@ -663,13 +565,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                       <div
                         key={idx}
                         aria-hidden="true"
-                        className={`w-[52px] h-[56px] rounded-[10px] border bg-[var(--surface)] flex items-center justify-center font-mono text-[22px] font-semibold text-[var(--text)] k-no-slashed-zero transition-all ${
-                          isActive
-                            ? "border-[var(--focus)] ring-[3px] ring-[var(--focus-ring-soft)]"
-                            : digit
-                            ? "border-[var(--primary)]"
-                            : "border-[var(--border-control)]"
-                        }`}
+                        className={`w-11 h-12 rounded-[var(--r-input)] border bg-[var(--surface)] flex items-center justify-center font-mono text-[22px] font-semibold text-[var(--ink)] k-no-slashed-zero transition-all ${isActive
+                          ? "border-[var(--focus)] ring-[3px] ring-[var(--focus-ring-soft)]"
+                          : digit
+                            ? "border-[var(--violet)]"
+                            : "border-[var(--hairline-strong)]"
+                          }`}
                       >
                         {digit}
                       </div>
@@ -704,7 +605,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   <div
                     role="alert"
                     data-testid="login-error-alert"
-                    className="rounded-[10px] bg-[var(--critical-soft)] border border-[var(--critical-border)] px-3.5 py-2.5 text-[12px] text-[var(--critical-text)]"
+                    className="rounded-[var(--r-input)] bg-[var(--critical-tint)] border border-[var(--critical-rule)] px-3.5 py-2.5 text-[12px] text-[var(--critical-text)]"
                   >
                     {formError}
                   </div>
@@ -714,13 +615,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   type="submit"
                   data-testid="totp-submit-btn"
                   disabled={submitting}
-                  className="w-full h-[44px] rounded-[10px] bg-[var(--primary)] hover:bg-[var(--accent-hover)] text-[var(--on-primary)] text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+                  className="w-full h-9 rounded-[var(--r-input)] bg-[var(--violet)] hover:bg-[var(--violet-hover)] text-[var(--on-primary)] text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
                 >
-                  {step === "enroll" && (
-                    <span className="w-5 h-5 rounded-full bg-white/20 text-[11px] font-semibold inline-flex items-center justify-center">
-                      3
-                    </span>
-                  )}
                   {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>
                     {step === "enroll"
@@ -733,7 +629,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   type="button"
                   data-testid="login-back-btn"
                   onClick={resetToPasswordStep}
-                  className="w-full py-1 text-[13px] font-medium text-[var(--link)] hover:underline inline-flex items-center justify-center gap-1.5"
+                  className="w-full py-1 text-[13px] font-medium text-[var(--violet)] hover:underline inline-flex items-center justify-center gap-1.5"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Use a different account</span>
@@ -743,10 +639,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
             <div
               data-testid="login-footer-line"
-              className="pt-3 border-t border-[var(--border)] flex items-center justify-center gap-2 text-[12px] text-[var(--text-secondary)]"
+              className="pt-3 border-t border-[var(--hairline)] flex items-center justify-center gap-2 text-[12px] text-[var(--ink-muted)]"
             >
-              <Lock className="w-3.5 h-3.5 text-[var(--safe)]" />
-              <span>Offline · TOTP 2FA · Synthetic demo data</span>
+              <Lock className="w-3.5 h-3.5 text-[var(--verified-text)]" />
+              <span>Offline, two-factor sign-in, synthetic demo data</span>
             </div>
           </main>
         </section>

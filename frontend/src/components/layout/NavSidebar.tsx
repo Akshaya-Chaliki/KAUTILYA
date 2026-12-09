@@ -31,52 +31,79 @@ interface NavSidebarProps {
   onToggleRail?: () => void;
 }
 
+/** §2: Badges appear ONLY when officer action is required (alerts to review, approvals pending). */
+const ACTION_BADGE_TABS: ReadonlySet<ScreenTab> = new Set<ScreenTab>([
+  "alerts",
+  "freeze",
+]);
+
 const NAV_GROUPS: {
   id: string;
   label: string;
   items: {
     id: ScreenTab;
     label: string;
+    ariaLabel?: string;
     icon: LucideIcon;
   }[];
 }[] = [
-  {
-    id: "intake",
-    label: "Intake",
-    items: [{ id: "ingest", label: "Cases & Intake", icon: FolderUp }],
-  },
-  {
-    id: "investigate",
-    label: "Investigate",
-    items: [
-      { id: "alerts", label: "Alert Queue", icon: AlertTriangle },
-      { id: "graph", label: "Money-Flow Graph", icon: GitFork },
-      { id: "geomap", label: "Geo-Flow Map", icon: Globe2 },
-      { id: "nexus", label: "Kautilya Nexus", icon: Network },
-      { id: "replay", label: "Fund-Trail Replay", icon: PlayCircle },
-      { id: "timeline", label: "Timeline", icon: Clock },
-    ],
-  },
-  {
-    id: "recover",
-    label: "Recover",
-    items: [
-      { id: "freeze", label: "Freeze & What-If", icon: ShieldBan },
-      { id: "refunds", label: "Victim Refunds", icon: Banknote },
-      { id: "crypto", label: "Crypto Watchlist", icon: Coins },
-      { id: "copilot", label: "Copilot", icon: MessageSquareCode },
-    ],
-  },
-  {
-    id: "governance",
-    label: "Governance",
-    items: [
-      { id: "agents", label: "Agent Trace", icon: Bot },
-      { id: "legal", label: "Legal RAG", icon: BookOpen },
-      { id: "evidence", label: "Evidence & Audit", icon: ShieldCheck },
-    ],
-  },
-];
+    {
+      id: "intake",
+      label: "Intake",
+      items: [{ id: "ingest", label: "Cases & intake", icon: FolderUp }],
+    },
+    {
+      id: "investigate",
+      label: "Investigate",
+      items: [
+        { id: "alerts", label: "Alert queue", icon: AlertTriangle },
+        { id: "graph", label: "Money-flow graph", icon: GitFork },
+        { id: "geomap", label: "Geo-flow map", icon: Globe2 },
+        { id: "nexus", label: "Kautilya Nexus", icon: Network },
+        { id: "replay", label: "Fund-trail replay", icon: PlayCircle },
+        { id: "timeline", label: "Timeline", icon: Clock },
+      ],
+    },
+    {
+      id: "recover",
+      label: "Recover",
+      items: [
+        {
+          id: "freeze",
+          label: "Freeze accounts",
+          ariaLabel: "Freeze accounts (Freeze & What-If)",
+          icon: ShieldBan,
+        },
+        {
+          id: "refunds",
+          label: "Refund shares",
+          ariaLabel: "Refund shares (Victim Refunds)",
+          icon: Banknote,
+        },
+        { id: "crypto", label: "Crypto watchlist", icon: Coins },
+        { id: "copilot", label: "Copilot", icon: MessageSquareCode },
+      ],
+    },
+    {
+      id: "governance",
+      label: "Governance",
+      items: [
+        {
+          id: "agents",
+          label: "Checks & approvals",
+          ariaLabel: "Checks & approvals (Agent Trace)",
+          icon: Bot,
+        },
+        { id: "legal", label: "Legal RAG", icon: BookOpen },
+        {
+          id: "evidence",
+          label: "Evidence & audit",
+          ariaLabel: "Evidence & audit (Evidence & Audit)",
+          icon: ShieldCheck,
+        },
+      ],
+    },
+  ];
 
 export const NavSidebar: React.FC<NavSidebarProps> = ({
   activeTab,
@@ -115,25 +142,33 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
     <nav
       role="tablist"
       aria-orientation="vertical"
-      className="flex flex-col space-y-1 w-full min-w-0"
+      className="flex w-full min-w-0 flex-col space-y-1"
     >
       {NAV_GROUPS.map((group, groupIdx) => {
         const isCollapsed = Boolean(collapsed[group.id]) && !compact;
         return (
           <div key={group.id} className="space-y-0.5">
-            {groupIdx > 0 && <div className="glass-group-divider my-1.5" />}
+            {groupIdx > 0 && (
+              <div className="my-1.5 border-t border-[var(--hairline)]" />
+            )}
             {!compact && (
               <button
                 type="button"
                 onClick={() => toggleGroup(group.id)}
                 aria-expanded={!isCollapsed}
-                className="w-full flex items-center justify-between px-2.5 pt-3 pb-1 text-[12px] font-semibold uppercase tracking-[0.05em] text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-[6px] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                className="flex w-full items-center justify-between rounded-[var(--r-input)] px-2.5 pb-1 pt-2 text-[12px] font-medium text-[var(--ink-muted)] transition-colors duration-140 hover:text-[var(--ink)]"
               >
                 <span>{group.label}</span>
                 {isCollapsed ? (
-                  <ChevronRight className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.5} />
+                  <ChevronRight
+                    className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                    strokeWidth={1.5}
+                  />
                 ) : (
-                  <ChevronDown className="w-3.5 h-3.5 text-[var(--text-secondary)]" strokeWidth={1.5} />
+                  <ChevronDown
+                    className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                    strokeWidth={1.5}
+                  />
                 )}
               </button>
             )}
@@ -144,42 +179,65 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
                   const Icon = item.icon;
                   const active = activeTab === item.id;
                   const count = counts[item.id];
+                  const needsAction =
+                    ACTION_BADGE_TABS.has(item.id) &&
+                    typeof count === "number" &&
+                    count > 0;
+                  const showActionBadge = needsAction && !compact;
+
                   return (
                     <button
                       key={item.id}
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      title={compact ? item.label : undefined}
+                      aria-label={item.ariaLabel ?? item.label}
+                      title={
+                        compact
+                          ? needsAction
+                            ? `${item.label}: ${count} need action`
+                            : item.label
+                          : undefined
+                      }
                       onClick={() => handleSelectTab(item.id)}
-                      className={`${
-                        active ? "glass-sidebar-item-active" : "glass-sidebar-item"
-                      } ${compact ? "!justify-center !px-0" : "justify-between"}`}
+                      className={`relative ${active
+                        ? "glass-sidebar-item-active"
+                        : "glass-sidebar-item"
+                        } ${compact ? "!justify-center !px-0" : "justify-between"}`}
                     >
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute left-0 top-1.5 bottom-1.5 w-[2px] rounded-full bg-[var(--accent)]"
+                          className="absolute bottom-1.5 left-0 top-1.5 w-[2px] rounded-full bg-[var(--violet)]"
                         />
                       )}
-                      <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="flex min-w-0 items-center gap-2">
                         <Icon
-                          className={`w-4 h-4 shrink-0 ${
-                            active ? "text-current" : "text-[var(--text-secondary)]"
-                          }`}
+                          className={`h-4 w-4 shrink-0 ${active
+                            ? "text-[var(--violet)]"
+                            : "text-[var(--ink-muted)]"
+                            }`}
                           strokeWidth={1.5}
                         />
-                        {!compact && <span className="whitespace-nowrap">{item.label}</span>}
+                        {!compact && (
+                          <span className="truncate whitespace-nowrap">
+                            {item.label}
+                          </span>
+                        )}
                       </span>
-                      {!compact && typeof count === "number" && (active || count > 0) && (
+                      {showActionBadge && (
                         <span
                           data-testid={`nav-badge-${item.id}`}
-                          className={`font-mono tabular-nums glass-count-pill shrink-0 ${
-                            active ? "glass-count-pill-active" : ""
-                          }`}
+                          className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-[var(--r-input)] border border-[var(--gate-rule)] bg-[var(--gate-tint)] px-1.5 text-[11px] font-semibold tabular-nums text-[var(--gate-text)]"
                         >
                           {count}
                         </span>
+                      )}
+                      {needsAction && compact && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute right-2 top-1 h-2 w-2 rounded-full bg-[var(--gate-text)]"
+                        />
                       )}
                     </button>
                   );
@@ -194,29 +252,37 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
 
   return (
     <>
-      {/* Desktop Floating Frosted-Glass Sidebar (Grid Area: sidebar) */}
       <aside
         aria-label="Investigation navigation"
-        className={`app-sidebar hidden lg:flex glass-sidebar glass-sidebar-scroll py-2.5 flex-col justify-between gap-2 z-20 ${
-          railCollapsed ? "px-1.5" : "px-2.5"
-        }`}
+        className={`app-sidebar glass-sidebar hidden flex-col justify-between gap-2 py-2 lg:flex z-20 ${railCollapsed ? "px-1.5" : "px-2"
+          }`}
       >
-        {renderNavContent(railCollapsed)}
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {renderNavContent(railCollapsed)}
+        </div>
         <div className="pt-2">
-          <div className="glass-group-divider mb-2" />
+          <div className="mb-1.5 border-t border-[var(--hairline)]" />
           <button
             type="button"
             data-testid="sidebar-collapse-btn"
             onClick={handleToggleRail}
-            title={railCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
-            aria-label={railCollapsed ? "Expand navigation rail" : "Collapse navigation rail"}
-            className="h-9 w-full flex items-center justify-center gap-2 rounded-[6px] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            title={
+              railCollapsed
+                ? "Expand navigation rail"
+                : "Collapse navigation rail"
+            }
+            aria-label={
+              railCollapsed
+                ? "Expand navigation rail"
+                : "Collapse navigation rail"
+            }
+            className="flex h-8 w-full items-center justify-center gap-2 rounded-[var(--r-input)] text-[12px] font-medium text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           >
             {railCollapsed ? (
-              <ChevronRight className="w-[18px] h-[18px]" strokeWidth={1.6} />
+              <ChevronRight className="h-4 w-4" strokeWidth={1.6} />
             ) : (
               <>
-                <ChevronDown className="w-[18px] h-[18px] rotate-90" strokeWidth={1.6} />
+                <ChevronDown className="h-4 w-4 rotate-90" strokeWidth={1.6} />
                 <span>Collapse rail</span>
               </>
             )}
@@ -224,30 +290,29 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
         </div>
       </aside>
 
-      {/* Mobile & Tablet Slide-Over Drawer */}
       {mobileOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Mobile investigation navigation"
           onClick={onCloseMobile}
-          className="lg:hidden fixed inset-0 z-50 bg-[var(--backdrop-scrim)] flex p-3"
+          className="fixed inset-0 z-50 flex bg-[var(--backdrop-scrim)] p-3 lg:hidden"
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="w-72 max-w-[85vw] h-full glass-sidebar glass-sidebar-scroll k-drawer-enter rounded-[var(--radius-card)] px-3.5 py-4 overflow-y-auto flex flex-col gap-4"
+            className="k-float-glass k-drawer-enter flex h-full w-68 max-w-[85vw] flex-col gap-3 overflow-y-auto px-3 py-3.5"
           >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--border)]">
-              <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--link)]">
-                Dashboard
+            <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-2.5">
+              <span className="text-[13px] font-semibold text-[var(--ink)]">
+                Navigation
               </span>
               <button
                 type="button"
                 aria-label="Close navigation menu"
                 onClick={onCloseMobile}
-                className="p-1.5 rounded-[var(--radius-control)] bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                className="rounded-[var(--r-input)] bg-[var(--surface-subtle)] p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)]"
               >
-                <X className="w-[18px] h-[18px]" strokeWidth={1.6} />
+                <X className="h-4 w-4" strokeWidth={1.6} />
               </button>
             </div>
             {renderNavContent(false)}

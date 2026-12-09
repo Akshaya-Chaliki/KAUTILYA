@@ -1,7 +1,7 @@
-
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Banknote,
   BookOpen,
   Bot,
   Clock,
@@ -56,20 +56,20 @@ const SCREEN_COMMANDS: {
   sublabel: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  { tab: "ingest", label: "Cases & Data Intake", sublabel: "Import case data or open demo cases", icon: FolderUp },
-    { tab: "alerts", label: "Alert Queue", sublabel: "High-risk flagged accounts & SHAP", icon: AlertTriangle },
-    { tab: "graph", label: "Money-Flow Graph", sublabel: "Interactive fund flow & node inspector", icon: GitFork },
-    { tab: "geomap", label: "Geo-Flow Map", sublabel: "Offline India inter-state & global exits", icon: Globe2 },
-    { tab: "nexus", label: "Kautilya Nexus", sublabel: "Multi-state salted SHA-256 federation", icon: Network },
-    { tab: "replay", label: "Fund-Trail Replay", sublabel: "Chronological hop-by-hop ledger", icon: PlayCircle },
-    { tab: "timeline", label: "Network Timeline", sublabel: "Temporal burst & layering chart", icon: Clock },
-    { tab: "freeze", label: "Freeze & What-If", sublabel: "Golden-Hour freeze & delay simulator", icon: ShieldBan },
-    { tab: "refunds", label: "Victim Refunds", sublabel: "Victim-wise traced & loss pro-rata refunds", icon: Coins },
-    { tab: "crypto", label: "Crypto Watchlist", sublabel: "Virtual asset & off-ramp indicators", icon: Coins },
-    { tab: "copilot", label: "Investigation Copilot", sublabel: "Natural-language graph & trail Q&A", icon: MessageSquareCode },
-    { tab: "agents", label: "Agent Trace", sublabel: "Multi-agent orchestration timeline", icon: Bot },
-    { tab: "legal", label: "Legal RAG", sublabel: "BNSS, PMLA, BSA & IT Act citations", icon: BookOpen },
-    { tab: "evidence", label: "Evidence & Audit", sublabel: "SHA-256 hash chain & Merkle QR", icon: ShieldCheck },
+    { tab: "ingest", label: "Cases and intake", sublabel: "Open or import case ledgers", icon: FolderUp },
+    { tab: "alerts", label: "Alert queue", sublabel: "Ranked high-risk accounts and flag reasons", icon: AlertTriangle },
+    { tab: "graph", label: "Money-flow graph", sublabel: "Directed network and node inspector", icon: GitFork },
+    { tab: "geomap", label: "Geo-flow map", sublabel: "Offline inter-state and cross-border trails", icon: Globe2 },
+    { tab: "nexus", label: "Kautilya Nexus", sublabel: "Multi-state salted-hash correlation", icon: Network },
+    { tab: "replay", label: "Fund-trail replay", sublabel: "Chronological transfer playback", icon: PlayCircle },
+    { tab: "timeline", label: "Timeline", sublabel: "Temporal account and transfer scrubber", icon: Clock },
+    { tab: "freeze", label: "Freeze accounts", sublabel: "Freeze requests, decay curve, and hold clock", icon: ShieldBan },
+    { tab: "refunds", label: "Refund shares", sublabel: "Exact fraction victim refund attribution", icon: Banknote },
+    { tab: "crypto", label: "Crypto watchlist", sublabel: "Off-ramp registry matches and STR draft", icon: Coins },
+    { tab: "copilot", label: "Copilot", sublabel: "Read-only structured graph query console", icon: MessageSquareCode },
+    { tab: "agents", label: "Checks and approvals", sublabel: "Automated checks and human sign-off gate", icon: Bot },
+    { tab: "legal", label: "Legal RAG", sublabel: "BNSS, PMLA, BSA, and IT Act provisions", icon: BookOpen },
+    { tab: "evidence", label: "Evidence and audit", sublabel: "SHA-256 hash chain and Merkle verification", icon: ShieldCheck },
   ];
 
 const ENTITY_IDS = Object.keys(rawDirectory).filter((k) => !k.startsWith("_"));
@@ -90,6 +90,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const [query, setQuery] = useState("");
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) {
@@ -97,8 +98,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       setSelectedIdx(0);
       return;
     }
+    const opener = document.activeElement as HTMLElement | null;
     const id = window.setTimeout(() => inputRef.current?.focus(), 20);
-    return () => window.clearTimeout(id);
+    return () => {
+      window.clearTimeout(id);
+      if (opener?.isConnected) opener.focus();
+    };
   }, [open]);
 
   const allItems = useMemo<CommandItem[]>(() => {
@@ -153,7 +158,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         id: `preset-${preset.preset_id}`,
         category: "Scenario",
         label: `Switch Scenario: ${preset.title}`,
-        sublabel: `${preset.typology} · ${preset.num_accounts} accounts`,
+        sublabel: `${preset.typology}, ${preset.num_accounts} accounts`,
         keywords: `preset scenario ${preset.title} ${preset.typology} ${preset.preset_id}`.toLowerCase(),
         icon: Database,
         onSelect: () => {
@@ -180,7 +185,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: "action-perf-mode",
       category: "Action",
       label: performanceMode ? "Disable Performance Mode" : "Enable Performance Mode",
-      sublabel: "Toggle glass blur & ambient orb animation",
+      sublabel: "Toggle glass blur",
       keywords: "performance mode glass blur fps".toLowerCase(),
       icon: Gauge,
       onSelect: () => {
@@ -205,13 +210,27 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return allItems.slice(0, 14);
+    // Empty query: every screen, the demo case and the actions (not entities).
+    if (!q) {
+      return allItems.filter(
+        (item) =>
+          item.category === "Screen" ||
+          item.category === "Action" ||
+          item.id === "scenario-demo"
+      );
+    }
     return allItems.filter((item) => item.keywords.includes(q)).slice(0, 14);
   }, [allItems, query]);
 
   useEffect(() => {
     setSelectedIdx(0);
   }, [query]);
+
+  useEffect(() => {
+    listRef.current
+      ?.querySelector('[data-active="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [selectedIdx, filtered]);
 
   if (!open) return null;
 
@@ -251,38 +270,38 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       <div
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
-        className="w-full max-w-xl k-glass-3 k-modal-enter overflow-hidden shadow-2xl border border-[var(--border-control)]"
+        className="w-full max-w-xl k-float-glass k-modal-enter overflow-hidden"
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--border)]">
-          <Search className="w-4 h-4 text-[var(--link)] shrink-0" />
+        <div className="flex items-center gap-2.5 px-3.5 h-10 border-b border-[var(--hairline)]">
+          <Search className="w-4 h-4 text-[var(--violet)] shrink-0" />
           <input
             ref={inputRef}
             data-testid="command-palette-input"
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to screen, entity (Bluepeak, Z), or scenario..."
-            className="flex-1 !bg-transparent !border-0 !p-0 !h-auto text-sm text-[var(--text)] placeholder:text-[var(--text-secondary)] focus:!ring-0 focus:outline-none"
+            placeholder="Jump to screen, account (Rohit K. Yadav, Z), or scenario..."
+            className="flex-1 !bg-transparent !border-0 !p-0 !h-auto text-[13px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:!ring-0 focus:!outline-none"
           />
-          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[12px] font-mono text-[var(--text-secondary)] bg-[var(--surface-muted)] border border-[var(--border)] rounded">
-            ESC
+          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[11px] font-mono text-[var(--ink-muted)] bg-[var(--surface-subtle)] border border-[var(--hairline)] rounded-[var(--r-input)]">
+            Esc
           </kbd>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close command palette"
-            className="text-[var(--text-secondary)] hover:text-[var(--text)] p-1 rounded-lg"
+            className="text-[var(--ink-muted)] hover:text-[var(--ink)] p-1 rounded-[var(--r-input)]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Results */}
-        <div className="max-h-[360px] overflow-y-auto p-2 space-y-1">
+        <div ref={listRef} className="max-h-[340px] overflow-y-auto p-1.5 space-y-0.5">
           {filtered.length === 0 ? (
-            <div className="py-8 text-center text-sm text-[var(--text-secondary)]">
-              No matching screens, entities, or scenarios found.
+            <div className="py-8 text-center text-[13px] text-[var(--ink-muted)]">
+              No matching screens, accounts, or scenarios. Type a different name or ID.
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -292,30 +311,32 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 <button
                   key={item.id}
                   type="button"
+                  data-active={active}
+                  aria-current={active ? "true" : undefined}
                   onMouseEnter={() => setSelectedIdx(idx)}
                   onClick={item.onSelect}
-                  className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${active
-                      ? "bg-[var(--selected)] border border-[var(--focus)] text-[var(--on-selected)]"
-                      : "border border-transparent text-[var(--text)] hover:bg-[var(--surface-muted)]"
+                  className={`w-full min-h-[32px] flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-[var(--r-input)] text-left transition-colors ${active
+                    ? "bg-[var(--violet-tint)] border border-[var(--violet)] text-[var(--ink)]"
+                    : "border border-transparent text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
                     }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <Icon
-                      className={`w-4 h-4 shrink-0 ${active ? "text-[var(--link)]" : "text-[var(--text-secondary)]"
+                      className={`w-4 h-4 shrink-0 ${active ? "text-[var(--violet)]" : "text-[var(--ink-muted)]"
                         }`}
                     />
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium truncate">
+                    <div className="min-w-0 flex items-baseline gap-2">
+                      <span className="text-[13px] font-medium truncate">
                         {item.label}
-                      </div>
+                      </span>
                       {item.sublabel && (
-                        <div className="text-xs text-[var(--text-secondary)] truncate">
+                        <span className="hidden sm:inline text-[12px] text-[var(--ink-muted)] truncate">
                           {item.sublabel}
-                        </div>
+                        </span>
                       )}
                     </div>
                   </div>
-                  <span className="text-[12px] font-mono px-2 py-0.5 rounded-md bg-[var(--surface-muted)] text-[var(--text-secondary)] shrink-0">
+                  <span className="text-[11px] px-1.5 py-0.5 rounded-[var(--r-input)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] shrink-0">
                     {item.category}
                   </span>
                 </button>
@@ -325,8 +346,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Footer hint */}
-        <div className="px-4 py-2 border-t border-[var(--border)] bg-[var(--surface-muted)] flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
-          <span>↑↓ navigate · ↵ select</span>
+        <div className="px-3.5 h-8 border-t border-[var(--hairline)] bg-[var(--surface-subtle)] flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+          <span>Up or down to select, Enter to open</span>
           <span className="font-mono">Ctrl+K / ⌘K</span>
         </div>
       </div>

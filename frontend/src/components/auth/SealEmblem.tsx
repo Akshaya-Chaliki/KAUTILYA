@@ -65,45 +65,22 @@ export const SealEmblem: React.FC<SealEmblemProps> = ({
     });
   }, [innerOffset]);
 
-  const ticks = useMemo(() => {
-    return Array.from({ length: 24 }, (_, i) => {
-      const angle = i * 15 + (seed % 15);
-      const major = (i + (seed % 3)) % 4 === 0;
-      const p1 = polarToCartesian(150, 150, 102, angle);
-      const p2 = polarToCartesian(150, 150, major ? 95 : 98, angle);
-      return { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, major };
-    });
-  }, [seed]);
-
   return (
-    <div className="relative w-[288px] h-[288px] flex items-center justify-center select-none">
+    <div className="relative w-[240px] h-[240px] flex items-center justify-center select-none">
       <svg
         viewBox="0 0 300 300"
         className="w-full h-full"
         role="img"
         aria-label="Session seal emblem"
       >
-        {/* Subtle calibration ticks seeded from page-load nonce */}
-        <g stroke="var(--seal-empty)" strokeLinecap="round">
-          {ticks.map((t, idx) => (
-            <line
-              key={idx}
-              x1={t.x1}
-              y1={t.y1}
-              x2={t.x2}
-              y2={t.y2}
-              strokeWidth={t.major ? 1.5 : 1}
-            />
-          ))}
-        </g>
-
         {/* Outer ring: 12 segments — fills clockwise (600ms) after password verification */}
         <g fill="none" strokeWidth="12" strokeLinecap="round">
           {outerSegments.map((d, i) => (
             <path
+              className="motion-reduce:!transition-none"
               key={i}
               d={d}
-              stroke={outerFilled ? "var(--primary)" : "var(--seal-empty)"}
+              stroke={outerFilled ? "var(--violet)" : "var(--seal-empty)"}
               style={{
                 transition: "stroke 160ms ease-out",
                 transitionDelay: outerFilled ? `${i * 45}ms` : "0ms",
@@ -116,9 +93,10 @@ export const SealEmblem: React.FC<SealEmblemProps> = ({
         <g fill="none" strokeWidth="10" strokeLinecap="round">
           {innerSegments.map((d, i) => (
             <path
+              className="motion-reduce:!transition-none"
               key={i}
               d={d}
-              stroke={innerFilled ? "var(--primary)" : "var(--seal-empty)"}
+              stroke={innerFilled ? "var(--violet)" : "var(--seal-empty)"}
               style={{
                 transition: "stroke 160ms ease-out",
                 transitionDelay: innerFilled ? `${i * 55}ms` : "0ms",
@@ -133,7 +111,7 @@ export const SealEmblem: React.FC<SealEmblemProps> = ({
           cy="150"
           r="52"
           fill="var(--surface)"
-          stroke={sealed ? "var(--primary)" : "var(--border)"}
+          stroke={sealed ? "var(--violet)" : "var(--hairline)"}
           strokeWidth="1.5"
           style={{ transition: "stroke 250ms ease-out" }}
         />
@@ -141,13 +119,12 @@ export const SealEmblem: React.FC<SealEmblemProps> = ({
 
       {/* Center Lock -> Check icon */}
       <div
-        className={`absolute inset-0 flex items-center justify-center transition-colors duration-200 ${
-          sealed
-            ? "text-[var(--primary)]"
-            : outerFilled
-            ? "text-[var(--link)]"
-            : "text-[var(--text-secondary)]"
-        }`}
+        className={`absolute inset-0 flex items-center justify-center transition-colors duration-200 ${sealed
+          ? "text-[var(--violet)]"
+          : outerFilled
+            ? "text-[var(--violet)]"
+            : "text-[var(--ink-muted)]"
+          }`}
       >
         {sealed ? (
           <Check className="w-8 h-8" strokeWidth={2.2} />

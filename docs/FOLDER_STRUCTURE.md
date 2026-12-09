@@ -142,7 +142,9 @@ Kautilya/
 │       ├── 11-copilot-and-legal-rag.png
 │       ├── 11b-legal-rag.png
 │       ├── 12-network-timeline.png
-│       └── 13-a4-signed-pdf-sample.png
+│       ├── 13-a4-signed-pdf-sample.png
+│       ├── 14-geo-flow-map.png
+│       └── 15-kautilya-nexus.png
 ├── backend/
 │   ├── conftest.py
 │   ├── requirements.txt

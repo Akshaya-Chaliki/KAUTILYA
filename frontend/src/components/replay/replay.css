@@ -1,0 +1,22 @@
+/* Balance rows that changed at the current step. */
+.k-row-changed {
+    animation: k-row-changed 700ms ease-out;
+}
+
+@keyframes k-row-changed {
+    from {
+        background-color: var(--selected);
+    }
+
+    to {
+        background-color: transparent;
+    }
+}
+
+/* No motion: keep a steady tint instead of a fade. */
+@media (prefers-reduced-motion: reduce) {
+    .k-row-changed {
+        animation: none;
+        background-color: var(--selected);
+    }
+}

@@ -23,7 +23,7 @@ export const ThemeSegmentedControl: React.FC<ThemeSegmentedControlProps> = ({
     <div
       role="group"
       aria-label="Theme selection"
-      className={`grid grid-cols-3 gap-1 rounded-[8px] border border-[var(--border)] bg-[var(--bg)] p-0.5 ${className}`}
+      className={`grid grid-cols-3 gap-1 rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] p-0.5 ${className}`}
     >
       {OPTIONS.map((opt) => {
         const Icon = opt.icon;
@@ -35,13 +35,11 @@ export const ThemeSegmentedControl: React.FC<ThemeSegmentedControlProps> = ({
             data-testid={`theme-option-${opt.id}`}
             aria-pressed={active}
             onClick={() => setPreference(opt.id)}
-            className={`${
-              compact ? "h-7 px-2.5" : "h-7 px-2"
-            } rounded-[6px] inline-flex items-center justify-center gap-1 text-[12px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${
-              active
-                ? "bg-[var(--selected)] text-[var(--text-primary)]"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-            }`}
+            className={`${compact ? "h-7 px-2.5" : "h-7 px-2"
+              } rounded-[var(--r-input)] inline-flex items-center justify-center gap-1 text-[12px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] ${active
+                ? "bg-[var(--violet-tint)] text-[var(--ink)]"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+              }`}
           >
             <Icon className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
             <span>{opt.label}</span>

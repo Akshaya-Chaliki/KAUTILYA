@@ -9,27 +9,39 @@
 
   html,
   body {
-    background-color: var(--bg);
-    color: var(--text-primary);
+    background-color: var(--paper);
+    color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 1.45;
+    font-size: 13px;
+    line-height: 20px;
+    font-variant-numeric: lining-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--violet);
+    outline-offset: 2px;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
   }
 
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
     background-color: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border-control);
-    border-radius: var(--radius-control);
-    font-size: 14px;
-    transition: border-color 150ms ease-out,
-      box-shadow 150ms ease-out,
-      background-color 150ms ease-out;
+    color: var(--ink);
+    border: 1px solid var(--hairline-strong);
+    border-radius: var(--r-input);
+    font-size: 13px;
+    transition: border-color 140ms ease-out,
+      background-color 140ms ease-out;
   }
 
   input:not([type="range"]):not([type="checkbox"]):not([type="radio"])::placeholder,
@@ -48,7 +60,46 @@
   textarea:focus {
     outline: none;
     border-color: var(--focus);
-    box-shadow: 0 0 0 2px var(--selected);
+    box-shadow: 0 0 0 2px var(--focus-ring-soft);
+  }
+
+  /* Control sizing: 32px, same height as buttons. Utilities (h-*, px-*) still win. */
+  input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+  select {
+    height: var(--btn-h);
+    padding-inline: 10px;
+    line-height: 20px;
+  }
+
+  textarea {
+    padding: 6px 10px;
+    line-height: 20px;
+  }
+
+  /* Styled select: native arrow removed, chevron drawn from the muted ink token */
+  select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-inline-end: 28px;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--ink-muted) 50%),
+      linear-gradient(135deg, var(--ink-muted) 50%, transparent 50%);
+    background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    cursor: pointer;
+  }
+
+  select:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  /* Numbers in tables line up */
+  table,
+  th,
+  td {
+    font-variant-numeric: tabular-nums lining-nums;
   }
 
   option {
@@ -89,11 +140,14 @@
     border-radius: var(--radius-card);
   }
 
-  .k-glass-3 {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-overlay);
-    border-radius: var(--radius-card);
+  .k-glass-3,
+  .k-float-glass {
+    background: var(--surface-float);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--hairline);
+    box-shadow: var(--shadow-float);
+    border-radius: var(--r-float);
   }
 
   .k-glass-solid {
@@ -143,7 +197,7 @@
   }
 
   .k-table-row:hover {
-    background-color: var(--surface-muted);
+    background-color: var(--violet-hover-4);
   }
 
   .k-tile {
@@ -217,7 +271,7 @@
     background-color: var(--primary);
     color: var(--on-primary);
     font-weight: 600;
-    font-size: 13.5px;
+    font-size: 13px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -227,7 +281,7 @@
   }
 
   .k-btn-primary:hover:not(:disabled) {
-    opacity: 0.92;
+    background-color: var(--violet-hover);
   }
 
   .k-btn-primary:active:not(:disabled) {
@@ -254,7 +308,7 @@
     border: 1px solid var(--border-control);
     color: var(--text);
     font-weight: 600;
-    font-size: 13.5px;
+    font-size: 13px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -292,7 +346,7 @@
     border: 1px solid transparent;
     color: var(--text-secondary);
     font-weight: 500;
-    font-size: 13.5px;
+    font-size: 13px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -315,11 +369,19 @@
     box-shadow: 0 0 0 2px var(--focus);
   }
 
+  /* Primary action on a page or dialog: 36px */
+  .k-btn-lg {
+    height: var(--btn-primary-h);
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  /* Section label: sentence case, no tracking, no caps */
   .k-section-label {
     font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
     color: var(--text-secondary);
   }
 
@@ -365,76 +427,10 @@
   }
 }
 
-/* ── Shared 3-Orb Atmospheric Backdrop (60s transform-only drift) ────────── */
-@keyframes k-orb-drift-1 {
-
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  50% {
-    transform: translate3d(6vw, 4vh, 0) scale(1.06);
-  }
-}
-
-@keyframes k-orb-drift-2 {
-
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  50% {
-    transform: translate3d(-7vw, -5vh, 0) scale(1.05);
-  }
-}
-
-@keyframes k-orb-drift-3 {
-
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-
-  50% {
-    transform: translate3d(4vw, -6vh, 0) scale(0.96);
-  }
-}
-
+/* Atmospheric orbs retired: decorative gradient washes are not part of this design.
+   The class stays so existing markup renders nothing. */
 .k-orb {
-  position: absolute;
-  border-radius: 9999px;
-  filter: blur(110px);
-  will-change: transform;
-  pointer-events: none;
-}
-
-.k-orb-1 {
-  width: 560px;
-  height: 560px;
-  top: -140px;
-  left: -100px;
-  background: radial-gradient(circle, rgba(47, 107, 255, 0.16) 0%, transparent 72%);
-  animation: k-orb-drift-1 60s ease-in-out infinite;
-}
-
-.k-orb-2 {
-  width: 620px;
-  height: 620px;
-  top: 22%;
-  right: -160px;
-  background: radial-gradient(circle, rgba(99, 102, 241, 0.13) 0%, transparent 72%);
-  animation: k-orb-drift-2 60s ease-in-out infinite;
-}
-
-.k-orb-3 {
-  width: 520px;
-  height: 520px;
-  bottom: -160px;
-  left: 28%;
-  background: radial-gradient(circle, rgba(20, 184, 166, 0.10) 0%, transparent 72%);
-  animation: k-orb-drift-3 60s ease-in-out infinite;
+  display: none;
 }
 
 /* ── GPU-Friendly Transform/Opacity/Stroke Motion Keyframes ────────── */
@@ -509,7 +505,7 @@
 
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
@@ -682,12 +678,11 @@
 }
 
 .k-page-enter {
-  animation: k-page-slide-up 200ms var(--k-ease-out) both;
+  animation: k-fade-in 120ms var(--k-ease-out) both;
 }
 
 .k-stagger-item {
-  animation: k-page-slide-up 240ms var(--k-ease-out) both;
-  animation-delay: calc(var(--k-stagger, 0) * 40ms);
+  animation: none;
 }
 
 .k-shake {
@@ -704,7 +699,7 @@
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  background: linear-gradient(90deg, transparent, var(--violet-hover-4), transparent);
   animation: k-shimmer-sweep 1.4s infinite;
 }
 
@@ -732,13 +727,6 @@
 }
 
 /* ── Performance Mode & Hardware/Transparency Fallbacks ──────────────────── */
-html.k-perf-mode {
-  --glass-1-bg: rgba(11, 16, 27, 0.96);
-  --glass-2-bg: rgba(17, 24, 39, 0.96);
-  --glass-3-bg: rgba(13, 19, 31, 0.98);
-  --glass-solid-bg: rgba(11, 16, 27, 0.98);
-}
-
 html.k-perf-mode .k-glass-1,
 html.k-perf-mode .k-glass-2,
 html.k-perf-mode .k-glass-3,
@@ -754,22 +742,7 @@ html.k-perf-mode .k-orb-backdrop {
   display: none !important;
 }
 
-@supports not (backdrop-filter: blur(1px)) {
-  :root {
-    --glass-1-bg: rgba(11, 16, 27, 0.95);
-    --glass-2-bg: rgba(17, 24, 39, 0.95);
-    --glass-3-bg: rgba(13, 19, 31, 0.98);
-    --glass-solid-bg: rgba(11, 16, 27, 0.98);
-  }
-}
-
 @media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass-1-bg: rgba(11, 16, 27, 0.96);
-    --glass-2-bg: rgba(17, 24, 39, 0.96);
-    --glass-3-bg: rgba(13, 19, 31, 0.98);
-    --glass-solid-bg: rgba(11, 16, 27, 0.98);
-  }
 
   .k-glass-1,
   .k-glass-2,
@@ -814,23 +787,40 @@ html.k-perf-mode .k-orb-backdrop {
   }
 }
 
-/* ── Print Stylesheet: Disable Glass, Clean Crisp Evidence & Freeze Letters ── */
+/* ── Print Stylesheet: A4 Officer Report (white background, zero chrome) ── */
 @media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
 
   html,
   body {
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #14162b !important;
   }
 
+  .app-topbar,
+  .app-sidebar,
+  [data-testid="golden-hour-bar"],
+  [data-testid="synthetic-disclaimer-footer"],
+  [data-testid="contextual-next-action"],
   .k-orb-backdrop,
   .k-route-progress {
     display: none !important;
   }
 
+  .app-shell,
+  .app-main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
   .k-glass-1,
   .k-glass-2,
   .k-glass-3,
+  .k-float-glass,
   .k-glass-solid,
   .k-card,
   .k-card-interactive,
@@ -839,7 +829,7 @@ html.k-perf-mode .k-orb-backdrop {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     background: #ffffff !important;
-    color: #0f172a !important;
+    color: #14162b !important;
     border: 1px solid #cbd5e1 !important;
     box-shadow: none !important;
   }
@@ -847,11 +837,11 @@ html.k-perf-mode .k-orb-backdrop {
 
 @layer utilities {
   .obsidian-glass {
-    background-color: var(--glass-solid-bg);
+    background-color: var(--surface);
   }
 
   .chrome-card {
-    background-color: var(--glass-2-bg);
+    background-color: var(--surface);
   }
 
   .hackathon-grid-bg {
@@ -865,6 +855,25 @@ html.k-perf-mode .k-orb-backdrop {
 
   .k-no-slashed-zero {
     font-feature-settings: "zero" 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-sans {
+    font-family: var(--font-sans);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+  }
+
+  /* Numbers: tabular figures. IDs, hashes, UTRs: mono. Nothing else is mono. */
+  .k-num {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .k-id {
+    font-family: var(--font-mono);
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
 
@@ -890,6 +899,7 @@ html.k-perf-mode .k-orb-backdrop {
   from {
     stroke-dashoffset: 736;
   }
+
   to {
     stroke-dashoffset: 0;
   }

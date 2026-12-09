@@ -1,12 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-import {
-  ArrowRight,
-  Pause,
-  Play,
-  RotateCcw,
-  SkipBack,
-  SkipForward,
-} from "lucide-react";
+import React, { useMemo } from "react";
+import { ArrowRight } from "lucide-react";
 import type { ReplayResponse, Role } from "../../api/types";
 import {
   formatIstTimestamp,
@@ -15,20 +8,13 @@ import {
 } from "../../utils/entityDirectory";
 import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
-import {
-  advanceReplayStep,
-  clampStep,
-  createInitialReplayState,
-  getReplayIntervalMs,
-  getVisibleSteps,
-  REPLAY_SPEEDS,
-  stepBackward,
-  togglePlay,
-  type ReplaySpeed,
-  type ReplayState,
-} from "../../utils/replay";
+import { getVisibleSteps } from "../../utils/replay";
 import { EntityLabel } from "../common/EntityLabel";
 import { PageHeader } from "../common/SkeletonLoader";
+import { Party, TABLE_HEAD, TransferTable } from "./TransferTable.tsx";
+import { TransportBar } from "./TransportBar.tsx";
+import { useReplayPlayback } from "./useReplayPlayback";
+import "./replay.css";
 
 interface FundTrailReplayProps {
   replay: ReplayResponse;
@@ -44,453 +30,228 @@ const TIER_X: Record<string, number> = {
   offramp: 770,
 };
 
+const PANEL = "rounded-md border border-[var(--border)] bg-[var(--surface)]";
+
 export const FundTrailReplay: React.FC<FundTrailReplayProps> = ({
   replay,
   accountTypes,
   role,
 }) => {
-  const [state, setState] = useState<ReplayState>(() =>
-    createInitialReplayState(replay.total_steps)
-  );
-
-  useEffect(() => {
-    setState(createInitialReplayState(replay.total_steps));
-  }, [replay.case_id, replay.total_steps]);
-
-  useEffect(() => {
-    if (!state.isPlaying) return;
-    const ms = getReplayIntervalMs(state.speed);
-    const id = window.setInterval(() => {
-      setState((prev) => advanceReplayStep(prev, replay.total_steps));
-    }, ms);
-    return () => window.clearInterval(id);
-  }, [state.isPlaying, state.speed, replay.total_steps]);
+  const playback = useReplayPlayback(replay.case_id, replay.total_steps);
+  const { currentStep, totalSteps } = playback;
 
   const visibleSteps = useMemo(
-    () => getVisibleSteps(replay.steps, state.currentStep),
-    [replay.steps, state.currentStep]
+    () => getVisibleSteps(replay.steps, currentStep),
+    [replay.steps, currentStep]
   );
-
-  const currentStepData =
-    visibleSteps.length > 0 ? visibleSteps[visibleSteps.length - 1] : null;
+  const current = visibleSteps[visibleSteps.length - 1] ?? null;
 
   const balanceRows = useMemo(() => {
-    if (!currentStepData) return [];
-    return Object.keys(currentStepData.cumulative_balances)
+    if (!current) return [];
+    return Object.keys(current.cumulative_balances)
       .sort()
-      .map((aid) => ({
-        accountId: aid,
-        balance: currentStepData.cumulative_balances[aid],
-        type: accountTypes[aid] ?? "unknown",
-        isReceiver: aid === currentStepData.to_account,
-        isSender: aid === currentStepData.from_account,
+      .map((accountId) => ({
+        accountId,
+        balance: current.cumulative_balances[accountId],
+        type: accountTypes[accountId] ?? "unknown",
+        change:
+          accountId === current.to_account
+            ? "Credited"
+            : accountId === current.from_account
+              ? "Debited"
+              : null,
       }));
-  }, [currentStepData, accountTypes]);
+  }, [current, accountTypes]);
 
-  const replayNodeCoords = useMemo(() => {
+  const nodeCoords = useMemo(() => {
     const accounts = new Set<string>();
     for (const s of replay.steps) {
       accounts.add(s.from_account);
       accounts.add(s.to_account);
     }
-    const buckets = new Map<number, string[]>();
-    for (const aid of Array.from(accounts).sort()) {
-      const t = accountTypes[aid] ?? "company";
-      const x = TIER_X[t] ?? 420;
-      const list = buckets.get(x) ?? [];
-      list.push(aid);
-      buckets.set(x, list);
+    const lanes = new Map<number, string[]>();
+    for (const id of Array.from(accounts).sort()) {
+      const x = TIER_X[accountTypes[id] ?? "company"] ?? 420;
+      lanes.set(x, [...(lanes.get(x) ?? []), id]);
     }
     const coords: Record<string, { x: number; y: number }> = {};
-    for (const [x, list] of buckets.entries()) {
-      const spacing = 42;
-      const startY = 120 - ((list.length - 1) * spacing) / 2;
-      list.forEach((aid, idx) => {
-        coords[aid] = { x, y: startY + idx * spacing };
+    lanes.forEach((ids, x) => {
+      const startY = 120 - ((ids.length - 1) * 42) / 2;
+      ids.forEach((id, i) => {
+        coords[id] = { x, y: startY + i * 42 };
       });
-    }
+    });
     return coords;
   }, [replay.steps, accountTypes]);
 
-  const progressPct =
-    replay.total_steps > 0
-      ? Math.round((state.currentStep / replay.total_steps) * 100)
-      : 0;
-
   return (
-    <section aria-label="Fund trail replay" className="space-y-6">
+    <section aria-label="Fund trail replay" className="space-y-3">
       <PageHeader
-        eyebrow="Step 2 · Chronological Ledger Playback"
-        title="Fund-Trail Replay"
-        description="Step chronologically through every ledger transfer to observe balances and links accumulating over time."
+        title="Fund-trail replay"
+        description="Step through each transfer in order to see where the money was at any moment."
       />
 
-      {/* Controls + Visual Live Trail Map */}
-      <div className="k-card space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="text-base font-bold text-[var(--text)]">
-            Chronological Replay Map
-          </div>
+      <TransportBar
+        playback={playback}
+        clock={current ? formatIstTimestamp(current.timestamp) : "No transfers"}
+        sliderLabel="Transaction replay step slider"
+        counterTestId="replay-step-counter"
+        counter={
+          <>
+            Step {currentStep} / {totalSteps}
+          </>
+        }
+      />
 
-          <div
-            className="flex items-center gap-2"
-            role="group"
-            aria-label="Replay speed"
-          >
-            <span className="text-xs text-[var(--text-secondary)] mr-1">Speed:</span>
-            {REPLAY_SPEEDS.map((spd: ReplaySpeed) => (
-              <button
-                key={spd}
-                type="button"
-                onClick={() => setState((s) => ({ ...s, speed: spd }))}
-                aria-pressed={state.speed === spd}
-                className={`px-3 py-1.5 rounded-xl text-xs font-mono border transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${
-                  state.speed === spd
-                    ? "bg-[var(--selected)] border-[var(--primary)] text-[var(--link)] font-semibold"
-                    : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)]"
-                }`}
-              >
-                {spd}x
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Live SVG Step Topology Preview */}
-        <div className="rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] p-3">
-          <svg
-            viewBox="0 0 840 240"
-            className="w-full h-44 sm:h-48"
-            aria-label="Live step-by-step transaction map"
-          >
-            {visibleSteps.map((s) => {
-              const p1 = replayNodeCoords[s.from_account];
-              const p2 = replayNodeCoords[s.to_account];
-              if (!p1 || !p2) return null;
-              const isCurrent = s.step === state.currentStep;
-              return (
-                <line
-                  key={s.txn_id}
-                  x1={p1.x}
-                  y1={p1.y}
-                  x2={p2.x}
-                  y2={p2.y}
-                  stroke={isCurrent ? "var(--primary)" : "#475569"}
-                  strokeWidth={isCurrent ? 3 : 1.5}
-                  strokeDasharray={isCurrent ? "6 4" : undefined}
-                  opacity={isCurrent ? 1 : 0.65}
+      <div className={PANEL}>
+        <svg
+          viewBox="0 0 840 240"
+          className="h-60 w-full"
+          aria-label="Live step-by-step transaction map"
+        >
+          {visibleSteps.map((s) => {
+            const from = nodeCoords[s.from_account];
+            const to = nodeCoords[s.to_account];
+            if (!from || !to) return null;
+            const isCurrent = s.step === currentStep;
+            return (
+              <line
+                key={s.txn_id}
+                x1={from.x}
+                y1={from.y}
+                x2={to.x}
+                y2={to.y}
+                stroke={isCurrent ? "var(--primary)" : "var(--text-secondary)"}
+                strokeWidth={isCurrent ? 3 : 1}
+                opacity={isCurrent ? 1 : 0.45}
+              />
+            );
+          })}
+          {Object.entries(nodeCoords).map(([id, pos]) => {
+            const active = current?.active_accounts.includes(id) ?? false;
+            const isReceiver = current?.to_account === id;
+            const isSender = current?.from_account === id;
+            const involved = isReceiver || isSender;
+            return (
+              <g key={id}>
+                <title>{getEntityDisplay(id, role).displayName}</title>
+                {/* Opaque base so edges never show through a tinted node. */}
+                <rect x={pos.x - 44} y={pos.y - 13} width={88} height={26} rx={4} fill="var(--surface)" />
+                <rect
+                  x={pos.x - 44}
+                  y={pos.y - 13}
+                  width={88}
+                  height={26}
+                  rx={4}
+                  fill={isReceiver ? "var(--selected)" : "var(--surface)"}
+                  stroke={
+                    involved
+                      ? "var(--primary)"
+                      : active
+                        ? "var(--text-secondary)"
+                        : "var(--border)"
+                  }
+                  strokeWidth={involved ? 2 : 1}
                 />
-              );
-            })}
-            {Object.entries(replayNodeCoords).map(([aid, pos]) => {
-              const active =
-                currentStepData?.active_accounts.includes(aid) ?? false;
-              const isCurrentReceiver = currentStepData?.to_account === aid;
-              const isCurrentSender = currentStepData?.from_account === aid;
-              return (
-                <g key={aid}>
-                  <rect
-                    x={pos.x - 40}
-                    y={pos.y - 13}
-                    width={80}
-                    height={26}
-                    rx={7}
-                    fill={
-                      isCurrentReceiver
-                        ? "#0C2432"
-                        : active
-                          ? "#111827"
-                          : "var(--canvas)"
-                    }
-                    stroke={
-                      isCurrentReceiver
-                        ? "var(--primary)"
-                        : isCurrentSender
-                          ? "#E2E8F0"
-                          : active
-                            ? "#64748B"
-                            : "#1E293B"
-                    }
-                    strokeWidth={isCurrentReceiver ? 2 : 1}
-                  />
-                  <text
-                    x={pos.x}
-                    y={pos.y + 4}
-                    textAnchor="middle"
-                    fill={active ? "#F1F5F9" : "#64748B"}
-                    fontSize={10}
-                    fontFamily="ui-monospace, monospace"
-                    fontWeight="700"
-                  >
-                    {maskAccountId(aid, role).slice(0, 10)}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
+                <text
+                  x={pos.x}
+                  y={pos.y + 4}
+                  textAnchor="middle"
+                  fill={active ? "var(--text)" : "var(--text-secondary)"}
+                  fontSize={11}
+                  fontWeight={involved ? 600 : 500}
+                  className="font-mono"
+                >
+                  {maskAccountId(id, role).slice(0, 10)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
 
-        {/* Cyan Progress Bar */}
-        <div className="h-1.5 w-full rounded-full bg-[var(--surface-muted)] border border-[var(--border)] overflow-hidden">
+        {current && (
           <div
-            className="h-full from-[var(--primary)] to-[var(--primary)] transition-all duration-200"
-            style={{ width: `${progressPct}%` }}
+            data-testid="replay-active-txn"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--border)] bg-[var(--selected)] px-3 py-2 text-[13px] tabular-nums"
+          >
+            <Party accountId={current.from_account} role={role} />
+            <ArrowRight className="h-4 w-4 text-[var(--link)]" aria-label="to" />
+            <Party accountId={current.to_account} role={role} />
+            <span className="text-[15px] font-semibold text-[var(--text)]">
+              {formatINR(current.amount)}
+            </span>
+            <span className="text-[var(--text)]">{current.channel}</span>
+            <span className="ml-auto font-mono text-[12px] text-[var(--text-secondary)]">
+              {formatUtrRef(
+                current.txn_id,
+                current.channel,
+                current.timestamp,
+                current.from_account,
+                role
+              )}
+            </span>
+            <span className="sr-only">
+              {formatIstTimestamp(current.timestamp)}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-5">
+        <div className={`${PANEL} min-w-0 xl:col-span-3`}>
+          <h3 className="border-b border-[var(--border)] px-3 py-2 text-[15px] font-semibold text-[var(--text)]">
+            Transfers so far ({visibleSteps.length} of {totalSteps})
+          </h3>
+          <TransferTable
+            label="Transfers so far"
+            steps={visibleSteps}
+            currentStep={currentStep}
+            role={role}
           />
         </div>
 
-        {/* Transport & Step Slider */}
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-          <button
-            type="button"
-            onClick={() =>
-              setState((s) => ({
-                ...s,
-                currentStep: replay.total_steps > 0 ? 1 : 0,
-                isPlaying: false,
-              }))
-            }
-            aria-label="Reset replay to step 1"
-            className="k-btn-secondary !w-10 !px-0"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setState((s) => stepBackward(s, replay.total_steps))}
-            aria-label="Previous step"
-            disabled={state.currentStep <= 1}
-            className="k-btn-secondary !w-10 !px-0"
-          >
-            <SkipBack className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setState((s) => togglePlay(s, replay.total_steps))}
-            aria-label={state.isPlaying ? "Pause replay" : "Play replay"}
-            className="k-btn-primary px-4"
-          >
-            {state.isPlaying ? (
-              <>
-                <Pause className="w-4 h-4" />
-                <span>Pause</span>
-              </>
-            ) : (
-              <>
-                <Play className="w-4 h-4" />
-                <span>Play</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              setState((s) => ({
-                ...s,
-                isPlaying: false,
-                currentStep: clampStep(s.currentStep + 1, replay.total_steps),
-              }))
-            }
-            aria-label="Next step"
-            disabled={state.currentStep >= replay.total_steps}
-            className="k-btn-secondary !w-10 !px-0"
-          >
-            <SkipForward className="w-4 h-4" />
-          </button>
-
-          <div className="flex-1 min-w-[200px] flex items-center gap-3 pl-1">
-            <input
-              type="range"
-              aria-label="Transaction replay step slider"
-              min={replay.total_steps > 0 ? 1 : 0}
-              max={replay.total_steps}
-              value={state.currentStep}
-              onChange={(e) =>
-                setState((s) => ({
-                  ...s,
-                  isPlaying: false,
-                  currentStep: clampStep(
-                    Number(e.target.value),
-                    replay.total_steps
-                  ),
-                }))
-              }
-              className="kautilya-slider flex-1"
-            />
-            <span
-              data-testid="replay-step-counter"
-              className="text-xs font-mono font-semibold text-[var(--link)] shrink-0 tabular-nums"
-            >
-              Step {state.currentStep} / {replay.total_steps}
-            </span>
-          </div>
-        </div>
-
-        {/* Visual Active Hop Diagram */}
-        {currentStepData &&
-          (() => {
-            const fromInfo = getEntityDisplay(
-              currentStepData.from_account,
-              role
-            );
-            const toInfo = getEntityDisplay(currentStepData.to_account, role);
-            return (
-              <div
-                data-testid="replay-active-txn"
-                className="rounded-xl bg-[var(--surface-muted)] border border-[var(--primary)] px-4 py-3 flex flex-wrap items-center justify-between gap-4 tabular-nums"
-              >
-                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-                  <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-lg bg-[var(--surface-muted)] text-[var(--link)]">
-                    {formatUtrRef(
-                      currentStepData.txn_id,
-                      currentStepData.channel,
-                      currentStepData.timestamp,
-                      currentStepData.from_account,
-                      role
-                    )}
-                  </span>
-
-                  <div className="px-3 py-1.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] text-sm">
-                    <span className="font-semibold text-[var(--text)]">
-                      {fromInfo.displayName}
-                    </span>{" "}
-                    <code className="font-mono text-xs text-[var(--text-secondary)]">
-                      {fromInfo.idTag}
-                    </code>
-                  </div>
-
-                  <div className="flex items-center gap-2 text-xs font-mono">
-                    <span className="hidden sm:inline-block w-6 border-t-2 border-dashed border-[var(--primary)]" />
-                    <span className="px-2.5 py-1 rounded-lg bg-[var(--selected)] text-[var(--link)] font-bold">
-                      {formatINR(currentStepData.amount)} ·{" "}
-                      {currentStepData.channel}
-                    </span>
-                    <ArrowRight className="w-4 h-4 text-[var(--link)]" />
-                  </div>
-
-                  <div className="px-3 py-1.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--primary)] text-sm">
-                    <span className="font-semibold text-[var(--text)]">
-                      {toInfo.displayName}
-                    </span>{" "}
-                    <code className="font-mono text-xs text-[var(--text-secondary)]">
-                      {toInfo.idTag}
-                    </code>
-                  </div>
-                </div>
-
-                <span className="font-mono text-xs text-[var(--text)]">
-                  {formatIstTimestamp(currentStepData.timestamp)}
-                </span>
-              </div>
-            );
-          })()}
-      </div>
-
-      {/* Split View: Appearing Edges vs Cumulative Balances */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="k-glass-solid p-5 sm:p-6">
-          <h3 className="text-base font-bold text-[var(--text)] mb-3">
-            Visible Transfers ({visibleSteps.length} / {replay.total_steps})
+        <div className={`${PANEL} min-w-0 xl:col-span-2`}>
+          <h3 className="border-b border-[var(--border)] px-3 py-2 text-[15px] font-semibold text-[var(--text)]">
+            Balances at step {currentStep}
           </h3>
-          <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
-            <table className="w-full text-[13px] text-left tabular-nums">
-              <thead className="text-xs font-semibold text-[var(--text-secondary)] border-b border-[var(--border)] sticky top-0 bg-[var(--surface-muted)]">
-                <tr>
-                  <th className="py-2.5 pr-2">UTR / Ref</th>
-                  <th className="py-2.5 pr-2">From → To</th>
-                  <th className="py-2.5 pr-2 text-right">Amount</th>
-                  <th className="py-2.5 pr-2">Time (IST)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {visibleSteps.map((s) => {
-                  const isCurrent = s.step === state.currentStep;
-                  const fInfo = getEntityDisplay(s.from_account, role);
-                  const tInfo = getEntityDisplay(s.to_account, role);
-                  return (
-                    <tr
-                      key={s.txn_id}
-                      className={
-                        isCurrent
-                          ? "bg-[var(--selected)] text-[var(--text)]"
-                          : "text-[var(--text)] hover:bg-[var(--surface-muted)]"
-                      }
-                    >
-                      <td className="py-2.5 pr-2 font-mono text-xs text-[var(--text-secondary)]">
-                        <div>{s.txn_id}</div>
-                        <div>{s.channel}</div>
-                      </td>
-                      <td className="py-2.5 pr-2">
-                        <div className="font-medium text-[var(--text)]">
-                          {fInfo.displayName} → {tInfo.displayName}
-                        </div>
-                        <div className="font-mono text-xs text-[var(--text-secondary)]">
-                          {fInfo.idTag} → {tInfo.idTag}
-                        </div>
-                      </td>
-                      <td className="py-2.5 pr-2 font-mono text-right font-semibold text-[var(--text)]">
-                        {formatINR(s.amount)}
-                      </td>
-                      <td className="py-2.5 font-mono text-xs text-[var(--text-secondary)] whitespace-nowrap">
-                        {formatIstTimestamp(s.timestamp)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="k-glass-solid p-5 sm:p-6">
-          <h3 className="text-base font-bold text-[var(--text)] mb-3">
-            Cumulative Account Balances at Step {state.currentStep}
-          </h3>
-          <div className="overflow-x-auto max-h-[360px] overflow-y-auto">
-            <table className="w-full text-[13px] text-left tabular-nums">
-              <thead className="text-xs font-semibold text-[var(--text-secondary)] border-b border-[var(--border)] sticky top-0 bg-[var(--surface-muted)]">
-                <tr>
-                  <th className="py-2.5 pr-2">Account</th>
-                  <th className="py-2.5 pr-2">Role</th>
-                  <th className="py-2.5 pr-2 text-right">Net Balance</th>
-                  <th className="py-2.5 text-right">Activity</th>
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Account balances"
+            className="max-h-[280px] overflow-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+          >
+            <table className="w-full text-left text-[13px] tabular-nums">
+              <thead className={TABLE_HEAD}>
+                <tr className="h-8">
+                  <th scope="col" className="px-3 font-medium">Account</th>
+                  <th scope="col" className="px-3 font-medium">Role</th>
+                  <th scope="col" className="px-3 text-right font-medium">Net balance</th>
+                  <th scope="col" className="px-3 text-right font-medium">Change</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
                 {balanceRows.map((row) => (
                   <tr
-                    key={row.accountId}
-                    className={
-                      row.isReceiver
-                        ? "bg-[var(--primary)]/[0.08]"
-                        : row.isSender
-                          ? "bg-[var(--surface-muted)]"
-                          : "hover:bg-[var(--surface-muted)]"
-                    }
+                    // A new key on change restarts the highlight for that row only.
+                    key={`${row.accountId}:${row.change ? currentStep : "idle"}`}
+                    className={`h-8 ${row.change ? "k-row-changed" : ""}`}
                   >
-                    <td className="py-2.5 pr-2">
+                    <td className="px-3 py-1">
                       <EntityLabel accountId={row.accountId} role={role} />
                     </td>
-                    <td className="py-2.5 pr-2 capitalize text-[var(--text-secondary)]">
+                    <td className="px-3 capitalize text-[var(--text-secondary)]">
                       {row.type}
                     </td>
                     <td
-                      className={`py-2.5 pr-2 font-mono text-right font-semibold ${
-                        row.balance > 0
-                          ? "text-[var(--text)]"
-                          : "text-[var(--text-secondary)]"
-                      }`}
+                      className={`whitespace-nowrap px-3 text-right font-semibold ${row.balance > 0
+                        ? "text-[var(--text)]"
+                        : "text-[var(--text-secondary)]"
+                        }`}
                     >
                       {formatINR(row.balance)}
                     </td>
-                    <td className="py-2.5 text-right text-xs font-medium">
-                      {row.isReceiver ? (
-                        <span className="text-[var(--link)]">Credited</span>
-                      ) : row.isSender ? (
-                        <span className="text-[var(--text)]">Debited</span>
-                      ) : (
+                    <td className="px-3 text-right text-[12px] font-medium text-[var(--text)]">
+                      {row.change ?? (
                         <span className="text-[var(--text-secondary)]">—</span>
                       )}
                     </td>

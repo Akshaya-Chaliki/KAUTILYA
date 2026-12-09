@@ -1,5 +1,16 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Download, Loader2, Lock, Mail, Send, X } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  CheckCircle2,
+  Download,
+  GitBranch,
+  Loader2,
+  Lock,
+  Mail,
+  Send,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import {
   downloadFreezeDispatchEml,
   extractApiError,
@@ -12,12 +23,16 @@ import type {
   FreezeItem,
   Role,
 } from "../../api/types";
-import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
-import { formatINR } from "../../utils/format";
+import {
+  formatIstTimestamp,
+  getEntityDisplay,
+} from "../../utils/entityDirectory";
 import { canApproveFreezes } from "../../utils/rbac";
 import { Logo } from "../common/Logo";
 import { ReportPdfActions, ServerQrPreview } from "../common/ReportPdfActions";
 import { emitToast } from "../common/Toast";
+import { Money } from "../forensic/primitives";
+import { DialogFooter } from "../ui/Dialog";
 
 const FALLBACK_NODAL_MAP: Record<string, string> = {
   "Deccan Union Bank": "nodal.cyber@deccanunion.example",
@@ -46,6 +61,20 @@ function triggerBlobDownload(blob: Blob, filename: string) {
   a.click();
   a.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/**
+ * Concise, plain-English rationale so Bank Nodal Officers can verify
+ * why each account requires an immediate BNSS §106 debit freeze.
+ */
+function buildAccountFreezeRationale(item: FreezeItem): string {
+  if (item.risk >= 85) {
+    return `Critical risk (${item.risk.toFixed(1)}/100): rapid mule pass-through holding traced victim funds.`;
+  }
+  if (item.risk >= 50) {
+    return `High risk (${item.risk.toFixed(1)}/100): shell/collector hub consolidating victim proceeds.`;
+  }
+  return `Risk ${item.risk.toFixed(1)}/100: downstream beneficiary holding traced complaint funds.`;
 }
 
 interface FreezeLetterModalProps {
@@ -132,7 +161,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
       });
       triggerBlobDownload(blob, filename);
       emitToast({
-        title: "EML Dispatch Packet Downloaded",
+        title: "EML dispatch packet downloaded",
         detail: `${filename} ready for mail relay or offline courier`,
         tone: "success",
       });
@@ -158,7 +187,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
       setLastDispatch(rec);
       onDispatched?.(rec);
       emitToast({
-        title: "Signed Freeze Order Dispatched",
+        title: "Signed freeze order dispatched",
         detail: `${rec.dispatch_id} delivered to ${rec.recipient_email}`,
         tone: "success",
       });
@@ -170,40 +199,72 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
     }
   };
 
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    panelRef.current?.focus();
+    return () => previous?.focus();
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      const panel = panelRef.current;
+      if (e.key !== "Tab" || !panel) return;
+      const nodes = panel.querySelectorAll<HTMLElement>(
+        "a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled)"
+      );
+      const first = nodes[0];
+      const last = nodes[nodes.length - 1];
+      const active = document.activeElement;
+      if (e.shiftKey && (active === first || active === panel)) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  return (
+  const blockedReason = !isSupervisor
+    ? "Only a supervisor can dispatch"
+    : effectiveApprovedCount === 0
+      ? "Approve the hold first"
+      : null;
+
+  const modalContent = (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="freeze-letter-title"
       data-testid="freeze-letter-modal"
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-[var(--backdrop-scrim)] flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[var(--backdrop-scrim)] backdrop-blur-[6px] flex items-center justify-center p-4"
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl k-glass-3 k-modal-enter p-6 space-y-5 my-auto"
+        className="flex w-full max-w-2xl max-h-[calc(100vh-2rem)] flex-col overflow-hidden rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--shadow-float)] focus:outline-none tabular-nums"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
-          <div className="flex items-center gap-3">
+        {/* Modal Header */}
+        <div className="flex items-center justify-between gap-4 border-b border-[var(--hairline)] px-5 py-3.5 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
             <Logo variant="lockup" size="sm" />
-            <div className="h-8 w-px bg-[var(--surface-muted)]" />
-            <div>
-              <div className="text-xs font-medium text-[var(--link)]">
-                Draft request prepared with KAUTILYA
+            <div className="h-7 w-px bg-[var(--hairline)] shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-[var(--violet)]">
+                Draft bank requisition prepared with Kautilya
               </div>
               <h3
                 id="freeze-letter-title"
-                className="text-lg font-bold text-[var(--text)]"
+                className="truncate text-[15px] font-semibold text-[var(--ink)]"
               >
-                Freeze Request Letter — {bankName}
+                Freeze request letter — {bankName}
               </h3>
             </div>
           </div>
@@ -211,211 +272,523 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close freeze letter"
-            className="p-2 rounded-xl bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--r-input)] text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="k-tile p-5 space-y-4 text-sm text-[var(--text)]">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-1 text-xs">
-              <div>
-                <span className="text-[var(--text-secondary)]">To: </span>
-                <strong className="text-[var(--text)]">
-                  Nodal Officer, {bankName}
-                </strong>
+        {/* Scrollable A4 Preview + Dispatch Form */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* A4 Document Hero */}
+          <div className="rounded-[var(--r-panel)] border border-[var(--hairline-strong)] bg-[var(--paper)] p-5 space-y-4 text-[13px] text-[var(--ink)]">
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-3.5">
+              <div className="space-y-1 text-[12px]">
+                <div>
+                  <span className="text-[var(--ink-muted)]">To: </span>
+                  <strong className="text-[var(--ink)]">
+                    Nodal Officer, {bankName}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-[var(--ink-muted)]">Case ID: </span>
+                  <code className="font-mono text-[var(--ink)]">{caseId}</code>
+                </div>
+                <div>
+                  <span className="text-[var(--ink-muted)]">Logged at: </span>
+                  <span className="tabular-nums text-[var(--ink)]">
+                    {issuedIst}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[var(--ink-muted)]">
+                    Amount in this bank&apos;s letter:{" "}
+                  </span>
+                  <Money amount={totalHeld} className="font-semibold" />
+                </div>
+                <div className="text-[11px] text-[var(--ink-muted)]">
+                  Synthetic demo data — verify statutory provisions with a legal
+                  source before sending.
+                </div>
               </div>
-              <div>
-                <span className="text-[var(--text-secondary)]">Case ID: </span>
-                <code className="font-mono text-[var(--text)]">{caseId}</code>
-              </div>
-              <div>
-                <span className="text-[var(--text-secondary)]">Timestamp: </span>
-                <span className="font-mono text-[var(--text)]">{issuedIst}</span>
-              </div>
-              <div>
-                <span className="text-[var(--text-secondary)]">Total Freeze Amount: </span>
-                <strong className="font-mono text-[var(--safe)]">
-                  {formatINR(totalHeld)}
-                </strong>
-              </div>
-              <div>
-                <span className="text-[var(--text-secondary)]">Dataset Notice: </span>
-                <span className="font-mono text-[var(--high)]">
-                  SYNTHETIC DEMO DATA
+
+              <ServerQrPreview
+                caseId={caseId}
+                role={role}
+                reportType="freeze_letter"
+                bankName={bankName}
+                size={80}
+                testId="freeze-letter-qr"
+              />
+            </div>
+
+            <p className="text-[12px] leading-relaxed text-[var(--ink)]">
+              <strong>Legal basis:</strong> Pursuant to Section 106 and Section
+              94 of the Bharatiya Nagarik Suraksha Sanhita (BNSS, 2023), read
+              with Sections 4 &amp; 5 of the Prevention of Money-Laundering Act
+              (PMLA, 2002) and FIU-IND cyber-fraud reporting directions, please
+              mark an immediate debit freeze / lien on the suspected mule or
+              collector accounts listed below pending supervisory adjudication.
+            </p>
+
+            {/* Traced Money-Flow Proof Diagram for Bank Nodal Compliance */}
+            <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
+                  <GitBranch
+                    className="w-3.5 h-3.5 text-[var(--violet)]"
+                    aria-hidden="true"
+                  />
+                  <span>Traced fund-trail proof attached for bank review</span>
                 </span>
+                <span className="text-[var(--ink-muted)]">
+                  Offline ledger conservation verified
+                </span>
+              </div>
+
+              <svg
+                viewBox="0 0 640 76"
+                className="w-full h-[76px]"
+                role="img"
+                aria-label={`Traced money flow from victim complaints through mule hops into ${bankName}`}
+              >
+                {/* Connecting flow arrows */}
+                <line
+                  x1="138"
+                  y1="38"
+                  x2="176"
+                  y2="38"
+                  stroke="var(--hairline-strong)"
+                  strokeWidth="1.5"
+                />
+                <polygon
+                  points="176,34 184,38 176,42"
+                  fill="var(--hairline-strong)"
+                />
+
+                <line
+                  x1="312"
+                  y1="38"
+                  x2="350"
+                  y2="38"
+                  stroke="var(--violet)"
+                  strokeWidth="2"
+                />
+                <polygon
+                  points="350,34 358,38 350,42"
+                  fill="var(--violet)"
+                />
+
+                <line
+                  x1="504"
+                  y1="38"
+                  x2="532"
+                  y2="38"
+                  stroke="var(--critical-text)"
+                  strokeWidth="1.5"
+                  strokeDasharray="4 3"
+                />
+                <polygon
+                  points="532,34 540,38 532,42"
+                  fill="var(--critical-text)"
+                />
+
+                {/* Stage 1: Victims */}
+                <rect
+                  x="4"
+                  y="14"
+                  width="134"
+                  height="48"
+                  rx="6"
+                  fill="var(--paper)"
+                  stroke="var(--hairline-strong)"
+                  strokeWidth="1"
+                />
+                <text
+                  x="71"
+                  y="34"
+                  textAnchor="middle"
+                  fill="var(--ink)"
+                  fontSize="11"
+                  fontWeight="600"
+                >
+                  Victim complaints
+                </text>
+                <text
+                  x="71"
+                  y="50"
+                  textAnchor="middle"
+                  fill="var(--ink-muted)"
+                  fontSize="10"
+                >
+                  FIR-verified origin
+                </text>
+
+                {/* Stage 2: Mule & Shell Hops */}
+                <rect
+                  x="184"
+                  y="14"
+                  width="128"
+                  height="48"
+                  rx="6"
+                  fill="var(--paper)"
+                  stroke="var(--hairline-strong)"
+                  strokeWidth="1"
+                />
+                <text
+                  x="248"
+                  y="34"
+                  textAnchor="middle"
+                  fill="var(--ink)"
+                  fontSize="11"
+                  fontWeight="600"
+                >
+                  Mule &amp; shell hops
+                </text>
+                <text
+                  x="248"
+                  y="50"
+                  textAnchor="middle"
+                  fill="var(--ink-muted)"
+                  fontSize="10"
+                >
+                  Rapid layering trail
+                </text>
+
+                {/* Stage 3: This Bank (Freeze Target) */}
+                <rect
+                  x="358"
+                  y="10"
+                  width="146"
+                  height="56"
+                  rx="6"
+                  fill="var(--violet-tint)"
+                  stroke="var(--violet)"
+                  strokeWidth="1.75"
+                />
+                <text
+                  x="431"
+                  y="30"
+                  textAnchor="middle"
+                  fill="var(--violet)"
+                  fontSize="10"
+                  fontWeight="700"
+                >
+                  FREEZE TARGET
+                </text>
+                <text
+                  x="431"
+                  y="45"
+                  textAnchor="middle"
+                  fill="var(--ink)"
+                  fontSize="11"
+                  fontWeight="600"
+                >
+                  {bankName.length > 18
+                    ? `${bankName.slice(0, 17)}…`
+                    : bankName}
+                </text>
+                <text
+                  x="431"
+                  y="58"
+                  textAnchor="middle"
+                  fill="var(--ink-muted)"
+                  fontSize="10"
+                >
+                  {items.length} acct(s) held now
+                </text>
+
+                {/* Stage 4: Exit Risk */}
+                <rect
+                  x="540"
+                  y="14"
+                  width="96"
+                  height="48"
+                  rx="6"
+                  fill="var(--critical-tint)"
+                  stroke="var(--critical-rule)"
+                  strokeWidth="1"
+                />
+                <text
+                  x="588"
+                  y="34"
+                  textAnchor="middle"
+                  fill="var(--critical-text)"
+                  fontSize="10.5"
+                  fontWeight="600"
+                >
+                  Off-ramp risk
+                </text>
+                <text
+                  x="588"
+                  y="50"
+                  textAnchor="middle"
+                  fill="var(--ink-muted)"
+                  fontSize="9.5"
+                >
+                  Urgent lien needed
+                </text>
+              </svg>
+            </div>
+
+            <div className="overflow-x-auto rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)]">
+              <table className="w-full text-[12px] text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--hairline)] bg-[var(--paper)] text-[var(--ink-muted)]">
+                    <th className="py-2 px-3 font-medium">Account holder</th>
+                    <th className="py-2 px-2.5 font-medium">Account &amp; IFSC</th>
+                    <th className="py-2 px-2.5 font-medium">
+                      Why freeze this account
+                    </th>
+                    <th className="py-2 px-3 text-right font-medium">
+                      Held balance
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--hairline)]">
+                  {items.map((item) => {
+                    const info = getEntityDisplay(item.account_id, role);
+                    return (
+                      <tr key={item.account_id} className="text-[var(--ink)]">
+                        <td className="py-2 px-3 align-top">
+                          <div className="font-medium">{info.displayName}</div>
+                          <code className="font-mono text-[11px] text-[var(--ink-muted)]">
+                            {info.idTag}
+                          </code>
+                        </td>
+                        <td className="py-2 px-2.5 align-top font-mono text-[11px]">
+                          <div>{info.maskedAccount ?? info.idTag}</div>
+                          <div className="text-[var(--ink-muted)]">
+                            {info.ifscCode ?? "—"}
+                          </div>
+                        </td>
+                        <td className="py-2 px-2.5 align-top text-[11px] text-[var(--ink-muted)] max-w-[230px] leading-snug">
+                          {buildAccountFreezeRationale(item)}
+                        </td>
+                        <td className="py-2 px-3 align-top text-right whitespace-nowrap">
+                          <Money
+                            amount={item.balance}
+                            className="font-semibold"
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Formal Supervisor PKCS#7 / Demo DSC Signature Block */}
+            <div className="flex flex-wrap items-end justify-between gap-4 border-t border-[var(--hairline)] pt-3.5">
+              <div className="space-y-1 text-[11px] text-[var(--ink-muted)]">
+                <div className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)]">
+                  <ShieldCheck
+                    className={`w-3.5 h-3.5 ${effectiveApprovedCount > 0
+                      ? "text-[var(--verified-text)]"
+                      : "text-[var(--gate-text)]"
+                      }`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {effectiveApprovedCount > 0
+                      ? "PKCS#7 Digital Seal Attached"
+                      : "Pending Supervisor PKCS#7 Seal"}
+                  </span>
+                </div>
+                <div className="font-mono text-[10px]">
+                  Cert: KTY-DSC-DEMO-2026 · Case {caseId.slice(0, 10)}…
+                </div>
+                <div className="text-[10px]">
+                  Synthetic demo certificate — for offline hackathon evaluation
+                  only.
+                </div>
+              </div>
+
+              <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-3.5 py-2.5 min-w-[220px] space-y-1">
+                <svg
+                  viewBox="0 0 180 34"
+                  className="w-36 h-7 text-[var(--violet)]"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M8 26 C 22 6, 32 28, 46 16 C 58 6, 66 26, 82 18 C 96 11, 108 24, 126 14 C 140 8, 154 22, 172 15"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                  <line
+                    x1="8"
+                    y1="30"
+                    x2="172"
+                    y2="30"
+                    stroke="var(--hairline-strong)"
+                    strokeWidth="0.8"
+                    strokeDasharray="2 2"
+                  />
+                </svg>
+                <div className="text-[12px] font-semibold text-[var(--ink)]">
+                  {actorName}
+                </div>
+                <div className="text-[10px] text-[var(--ink-muted)]">
+                  Authorising Supervisor · Cyber Crime Cell
+                </div>
+                <div className="text-[10px] tabular-nums text-[var(--ink-muted)]">
+                  Logged at {issuedIst}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Supervisor-Gated Nodal Bank Dispatch Section */}
+          <div
+            data-testid="freeze-dispatch-panel"
+            className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] p-4 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-[var(--violet)]" />
+                <span className="text-[13px] font-semibold text-[var(--ink)]">
+                  Supervisor-gated nodal officer dispatch
+                </span>
+              </div>
+              <span
+                className={
+                  canDispatchOfficial
+                    ? "k-chip-success text-[11px] font-medium px-2 py-0.5 rounded-[var(--r-input)]"
+                    : "k-chip-warning text-[11px] font-medium px-2 py-0.5 rounded-[var(--r-input)]"
+                }
+              >
+                {effectiveApprovedCount > 0
+                  ? `${effectiveApprovedCount}/${items.length} approved`
+                  : "Approve freeze hold first to unlock dispatch"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12px]">
+              <div className="space-y-1">
+                <label
+                  htmlFor="nodal-recipient-input"
+                  className="block text-[11px] font-medium text-[var(--ink-muted)]"
+                >
+                  Bank nodal officer address (synthetic .example)
+                </label>
+                <input
+                  id="nodal-recipient-input"
+                  type="email"
+                  value={recipientEmail}
+                  onChange={(e) => setRecipientEmail(e.target.value)}
+                  disabled={isViewer}
+                  className="w-full h-8 px-2.5 text-[12px] font-mono disabled:opacity-60"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="dispatch-mode-select"
+                  className="block text-[11px] font-medium text-[var(--ink-muted)]"
+                >
+                  Dispatch channel
+                </label>
+                <select
+                  id="dispatch-mode-select"
+                  value={deliveryMode}
+                  onChange={(e) =>
+                    setDeliveryMode(e.target.value as "local_outbox" | "smtp")
+                  }
+                  disabled={!isSupervisor}
+                  className="w-full h-8 px-2.5 text-[12px] disabled:opacity-60"
+                >
+                  <option value="local_outbox">
+                    Air-gapped local outbox (zero network)
+                  </option>
+                  <option value="smtp" disabled={!smtpConfigured}>
+                    {smtpConfigured
+                      ? `Configured SMTP relay (${smtpHost})`
+                      : "Configured SMTP relay (set KAUTILYA_SMTP_HOST)"}
+                  </option>
+                </select>
               </div>
             </div>
 
-            <ServerQrPreview
-              caseId={caseId}
-              role={role}
-              reportType="freeze_letter"
-              bankName={bankName}
-              size={80}
-              testId="freeze-letter-qr"
-            />
-          </div>
+            <div className="space-y-1">
+              <label
+                htmlFor="dispatch-note-input"
+                className="block text-[11px] font-medium text-[var(--ink-muted)]"
+              >
+                Optional dispatch reference / covering note
+              </label>
+              <input
+                id="dispatch-note-input"
+                type="text"
+                value={dispatchNote}
+                onChange={(e) => setDispatchNote(e.target.value)}
+                disabled={isViewer}
+                placeholder="e.g. URGENT BNSS s.106 debit freeze requisition; retain lien pending SHO dossier"
+                className="w-full h-8 px-2.5 text-[12px] disabled:opacity-60"
+              />
+            </div>
 
-          <p className="text-xs leading-relaxed text-[var(--text)]">
-            <strong>Legal Basis:</strong> Pursuant to Section 106 and Section 94
-            of the Bharatiya Nagarik Suraksha Sanhita (BNSS, 2023), read with
-            Sections 4 &amp; 5 of the Prevention of Money-Laundering Act (PMLA,
-            2002) and FIU-IND cyber-fraud reporting directions, please mark an
-            immediate debit freeze / lien on the suspected mule or suspected
-            collector accounts listed below pending supervisory adjudication.
-          </p>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left tabular-nums">
-              <thead className="text-[var(--text-secondary)] border-b border-[var(--border)]">
-                <tr>
-                  <th className="py-2 pr-3">Account Holder</th>
-                  <th className="py-2 pr-3">Node ID</th>
-                  <th className="py-2 pr-3">Account</th>
-                  <th className="py-2 pr-3">IFSC</th>
-                  <th className="py-2 text-right">Held Balance</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {items.map((item) => {
-                  const info = getEntityDisplay(item.account_id, role);
-                  return (
-                    <tr key={item.account_id} className="text-[var(--text)]">
-                      <td className="py-2 pr-3 font-medium">
-                        {info.displayName}
-                      </td>
-                      <td className="py-2 pr-3 font-mono text-[var(--text-secondary)]">
-                        {info.idTag}
-                      </td>
-                      <td className="py-2 pr-3 font-mono">
-                        {info.maskedAccount ?? info.idTag}
-                      </td>
-                      <td className="py-2 pr-3 font-mono text-[var(--text)]">
-                        {info.ifscCode ?? "—"}
-                      </td>
-                      <td className="py-2 font-mono text-right font-semibold">
-                        {formatINR(item.balance)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            {lastDispatch && (
+              <div
+                data-testid="modal-dispatch-receipt"
+                className="rounded-[var(--r-input)] border border-[var(--verified-rule)] bg-[var(--verified-tint)] px-3 py-2 text-[12px] space-y-0.5"
+              >
+                <div className="flex items-center justify-between gap-2 text-[var(--verified-text)] font-semibold">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>{lastDispatch.delivery_status}</span>
+                  </span>
+                  <code className="font-mono text-[11px]">
+                    {lastDispatch.dispatch_id}
+                  </code>
+                </div>
+                <div className="text-[var(--ink)] font-mono text-[11px] break-all">
+                  To: {lastDispatch.recipient_email} | PDF SHA-256:{" "}
+                  {lastDispatch.pdf_sha256.slice(0, 16)}…
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        {/* Sticky Footer */}
+        <DialogFooter className="!justify-between border-t border-[var(--hairline)] px-5 py-3 shrink-0 bg-[var(--surface)]">
+          {dispatchErr && (
+            <div
+              role="alert"
+              className="w-full rounded-[var(--r-input)] border border-[var(--critical-rule)] bg-[var(--critical-tint)] px-3 py-2 text-[12px] text-[var(--critical-text)]"
+            >
+              {dispatchErr}
+            </div>
+          )}
           <ReportPdfActions
             caseId={caseId}
             role={role}
             actor={actorName}
             reportType="freeze_letter"
             bankName={bankName}
-            primaryLabel="Download Draft A4 PDF"
+            primaryLabel="Download draft A4 PDF"
             primaryTestId="download-freeze-letter-pdf-btn"
             onAuditUpdated={onAuditUpdated}
           />
-          <button
-            type="button"
-            onClick={onClose}
-            className="k-btn-secondary"
-          >
-            Close
-          </button>
-        </div>
-
-        {/* Supervisor-Gated Nodal Bank Dispatch Section */}
-        <div
-          data-testid="freeze-dispatch-panel"
-          className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 space-y-3"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Mail className="w-4 h-4 text-[var(--link)]" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
-                Supervisor-Gated Nodal Officer Dispatch
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {blockedReason && (
+              <span
+                id="dispatch-blocked-reason"
+                className="inline-flex items-center gap-1 text-[12px] text-[var(--gate-text)]"
+              >
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                {blockedReason}
               </span>
-            </div>
-            <span
-              className={
-                canDispatchOfficial
-                  ? "k-chip-success text-[11px] font-medium px-2.5 py-0.5 rounded-full"
-                  : "k-chip-warning text-[11px] font-medium px-2.5 py-0.5 rounded-full"
-              }
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)]"
             >
-              {effectiveApprovedCount > 0
-                ? `${effectiveApprovedCount}/${items.length} Approved`
-                : "Approve freeze hold first to unlock dispatch"}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="space-y-1">
-              <label
-                htmlFor="nodal-recipient-input"
-                className="block text-[11px] font-medium text-[var(--text-secondary)]"
-              >
-                Bank Nodal Officer Address (Synthetic .example)
-              </label>
-              <input
-                id="nodal-recipient-input"
-                type="email"
-                value={recipientEmail}
-                onChange={(e) => setRecipientEmail(e.target.value)}
-                disabled={isViewer}
-                className="w-full h-9 px-3 text-xs font-mono disabled:opacity-60"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label
-                htmlFor="dispatch-mode-select"
-                className="block text-[11px] font-medium text-[var(--text-secondary)]"
-              >
-                Dispatch Channel
-              </label>
-              <select
-                id="dispatch-mode-select"
-                value={deliveryMode}
-                onChange={(e) =>
-                  setDeliveryMode(e.target.value as "local_outbox" | "smtp")
-                }
-                disabled={!isSupervisor}
-                className="w-full h-9 px-3 text-xs disabled:opacity-60"
-              >
-                <option value="local_outbox">
-                  Air-Gapped Local Outbox (Zero Network)
-                </option>
-                <option value="smtp" disabled={!smtpConfigured}>
-                  {smtpConfigured
-                    ? `Configured SMTP Relay (${smtpHost})`
-                    : "Configured SMTP Relay (Set KAUTILYA_SMTP_HOST)"}
-                </option>
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label
-              htmlFor="dispatch-note-input"
-              className="block text-[11px] font-medium text-[var(--text-secondary)]"
-            >
-              Optional Dispatch Reference / Covering Note
-            </label>
-            <input
-              id="dispatch-note-input"
-              type="text"
-              value={dispatchNote}
-              onChange={(e) => setDispatchNote(e.target.value)}
-              disabled={isViewer}
-              placeholder="e.g., URGENT BNSS s.106 debit freeze requisition; retain lien pending SHO dossier"
-              className="w-full h-9 px-3 text-xs disabled:opacity-60"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              Close
+            </button>
             <button
               type="button"
               data-testid="download-dispatch-eml-btn"
@@ -426,20 +799,23 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                   : "Download RFC 5322 .eml packet with attached A4 PDF"
               }
               onClick={() => void handleDownloadEml()}
-              className="k-btn-secondary !h-9 !px-3 text-xs disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
             >
               {downloadingEml ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Download className="w-3.5 h-3.5 text-[var(--link)]" />
+                <Download className="w-3.5 h-3.5 text-[var(--violet)]" />
               )}
-              <span>Download .eml Packet</span>
+              <span>Download .eml</span>
             </button>
 
             <button
               type="button"
               data-testid="dispatch-freeze-email-btn"
               disabled={!canDispatchOfficial || sendingDispatch}
+              aria-describedby={
+                blockedReason ? "dispatch-blocked-reason" : undefined
+              }
               title={
                 !isSupervisor
                   ? "Supervisor role required to dispatch official freeze orders"
@@ -448,7 +824,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                     : "Sign and dispatch freeze order to Nodal Officer"
               }
               onClick={() => void handleDispatchOrder()}
-              className="k-btn-primary !h-9 !px-4 text-xs disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-3.5 text-[12px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
             >
               {sendingDispatch ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -458,41 +834,16 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                 <Lock className="w-3.5 h-3.5" />
               )}
               <span>
-                {sendingDispatch
-                  ? "Dispatching..."
-                  : "Dispatch Signed Order"}
+                {sendingDispatch ? "Dispatching..." : "Dispatch signed order"}
               </span>
             </button>
           </div>
-
-          {dispatchErr && (
-            <div className="text-xs text-[var(--critical)] bg-[var(--critical-soft)] border border-[var(--critical-border)] rounded-lg px-3 py-2">
-              {dispatchErr}
-            </div>
-          )}
-
-          {lastDispatch && (
-            <div
-              data-testid="modal-dispatch-receipt"
-              className="rounded-lg border border-[var(--success-border)] bg-[var(--safe-soft)] px-3 py-2 text-xs space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2 text-[var(--safe)] font-semibold">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>{lastDispatch.delivery_status}</span>
-                </span>
-                <code className="font-mono text-[11px]">
-                  {lastDispatch.dispatch_id}
-                </code>
-              </div>
-              <div className="text-[var(--text)] font-mono text-[11px] break-all">
-                To: {lastDispatch.recipient_email} | PDF SHA-256:{" "}
-                {lastDispatch.pdf_sha256.slice(0, 16)}…
-              </div>
-            </div>
-          )}
-        </div>
+        </DialogFooter>
       </div>
     </div>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 };

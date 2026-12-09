@@ -150,8 +150,7 @@ describe("Screen 3 — Forensic Graph Card & Layered Positions", () => {
     const supervisorUri = buildNodeCardDataUri(
       collectorNode,
       "supervisor",
-      true,
-      false
+      true
     );
     const decodedSup = decodeURIComponent(supervisorUri);
     expect(decodedSup).toContain("SUSPECTED COLLECTOR");
@@ -161,8 +160,7 @@ describe("Screen 3 — Forensic Graph Card & Layered Positions", () => {
     const viewerUri = buildNodeCardDataUri(
       collectorNode,
       "viewer",
-      true,
-      false
+      true
     );
     const decodedViewer = decodeURIComponent(viewerUri);
     expect(decodedViewer).not.toContain("COLLECTOR_998877");

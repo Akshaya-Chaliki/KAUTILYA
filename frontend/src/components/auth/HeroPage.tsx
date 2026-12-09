@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 
 interface HeroPageProps {
   onEnterLogin: () => void;
@@ -45,9 +45,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
   const frozenRef = useRef(false);
   const startRef = useRef<number | null>(null);
 
-  const [ctaVisible, setCtaVisible] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-
   const cancelAnim = useCallback(() => {
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
@@ -59,16 +56,14 @@ export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
     cancelAnim();
     startRef.current = null;
     frozenRef.current = false;
-    setCtaVisible(false);
 
     const loop = (now: number) => {
       if (frozenRef.current) return;
       if (startRef.current === null) startRef.current = now;
-      const cycle = DUR + 1.5;
-      const elapsed = ((now - startRef.current) / 1000) % cycle;
-      const t = Math.min(DUR, elapsed);
+      const t = Math.min(DUR, (now - startRef.current) / 1000);
       renderFnRef.current?.(t);
-      rafRef.current = requestAnimationFrame(loop);
+      // Draw once, then hold the finished mark.
+      if (t < DUR) rafRef.current = requestAnimationFrame(loop);
     };
 
     rafRef.current = requestAnimationFrame(loop);
@@ -202,7 +197,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
       pill.setAttribute("height", String(h));
       word.setAttribute("width", String(ease((t - 4.5) / 0.9) * 640));
       setOp(all, ease((t - 5.3) / 0.7));
-      if (t >= DUR) setCtaVisible(true);
     };
 
     renderFnRef.current = render;
@@ -215,7 +209,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
     const prefersReduced =
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    setReducedMotion(prefersReduced);
 
     if (prefersReduced) {
       render(DUR);
@@ -278,27 +271,17 @@ export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
       </svg>
 
       <p className="m-0 text-center font-medium text-[clamp(14px,1.6vw,18px)] leading-[1.4] tracking-[0.02em] text-[#b7d2dc] max-w-[600px]">
-        The AI Investigator Copilot for Financial Crime
+        Follow the money. Prove every step.
       </p>
 
-      <div
-        id="cta"
-        aria-hidden={!ctaVisible}
-        className={[
-          "flex flex-wrap justify-center gap-3",
-          reducedMotion ? "" : "transition-all duration-500 ease-out",
-          ctaVisible
-            ? "opacity-100 translate-y-0 pointer-events-auto"
-            : "opacity-0 translate-y-1.5 pointer-events-none",
-        ].join(" ")}
-      >
+      <div id="cta" className="flex justify-center">
         <button
           type="button"
           data-testid="hero-enter-btn"
           onClick={onEnterLogin}
-          className="inline-flex items-center justify-center font-semibold text-[15px] leading-none text-[#091318] bg-[#22e6f2] hover:bg-[#4df0fa] border border-[#6bf0f8] rounded-full px-6 py-3 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#22e6f2] focus-visible:outline-offset-2"
+          className="k-btn-primary k-btn-lg"
         >
-          Dashboard
+          Sign in
         </button>
       </div>
     </div>

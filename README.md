@@ -133,25 +133,29 @@ flowchart LR
 
 Captured from the live React 18 dashboard + FastAPI stack (`1440×900`, synthetic *Operation Golden Hour* data):
 
-### Offline Two-Step TOTP Login & QR Enrolment
-| Hero Landing | Operator Password Gate | One-Time Offline TOTP QR Enrolment |
+### Offline Two-Step TOTP Login ("The Seal Press") & QR Enrolment
+| Hero Landing | Seal Press Login (Step 1) | One-Time Offline TOTP QR Enrolment |
 | :---: | :---: | :---: |
 | ![Hero Page](docs/screenshots/00-hero-page.png) | ![Operator Login](docs/screenshots/01-hero-and-login.png) | ![Offline TOTP QR Enrolment](docs/screenshots/01b-totp-enrolment.png) |
 
-### Intake, Tracing & Graph Replay
-| Screen 1 — Ingestion Studio | Screen 2 — Alert Queue | Screen 3 — Money-Flow Graph | Screen 4 — Fund-Trail Replay |
+### Intake, Tracing, Geo-Map, Federation & Replay
+| Cases & Intake | Alert Queue | Money-Flow Graph | Geo-Flow Map |
 | :---: | :---: | :---: | :---: |
-| ![Ingestion Studio](docs/screenshots/02-ingestion-studio.png) | ![Alert Queue](docs/screenshots/03-alert-queue-inspector.png) | ![Money-Flow Graph](docs/screenshots/04-money-flow-graph.png) | ![Fund-Trail Replay](docs/screenshots/05-fund-trail-replay.png) |
+| ![Cases & Intake](docs/screenshots/02-ingestion-studio.png) | ![Alert Queue](docs/screenshots/03-alert-queue-inspector.png) | ![Money-Flow Graph](docs/screenshots/04-money-flow-graph.png) | ![Geo-Flow Map](docs/screenshots/14-geo-flow-map.png) |
+
+| Kautilya Nexus | Fund-Trail Replay | Network Timeline | |
+| :---: | :---: | :---: | :---: |
+| ![Kautilya Nexus](docs/screenshots/15-kautilya-nexus.png) | ![Fund-Trail Replay](docs/screenshots/05-fund-trail-replay.png) | ![Network Timeline](docs/screenshots/12-network-timeline.png) | |
 
 ### Recovery, Attribution, Crypto Watchlist & Copilot
-| Screen 5 — Freeze & What-If | Screen 6 — Victim Refunds | Screen 9 — Crypto Watchlist | Screen 10 — Graph Copilot |
+| Freeze, What-If & Maker-Checker | Victim Refunds | Crypto Watchlist | Graph Copilot |
 | :---: | :---: | :---: | :---: |
 | ![Freeze & What-If](docs/screenshots/06-freeze-and-what-if.png) | ![Victim Refunds](docs/screenshots/07-victim-refunds.png) | ![Crypto Watchlist](docs/screenshots/10-crypto-watchlist.png) | ![Graph Copilot](docs/screenshots/11-copilot-and-legal-rag.png) |
 
-### Governance, Audit Trail, Timeline & Signed A4 PDF
-| Screen 7 — Agent Trace | Screen 8 — Evidence & Audit | Screen 11 & 12 — Legal RAG / Timeline | Signed A4 Freeze Letter PDF |
+### Governance, Audit Trail, Legal RAG & Signed A4 PDF Modal
+| Agent Pipeline | Evidence & Audit | Legal RAG | Freeze Letter & Dispatch |
 | :---: | :---: | :---: | :---: |
-| ![Agent Pipeline](docs/screenshots/08-agents-pipeline.png) | ![Evidence & Audit](docs/screenshots/09-evidence-audit.png) | ![Legal RAG](docs/screenshots/11b-legal-rag.png) ![Network Timeline](docs/screenshots/12-network-timeline.png) | ![Signed A4 Freeze PDF](docs/screenshots/13-a4-signed-pdf-sample.png) |
+| ![Agent Pipeline](docs/screenshots/08-agents-pipeline.png) | ![Evidence & Audit](docs/screenshots/09-evidence-audit.png) | ![Legal RAG](docs/screenshots/11b-legal-rag.png) | ![Freeze Letter & Dispatch](docs/screenshots/13-a4-signed-pdf-sample.png) |
 
 ---
 

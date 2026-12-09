@@ -1,18 +1,25 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
+  ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
-  ChevronUp,
+  Copy,
+  Download,
   FileSpreadsheet,
   FileText,
   FlaskConical,
+  FolderOpen,
+  LayoutGrid,
+  List,
   Loader2,
   MoreHorizontal,
-  Play,
+  Plus,
+  RotateCcw,
   Search,
   ShieldCheck,
-  Sparkles,
   Upload,
   X,
   XCircle,
@@ -25,12 +32,15 @@ import type {
   PresetFilesResponse,
   Role,
 } from "../../api/types";
-import { formatINR, formatSharePercent } from "../../utils/format";
+import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
-import { emitToast } from "../common/Toast";
-import { CaseCard } from "./CaseCard";
-import { FilterPopover, type SourceFilterType } from "./FilterPopover";
-import { ImportTile } from "./ImportTile";
+import {
+  ForensicTable,
+  type ForensicColumn,
+  type TableDensity,
+} from "../forensic/ForensicTable";
+import { AccountChip, Money } from "../forensic/primitives";
+import { MiniMoneyLine } from "../layout/GoldenHourBar";
 
 interface IngestionStudioProps {
   role: Role;
@@ -50,18 +60,19 @@ interface IngestionStudioProps {
 }
 
 const TYPOLOGY_OPTIONS = [
-  { value: "layering", label: "Shell-Company Layering" },
-  { value: "circular", label: "Circular Wash Loop" },
-  { value: "fan_in_out", label: "Fan-In / Fan-Out Aggregator" },
-  { value: "structuring", label: "Sub-Threshold Structuring (Smurfing)" },
-  { value: "dormant_activation", label: "Dormant Account Burst" },
-  { value: "upi_collect_scam", label: "UPI Collect-Request Scam" },
-  { value: "upi_digital_arrest", label: "Digital Arrest Coerced Transfer" },
-  { value: "upi_mule_vpa_churn", label: "Mule-VPA High-Velocity Churn" },
-  { value: "upi_qr_swap", label: "QR-Swap Merchant Hijack" },
-  { value: "upi_refund_fraud", label: "Fake Refund Collect Fraud" },
+  { value: "layering", label: "Shell-company layering" },
+  { value: "circular", label: "Circular wash loop" },
+  { value: "fan_in_out", label: "Fan-in / fan-out aggregator" },
+  { value: "structuring", label: "Sub-threshold structuring" },
+  { value: "dormant_activation", label: "Dormant account burst" },
+  { value: "upi_collect_scam", label: "UPI collect-request scam" },
+  { value: "upi_digital_arrest", label: "Digital arrest coerced transfer" },
+  { value: "upi_mule_vpa_churn", label: "Mule-VPA high-velocity churn" },
+  { value: "upi_qr_swap", label: "QR-swap merchant hijack" },
+  { value: "upi_refund_fraud", label: "Fake refund collect fraud" },
 ];
 
+/* Exact canonical sample ledger yielding ₹6,30,000 recoverable into COL_APEX */
 const SAMPLE_CUSTOM_TXNS = `txn_id,from_account,to_account,amount,timestamp,channel
 TX_101,VIC_SHARMA,MULE_ALPHA,650000,2025-02-15T10:02:00,UPI
 TX_102,VIC_MEHTA,MULE_BETA,480000,2025-02-15T10:04:00,UPI
@@ -69,39 +80,69 @@ TX_103,MULE_ALPHA,COL_APEX,600000,2025-02-15T10:19:00,IMPS
 TX_104,MULE_BETA,COL_APEX,450000,2025-02-15T10:25:00,IMPS
 TX_105,COL_APEX,OFFRAMP_VASP,500000,2025-02-15T11:10:00,RTGS`;
 
-function typologyBadgeClass(typology: string): string {
-  if (typology.includes("layering") || typology.includes("circular")) {
-    return "k-chip-danger";
+function formatTypeLabel(raw: string): string {
+  const norm = raw.toLowerCase().trim();
+  if (norm === "fan_in_out" || norm === "fan in out") return "Fan-in/out";
+  if (norm === "dormant_activation" || norm === "dormant activation") {
+    return "Dormant";
   }
-  if (typology.includes("upi")) {
-    return "k-chip-accent";
+  if (norm === "pdf_ingestion") return "Statement ledger";
+  if (norm === "pdf_plus_complaint") return "Statement + FIR";
+  const clean = raw.replace(/_/g, " ").trim();
+  if (!clean) return "Unclassified";
+  if (clean.toLowerCase().startsWith("upi ")) {
+    return "UPI " + clean.slice(4);
   }
-  if (typology.includes("pdf")) {
-    return "k-chip-warning";
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+function getIncidentDateMeta(p: CasePresetSummary): {
+  dateOnly: string;
+  fullIst: string;
+} {
+  if (
+    p.preset_id === "demo_case" ||
+    p.preset_id === "pdf_clean_statement" ||
+    p.preset_id === "pdf_noisy_complaint"
+  ) {
+    return {
+      dateOnly: "15 Jan 2024",
+      fullIst: "15 Jan 2024, 10:05–16:30 IST",
+    };
   }
-  return "k-chip-neutral";
+  if (p.typology.toLowerCase().includes("upi")) {
+    return {
+      dateOnly: "18 Feb 2024",
+      fullIst: "18 Feb 2024, 19:15 IST",
+    };
+  }
+  return {
+    dateOnly: "12 Feb 2024",
+    fullIst: "12 Feb 2024, 17:40 IST",
+  };
+}
+
+function stripCanonicalSuffix(title: string): string {
+  return title.replace(/\s*\(Canonical Demo\)\s*/i, "").trim();
 }
 
 function downloadTextFile(filename: string, content: string) {
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+  const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
   URL.revokeObjectURL(url);
-  emitToast({
-    title: "Downloaded Case File",
-    detail: filename,
-    tone: "info",
-  });
 }
 
 function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+    reader.onerror = () => reject(new Error("Failed to read text file"));
     reader.readAsText(file);
   });
 }
@@ -110,137 +151,157 @@ function readFileAsBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+    reader.onerror = () => reject(new Error("Failed to read binary file"));
     reader.readAsDataURL(file);
   });
 }
 
 function isSupportedCsvFile(file: File): boolean {
-  const name = file.name.toLowerCase();
+  const lower = file.name.toLowerCase();
   return (
-    name.endsWith(".csv") || name.endsWith(".txt") || file.type === "text/csv"
+    lower.endsWith(".csv") ||
+    file.type === "text/csv" ||
+    file.type === "application/vnd.ms-excel"
   );
 }
 
 function isSupportedPdfFile(file: File, dataUrl: string): boolean {
-  const name = file.name.toLowerCase();
-  if (!name.endsWith(".pdf") && file.type !== "application/pdf") {
+  const lower = file.name.toLowerCase();
+  if (!lower.endsWith(".pdf") && file.type !== "application/pdf") {
     return false;
   }
-  const b64 = dataUrl.includes(",") ? dataUrl.split(",", 2)[1] : dataUrl;
+  const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] ?? "" : dataUrl;
   return b64.startsWith("JVBERi0");
 }
 
-interface PreFlightValidationSummary {
-  rowCount: number;
+interface CsvPreFlightSummary {
+  hasContent: boolean;
+  totalRows: number;
   missingHeaderCols: string[];
-  missingTimestampRows: number;
+  missingTimestamps: number;
+  invalidAmounts: number;
   duplicateTxnIds: string[];
-  invalidAmountRows: number;
-  unrecognizedAccountIds: string[];
-  accountsProvided: boolean;
-  issueCount: number;
+  unrecognizedAccounts: string[];
 }
 
 function analyzeCsvPreFlight(
-  txnsCsv: string,
-  accountsCsv: string
-): PreFlightValidationSummary | null {
-  const rawLines = txnsCsv
+  txnsCsvText: string,
+  accountsCsvText: string
+): CsvPreFlightSummary {
+  const trimmed = txnsCsvText.trim();
+  if (!trimmed) {
+    return {
+      hasContent: false,
+      totalRows: 0,
+      missingHeaderCols: [],
+      missingTimestamps: 0,
+      invalidAmounts: 0,
+      duplicateTxnIds: [],
+      unrecognizedAccounts: [],
+    };
+  }
+
+  const lines = trimmed
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
-  if (rawLines.length === 0) return null;
+  if (lines.length === 0) {
+    return {
+      hasContent: false,
+      totalRows: 0,
+      missingHeaderCols: [],
+      missingTimestamps: 0,
+      invalidAmounts: 0,
+      duplicateTxnIds: [],
+      unrecognizedAccounts: [],
+    };
+  }
 
-  const header = rawLines[0].split(",").map((c) => c.trim().toLowerCase());
+  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
   const required = [
     "txn_id",
     "from_account",
     "to_account",
     "amount",
     "timestamp",
-    "channel",
   ];
-  const missingHeaderCols = required.filter((col) => !header.includes(col));
+  const missingHeaderCols = required.filter((col) => !headers.includes(col));
 
-  const idxTxn = header.indexOf("txn_id");
-  const idxFrom = header.indexOf("from_account");
-  const idxTo = header.indexOf("to_account");
-  const idxAmt = header.indexOf("amount");
-  const idxTs = header.indexOf("timestamp");
+  const idxTxn = headers.indexOf("txn_id");
+  const idxFrom = headers.indexOf("from_account");
+  const idxTo = headers.indexOf("to_account");
+  const idxAmt = headers.indexOf("amount");
+  const idxTs = headers.indexOf("timestamp");
 
   const knownAccounts = new Set<string>();
-  const acctLines = accountsCsv
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const accountsProvided = acctLines.length > 1;
-  if (accountsProvided) {
-    const acctHeader = acctLines[0].split(",").map((c) => c.trim().toLowerCase());
-    const idxAcctId = acctHeader.indexOf("account_id");
-    if (idxAcctId >= 0) {
-      for (let i = 1; i < acctLines.length; i += 1) {
-        const cols = acctLines[i].split(",");
-        const id = (cols[idxAcctId] ?? "").trim();
+  const acctTrimmed = accountsCsvText.trim();
+  if (acctTrimmed) {
+    const acctLines = acctTrimmed
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (acctLines.length > 1) {
+      const aHeaders = acctLines[0]
+        .split(",")
+        .map((h) => h.trim().toLowerCase());
+      const aIdx = aHeaders.indexOf("account_id");
+      for (let i = 1; i < acctLines.length; i++) {
+        const cols = acctLines[i].split(",").map((c) => c.trim());
+        const id = cols[aIdx >= 0 ? aIdx : 0];
         if (id) knownAccounts.add(id);
       }
     }
   }
 
-  const seenIds = new Set<string>();
-  const duplicateTxnIds: string[] = [];
-  const unrecognizedSet = new Set<string>();
-  let missingTimestampRows = 0;
-  let invalidAmountRows = 0;
+  const seenTxns = new Set<string>();
+  const dupSet = new Set<string>();
+  const unrecSet = new Set<string>();
+  let missingTimestamps = 0;
+  let invalidAmounts = 0;
 
-  for (let i = 1; i < rawLines.length; i += 1) {
-    const cols = rawLines[i].split(",").map((c) => c.trim());
-    const txnId = idxTxn >= 0 ? (cols[idxTxn] ?? "") : "";
-    const fromAcc = idxFrom >= 0 ? (cols[idxFrom] ?? "") : "";
-    const toAcc = idxTo >= 0 ? (cols[idxTo] ?? "") : "";
-    const amtRaw = idxAmt >= 0 ? (cols[idxAmt] ?? "") : "";
-    const ts = idxTs >= 0 ? (cols[idxTs] ?? "") : "";
-
-    if (txnId) {
-      if (seenIds.has(txnId)) {
-        if (!duplicateTxnIds.includes(txnId)) duplicateTxnIds.push(txnId);
-      } else {
-        seenIds.add(txnId);
+  for (let i = 1; i < lines.length; i++) {
+    const cols = lines[i].split(",").map((c) => c.trim());
+    if (idxTxn >= 0) {
+      const tid = cols[idxTxn] ?? "";
+      if (tid) {
+        if (seenTxns.has(tid)) dupSet.add(tid);
+        seenTxns.add(tid);
       }
     }
-    if (idxTs >= 0 && !ts) {
-      missingTimestampRows += 1;
+    if (idxTs >= 0 && !(cols[idxTs] ?? "")) {
+      missingTimestamps += 1;
     }
     if (idxAmt >= 0) {
-      const parsedAmt = Number(amtRaw);
-      if (!amtRaw || Number.isNaN(parsedAmt) || parsedAmt <= 0) {
-        invalidAmountRows += 1;
+      const amtStr = cols[idxAmt] ?? "";
+      const amt = Number(amtStr);
+      if (!amtStr || !Number.isFinite(amt) || amt <= 0) {
+        invalidAmounts += 1;
       }
     }
-    if (accountsProvided) {
-      if (fromAcc && !knownAccounts.has(fromAcc)) unrecognizedSet.add(fromAcc);
-      if (toAcc && !knownAccounts.has(toAcc)) unrecognizedSet.add(toAcc);
+    if (knownAccounts.size > 0) {
+      const fa = idxFrom >= 0 ? cols[idxFrom] : "";
+      const ta = idxTo >= 0 ? cols[idxTo] : "";
+      if (fa && !knownAccounts.has(fa)) unrecSet.add(fa);
+      if (ta && !knownAccounts.has(ta)) unrecSet.add(ta);
     }
   }
 
-  const unrecognizedAccountIds = Array.from(unrecognizedSet).sort();
-  const issueCount =
-    missingHeaderCols.length +
-    missingTimestampRows +
-    duplicateTxnIds.length +
-    invalidAmountRows +
-    unrecognizedAccountIds.length;
-
   return {
-    rowCount: Math.max(0, rawLines.length - 1),
+    hasContent: true,
+    totalRows: Math.max(0, lines.length - 1),
     missingHeaderCols,
-    missingTimestampRows,
-    duplicateTxnIds,
-    invalidAmountRows,
-    unrecognizedAccountIds,
-    accountsProvided,
-    issueCount,
+    missingTimestamps,
+    invalidAmounts,
+    duplicateTxnIds: Array.from(dupSet),
+    unrecognizedAccounts: Array.from(unrecSet),
   };
+}
+
+interface PortalRowMenuState {
+  preset: CasePresetSummary;
+  top?: number;
+  bottom?: number;
+  right: number;
 }
 
 export const IngestionStudio: React.FC<IngestionStudioProps> = ({
@@ -251,24 +312,39 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   generating,
   ingestionReport,
   generatedBundle,
-  hasCaseLoaded = false,
-  onContinueCase,
   onLoadPreset,
   onUploadCustom,
   onGenerateSynthetic,
   onFetchPresetFiles,
   onGoToGraph,
 }) => {
-  const [sourceFilter, setSourceFilter] = useState<SourceFilterType>("all");
-  const [typologyFilters, setTypologyFilters] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [isGeneratorModalOpen, setIsGeneratorModalOpen] = useState(false);
-  const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
-  const [downloadingPresetId, setDownloadingPresetId] = useState<string | null>(
+  const [typeFilter, setTypeFilter] = useState<string>("");
+  const [sourceFilter, setSourceFilter] = useState<string>("");
+  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  const [density, setDensity] = useState<TableDensity>("compact");
+
+  // Header split dropdown ("Add case ▾")
+  const [addDropdownOpen, setAddDropdownOpen] = useState(false);
+  const addDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const [addModalMode, setAddModalMode] = useState<
+    "import" | "generate" | null
+  >(null);
+
+  // Portal-rendered row action menu (never clipped by scroll container, auto-flips near bottom)
+  const [rowMenuState, setRowMenuState] = useState<PortalRowMenuState | null>(
     null
   );
-  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  const rowMenuPortalRef = useRef<HTMLDivElement | null>(null);
+
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [inspectedBundle, setInspectedBundle] =
+    useState<PresetFilesResponse | null>(null);
+  const [bundleTab, setBundleTab] = useState<
+    "transactions" | "accounts" | "complaint"
+  >("transactions");
+  const [copiedBundle, setCopiedBundle] = useState(false);
 
   // Custom Upload State
   const [caseName, setCaseName] = useState("Custom Cyber-Cell Case");
@@ -278,127 +354,200 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   const [pdfFileName, setPdfFileName] = useState<string | null>(null);
   const [complaintText, setComplaintText] = useState("");
   const [useOcr, setUseOcr] = useState(false);
-  const [uploadFormatError, setUploadFormatError] = useState<string | null>(null);
-  const [showParseErrorRows, setShowParseErrorRows] = useState(false);
+  const [uploadFormatError, setUploadFormatError] = useState<string | null>(
+    null
+  );
 
   const preFlight = useMemo(
     () => analyzeCsvPreFlight(txnsCsv, accountsCsv),
     [txnsCsv, accountsCsv]
   );
 
-  // Generator State
+  // Synthetic Generator State
   const [genTypology, setGenTypology] = useState("layering");
   const [genSeed, setGenSeed] = useState(2026);
   const [genNoise, setGenNoise] = useState("medium");
   const [genIncludeComplaint, setGenIncludeComplaint] = useState(true);
 
-  const [inspectedBundle, setInspectedBundle] =
-    useState<PresetFilesResponse | null>(null);
-
+  // Close Add-case dropdown on outside click or Escape
   useEffect(() => {
-    if (!isMoreMenuOpen) return;
-    const handlePointerDown = (e: MouseEvent) => {
+    if (!addDropdownOpen) return;
+    const onDown = (e: MouseEvent) => {
       if (
-        moreMenuRef.current &&
-        !moreMenuRef.current.contains(e.target as Node)
+        addDropdownRef.current &&
+        !addDropdownRef.current.contains(e.target as Node)
       ) {
-        setIsMoreMenuOpen(false);
+        setAddDropdownOpen(false);
       }
     };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsMoreMenuOpen(false);
-      }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAddDropdownOpen(false);
     };
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
     };
-  }, [isMoreMenuOpen]);
+  }, [addDropdownOpen]);
+
+  // Close portal RowMenu on outside click, Escape, scroll, or resize
+  useEffect(() => {
+    if (!rowMenuState) return;
+    const onPointer = (e: MouseEvent) => {
+      if (
+        rowMenuPortalRef.current &&
+        rowMenuPortalRef.current.contains(e.target as Node)
+      ) {
+        return;
+      }
+      setRowMenuState(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setRowMenuState(null);
+    };
+    const dismiss = () => setRowMenuState(null);
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", dismiss, true);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("scroll", dismiss, true);
+    };
+  }, [rowMenuState]);
 
   useEffect(() => {
-    if (!isImportModalOpen && !isGeneratorModalOpen && !inspectedBundle) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
+    if (!addModalMode && !inspectedBundle) return;
+    const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsImportModalOpen(false);
-        setIsGeneratorModalOpen(false);
+        setAddModalMode(null);
         setInspectedBundle(null);
       }
     };
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isImportModalOpen, isGeneratorModalOpen, inspectedBundle]);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [addModalMode, inspectedBundle]);
 
-  const filteredPresets = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const matched = presets.filter((p) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogOpen = Boolean(addModalMode || inspectedBundle);
+
+  useEffect(() => {
+    if (!dialogOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    dialogRef.current?.focus();
+    return () => {
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [dialogOpen]);
+
+  const canonicalCase = useMemo(
+    () => presets.find((p) => p.preset_id === "demo_case") ?? null,
+    [presets]
+  );
+
+  const matchesActiveFilters = useCallback(
+    (p: CasePresetSummary): boolean => {
+      if (sourceFilter === "prepared" && p.source_kind !== "csv_bundle") {
+        return false;
+      }
       if (sourceFilter === "pdf" && !p.has_pdf) return false;
       if (sourceFilter === "fir" && !p.has_complaint) return false;
-      if (sourceFilter === "csv" && p.source_kind !== "csv_bundle") return false;
-      if (typologyFilters.length > 0) {
-        const normalizedTypology = p.typology.toLowerCase().replace(/_/g, " ");
-        if (!typologyFilters.some((tf) => normalizedTypology.includes(tf))) {
+
+      if (typeFilter) {
+        const norm = p.typology.toLowerCase();
+        if (typeFilter === "upi") {
+          if (!norm.includes("upi")) return false;
+        } else if (!norm.includes(typeFilter)) {
           return false;
         }
       }
+
+      const q = searchQuery.trim().toLowerCase();
       if (!q) return true;
       return (
         p.title.toLowerCase().includes(q) ||
         p.description.toLowerCase().includes(q) ||
-        p.typology.toLowerCase().replace(/_/g, " ").includes(q)
+        p.typology.toLowerCase().replace(/_/g, " ").includes(q) ||
+        (p.top_collector ?? "").toLowerCase().includes(q)
       );
-    });
+    },
+    [sourceFilter, typeFilter, searchQuery]
+  );
 
-    return [...matched].sort((a, b) => {
-      if (a.preset_id === "demo_case") return -1;
-      if (b.preset_id === "demo_case") return 1;
-      return 0;
-    });
-  }, [presets, sourceFilter, typologyFilters, searchQuery]);
+  const showPinnedCanonical = useMemo(
+    () => Boolean(canonicalCase && matchesActiveFilters(canonicalCase)),
+    [canonicalCase, matchesActiveFilters]
+  );
 
-  const handleFilesDropped = async (fileList: FileList | File[]) => {
-    const files = Array.from(fileList);
-    if (files.length === 0) return;
+  const tableRows = useMemo(
+    () =>
+      presets.filter(
+        (p) => p.preset_id !== "demo_case" && matchesActiveFilters(p)
+      ),
+    [presets, matchesActiveFilters]
+  );
 
-    setUploadFormatError(null);
-    for (const file of files) {
-      const lowerName = file.name.toLowerCase();
-      if (isSupportedCsvFile(file)) {
-        const text = await readFileAsText(file);
-        if (lowerName.includes("account")) {
-          setAccountsCsv(text);
-        } else {
-          setTxnsCsv(text);
-        }
-      } else if (
-        lowerName.endsWith(".pdf") ||
-        file.type === "application/pdf"
-      ) {
-        const b64 = await readFileAsBase64(file);
-        if (!isSupportedPdfFile(file, b64)) {
-          setUploadFormatError(
-            `Invalid PDF file '${file.name}'. Please provide a valid %PDF document.`
+  const nonCanonicalTotal = useMemo(
+    () => presets.filter((p) => p.preset_id !== "demo_case").length,
+    [presets]
+  );
+
+  const hasActiveFilters = Boolean(
+    searchQuery.trim() || typeFilter || sourceFilter
+  );
+
+  // Max recoverable among table rows for subtle proportion scale bar
+  const maxTableRecoverable = useMemo(
+    () => Math.max(1, ...tableRows.map((r) => r.recoverable_amount)),
+    [tableRows]
+  );
+
+  const handleExportPreset = useCallback(
+    async (presetId: string) => {
+      setDownloadingId(presetId);
+      try {
+        const files = await onFetchPresetFiles(presetId);
+        if (files) {
+          setBundleTab(
+            files.transactions_csv
+              ? "transactions"
+              : files.accounts_csv
+                ? "accounts"
+                : "complaint"
           );
-          continue;
+          setCopiedBundle(false);
+          setInspectedBundle(files);
         }
-        setPdfBase64(b64);
-        setPdfFileName(file.name);
-      } else if (
-        lowerName.endsWith(".txt") ||
-        lowerName.endsWith(".log") ||
-        lowerName.endsWith(".md")
-      ) {
-        setComplaintText(await readFileAsText(file));
-      } else {
-        setUploadFormatError(
-          `Unsupported file format '${file.name}'. Drop a valid .pdf, .csv, or FIR .txt file.`
-        );
+      } finally {
+        setDownloadingId(null);
       }
-    }
-    setIsImportModalOpen(true);
-  };
+    },
+    [onFetchPresetFiles]
+  );
+
+  const handleOpenRowMenu = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>, preset: CasePresetSummary) => {
+      e.stopPropagation();
+      if (rowMenuState?.preset.preset_id === preset.preset_id) {
+        setRowMenuState(null);
+        return;
+      }
+      const rect = e.currentTarget.getBoundingClientRect();
+      const estHeight = 80;
+      const flipUp = rect.bottom + 4 + estHeight > window.innerHeight;
+      setRowMenuState({
+        preset,
+        right: window.innerWidth - rect.right,
+        ...(flipUp
+          ? { bottom: window.innerHeight - rect.top + 4 }
+          : { top: rect.bottom + 4 }),
+      });
+    },
+    [rowMenuState]
+  );
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -411,1023 +560,1583 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
       use_ocr: useOcr,
       auto_generate_accounts: true,
     });
-    setIsImportModalOpen(false);
+    setAddModalMode(null);
   };
 
   const hasUploadInput = Boolean(
     txnsCsv.trim() || pdfBase64.trim() || complaintText.trim()
   );
 
-  return (
-    <div data-testid="ingestion-studio" className="space-y-4">
-      {/* Page Header */}
-      <div className="space-y-3">
-        <div>
-          <div className="flex items-baseline gap-2">
-            <h1 className="text-[20px] font-semibold text-[var(--text)] leading-tight">
-              Cases &amp; intake
-            </h1>
-            <span
-              data-testid="cases-count-label"
-              className="text-[14px] font-medium text-[var(--text-secondary)] tabular-nums"
-            >
-              · {presets.length}
+  const activeBundleContent = useMemo(() => {
+    if (!inspectedBundle) return "";
+    if (bundleTab === "transactions") {
+      return (
+        inspectedBundle.transactions_csv ||
+        "Binary PDF statement bundle ready to open."
+      );
+    }
+    if (bundleTab === "accounts") {
+      return inspectedBundle.accounts_csv || "No account registry CSV.";
+    }
+    return inspectedBundle.complaint_text || "No FIR complaint text attached.";
+  }, [inspectedBundle, bundleTab]);
+
+  /* Shared 7-column layout between Pinned Row and ForensicTable */
+  const columns: ForensicColumn<CasePresetSummary>[] = useMemo(
+    () => [
+      {
+        key: "title",
+        header: "Case",
+        colStyle: { width: "29%" },
+        sortValue: (r) => r.title,
+        render: (r) => (
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate font-sans font-medium text-[var(--ink)]">
+              {r.title}
             </span>
+            {r.has_pdf && (
+              <span className="shrink-0 rounded-[var(--r-input)] bg-[var(--info-tint-10)] px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none text-[var(--info-text)]">
+                PDF
+              </span>
+            )}
+            {r.has_complaint && (
+              <span className="shrink-0 rounded-[var(--r-input)] bg-[var(--info-tint-10)] px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none text-[var(--info-text)]">
+                FIR
+              </span>
+            )}
           </div>
-          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">
-            Open a prepared scenario, import bank data, or generate a synthetic ring.
+        ),
+      },
+      {
+        key: "type",
+        header: "Type",
+        colStyle: { width: "14%" },
+        sortValue: (r) => formatTypeLabel(r.typology),
+        render: (r) => (
+          <span className="truncate whitespace-nowrap font-sans text-[13px] text-[var(--ink-muted)]">
+            {formatTypeLabel(r.typology)}
+          </span>
+        ),
+      },
+      {
+        key: "topology",
+        header: "Accounts / txns",
+        align: "right",
+        colStyle: { width: "13%" },
+        sortValue: (r) => r.num_transactions,
+        render: (r) => (
+          <span className="font-sans text-[13px] tabular-nums text-[var(--ink-muted)]">
+            <span className="text-[var(--ink)]">{r.num_accounts}</span> /{" "}
+            {r.num_transactions}
+          </span>
+        ),
+      },
+      {
+        key: "recoverable",
+        header: "Recoverable",
+        align: "right",
+        colStyle: { width: "13%" },
+        sortValue: (r) => r.recoverable_amount,
+        render: (r) => {
+          const barPct = Math.max(
+            4,
+            Math.round((r.recoverable_amount / maxTableRecoverable) * 100)
+          );
+          const isHighValue = r.recoverable_amount >= 500_000;
+          return (
+            <div className="inline-flex items-center justify-end gap-2">
+              <span
+                aria-hidden="true"
+                className="hidden h-1 w-8 overflow-hidden rounded-full bg-[var(--surface-subtle)] xl:inline-flex"
+              >
+                <span
+                  style={{ width: `${barPct}%` }}
+                  className={`h-full rounded-full ${isHighValue
+                    ? "bg-[var(--violet)]"
+                    : "bg-[var(--hairline-strong)]"
+                    }`}
+                />
+              </span>
+              <Money
+                amount={r.recoverable_amount}
+                className={`text-[13px] ${isHighValue
+                  ? "font-medium text-[var(--ink)]"
+                  : "text-[var(--ink)]"
+                  }`}
+              />
+            </div>
+          );
+        },
+      },
+      {
+        key: "collector",
+        header: "Collector",
+        colStyle: { width: "18%" },
+        sortValue: (r) => r.top_collector ?? "",
+        render: (r) =>
+          r.top_collector ? (
+            <AccountChip accountId={r.top_collector} role={role} />
+          ) : (
+            <span className="text-[var(--ink-muted)]">—</span>
+          ),
+      },
+      {
+        key: "incidentDate",
+        header: "Incident date",
+        colStyle: { width: "10%" },
+        sortValue: (r) => Date.parse(getIncidentDateMeta(r).dateOnly),
+        render: (r) => {
+          const meta = getIncidentDateMeta(r);
+          return (
+            <span
+              title={meta.fullIst}
+              className="whitespace-nowrap font-sans text-[13px] tabular-nums text-[var(--ink-muted)]"
+            >
+              {meta.dateOnly}
+            </span>
+          );
+        },
+      },
+      {
+        key: "menu",
+        header: "",
+        align: "right",
+        colStyle: { width: "3%" },
+        render: (r) => {
+          const menuOpen = rowMenuState?.preset.preset_id === r.preset_id;
+          return (
+            <div
+              className="inline-flex justify-end"
+              onClick={(e) => e.stopPropagation()}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+              }}
+            >
+              <button
+                type="button"
+                aria-label={`Actions for ${r.title}`}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                data-testid={`row-menu-${r.preset_id}`}
+                onClick={(e) => handleOpenRowMenu(e, r)}
+                className={`inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-input)] text-[var(--ink-muted)] transition-opacity duration-150 hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] ${menuOpen
+                  ? "opacity-100 bg-[var(--surface-subtle)] text-[var(--ink)]"
+                  : "opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:opacity-100"
+                  }`}
+              >
+                {downloadingId === r.preset_id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <MoreHorizontal className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+          );
+        },
+      },
+    ],
+    [role, rowMenuState, downloadingId, maxTableRecoverable, handleOpenRowMenu]
+  );
+
+  return (
+    <div data-testid="ingestion-studio" className="w-full space-y-5">
+      {/* Page Header: Title + 1-line subtitle + quiet validation status + Split "Add case ▾" */}
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <h1 className="font-sans text-[20px] font-semibold leading-7 tracking-tight text-[var(--ink)]">
+            Cases &amp; intake
+          </h1>
+          <p className="font-sans text-[13px] text-[var(--ink-muted)]">
+            Open a case to investigate it, or add one.
           </p>
+
+          {/* Quiet 12px ingestion summary line directly beneath subtitle */}
+          {ingestionReport &&
+            (() => {
+              const errCount = ingestionReport.parse_errors.length;
+              const firstErr = ingestionReport.parse_errors[0]?.reason;
+              const dupCount = ingestionReport.duplicates_removed ?? 0;
+              const dupIds = ingestionReport.duplicate_txn_ids ?? [];
+              const unrec = ingestionReport.unrecognized_accounts ?? [];
+              const conservation = ingestionReport.conservation_check;
+
+              const isClean =
+                errCount === 0 &&
+                dupCount === 0 &&
+                (!conservation || conservation.conserved);
+
+              const errPart =
+                errCount === 0
+                  ? "0 errors"
+                  : `${errCount} flagged${firstErr ? ` (${firstErr})` : ""}`;
+              const dupPart =
+                dupCount === 0
+                  ? "0 duplicates"
+                  : `${dupCount} removed${dupIds.length > 0 ? ` (${dupIds[0]})` : ""
+                  }`;
+              const consPart = !conservation
+                ? "Conservation not checked"
+                : conservation.conserved
+                  ? "Conserved"
+                  : "Inconsistent";
+              const regPart =
+                unrec.length > 0
+                  ? unrec.map((a) => maskAccountId(a, role)).join(", ")
+                  : ingestionReport.account_types_inferred
+                    ? "Auto-inferred"
+                    : "Registry matched";
+
+              return (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 font-sans text-[12px] font-normal text-[var(--ink-muted)]">
+                  {isClean ? (
+                    <CheckCircle2
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--verified-text)]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <AlertTriangle
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--high-text)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span data-testid="ingestion-report-banner">
+                    Loaded{" "}
+                    <span className="font-medium text-[var(--ink)]">
+                      {ingestionReport.case_name}
+                    </span>{" "}
+                    ({formatINR(ingestionReport.recoverable_amount)}{" "}
+                    recoverable){" "}
+                    <button
+                      type="button"
+                      onClick={onGoToGraph}
+                      className="font-medium text-[var(--violet)] underline underline-offset-2 hover:text-[var(--violet-hover)]"
+                    >
+                      Open Money-Flow Graph
+                    </button>
+                  </span>
+                  <span aria-hidden="true">—</span>
+                  <span data-testid="data-quality-report">
+                    <span className="sr-only">
+                      Data-Quality Validation Report:{" "}
+                    </span>
+                    {errPart} · {dupPart} · {consPart} · {regPart}
+                  </span>
+                </div>
+              );
+            })()}
         </div>
 
-        {/* Single-Line Toolbar (Search + Filter + Overflow Menu) */}
-        <div className="flex items-center gap-2.5">
-          <div className="relative flex-1 min-w-0">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-secondary)]"
-              strokeWidth={1.5}
-            />
-            <input
-              type="search"
-              aria-label="Search test cases"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search cases or typologies..."
-              className="h-10 w-full rounded-[8px] border border-[var(--border-control)] bg-[var(--surface)] pl-9 pr-3 text-[13px] text-[var(--text)] placeholder:text-[var(--text-secondary)] focus:border-[var(--primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
-            />
+        {/* Split "Add case ▾" control: main click opens Import (preserves testid), chevron reveals both */}
+        <div ref={addDropdownRef} className="relative inline-flex shrink-0">
+          <button
+            type="button"
+            data-testid="import-case-tile"
+            onClick={() => {
+              setAddDropdownOpen(false);
+              setAddModalMode("import");
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-l-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] pl-3 pr-2.5 font-sans text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--violet)] hover:text-[var(--violet)] focus:z-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Add case</span>
+          </button>
+          <button
+            type="button"
+            aria-label="More add case options"
+            aria-haspopup="menu"
+            aria-expanded={addDropdownOpen}
+            onClick={() => setAddDropdownOpen((prev) => !prev)}
+            className="inline-flex h-8 w-7 items-center justify-center rounded-r-[var(--r-input)] border border-l-0 border-[var(--hairline-strong)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--violet)] hover:text-[var(--ink)] focus:z-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
+          >
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+
+          {addDropdownOpen && (
+            <div
+              role="menu"
+              aria-label="Add case options"
+              className="k-float-glass absolute right-0 top-9 z-40 w-60 p-1 text-left"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAddDropdownOpen(false);
+                  setAddModalMode("import");
+                }}
+                className="flex w-full items-start gap-2.5 rounded-[var(--r-input)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-subtle)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
+              >
+                <Upload
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--violet)]"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0">
+                  <span className="block font-sans text-[13px] font-medium text-[var(--ink)]">
+                    Import statements &amp; FIR
+                  </span>
+                  <span className="block font-sans text-[11px] text-[var(--ink-muted)]">
+                    CSV ledger, bank PDF, or complaint text
+                  </span>
+                </span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setAddDropdownOpen(false);
+                  setAddModalMode("generate");
+                }}
+                className="flex w-full items-start gap-2.5 rounded-[var(--r-input)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-subtle)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
+              >
+                <FlaskConical
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0">
+                  <span className="block font-sans text-[13px] font-medium text-[var(--ink)]">
+                    Generate synthetic scenario
+                  </span>
+                  <span className="block font-sans text-[11px] text-[var(--ink-muted)]">
+                    Deterministic seed &amp; fraud typology
+                  </span>
+                </span>
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* Pinned Canonical Case: exact 7-column grid alignment, 1px violet@30% border, 6px radius, no left stripe */}
+      {showPinnedCanonical && canonicalCase && (
+        <section
+          aria-label="Pinned canonical case"
+          data-testid="preset-card-demo_case"
+          className="overflow-hidden rounded-[var(--r-panel)] border border-[var(--violet-border-30)] bg-[var(--surface)] transition-colors duration-150"
+        >
+          {/* Tier 1: Data row aligned to the 7 table columns */}
+          <div className="grid grid-cols-1 items-center gap-y-1.5 py-3 lg:grid-cols-[29%_14%_13%_13%_18%_10%_3%]">
+            <div className="min-w-0 px-3">
+              <div className="truncate font-sans text-[13px] font-semibold text-[var(--ink)]">
+                {stripCanonicalSuffix(canonicalCase.title)}
+              </div>
+              <div className="font-sans text-[12px] text-[var(--ink-muted)]">
+                Canonical Demo
+              </div>
+            </div>
+
+            <div className="px-3 font-sans text-[13px] text-[var(--ink-muted)]">
+              {formatTypeLabel(canonicalCase.typology)}
+            </div>
+
+            <div className="px-3 font-sans text-[13px] tabular-nums text-[var(--ink-muted)] lg:text-right">
+              <span className="text-[var(--ink)]">
+                {canonicalCase.num_accounts}
+              </span>{" "}
+              / {canonicalCase.num_transactions}
+            </div>
+
+            <div className="px-3 lg:text-right">
+              <Money
+                amount={canonicalCase.recoverable_amount}
+                className="text-[13px] font-semibold text-[var(--ink)]"
+              />
+            </div>
+
+            <div className="min-w-0 px-3">
+              {canonicalCase.top_collector ? (
+                <AccountChip
+                  accountId={canonicalCase.top_collector}
+                  role={role}
+                />
+              ) : (
+                <span className="text-[var(--ink-muted)]">—</span>
+              )}
+            </div>
+
+            <div
+              title={getIncidentDateMeta(canonicalCase).fullIst}
+              className="whitespace-nowrap px-3 font-sans text-[13px] tabular-nums text-[var(--ink-muted)]"
+            >
+              {getIncidentDateMeta(canonicalCase).dateOnly}
+            </div>
+
+            <div className="hidden lg:block" />
           </div>
 
-          <FilterPopover
-            sourceFilter={sourceFilter}
-            typologyFilters={typologyFilters}
-            onApply={(nextSource, nextTypologies) => {
-              setSourceFilter(nextSource);
-              setTypologyFilters(nextTypologies);
-            }}
-            onClear={() => {
-              setSourceFilter("all");
-              setTypologyFilters([]);
-            }}
-          />
+          {/* Tier 2: Hairline-separated Golden Hour MiniMoneyLine + actions */}
+          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] bg-[var(--paper)]/60 px-3 py-2.5">
+            <div className="min-w-[240px] flex-1">
+              <MiniMoneyLine
+                recoverableAmount={canonicalCase.recoverable_amount}
+                exitedAmount={1_800_000}
+                shareFraction={
+                  canonicalCase.share_pct > 1
+                    ? canonicalCase.share_pct / 100
+                    : canonicalCase.share_pct || 0.4194
+                }
+                labelsPosition="below"
+                animateOnce
+              />
+            </div>
 
-          <div ref={moreMenuRef} className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => setIsMoreMenuOpen((prev) => !prev)}
-              aria-label="More case tools"
-              aria-haspopup="menu"
-              aria-expanded={isMoreMenuOpen}
-              data-testid="ingestion-more-menu-btn"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-[8px] border border-[var(--border-control)] bg-[var(--surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </button>
-
-            {isMoreMenuOpen && (
-              <div
-                role="menu"
-                aria-label="Case tools"
-                className="absolute right-0 top-12 z-30 w-56 rounded-[10px] border border-[var(--border)] bg-[var(--overlay)] p-1.5"
-                style={{ boxShadow: "var(--shadow-overlay)" }}
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                disabled={downloadingId === canonicalCase.preset_id}
+                onClick={() => void handleExportPreset(canonicalCase.preset_id)}
+                data-testid="download-preset-demo_case"
+                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 font-sans text-[12px] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--violet)] hover:text-[var(--ink)] disabled:opacity-50"
               >
+                {downloadingId === canonicalCase.preset_id ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>Export CSV</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void onLoadPreset(canonicalCase.preset_id)}
+                data-testid="open-preset-demo_case"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-3.5 font-sans text-[13px] font-medium text-[var(--on-violet)] transition-colors hover:bg-[var(--violet-hover)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+              >
+                {loading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <>
+                    <span>Open case</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Single Filter Row + Case Boxes / Table */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Flex-wrapped search input so global CSS padding never overlaps the icon */}
+            <div className="flex h-8 w-64 items-center gap-2 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 focus-within:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--focus-ring-soft,var(--violet-tint))]">
+              <Search
+                className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                aria-label="Search test cases"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search cases…"
+                className="h-full min-w-0 flex-1 !border-0 !bg-transparent !p-0 font-sans text-[13px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:!outline-none focus:!ring-0"
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  role="menuitem"
-                  data-testid="menu-item-demo-tools"
-                  onClick={() => {
-                    setIsMoreMenuOpen(false);
-                    setIsGeneratorModalOpen(true);
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-[8px] px-3 py-2 text-left text-[13px] font-medium text-[var(--text)] transition-colors hover:bg-[var(--surface-hover)]"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery("")}
+                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[2px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
                 >
-                  <FlaskConical className="h-4 w-4 shrink-0 text-[var(--link)]" />
-                  <div>
-                    <div>Demo Tools</div>
-                    <div className="text-[11px] font-normal text-[var(--text-secondary)]">
-                      Synthetic ring generator
-                    </div>
-                  </div>
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
+
+            <select
+              aria-label="Type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className={`h-8 rounded-[var(--r-input)] border bg-[var(--surface)] pl-2.5 pr-7 font-sans text-[13px] ${typeFilter
+                ? "border-[var(--violet)] text-[var(--ink)]"
+                : "border-[var(--hairline-strong)] text-[var(--ink)]"
+                }`}
+            >
+              <option value="">Type</option>
+              <option value="layering">Layering</option>
+              <option value="circular">Circular</option>
+              <option value="structuring">Structuring</option>
+              <option value="dormant">Dormant</option>
+              <option value="fan">Fan-in/out</option>
+              <option value="upi">UPI</option>
+            </select>
+
+            <select
+              aria-label="Source"
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              className={`h-8 rounded-[var(--r-input)] border bg-[var(--surface)] pl-2.5 pr-7 font-sans text-[13px] ${sourceFilter
+                ? "border-[var(--violet)] text-[var(--ink)]"
+                : "border-[var(--hairline-strong)] text-[var(--ink)]"
+                }`}
+            >
+              <option value="">Source</option>
+              <option value="prepared">Prepared</option>
+              <option value="pdf">PDF</option>
+              <option value="fir">FIR</option>
+            </select>
+
+            {hasActiveFilters && (
+              <div className="flex items-center gap-2 pl-1 font-sans text-[12px] text-[var(--ink-muted)] tabular-nums">
+                <span>
+                  {tableRows.length} of {nonCanonicalTotal} cases
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setTypeFilter("");
+                    setSourceFilter("");
+                  }}
+                  className="inline-flex items-center gap-1 rounded-[2px] text-[var(--violet)] hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
+                >
+                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                  <span>Reset</span>
                 </button>
               </div>
             )}
           </div>
-        </div>
-      </div>
 
-      {/* Slim Summary + Data Quality Validation Panel */}
-      {ingestionReport &&
-        (() => {
-          const duplicatesRemoved = ingestionReport.duplicates_removed ?? 0;
-          const duplicateIds = ingestionReport.duplicate_txn_ids ?? [];
-          const unrecognizedAccounts =
-            ingestionReport.unrecognized_accounts ?? [];
-          const invalidAccountTypes =
-            ingestionReport.invalid_account_types ?? [];
-          const conservation = ingestionReport.conservation_check ?? null;
-          const hasConservationIssue = conservation
-            ? !conservation.conserved
-            : false;
-          const hasComplaintFlag = Boolean(
-            ingestionReport.extracted_complaint?.flagged_for_human
-          );
-          const totalWarnings =
-            ingestionReport.parse_errors.length +
-            duplicatesRemoved +
-            (hasConservationIssue ? 1 : 0) +
-            unrecognizedAccounts.length +
-            invalidAccountTypes.length +
-            (ingestionReport.account_types_inferred ? 1 : 0) +
-            (hasComplaintFlag ? 1 : 0);
+          <div className="flex items-center gap-2">
+            {!hasActiveFilters && !presetsLoading && nonCanonicalTotal > 0 && (
+              <span className="hidden font-sans text-[12px] tabular-nums text-[var(--ink-muted)] sm:inline">
+                {nonCanonicalTotal} additional cases
+              </span>
+            )}
 
-          return (
+            {viewMode === "table" && (
+              <select
+                aria-label="Density"
+                value={density}
+                onChange={(e) => setDensity(e.target.value as TableDensity)}
+                className="h-8 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] pl-2.5 pr-7 font-sans text-[12px] text-[var(--ink-muted)]"
+              >
+                <option value="compact">Density: Compact</option>
+                <option value="comfortable">Density: Comfortable</option>
+              </select>
+            )}
+
+            {/* Boxes / Table view switcher */}
             <div
-              data-testid="ingestion-report-banner"
-              className={`k-card space-y-4 k-page-enter ${
-                totalWarnings > 0
-                  ? "border-[var(--high-border)] bg-[var(--high)]/[0.07]"
-                  : "border-[var(--success-border)] bg-[var(--safe)]/[0.07]"
-              }`}
+              role="group"
+              aria-label="Case layout view"
+              className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] p-0.5"
             >
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  {totalWarnings > 0 ? (
-                    <AlertTriangle className="w-5 h-5 text-[var(--high)] shrink-0" />
-                  ) : (
-                    <CheckCircle2 className="w-5 h-5 text-[var(--safe)] shrink-0" />
-                  )}
-                  <div className="text-sm text-[var(--text)]">
-                    <span className="font-semibold">
-                      Opened {ingestionReport.case_name}
-                    </span>
-                    <span className="text-[var(--text)] font-mono ml-2">
-                      · {ingestionReport.num_accounts} accounts ·{" "}
-                      {ingestionReport.num_transactions} txns ·{" "}
-                      {formatINR(ingestionReport.recoverable_amount)} traced
-                      remaining
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onGoToGraph}
-                  className="k-btn-primary shrink-0"
-                >
-                  Open Money-Flow Graph
-                </button>
-              </div>
-
-              {/* Data Quality Validation Scorecard */}
-              <div
-                data-testid="data-quality-report"
-                className="rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] p-4 space-y-3"
+              <button
+                type="button"
+                aria-pressed={viewMode === "cards"}
+                onClick={() => setViewMode("cards")}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2 font-sans text-[12px] font-medium transition-colors ${viewMode === "cards"
+                  ? "bg-[var(--violet-tint)] text-[var(--violet)]"
+                  : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                  }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[var(--text)]">
-                    <ShieldCheck className="w-4 h-4 text-[var(--link)]" />
-                    <span>Data-Quality Validation Report</span>
-                  </div>
-                  <span
-                    className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
-                      totalWarnings > 0 ? "k-chip-warning" : "k-chip-success"
-                    }`}
-                  >
-                    {totalWarnings > 0
-                      ? "Review flagged items before freezing"
-                      : "All validation checks passed"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-xs">
-                  {/* 1. Schema & Row Errors */}
-                  <div className="k-tile space-y-1">
-                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>Schema &amp; Row Parsing</span>
-                      {ingestionReport.parse_errors.length === 0 ? (
-                        <span className="text-[var(--safe)] font-semibold">
-                          Clean
-                        </span>
-                      ) : (
-                        <span className="text-[var(--high)] font-semibold">
-                          {ingestionReport.parse_errors.length} flagged
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[var(--text)] leading-relaxed">
-                      {ingestionReport.parse_errors.length === 0
-                        ? "All transaction rows, timestamps, and rupee amounts parsed cleanly."
-                        : `First issue (line ${ingestionReport.parse_errors[0]?.line_number}): ${ingestionReport.parse_errors[0]?.reason}`}
-                    </div>
-                    {ingestionReport.parse_errors.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setShowParseErrorRows((v) => !v)}
-                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--link)] hover:underline pt-1"
-                      >
-                        {showParseErrorRows ? (
-                          <>
-                            <ChevronUp className="w-3.5 h-3.5" />
-                            <span>Hide flagged rows</span>
-                          </>
-                        ) : (
-                          <>
-                            <ChevronDown className="w-3.5 h-3.5" />
-                            <span>
-                              Inspect {ingestionReport.parse_errors.length}{" "}
-                              flagged row(s)
-                            </span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-
-                  {/* 2. Duplicate Records */}
-                  <div className="k-tile space-y-1">
-                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>Duplicate Records</span>
-                      {duplicatesRemoved === 0 ? (
-                        <span className="text-[var(--safe)] font-semibold">
-                          0 removed
-                        </span>
-                      ) : (
-                        <span className="text-[var(--high)] font-semibold">
-                          {duplicatesRemoved} removed
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[var(--text)] leading-relaxed">
-                      {duplicatesRemoved === 0
-                        ? "No duplicate transaction IDs detected."
-                        : `Dropped duplicate txn_id(s): ${duplicateIds.slice(0, 4).join(", ")}${duplicateIds.length > 4 ? "…" : ""}`}
-                    </div>
-                  </div>
-
-                  {/* 3. Balance Conservation */}
-                  <div className="k-tile space-y-1">
-                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>Balance Conservation</span>
-                      {!conservation ? (
-                        <span className="text-[var(--text-secondary)] font-semibold">
-                          Summary
-                        </span>
-                      ) : conservation.conserved ? (
-                        <span className="text-[var(--safe)] font-semibold">
-                          Balanced
-                        </span>
-                      ) : (
-                        <span className="text-[var(--critical)] font-semibold">
-                          Inconsistent
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[var(--text)] leading-relaxed">
-                      {!conservation
-                        ? `Traced remaining balance: ${formatINR(ingestionReport.recoverable_amount)}.`
-                        : conservation.conserved
-                          ? `Outflow ${formatINR(conservation.victim_outflow)} = Exit ${formatINR(conservation.offramp_inflow)} + Held ${formatINR(conservation.intermediary_balances)}`
-                          : `Discrepancy of ${formatINR(Math.abs(conservation.discrepancy))}: Victim Outflow (${formatINR(conservation.victim_outflow)}) != Exit + Held (${formatINR(conservation.offramp_inflow + conservation.intermediary_balances)}).`}
-                    </div>
-                  </div>
-
-                  {/* 4. Account Identifiers */}
-                  <div className="k-tile space-y-1">
-                    <div className="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>Account Identifiers</span>
-                      {!ingestionReport.account_types_inferred &&
-                      unrecognizedAccounts.length === 0 &&
-                      invalidAccountTypes.length === 0 ? (
-                        <span className="text-[var(--safe)] font-semibold">
-                          Verified
-                        </span>
-                      ) : (
-                        <span className="text-[var(--high)] font-semibold">
-                          Review
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[var(--text)] leading-relaxed">
-                      {unrecognizedAccounts.length > 0
-                        ? `${unrecognizedAccounts.length} unrecognized account ID(s) in transactions auto-classified: ${unrecognizedAccounts.slice(0, 3).join(", ")}${unrecognizedAccounts.length > 3 ? "…" : ""}`
-                        : invalidAccountTypes.length > 0
-                          ? `Unrecognized account type tag(s): ${invalidAccountTypes.slice(0, 3).join(", ")}`
-                          : ingestionReport.account_types_inferred
-                            ? "No accounts registry CSV provided; account roles were auto-inferred from transfer flows."
-                            : "All transaction account IDs matched the supplied accounts registry."}
-                    </div>
-                  </div>
-                </div>
-
-                {showParseErrorRows && ingestionReport.parse_errors.length > 0 && (
-                  <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface-muted)]">
-                    <table className="w-full text-left text-xs font-mono">
-                      <thead className="text-[var(--text-secondary)] border-b border-[var(--border)]">
-                        <tr>
-                          <th className="py-2 px-3">Source</th>
-                          <th className="py-2 px-3">Line</th>
-                          <th className="py-2 px-3">Reason</th>
-                          <th className="py-2 px-3">Raw Data</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[var(--border)] text-[var(--text)]">
-                        {ingestionReport.parse_errors.map((err, i) => (
-                          <tr key={`${err.file}-${err.line_number}-${i}`}>
-                            <td className="py-1.5 px-3">{err.file}</td>
-                            <td className="py-1.5 px-3">{err.line_number}</td>
-                            <td className="py-1.5 px-3 text-[var(--high)]">
-                              {err.reason}
-                            </td>
-                            <td className="py-1.5 px-3 truncate max-w-[320px]">
-                              {err.raw_line}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {ingestionReport.extracted_complaint && (
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--text)] pt-2 border-t border-[var(--border)]">
-                    <span>
-                      FIR Amounts:{" "}
-                      <strong className="font-mono text-[var(--text)]">
-                        {ingestionReport.extracted_complaint.amounts
-                          .map((a) => formatINR(a))
-                          .join(", ") || "—"}
-                      </strong>
-                    </span>
-                    <span>
-                      Suspects:{" "}
-                      <strong className="font-mono text-[var(--text)]">
-                        {ingestionReport.extracted_complaint.suspect_accounts
-                          .map((s) => maskAccountId(s, role))
-                          .join(", ") || "—"}
-                      </strong>
-                    </span>
-                    {ingestionReport.extracted_complaint.flagged_for_human && (
-                      <span className="text-[var(--high)]">
-                        Complaint ambiguity:{" "}
-                        {ingestionReport.extracted_complaint.ambiguity_reasons.join(
-                          "; "
-                        )}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Boxes</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "table"}
+                onClick={() => setViewMode("table")}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2 font-sans text-[12px] font-medium transition-colors ${viewMode === "table"
+                  ? "bg-[var(--violet-tint)] text-[var(--violet)]"
+                  : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                  }`}
+              >
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Table</span>
+              </button>
             </div>
-          );
-        })()}
-
-      {/* Case Vault Grid */}
-      <div className="space-y-4">
-        {presetsLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <div
-                key={i}
-                className="h-[212px] rounded-[10px] border border-[var(--border)] bg-[var(--surface)] p-4 space-y-3"
-              >
-                <div className="h-4 w-28 glass-skeleton" />
-                <div className="h-5 w-48 glass-skeleton" />
-                <div className="h-10 w-full glass-skeleton" />
-              </div>
-            ))}
           </div>
-        ) : (
-          <>
-            {filteredPresets.length === 0 && (
-              <div className="rounded-[10px] border border-[var(--border)] bg-[var(--surface)] text-center py-6 px-6 space-y-3">
-                <p className="text-[14px] text-[var(--text-secondary)]">
+        </div>
+
+        {/* Forensic Dossier Boxes Grid (default) OR Dense Table */}
+        {viewMode === "cards" ? (
+          presetsLoading ? (
+            <div
+              aria-busy="true"
+              aria-label="Loading investigation cases"
+              className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3"
+            >
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={`card-skel-${idx}`}
+                  className="h-44 rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] p-4 space-y-3"
+                >
+                  <div className="h-3.5 w-24 rounded-[2px] bg-[var(--surface-subtle)]" />
+                  <div className="h-4 w-3/4 rounded-[2px] bg-[var(--surface-subtle)]" />
+                  <div className="h-3 w-full rounded-[2px] bg-[var(--surface-subtle)]" />
+                  <div className="pt-4 h-6 w-32 rounded-[2px] bg-[var(--surface-subtle)]" />
+                </div>
+              ))}
+            </div>
+          ) : tableRows.length === 0 ? (
+            <div className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] px-4 py-10 text-center font-sans text-[13px] text-[var(--ink-muted)]">
+              <div className="mx-auto max-w-md space-y-2.5">
+                <p>
                   {presets.length === 0
-                    ? "No cases in vault yet."
-                    : "No scenarios match your search filter."}
+                    ? "No investigation ledgers available. Use Add case to import statements or generate a scenario."
+                    : "No cases match the active filter."}
                 </p>
-                {presets.length === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setIsGeneratorModalOpen(true)}
-                    className="btn-glass-primary h-9 px-4 text-[13px] font-medium"
-                  >
-                    Generate synthetic case
-                  </button>
-                ) : (
+                {presets.length > 0 && (
                   <button
                     type="button"
                     onClick={() => {
                       setSearchQuery("");
-                      setSourceFilter("all");
-                      setTypologyFilters([]);
+                      setTypeFilter("");
+                      setSourceFilter("");
                     }}
-                    className="h-8 px-3.5 rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-muted)] text-[13px] font-medium text-[var(--text)] hover:border-[var(--primary)]"
+                    className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
                   >
-                    Reset filters
+                    Clear filters
                   </button>
                 )}
               </div>
-            )}
-
-            <div
-              data-testid="cases-grid"
-              className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
-            >
-              {filteredPresets.map((p) => (
-                <CaseCard
-                  key={p.preset_id}
-                  preset={p}
-                  role={role}
-                  loading={loading}
-                  downloading={downloadingPresetId === p.preset_id}
-                  onOpen={(presetId) => {
-                    void onLoadPreset(presetId);
-                  }}
-                  onDownload={async (presetId) => {
-                    setDownloadingPresetId(presetId);
-                    try {
-                      const files = await onFetchPresetFiles(presetId);
-                      if (files) setInspectedBundle(files);
-                    } finally {
-                      setDownloadingPresetId(null);
-                    }
-                  }}
-                />
-              ))}
-
-              <ImportTile
-                onOpenImport={() => setIsImportModalOpen(true)}
-                onFilesDropped={(files) => {
-                  void handleFilesDropped(files);
-                }}
-              />
             </div>
-          </>
+          ) : (
+            <div
+              role="list"
+              aria-label="Investigation cases"
+              className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3"
+            >
+              {tableRows.map((r) => {
+                const dateMeta = getIncidentDateMeta(r);
+                const menuOpen = rowMenuState?.preset.preset_id === r.preset_id;
+                const shareFraction =
+                  r.share_pct > 1
+                    ? Math.min(1, r.share_pct / 100)
+                    : r.share_pct > 0
+                      ? r.share_pct
+                      : Math.min(1, r.recoverable_amount / maxTableRecoverable);
+                const barPct = Math.max(6, Math.round(shareFraction * 100));
+                const isHighValue = r.recoverable_amount >= 500_000;
+
+                return (
+                  <article
+                    key={r.preset_id}
+                    role="listitem"
+                    tabIndex={0}
+                    data-testid={`preset-card-${r.preset_id}`}
+                    onClick={() => void onLoadPreset(r.preset_id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        void onLoadPreset(r.preset_id);
+                      }
+                    }}
+                    className="group/row flex cursor-pointer flex-col justify-between rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] transition-colors duration-150 hover:border-[var(--violet-border-30)] hover:bg-[var(--violet-hover-4)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
+                  >
+                    <div className="space-y-3 p-4">
+                      {/* Top strip: typology + source badges + date + menu */}
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          <span className="truncate rounded-[var(--r-input)] bg-[var(--surface-subtle)] px-2 py-0.5 font-sans text-[11px] font-medium text-[var(--ink-muted)]">
+                            {formatTypeLabel(r.typology)}
+                          </span>
+                          {r.has_pdf && (
+                            <span className="shrink-0 rounded-[var(--r-input)] bg-[var(--info-tint-10)] px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none text-[var(--info-text)]">
+                              PDF
+                            </span>
+                          )}
+                          {r.has_complaint && (
+                            <span className="shrink-0 rounded-[var(--r-input)] bg-[var(--info-tint-10)] px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none text-[var(--info-text)]">
+                              FIR
+                            </span>
+                          )}
+                        </div>
+
+                        <div
+                          className="flex shrink-0 items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.stopPropagation();
+                            }
+                          }}
+                        >
+                          <span
+                            title={dateMeta.fullIst}
+                            className="font-sans text-[11px] tabular-nums text-[var(--ink-muted)]"
+                          >
+                            {dateMeta.dateOnly}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={`Actions for ${r.title}`}
+                            aria-haspopup="menu"
+                            aria-expanded={menuOpen}
+                            data-testid={`row-menu-${r.preset_id}`}
+                            onClick={(e) => handleOpenRowMenu(e, r)}
+                            className={`inline-flex h-6 w-6 items-center justify-center rounded-[var(--r-input)] text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] ${menuOpen
+                              ? "bg-[var(--surface-subtle)] text-[var(--ink)]"
+                              : ""
+                              }`}
+                          >
+                            {downloadingId === r.preset_id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <MoreHorizontal className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Case title & 1-line forensic summary */}
+                      <div className="space-y-1">
+                        <h3 className="truncate font-sans text-[14px] font-semibold text-[var(--ink)] transition-colors group-hover/row:text-[var(--violet)]">
+                          {r.title}
+                        </h3>
+                        <p className="line-clamp-2 min-h-[32px] font-sans text-[12px] leading-4 text-[var(--ink-muted)]">
+                          {r.description ||
+                            "Offline synthetic financial trail ready for forensic tracing."}
+                        </p>
+                      </div>
+
+                      {/* Recoverable figure + mini Golden-Hour proportion track */}
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="font-sans text-[11px] text-[var(--ink-muted)]">
+                            Recoverable in banks
+                          </span>
+                          <Money
+                            amount={r.recoverable_amount}
+                            className={`text-[15px] font-semibold ${isHighValue
+                              ? "text-[var(--violet)]"
+                              : "text-[var(--ink)]"
+                              }`}
+                          />
+                        </div>
+                        <div
+                          aria-hidden="true"
+                          className="flex h-1 w-full overflow-hidden rounded-[2px] bg-[var(--surface-subtle)]"
+                        >
+                          <div
+                            style={{ width: `${barPct}%` }}
+                            className={`h-full shrink-0 ${isHighValue
+                              ? "bg-[var(--violet)]"
+                              : "bg-[var(--hairline-strong)]"
+                              }`}
+                          />
+                          <div
+                            style={{
+                              width: `${Math.max(0, 100 - barPct)}%`,
+                              backgroundImage:
+                                "repeating-linear-gradient(-45deg, var(--hatch-grey, var(--hairline)) 0px, var(--hatch-grey, var(--hairline)) 1.5px, transparent 1.5px, transparent 5px)",
+                            }}
+                            className="h-full shrink-0"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Box footer: collector chip + accounts/txns + Open cue */}
+                    <div className="flex items-center justify-between gap-3 border-t border-[var(--hairline)] px-4 py-2.5 text-[12px]">
+                      <div className="min-w-0 truncate">
+                        {r.top_collector ? (
+                          <AccountChip accountId={r.top_collector} role={role} />
+                        ) : (
+                          <span className="text-[var(--ink-muted)]">—</span>
+                        )}
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2.5 tabular-nums">
+                        <span className="font-sans text-[12px] text-[var(--ink-muted)]">
+                          <span className="font-medium text-[var(--ink)]">
+                            {r.num_accounts}
+                          </span>{" "}
+                          accts · {r.num_transactions} txns
+                        </span>
+                        <ArrowRight
+                          className="h-3.5 w-3.5 text-[var(--ink-muted)] transition-transform duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-[var(--violet)]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )
+        ) : (
+          <ForensicTable
+            columns={columns}
+            rows={tableRows}
+            getRowId={(r) => r.preset_id}
+            getRowTestId={(r) => `preset-card-${r.preset_id}`}
+            onActivateRow={(r) => void onLoadPreset(r.preset_id)}
+            loading={presetsLoading}
+            skeletonCount={10}
+            density={density}
+            ariaLabel="Investigation cases"
+            emptyMessage={
+              presets.length === 0
+                ? "No investigation ledgers available. Use Add case to import statements or generate a scenario."
+                : "No cases match the active filter."
+            }
+            emptyAction={
+              presets.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setTypeFilter("");
+                    setSourceFilter("");
+                  }}
+                  className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                >
+                  Clear filters
+                </button>
+              ) : undefined
+            }
+          />
         )}
       </div>
 
-      {/* Bundle Files Inspector Modal */}
-      {inspectedBundle && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Bundle Files: ${inspectedBundle.title}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] p-4"
-          onClick={() => setInspectedBundle(null)}
-        >
+      {/* Portal-rendered Row Action Menu (never clipped, auto-flips upward near viewport bottom) */}
+      {rowMenuState &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-5 space-y-4"
-            style={{ boxShadow: "var(--shadow-overlay)" }}
+            ref={rowMenuPortalRef}
+            role="menu"
+            aria-label={`${rowMenuState.preset.title} actions`}
+            style={{
+              top: rowMenuState.top,
+              bottom: rowMenuState.bottom,
+              right: rowMenuState.right,
+            }}
             onClick={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            className="k-float-glass fixed z-[60] min-w-[144px] p-1 text-left"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-[15px] font-semibold text-[var(--text)]">
-                Bundle Files: {inspectedBundle.title}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadTextFile(
-                      `${inspectedBundle.preset_id}_accounts.csv`,
-                      inspectedBundle.accounts_csv
-                    )
-                  }
-                  className="k-btn-secondary !h-9 text-xs"
-                >
-                  Download accounts.csv
-                </button>
-                {inspectedBundle.transactions_csv && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadTextFile(
-                        `${inspectedBundle.preset_id}_transactions.csv`,
-                        inspectedBundle.transactions_csv
-                      )
-                    }
-                    className="k-btn-secondary !h-9 text-xs"
-                  >
-                    Download transactions.csv
-                  </button>
-                )}
-                <button
-                  type="button"
-                  aria-label="Close bundle files modal"
-                  onClick={() => setInspectedBundle(null)}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-            <pre className="text-xs font-mono text-[var(--text)] bg-[var(--surface-muted)] rounded-xl p-4 max-h-80 overflow-auto border border-[var(--border)]">
-              {inspectedBundle.transactions_csv ||
-                inspectedBundle.complaint_text ||
-                "Binary PDF bundle ready to load."}
-            </pre>
-          </div>
-        </div>
-      )}
-
-      {/* Modal: Import Case Data */}
-      {isImportModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Import Case Data"
-          data-testid="import-case-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] p-4"
-          onClick={() => setIsImportModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 space-y-5"
-            style={{ boxShadow: "var(--shadow-overlay)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-3">
-              <div>
-                <h2 className="text-[17px] font-semibold text-[var(--text)]">
-                  Import Case Data
-                </h2>
-                <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">
-                  Upload CSV ledgers, bank statement PDFs, or FIR complaint transcripts.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close import modal"
-                onClick={() => setIsImportModalOpen(false)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleUploadSubmit}
-              className="space-y-6"
-            >
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex-1 min-w-[240px] space-y-1.5">
-              <label
-                htmlFor="upload-case-name"
-                className="block text-sm font-medium text-[var(--text)]"
-              >
-                Investigation Case Name
-              </label>
-              <input
-                id="upload-case-name"
-                type="text"
-                value={caseName}
-                onChange={(e) => setCaseName(e.target.value)}
-                placeholder="Enter case title"
-                className="w-full h-10 px-3"
-              />
-            </div>
-
             <button
               type="button"
+              role="menuitem"
+              data-testid={`open-preset-${rowMenuState.preset.preset_id}`}
               onClick={() => {
-                setUploadFormatError(null);
-                setCaseName("Sample Shell Syndicate (COL_APEX)");
-                setTxnsCsv(SAMPLE_CUSTOM_TXNS);
+                const id = rowMenuState.preset.preset_id;
+                setRowMenuState(null);
+                void onLoadPreset(id);
               }}
-              className="k-btn-secondary"
+              className="flex h-8 w-full items-center gap-2 rounded-[var(--r-input)] px-2.5 font-sans text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
             >
-              Fill Sample CSV Ledger
+              <FolderOpen
+                className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                aria-hidden="true"
+              />
+              <span>Open</span>
             </button>
-          </div>
-
-          {uploadFormatError && (
-            <div
-              role="alert"
-              data-testid="upload-format-error"
-              className="rounded-xl bg-[var(--critical-soft)] border border-[var(--critical-border)] px-4 py-3 flex items-center gap-2.5 text-xs text-[var(--critical)]"
-            >
-              <XCircle className="w-4 h-4 text-[var(--critical)] shrink-0" />
-              <span>{uploadFormatError}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="k-tile p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                  <FileSpreadsheet className="w-4 h-4 text-[var(--link)]" />
-                  <span>Transactions Ledger (.csv)</span>
-                </div>
-                <label className="cursor-pointer text-xs font-medium px-3 py-1.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--link)] transition-colors">
-                  Browse CSV
-                  <input
-                    type="file"
-                    accept=".csv,text/csv"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (!isSupportedCsvFile(file)) {
-                        setUploadFormatError(
-                          `Unsupported file format '${file.name}'. Transactions upload requires a UTF-8 .csv file.`
-                        );
-                        e.target.value = "";
-                        return;
-                      }
-                      setUploadFormatError(null);
-                      setTxnsCsv(await readFileAsText(file));
-                    }}
-                  />
-                </label>
-              </div>
-              <textarea
-                aria-label="Transactions CSV content"
-                rows={6}
-                value={txnsCsv}
-                onChange={(e) => setTxnsCsv(e.target.value)}
-                placeholder="txn_id,from_account,to_account,amount,timestamp,channel"
-                className="w-full p-3 font-mono text-xs"
-              />
-            </div>
-
-            <div className="k-tile p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                  <FileSpreadsheet className="w-4 h-4 text-[var(--text-secondary)]" />
-                  <span>Account Types CSV (Optional)</span>
-                </div>
-                <label className="cursor-pointer text-xs font-medium px-3 py-1.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--link)] transition-colors">
-                  Browse CSV
-                  <input
-                    type="file"
-                    accept=".csv,text/csv"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (!isSupportedCsvFile(file)) {
-                        setUploadFormatError(
-                          `Unsupported file format '${file.name}'. Accounts registry upload requires a UTF-8 .csv file.`
-                        );
-                        e.target.value = "";
-                        return;
-                      }
-                      setUploadFormatError(null);
-                      setAccountsCsv(await readFileAsText(file));
-                    }}
-                  />
-                </label>
-              </div>
-              <textarea
-                aria-label="Accounts CSV content"
-                rows={6}
-                value={accountsCsv}
-                onChange={(e) => setAccountsCsv(e.target.value)}
-                placeholder="account_id,account_type (roles auto-inferred if omitted)"
-                className="w-full p-3 font-mono text-xs"
-              />
-            </div>
-
-            <div className="k-tile p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                  <FileText className="w-4 h-4 text-[var(--link)]" />
-                  <span>Bank Statement PDF</span>
-                </div>
-                <label className="inline-flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={useOcr}
-                    onChange={(e) => setUseOcr(e.target.checked)}
-                    className="accent-[#2F6BFF]"
-                  />
-                  <span>OCR Fallback</span>
-                </label>
-              </div>
-              <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[var(--border)] hover:border-[var(--primary)] bg-[var(--surface-muted)] p-5 cursor-pointer text-center space-y-1.5 transition-colors">
-                <Upload className="w-5 h-5 text-[var(--link)]" />
-                <span className="text-sm font-medium text-[var(--text)]">
-                  {pdfFileName
-                    ? `Selected: ${pdfFileName}`
-                    : "Drop or choose .pdf statement"}
-                </span>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  Parsed offline with pdfplumber
-                </span>
-                <input
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const dataUrl = await readFileAsBase64(file);
-                    if (!isSupportedPdfFile(file, dataUrl)) {
-                      setUploadFormatError(
-                        `Unsupported file format '${file.name}'. Bank Statement upload requires a valid .pdf document.`
-                      );
-                      e.target.value = "";
-                      return;
-                    }
-                    setUploadFormatError(null);
-                    setPdfFileName(file.name);
-                    setPdfBase64(dataUrl);
-                  }}
-                />
-              </label>
-            </div>
-
-            <div className="k-tile p-4 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                <FileText className="w-4 h-4 text-[var(--high)]" />
-                <span>Victim Complaint / FIR Narrative</span>
-              </div>
-              <textarea
-                aria-label="Complaint narrative text"
-                rows={4}
-                value={complaintText}
-                onChange={(e) => setComplaintText(e.target.value)}
-                placeholder="Paste victim complaint e.g. 'Transferred Rs. 8,00,000 from V1 to suspect A1 via UPI...'"
-                className="w-full p-3 text-sm"
-              />
-            </div>
-          </div>
-
-          {preFlight && (
-            <div
-              data-testid="preflight-quality-panel"
-              className={`rounded-xl border px-4 py-3 text-xs space-y-2 ${
-                preFlight.issueCount > 0
-                  ? "bg-[var(--high-soft)] border-[var(--high-border)] text-[var(--high)]"
-                  : "bg-[var(--safe-soft)] border-[var(--success-border)] text-[var(--safe)]"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 font-semibold">
-                <span>
-                  Pre-Import Data Check ({preFlight.rowCount} transaction row
-                  {preFlight.rowCount === 1 ? "" : "s"})
-                </span>
-                <span>
-                  {preFlight.issueCount === 0
-                    ? "Ready to analyze"
-                    : `${preFlight.issueCount} potential issue(s) detected`}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[var(--text)]">
-                {preFlight.missingHeaderCols.length > 0 && (
-                  <span className="text-[var(--high)]">
-                    Missing columns: {preFlight.missingHeaderCols.join(", ")}
-                  </span>
-                )}
-                <span>
-                  Missing timestamps:{" "}
-                  <strong className="font-mono">
-                    {preFlight.missingTimestampRows}
-                  </strong>
-                </span>
-                <span>
-                  Duplicate txn IDs:{" "}
-                  <strong className="font-mono">
-                    {preFlight.duplicateTxnIds.length}
-                  </strong>
-                </span>
-                <span>
-                  Invalid amounts:{" "}
-                  <strong className="font-mono">
-                    {preFlight.invalidAmountRows}
-                  </strong>
-                </span>
-                <span>
-                  {preFlight.accountsProvided
-                    ? `Unrecognized account IDs: ${preFlight.unrecognizedAccountIds.length}`
-                    : "Account roles: auto-inferred"}
-                </span>
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--border)]">
-            <span className="text-xs text-[var(--text-secondary)]">
-              Amounts parsed strictly as integer Indian rupees; malformed rows
-              flagged transparently.
-            </span>
             <button
-              type="submit"
-              disabled={loading || !hasUploadInput}
-              className="k-btn-primary px-6"
+              type="button"
+              role="menuitem"
+              data-testid={`download-preset-${rowMenuState.preset.preset_id}`}
+              onClick={() => {
+                const id = rowMenuState.preset.preset_id;
+                setRowMenuState(null);
+                void handleExportPreset(id);
+              }}
+              className="flex h-8 w-full items-center gap-2 rounded-[var(--r-input)] px-2.5 font-sans text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
             >
-              {loading ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Upload className="w-4 h-4" />
-              )}
-              <span>Analyze & Launch Case</span>
+              <Download
+                className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                aria-hidden="true"
+              />
+              <span>Export</span>
             </button>
-          </div>
-            </form>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
-      {/* Modal: Demo Tools — Synthetic Generator */}
-      {isGeneratorModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Demo Tools"
-          data-testid="demo-tools-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] p-4"
-          onClick={() => setIsGeneratorModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 space-y-5"
-            style={{ boxShadow: "var(--shadow-overlay)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-3">
-              <div>
-                <h2 className="text-[17px] font-semibold text-[var(--text)]">
-                  Demo Tools · Synthetic Case Generator
-                </h2>
-                <p className="mt-0.5 text-[12.5px] text-[var(--text-secondary)]">
-                  Generate reproducible fraud rings and transaction ledgers for investigation demos.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close demo tools modal"
-                onClick={() => setIsGeneratorModalOpen(false)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[8px] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+      {/* Bundle Export Modal (Solid 10px surface, tabbed preview, sticky footer) */}
+      {inspectedBundle &&
+        (typeof document !== "undefined"
+          ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Export files: ${inspectedBundle.title}`}
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] backdrop-blur-[6px] p-4"
+              onClick={() => setInspectedBundle(null)}
+            >
+              <div
+                ref={dialogRef}
+                tabIndex={-1}
+                className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--r-modal,10px)] border border-[var(--hairline)] bg-[var(--surface)] shadow-xl focus:outline-none"
+                onClick={(e) => e.stopPropagation()}
               >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-            <div className="md:col-span-2 space-y-1.5">
-              <label
-                htmlFor="gen-typology"
-                className="block text-sm font-medium text-[var(--text)]"
-              >
-                Fraud Typology
-              </label>
-              <select
-                id="gen-typology"
-                value={genTypology}
-                onChange={(e) => setGenTypology(e.target.value)}
-                className="w-full h-10 px-3"
-              >
-                {TYPOLOGY_OPTIONS.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="gen-seed"
-                className="block text-sm font-medium text-[var(--text)]"
-              >
-                Seed
-              </label>
-              <input
-                id="gen-seed"
-                type="number"
-                value={genSeed}
-                onChange={(e) => setGenSeed(Number(e.target.value) || 1)}
-                className="w-full h-10 px-3 font-mono"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="gen-noise"
-                className="block text-sm font-medium text-[var(--text)]"
-              >
-                Retention Noise
-              </label>
-              <select
-                id="gen-noise"
-                value={genNoise}
-                onChange={(e) => setGenNoise(e.target.value)}
-                className="w-full h-10 px-3"
-              >
-                <option value="easy">Easy (Rapid Forward)</option>
-                <option value="medium">Medium (Partial Hold)</option>
-                <option value="hard">Hard (Delayed Dwell)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[var(--border)]">
-            <label className="inline-flex items-center gap-2 text-sm text-[var(--text)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={genIncludeComplaint}
-                onChange={(e) => setGenIncludeComplaint(e.target.checked)}
-                className="accent-[#2F6BFF]"
-              />
-              <span>Attach FIR complaint template</span>
-            </label>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                disabled={generating}
-                onClick={() =>
-                  void onGenerateSynthetic({
-                    typology: genTypology,
-                    seed: genSeed,
-                    noise_level: genNoise,
-                    load_immediately: false,
-                    include_complaint: genIncludeComplaint,
-                  })
-                }
-                className="k-btn-secondary"
-              >
-                <Sparkles className="w-4 h-4 text-[var(--link)]" />
-                <span>Generate Files Only</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={generating || loading}
-                onClick={async () => {
-                  await onGenerateSynthetic({
-                    typology: genTypology,
-                    seed: genSeed,
-                    noise_level: genNoise,
-                    load_immediately: true,
-                    include_complaint: genIncludeComplaint,
-                  });
-                  setIsGeneratorModalOpen(false);
-                }}
-                className="k-btn-primary px-5"
-              >
-                {generating ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Play className="w-4 h-4" />
-                )}
-                <span>Synthesize &amp; Open Case</span>
-              </button>
-            </div>
-          </div>
-
-          {generatedBundle && (
-            <div className="k-tile p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-[var(--text)]">
-                    {generatedBundle.title}
+                {/* Header */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-5 py-3.5">
+                  <div className="min-w-0">
+                    <h2 className="truncate font-sans text-[15px] font-semibold text-[var(--ink)]">
+                      Case files: {inspectedBundle.title}
+                    </h2>
+                    <p className="font-sans text-[12px] text-[var(--ink-muted)]">
+                      Inspect or download the raw offline ledger artifacts for
+                      this case.
+                    </p>
                   </div>
-                  {generatedBundle.loaded_case && (
-                    <div className="text-xs font-mono text-[var(--safe)]">
-                      Opened · Traced Remaining:{" "}
-                      {formatINR(generatedBundle.loaded_case.recoverable_amount)}{" "}
-                      (
-                      {formatSharePercent(
-                        generatedBundle.loaded_case.share_pct / 100
-                      )}
-                      )
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() =>
-                      downloadTextFile(
-                        `${generatedBundle.preset_id}_accounts.csv`,
-                        generatedBundle.accounts_csv
-                      )
-                    }
-                    className="k-btn-secondary !h-9 text-xs"
+                    aria-label="Close export modal"
+                    onClick={() => setInspectedBundle(null)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-input)] text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
                   >
-                    Download accounts.csv
+                    <X className="h-4 w-4" />
                   </button>
+                </div>
+
+                {/* File Tabs + Copy */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] bg-[var(--paper)] px-5 py-2">
+                  <div
+                    role="tablist"
+                    aria-label="Case file tabs"
+                    className="inline-flex items-center gap-1"
+                  >
+                    {inspectedBundle.transactions_csv && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={bundleTab === "transactions"}
+                        onClick={() => {
+                          setBundleTab("transactions");
+                          setCopiedBundle(false);
+                        }}
+                        className={`inline-flex h-7 items-center gap-1.5 rounded-[var(--r-input)] px-2.5 font-mono text-[12px] transition-colors ${bundleTab === "transactions"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] font-medium text-[var(--ink)]"
+                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                          }`}
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5" />
+                        <span>transactions.csv</span>
+                      </button>
+                    )}
+                    {inspectedBundle.accounts_csv && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={bundleTab === "accounts"}
+                        onClick={() => {
+                          setBundleTab("accounts");
+                          setCopiedBundle(false);
+                        }}
+                        className={`inline-flex h-7 items-center gap-1.5 rounded-[var(--r-input)] px-2.5 font-mono text-[12px] transition-colors ${bundleTab === "accounts"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] font-medium text-[var(--ink)]"
+                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                          }`}
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5" />
+                        <span>accounts.csv</span>
+                      </button>
+                    )}
+                    {inspectedBundle.complaint_text && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={bundleTab === "complaint"}
+                        onClick={() => {
+                          setBundleTab("complaint");
+                          setCopiedBundle(false);
+                        }}
+                        className={`inline-flex h-7 items-center gap-1.5 rounded-[var(--r-input)] px-2.5 font-mono text-[12px] transition-colors ${bundleTab === "complaint"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] font-medium text-[var(--ink)]"
+                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                          }`}
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>complaint.txt</span>
+                      </button>
+                    )}
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() =>
-                      downloadTextFile(
-                        `${generatedBundle.preset_id}_transactions.csv`,
-                        generatedBundle.transactions_csv
-                      )
-                    }
-                    className="k-btn-secondary !h-9 text-xs"
+                    onClick={() => {
+                      navigator.clipboard
+                        ?.writeText(activeBundleContent)
+                        .catch(() => { });
+                      setCopiedBundle(true);
+                      window.setTimeout(() => setCopiedBundle(false), 1500);
+                    }}
+                    className="inline-flex h-7 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 font-sans text-[12px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
                   >
-                    Download transactions.csv
+                    {copiedBundle ? (
+                      <Check className="h-3.5 w-3.5 text-[var(--verified-text)]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copiedBundle ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
+
+                {/* Scrollable Preview Body */}
+                <div className="flex-1 overflow-y-auto p-5">
+                  <pre className="max-h-96 overflow-auto rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-3.5 font-mono text-[12px] leading-relaxed text-[var(--ink)]">
+                    {activeBundleContent}
+                  </pre>
+                </div>
+
+                {/* Sticky Footer */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] bg-[var(--surface)] px-5 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTextFile(
+                          `${inspectedBundle.preset_id}_accounts.csv`,
+                          inspectedBundle.accounts_csv
+                        )
+                      }
+                      className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                    >
+                      <Download className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                      <span>Download accounts.csv</span>
+                    </button>
+                    {inspectedBundle.transactions_csv && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadTextFile(
+                            `${inspectedBundle.preset_id}_transactions.csv`,
+                            inspectedBundle.transactions_csv
+                          )
+                        }
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                      >
+                        <Download className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                        <span>Download transactions.csv</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setInspectedBundle(null)}
+                    className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 font-sans text-[13px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                  >
+                    Close
                   </button>
                 </div>
               </div>
-              <pre className="text-xs font-mono text-[var(--text)] bg-[var(--surface-muted)] rounded-xl p-4 max-h-40 overflow-auto border border-[var(--border)]">
-                {generatedBundle.transactions_csv}
-              </pre>
-            </div>
-          )}
-            </div>
-          </div>
-        </div>
-      )}
+            </div>,
+            document.body
+          )
+          : null)}
+
+      {/* Unified "Add case" Modal (Solid 10px surface, sticky footer, zero transform animation) */}
+      {addModalMode &&
+        (typeof document !== "undefined"
+          ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Add case"
+              data-testid={
+                addModalMode === "import"
+                  ? "import-case-modal"
+                  : "demo-tools-modal"
+              }
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--backdrop-scrim)] backdrop-blur-[6px] p-4"
+              onClick={() => setAddModalMode(null)}
+            >
+              <div
+                ref={dialogRef}
+                tabIndex={-1}
+                className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[var(--r-modal,10px)] border border-[var(--hairline)] bg-[var(--surface)] shadow-xl focus:outline-none"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Sticky Modal Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <h2 className="font-sans text-[15px] font-semibold text-[var(--ink)]">
+                      Add case
+                    </h2>
+                    <div className="inline-flex rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setAddModalMode("import")}
+                        className={`h-7 rounded-[var(--r-input)] px-2.5 font-sans text-[12px] font-medium transition-colors ${addModalMode === "import"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)]"
+                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                          }`}
+                      >
+                        Import statements &amp; FIR
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="menu-item-demo-tools"
+                        onClick={() => setAddModalMode("generate")}
+                        className={`h-7 rounded-[var(--r-input)] px-2.5 font-sans text-[12px] font-medium transition-colors ${addModalMode === "generate"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)]"
+                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                          }`}
+                      >
+                        Generate synthetic scenario
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    aria-label="Close add case modal"
+                    onClick={() => setAddModalMode(null)}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--r-input)] text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                {addModalMode === "import" ? (
+                  <form
+                    onSubmit={handleUploadSubmit}
+                    className="flex min-h-0 flex-1 flex-col"
+                  >
+                    {/* Scrollable Form Body */}
+                    <div className="flex-1 space-y-4 overflow-y-auto p-5">
+                      <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div className="min-w-[240px] flex-1 space-y-1">
+                          <label
+                            htmlFor="upload-case-name"
+                            className="block font-sans text-[12px] font-medium text-[var(--ink)]"
+                          >
+                            Case title
+                          </label>
+                          <input
+                            id="upload-case-name"
+                            type="text"
+                            value={caseName}
+                            onChange={(e) => setCaseName(e.target.value)}
+                            placeholder="Enter case title"
+                            className="h-8 w-full px-2.5 font-sans text-[13px]"
+                          />
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadFormatError(null);
+                            setCaseName("Sample Shell Syndicate (COL_APEX)");
+                            setTxnsCsv(SAMPLE_CUSTOM_TXNS);
+                          }}
+                          className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                        >
+                          Fill Sample CSV Ledger
+                        </button>
+                      </div>
+
+                      {uploadFormatError && (
+                        <div
+                          role="alert"
+                          data-testid="upload-format-error"
+                          className="flex items-center gap-2 rounded-[var(--r-panel)] border border-[var(--critical-rule)] bg-[var(--critical-tint)] px-3 py-2 font-sans text-[12px] text-[var(--critical-text)]"
+                        >
+                          <XCircle className="h-4 w-4 shrink-0" />
+                          <span>{uploadFormatError}</span>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-sans text-[12px] font-medium text-[var(--ink)]">
+                              Transactions ledger (.csv)
+                            </span>
+                            <label className="inline-flex h-7 cursor-pointer items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--violet)]">
+                              Browse CSV
+                              <input
+                                type="file"
+                                accept=".csv,text/csv"
+                                className="sr-only"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  if (!isSupportedCsvFile(file)) {
+                                    setUploadFormatError(
+                                      `Unsupported file format '${file.name}'. Transactions upload requires a UTF-8 .csv file.`
+                                    );
+                                    e.target.value = "";
+                                    return;
+                                  }
+                                  setUploadFormatError(null);
+                                  setTxnsCsv(await readFileAsText(file));
+                                }}
+                              />
+                            </label>
+                          </div>
+                          <textarea
+                            aria-label="Transactions CSV content"
+                            rows={5}
+                            value={txnsCsv}
+                            onChange={(e) => setTxnsCsv(e.target.value)}
+                            placeholder="txn_id,from_account,to_account,amount,timestamp,channel"
+                            className="w-full p-2.5 font-mono text-[12px]"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-sans text-[12px] font-medium text-[var(--ink)]">
+                              Account registry (.csv, optional)
+                            </span>
+                            <label className="inline-flex h-7 cursor-pointer items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--violet)]">
+                              Browse CSV
+                              <input
+                                type="file"
+                                accept=".csv,text/csv"
+                                className="sr-only"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  if (!file) return;
+                                  if (!isSupportedCsvFile(file)) {
+                                    setUploadFormatError(
+                                      `Unsupported file format '${file.name}'. Accounts registry upload requires a UTF-8 .csv file.`
+                                    );
+                                    e.target.value = "";
+                                    return;
+                                  }
+                                  setUploadFormatError(null);
+                                  setAccountsCsv(await readFileAsText(file));
+                                }}
+                              />
+                            </label>
+                          </div>
+                          <textarea
+                            aria-label="Accounts CSV content"
+                            rows={5}
+                            value={accountsCsv}
+                            onChange={(e) => setAccountsCsv(e.target.value)}
+                            placeholder="account_id,account_type (inferred automatically when omitted)"
+                            className="w-full p-2.5 font-mono text-[12px]"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-sans text-[12px] font-medium text-[var(--ink)]">
+                              Bank statement (.pdf)
+                            </span>
+                            <label className="inline-flex cursor-pointer items-center gap-1.5 font-sans text-[12px] text-[var(--ink-muted)]">
+                              <input
+                                type="checkbox"
+                                checked={useOcr}
+                                onChange={(e) => setUseOcr(e.target.checked)}
+                              />
+                              <span>OCR fallback</span>
+                            </label>
+                          </div>
+                          <label className="flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-[var(--r-panel)] border border-dashed border-[var(--hairline-strong)] bg-[var(--surface-subtle)] px-3 text-center transition-colors hover:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--violet)]">
+                            <FileText
+                              className="h-4 w-4 text-[var(--ink-muted)]"
+                              aria-hidden="true"
+                            />
+                            <span className="font-sans text-[12px] font-medium text-[var(--ink)]">
+                              {pdfFileName
+                                ? `Selected: ${pdfFileName}`
+                                : "Choose bank statement PDF"}
+                            </span>
+                            <span className="font-sans text-[11px] text-[var(--ink-muted)]">
+                              Parsed offline via pdfplumber
+                            </span>
+                            <input
+                              type="file"
+                              accept="application/pdf,.pdf"
+                              className="sr-only"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const dataUrl = await readFileAsBase64(file);
+                                if (!isSupportedPdfFile(file, dataUrl)) {
+                                  setUploadFormatError(
+                                    `Unsupported or corrupt PDF '${file.name}'. Upload a valid .pdf document.`
+                                  );
+                                  e.target.value = "";
+                                  return;
+                                }
+                                setUploadFormatError(null);
+                                setPdfFileName(file.name);
+                                const b64 = dataUrl.includes(",")
+                                  ? dataUrl.split(",")[1] ?? ""
+                                  : dataUrl;
+                                setPdfBase64(b64);
+                              }}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className="block font-sans text-[12px] font-medium text-[var(--ink)]">
+                            FIR or complaint narrative (English / Hindi /
+                            Telugu)
+                          </span>
+                          <textarea
+                            aria-label="FIR complaint text"
+                            rows={4}
+                            value={complaintText}
+                            onChange={(e) => setComplaintText(e.target.value)}
+                            placeholder="Paste victim complaint text containing account numbers, UPI IDs, timestamps, and amounts..."
+                            className="w-full p-2.5 font-sans text-[12px]"
+                          />
+                        </div>
+                      </div>
+
+                      {preFlight.hasContent && (
+                        <div
+                          data-testid="preflight-quality-panel"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)] px-3.5 py-2.5 font-sans text-[12px]"
+                        >
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+                            {preFlight.missingHeaderCols.length === 0 &&
+                              preFlight.missingTimestamps === 0 &&
+                              preFlight.invalidAmounts === 0 &&
+                              preFlight.duplicateTxnIds.length === 0 &&
+                              preFlight.unrecognizedAccounts.length === 0 ? (
+                              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--verified-text)]">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>
+                                  Ready to analyze ({preFlight.totalRows}{" "}
+                                  rows)
+                                </span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--high-text)]">
+                                <AlertTriangle className="h-3.5 w-3.5" />
+                                <span>Pre-flight issues detected</span>
+                              </span>
+                            )}
+                            <span className="text-[11px] text-[var(--ink-muted)]">
+                              Missing timestamps:{" "}
+                              {preFlight.missingTimestamps}
+                            </span>
+                            <span className="text-[11px] text-[var(--ink-muted)]">
+                              Duplicate txn IDs:{" "}
+                              {preFlight.duplicateTxnIds.length}
+                            </span>
+                            <span className="text-[11px] text-[var(--ink-muted)]">
+                              Invalid amounts: {preFlight.invalidAmounts}
+                            </span>
+                            {preFlight.unrecognizedAccounts.length > 0 && (
+                              <span className="text-[11px] text-[var(--ink-muted)]">
+                                Accounts not in registry:{" "}
+                                {preFlight.unrecognizedAccounts.length}
+                              </span>
+                            )}
+                            {preFlight.missingHeaderCols.length > 0 && (
+                              <span className="text-[11px] text-[var(--ink-muted)]">
+                                Missing columns:{" "}
+                                {preFlight.missingHeaderCols.join(", ")}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Sticky Form Footer */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] bg-[var(--surface)] px-5 py-3">
+                      <span className="inline-flex items-center gap-1.5 font-sans text-[12px] text-[var(--ink-muted)]">
+                        <ShieldCheck
+                          className="h-3.5 w-3.5 text-[var(--verified-text)]"
+                          aria-hidden="true"
+                        />
+                        <span>
+                          Processed offline. Amounts are parsed strictly as
+                          integer rupees.
+                        </span>
+                      </span>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setAddModalMode(null)}
+                          className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[13px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={loading || !hasUploadInput}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-4 font-sans text-[13px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
+                        >
+                          {loading ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Upload className="h-4 w-4" />
+                          )}
+                          <span>Analyze &amp; Launch Case</span>
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                ) : (
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <div className="flex-1 space-y-4 overflow-y-auto p-5">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="gen-typology"
+                            className="block font-sans text-[12px] font-medium text-[var(--ink)]"
+                          >
+                            Fraud typology
+                          </label>
+                          <select
+                            id="gen-typology"
+                            value={genTypology}
+                            onChange={(e) => setGenTypology(e.target.value)}
+                            className="h-8 w-full pl-2.5 pr-7 font-sans text-[13px]"
+                          >
+                            {TYPOLOGY_OPTIONS.map((t) => (
+                              <option key={t.value} value={t.value}>
+                                {t.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="gen-seed"
+                            className="block font-sans text-[12px] font-medium text-[var(--ink)]"
+                          >
+                            Deterministic seed
+                          </label>
+                          <input
+                            id="gen-seed"
+                            type="number"
+                            value={genSeed}
+                            onChange={(e) =>
+                              setGenSeed(Number(e.target.value) || 1)
+                            }
+                            className="h-8 w-full px-2.5 font-sans text-[13px] tabular-nums"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label
+                            htmlFor="gen-noise"
+                            className="block font-sans text-[12px] font-medium text-[var(--ink)]"
+                          >
+                            Retention profile
+                          </label>
+                          <select
+                            id="gen-noise"
+                            value={genNoise}
+                            onChange={(e) => setGenNoise(e.target.value)}
+                            className="h-8 w-full pl-2.5 pr-7 font-sans text-[13px]"
+                          >
+                            <option value="easy">Rapid forward</option>
+                            <option value="medium">Partial hold</option>
+                            <option value="hard">Delayed dwell</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <label className="inline-flex cursor-pointer items-center gap-2 font-sans text-[12px] text-[var(--ink)]">
+                        <input
+                          type="checkbox"
+                          checked={genIncludeComplaint}
+                          onChange={(e) =>
+                            setGenIncludeComplaint(e.target.checked)
+                          }
+                        />
+                        <span>Attach synthetic FIR complaint text</span>
+                      </label>
+
+                      {generatedBundle && (
+                        <div className="space-y-2 border-t border-[var(--hairline)] pt-3">
+                          <div className="flex items-center justify-between font-sans text-[12px]">
+                            <span className="font-semibold text-[var(--ink)]">
+                              {generatedBundle.title}
+                            </span>
+                            <div className="flex gap-3">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  downloadTextFile(
+                                    `${generatedBundle.preset_id}_accounts.csv`,
+                                    generatedBundle.accounts_csv
+                                  )
+                                }
+                                className="font-medium text-[var(--violet)] hover:underline underline-offset-2"
+                              >
+                                accounts.csv
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  downloadTextFile(
+                                    `${generatedBundle.preset_id}_transactions.csv`,
+                                    generatedBundle.transactions_csv
+                                  )
+                                }
+                                className="font-medium text-[var(--violet)] hover:underline underline-offset-2"
+                              >
+                                transactions.csv
+                              </button>
+                            </div>
+                          </div>
+                          <pre className="max-h-40 overflow-auto rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-3 font-mono text-[11px] leading-relaxed text-[var(--ink)]">
+                            {generatedBundle.transactions_csv}
+                          </pre>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Sticky Generator Footer */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] bg-[var(--surface)] px-5 py-3">
+                      <span className="font-sans text-[12px] text-[var(--ink-muted)]">
+                        Deterministic offline synthesis—reproducible by seed.
+                      </span>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={generating}
+                          onClick={() =>
+                            void onGenerateSynthetic({
+                              typology: genTypology,
+                              seed: genSeed,
+                              noise_level: genNoise,
+                              load_immediately: false,
+                              include_complaint: genIncludeComplaint,
+                            })
+                          }
+                          className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
+                        >
+                          Generate files only
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={generating || loading}
+                          onClick={async () => {
+                            await onGenerateSynthetic({
+                              typology: genTypology,
+                              seed: genSeed,
+                              noise_level: genNoise,
+                              load_immediately: true,
+                              include_complaint: genIncludeComplaint,
+                            });
+                            setAddModalMode(null);
+                          }}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-4 font-sans text-[13px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
+                        >
+                          {generating && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
+                          <span>Synthesize &amp; Open Case</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>,
+            document.body
+          )
+          : null)}
     </div>
   );
 };

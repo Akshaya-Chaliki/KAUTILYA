@@ -64,9 +64,12 @@ export const ServerQrPreview: React.FC<ServerQrPreviewProps> = ({
   testId,
 }) => {
   const [meta, setMeta] = useState<ReportMetadataResponse | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
+    setMeta(null);
+    setFailed(false);
     void getReportQrMetadata(caseId, {
       reportType,
       bankName,
@@ -78,7 +81,10 @@ export const ServerQrPreview: React.FC<ServerQrPreviewProps> = ({
         if (active) setMeta(res);
       })
       .catch(() => {
-        if (active) setMeta(null);
+        if (active) {
+          setMeta(null);
+          setFailed(true);
+        }
       });
     return () => {
       active = false;
@@ -90,9 +96,9 @@ export const ServerQrPreview: React.FC<ServerQrPreviewProps> = ({
       <div
         data-testid={testId}
         style={{ width: size, height: size }}
-        className="rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center text-[12px] font-mono text-[var(--text-secondary)] text-center p-1.5"
+        className="rounded bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center text-label text-[var(--text-secondary)] text-center p-1.5"
       >
-        QR Seal Ready
+        {failed ? "QR unavailable" : "Preparing QR"}
       </div>
     );
   }
@@ -104,7 +110,7 @@ export const ServerQrPreview: React.FC<ServerQrPreviewProps> = ({
       alt={`Verification QR code ${meta.report_number}`}
       width={size}
       height={size}
-      className="rounded-lg bg-[var(--surface)] border border-[var(--border)] p-1 shrink-0"
+      className="rounded bg-[var(--surface)] border border-[var(--border)] p-1 shrink-0"
     />
   );
 };
@@ -240,7 +246,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
           data-testid={primaryTestId}
           disabled={downloading || signing}
           onClick={() => void handleDraftPdf(true)}
-          className={`k-btn-primary px-3.5 ${compact ? "!h-9 text-xs" : "text-xs"}`}
+          className="k-btn-primary px-3 text-label"
         >
           {downloading ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -255,7 +261,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
             type="button"
             disabled={downloading || signing}
             onClick={() => void handleDraftPdf(false)}
-            className="k-btn-secondary !h-9 px-3 text-xs"
+            className="k-btn-secondary px-3 text-label"
           >
             <ExternalLink className="w-3.5 h-3.5 text-[var(--link)]" />
             <span>Open Draft PDF</span>
@@ -272,16 +278,15 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
               : "Supervisor role required to approve and sign PDFs"
           }
           onClick={() => void handleSignPdf()}
-          className={`inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] font-semibold transition-colors !h-9 px-3 text-xs ${
-            isSupervisor
-              ? "bg-[var(--safe-soft)] border border-[var(--success-border)] text-[var(--safe-text)] hover:opacity-90"
-              : "bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)] opacity-55 cursor-not-allowed"
-          }`}
+          className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-label font-semibold ${isSupervisor
+            ? "border-2 border-[var(--violet,var(--primary))] bg-[var(--gate-tint,var(--surface-muted))] text-[var(--gate-text,var(--text))] hover:opacity-90"
+            : "bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)] opacity-55 cursor-not-allowed"
+            }`}
         >
           {signing ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
           ) : isSupervisor ? (
-            <ShieldCheck className="w-3.5 h-3.5 text-[var(--safe-text)]" />
+            <ShieldCheck className="w-3.5 h-3.5" />
           ) : (
             <Lock className="w-3.5 h-3.5" />
           )}
@@ -294,7 +299,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
             data-testid={`download-signed-pdf-${reportType}`}
             disabled={downloading}
             onClick={() => void handleDownloadSigned()}
-            className="k-btn-secondary !h-9 px-3 text-xs border-[var(--success-border)] text-[var(--safe-text)]"
+            className="k-btn-secondary px-3 text-label border-[var(--success-border)] text-[var(--safe-text)]"
           >
             <CheckCircle2 className="w-3.5 h-3.5 text-[var(--safe-text)]" />
             <span>Signed PDF</span>
@@ -302,10 +307,16 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
         )}
       </div>
 
+      {!isSupervisor && (
+        <p className="text-label text-[var(--text-secondary)]">
+          A supervisor must approve and sign before this report is final.
+        </p>
+      )}
+
       {signedMeta && (
         <div
           data-testid={`signed-pdf-status-${reportType}`}
-          className="text-[12px] font-mono text-[var(--safe-text)]"
+          className="text-label text-[var(--safe-text)]"
         >
           Signed by {signedMeta.signed_by} · {signedMeta.report_number} · Cert{" "}
           {signedMeta.cert_fingerprint?.slice(0, 12)}...
@@ -313,7 +324,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
       )}
 
       {errorMsg && (
-        <div role="alert" className="text-xs text-[var(--critical-text)]">
+        <div role="alert" className="text-label text-[var(--critical-text)]">
           {errorMsg}
         </div>
       )}

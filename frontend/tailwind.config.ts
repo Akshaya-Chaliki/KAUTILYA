@@ -2,19 +2,71 @@ import type { Config } from "tailwindcss";
 
 const config: Config = {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  // dark: utilities follow the in-app theme toggle (data-theme / .dark), not the OS setting
+  darkMode: ["class", '[data-theme="dark"]'],
   theme: {
     extend: {
       colors: {
+        paper: "var(--paper)",
+        surface: {
+          DEFAULT: "var(--surface)",
+          subtle: "var(--surface-subtle)",
+          float: "var(--surface-float)",
+        },
+        ink: {
+          DEFAULT: "var(--ink)",
+          muted: "var(--ink-muted)",
+          primary: "var(--text-primary)",
+          secondary: "var(--text-secondary)",
+          tertiary: "var(--text-tertiary)",
+        },
+        hairline: {
+          DEFAULT: "var(--hairline)",
+          strong: "var(--hairline-strong)",
+        },
+        violet: {
+          DEFAULT: "var(--violet)",
+          hover: "var(--violet-hover)",
+          pressed: "var(--violet-pressed)",
+          tint: "var(--violet-tint)",
+          fg: "var(--on-violet)",
+        },
+        critical: {
+          DEFAULT: "var(--critical-text)",
+          fg: "var(--critical-text)",
+          tint: "var(--critical-tint)",
+          rule: "var(--critical-rule)",
+        },
+        high: {
+          DEFAULT: "var(--high-text)",
+          fg: "var(--high-text)",
+          tint: "var(--high-tint)",
+          rule: "var(--high-rule)",
+        },
+        verified: {
+          DEFAULT: "var(--verified-text)",
+          fg: "var(--verified-text)",
+          tint: "var(--verified-tint)",
+          rule: "var(--verified-rule)",
+        },
+        gate: {
+          DEFAULT: "var(--gate-text)",
+          fg: "var(--gate-text)",
+          tint: "var(--gate-tint)",
+          rule: "var(--gate-rule)",
+        },
+        info: {
+          DEFAULT: "var(--info-text)",
+          fg: "var(--info-text)",
+          tint: "var(--info-tint)",
+          rule: "var(--info-rule)",
+        },
+        /* Compatibility aliases */
         ledger: {
           bg: "var(--bg)",
           surface: "var(--surface)",
           raised: "var(--raised)",
           overlay: "var(--overlay)",
-        },
-        ink: {
-          primary: "var(--text-primary)",
-          secondary: "var(--text-secondary)",
-          tertiary: "var(--text-tertiary)",
         },
         accent: {
           DEFAULT: "var(--accent)",
@@ -36,7 +88,6 @@ const config: Config = {
           4: "var(--victim-4)",
           5: "var(--victim-5)",
         },
-        /* Legacy aliases kept so existing utility classes map to the new system */
         obsidian: {
           950: "var(--bg)",
           900: "var(--surface)",
@@ -58,31 +109,42 @@ const config: Config = {
           low: "var(--success)",
         },
       },
+      fontSize: {
+        meta: ["11px", { lineHeight: "16px" }],
+        label: ["12px", { lineHeight: "16px" }],
+        body: ["13px", { lineHeight: "20px" }],
+        section: ["15px", { lineHeight: "22px" }],
+        title: ["20px", { lineHeight: "28px" }],
+        kpi: ["28px", { lineHeight: "32px" }],
+      },
       borderRadius: {
-        sm: "6px",
+        input: "var(--r-input)",
+        panel: "var(--r-panel)",
+        float: "var(--r-float)",
+        sm: "4px",
         md: "6px",
-        lg: "6px",
-        control: "6px",
+        lg: "10px",
+        control: "4px",
         card: "6px",
       },
+      boxShadow: {
+        float: "var(--shadow-float)",
+      },
+      height: {
+        row: "var(--row-h)",
+        btn: "var(--btn-h)",
+        "btn-lg": "var(--btn-primary-h)",
+      },
+      minHeight: {
+        row: "var(--row-h)",
+        btn: "var(--btn-h)",
+      },
+      transitionTimingFunction: {
+        out: "var(--ease-out)",
+      },
       fontFamily: {
-        sans: [
-          "Inter",
-          "Noto Sans Devanagari",
-          "Noto Sans Telugu",
-          "system-ui",
-          "-apple-system",
-          "Segoe UI",
-          "sans-serif",
-        ],
-        mono: [
-          "JetBrains Mono",
-          "ui-monospace",
-          "SFMono-Regular",
-          "Menlo",
-          "Consolas",
-          "monospace",
-        ],
+        sans: ["var(--font-sans)"],
+        mono: ["var(--font-mono)"],
       },
     },
   },

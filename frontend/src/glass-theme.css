@@ -96,25 +96,25 @@
   display: flex;
   align-items: center;
   width: 100%;
-  height: 36px;
-  padding: 6px 10px;
-  gap: 10px;
-  border-radius: var(--radius-control);
-  font-size: 13.5px;
-  font-weight: 500;
-  color: var(--text-secondary);
+  height: 32px;
+  padding: 4px 10px;
+  gap: 8px;
+  border-radius: var(--r-input);
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-muted);
   border: 1px solid transparent;
   transition: background-color 140ms ease-out, color 140ms ease-out;
 }
 
 .glass-sidebar-item:hover {
-  background: var(--surface-hover);
-  color: var(--text);
+  background: var(--surface-subtle);
+  color: var(--ink);
 }
 
 .glass-sidebar-item:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--focus);
+  outline: 2px solid var(--violet);
+  outline-offset: 2px;
 }
 
 .glass-sidebar-item-active {
@@ -122,21 +122,20 @@
   display: flex;
   align-items: center;
   width: 100%;
-  height: 36px;
-  padding: 6px 10px;
-  gap: 10px;
-  border-radius: var(--radius-control);
-  font-size: 13.5px;
+  height: 32px;
+  padding: 4px 10px;
+  gap: 8px;
+  border-radius: var(--r-input);
+  font-size: 13px;
   font-weight: 600;
-  color: var(--primary);
-  background: var(--selected);
+  color: var(--ink);
+  background: var(--violet-tint);
   border: 1px solid transparent;
 }
 
 [data-theme="dark"] .glass-sidebar-item-active {
-  color: var(--text);
-  background: var(--selected);
-  box-shadow: inset 3px 0 0 var(--primary);
+  color: var(--ink);
+  background: var(--violet-tint);
 }
 
 .glass-sidebar-item-active:focus-visible {
@@ -212,4 +211,14 @@
 .glass-sidebar-scroll::-webkit-scrollbar-thumb {
   background: var(--border);
   border-radius: 6px;
+}
+
+/* Motion: the sidebar width change and hover fades respect reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+
+  .app-shell,
+  .glass-sidebar-item,
+  .btn-glass-primary {
+    transition: none !important;
+  }
 }

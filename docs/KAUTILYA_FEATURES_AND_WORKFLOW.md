@@ -876,18 +876,20 @@ All UI and PDF screenshots have been captured from the live KAUTILYA stack (`144
 - **Header Banner (`docs/assets/`):** `docs/assets/kautilya-header.png`
 - **Captured Screens (`docs/screenshots/`):**
   - `docs/screenshots/00-hero-page.png` — HeroPage landing screen (`Dashboard`)
-  - `docs/screenshots/01-hero-and-login.png` — Two-step LoginPage (username + password, zero role picker)
+  - `docs/screenshots/01-hero-and-login.png` — Two-step Seal Press LoginPage (username + password, zero role picker)
   - `docs/screenshots/01b-totp-enrolment.png` — First-time Offline Authenticator QR & Base32 Setup Key
-  - `docs/screenshots/02-ingestion-studio.png` — Screen 1: Ingestion Studio (11 Presets, Upload & Generator)
-  - `docs/screenshots/03-alert-queue-inspector.png` — Screen 2: Ranked Alert Queue & Scoring Badges
+  - `docs/screenshots/02-ingestion-studio.png` — Screen 1: Cases & Intake (11 Presets uniform grid, FilterPopover, ImportTile & Demo Tools)
+  - `docs/screenshots/03-alert-queue-inspector.png` — Screen 2: Ranked Alert Queue & Plain-English XAI Spotlight
   - `docs/screenshots/04-money-flow-graph.png` — Screen 3: 13-Node Cytoscape Money-Flow Graph
-  - `docs/screenshots/05-fund-trail-replay.png` — Screen 4: Hop-by-Hop Chronological Fund-Trail Replay
-  - `docs/screenshots/06-freeze-and-what-if.png` — Screen 5: Freeze Queue (Grouped by Bank) & What-If Simulator
-  - `docs/screenshots/07-victim-refunds.png` — Screen 6: 3-Column Victim Refunds (`Traced` vs `Loss`)
-  - `docs/screenshots/08-agents-pipeline.png` — Screen 7: 7-Agent Trace & Supervisor Approval Gate
-  - `docs/screenshots/09-evidence-audit.png` — Screen 8: SHA-256 Audit Hash Chain & Merkle Root
-  - `docs/screenshots/10-crypto-watchlist.png` — Screen 9: Crypto Watchlist (`CoinHaven`) & Draft STR
-  - `docs/screenshots/11-copilot-and-legal-rag.png` — Screen 10: Deterministic 5-Intent Graph Copilot
-  - `docs/screenshots/11b-legal-rag.png` — Screen 11: Offline TF-IDF Legal RAG
-  - `docs/screenshots/12-network-timeline.png` — Screen 12: Network Timeline & Centrality
-  - `docs/screenshots/13-a4-signed-pdf-sample.png` — Signed A4 ReportLab Freeze Letter PDF with QR & pyHanko Seal
+  - `docs/screenshots/14-geo-flow-map.png` — Screen 4: Offline India Inter-State & Global Exit Geo-Flow Map
+  - `docs/screenshots/15-kautilya-nexus.png` — Screen 5: Kautilya Nexus Multi-State Federated Correlation
+  - `docs/screenshots/05-fund-trail-replay.png` — Screen 6: Hop-by-Hop Chronological Fund-Trail Replay
+  - `docs/screenshots/06-freeze-and-what-if.png` — Screen 7: Freeze Queue, Maker-Checker Governance & What-If Simulator
+  - `docs/screenshots/07-victim-refunds.png` — Screen 8: 3-Column Victim Refunds (`Traced` vs `Loss`)
+  - `docs/screenshots/08-agents-pipeline.png` — Screen 9: 7-Agent Trace & Supervisor Approval Gate
+  - `docs/screenshots/09-evidence-audit.png` — Screen 10: SHA-256 Audit Hash Chain & Merkle Root
+  - `docs/screenshots/10-crypto-watchlist.png` — Screen 11: Crypto Watchlist (`CoinHaven`) & Draft STR
+  - `docs/screenshots/11-copilot-and-legal-rag.png` — Screen 12: Deterministic 5-Intent Graph Copilot
+  - `docs/screenshots/11b-legal-rag.png` — Screen 13: Offline TF-IDF Legal RAG
+  - `docs/screenshots/12-network-timeline.png` — Screen 14: Network Timeline & Centrality
+  - `docs/screenshots/13-a4-signed-pdf-sample.png` — Freeze Request Letter & Nodal Dispatch Modal (A4 PDF + QR + pyHanko)

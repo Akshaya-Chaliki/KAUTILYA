@@ -1,21 +1,32 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core } from "cytoscape";
 import {
   AlertTriangle,
+  ArrowRight,
+  Check,
   CheckCircle2,
+  Cpu,
   Download,
   FileText,
   Fingerprint,
   Link2,
-  Lock,
   Maximize2,
-  Network,
+  Phone,
+  Printer,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
+  Smartphone,
+  Wallet,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
-import { extractApiError, getNexusPresets, runNexusScan } from "../../api/client";
+import {
+  extractApiError,
+  getNexusPresets,
+  runNexusScan,
+} from "../../api/client";
 import type {
   NexusGraphNode,
   NexusPresetNode,
@@ -23,30 +34,248 @@ import type {
   Role,
 } from "../../api/types";
 import { formatINR } from "../../utils/format";
+import {
+  Callout,
+  HashChip,
+  Money,
+  RiskPill,
+} from "../forensic/primitives";
 
 interface NexusPanelProps {
   role: Role;
   actorName: string;
 }
 
-const STATE_COLOR: Record<string, string> = {
-  TG: "var(--primary)",
-  KA: "var(--high)",
-  MH: "var(--link)",
-  TN: "var(--safe)",
-  DL: "var(--critical)",
-  GJ: "var(--primary)",
-  RJ: "var(--high)",
-  UP: "#818CF8",
-  WB: "var(--primary)",
+/**
+ * Tokenised state accent mapping (zero hard-coded hex).
+ * Resolved dynamically via getComputedStyle for the Cytoscape canvas.
+ */
+const STATE_TOKEN: Record<string, string> = {
+  TG: "--violet",
+  KA: "--high-text",
+  MH: "--info-text",
+  TN: "--verified-text",
+  DL: "--critical-text",
+  GJ: "--violet",
+  RJ: "--high-text",
+  UP: "--info-text",
+  WB: "--verified-text",
 };
 
-const ID_BADGE_CLASS: Record<string, string> = {
-  phone: "bg-[var(--selected)] text-[var(--link)] border-[var(--primary)]",
-  vpa: "bg-[var(--selected)] text-[var(--link)] border-[var(--primary)]",
-  sim_id: "bg-[var(--high-soft)] text-[var(--high)] border-[var(--high-border)]",
-  device_id: "bg-[var(--critical-soft)] text-[var(--critical)] border-[var(--critical-border)]",
-};
+function getStateColorCss(stateCode: string): string {
+  const token = STATE_TOKEN[stateCode] ?? "--ink-muted";
+  return `var(${token})`;
+}
+
+function getIdentifierMeta(type: string): {
+  label: string;
+  badgeClass: string;
+  Icon: React.FC<{ className?: string }>;
+} {
+  const norm = type.toLowerCase();
+  if (norm === "phone") {
+    return {
+      label: "Phone",
+      badgeClass:
+        "bg-[var(--info-tint)] text-[var(--info-text)] border-[var(--info-rule,var(--hairline))]",
+      Icon: Phone,
+    };
+  }
+  if (norm === "vpa") {
+    return {
+      label: "UPI VPA",
+      badgeClass:
+        "bg-[var(--violet-tint)] text-[var(--violet)] border-[var(--violet-border-30,var(--hairline))]",
+      Icon: Wallet,
+    };
+  }
+  if (norm === "sim_id") {
+    return {
+      label: "SIM ID",
+      badgeClass:
+        "bg-[var(--high-tint)] text-[var(--high-text)] border-[var(--high-rule)]",
+      Icon: Cpu,
+    };
+  }
+  if (norm === "device_id") {
+    return {
+      label: "Device IMEI",
+      badgeClass:
+        "bg-[var(--critical-tint)] text-[var(--critical-text)] border-[var(--critical-rule)]",
+      Icon: Smartphone,
+    };
+  }
+  return {
+    label: type.toUpperCase(),
+    badgeClass:
+      "bg-[var(--surface-subtle)] text-[var(--ink-muted)] border-[var(--hairline)]",
+    Icon: Fingerprint,
+  };
+}
+
+function formatRoleLabel(role: string): string {
+  const norm = role.toLowerCase();
+  if (norm === "victim") return "Victim";
+  if (norm === "mule") return "Mule";
+  if (norm === "company") return "Shell co.";
+  if (norm === "control") return "Collector";
+  if (norm === "offramp") return "Off-ramp";
+  return role.charAt(0).toUpperCase() + role.slice(1);
+}
+
+function plainIdentifierWord(type: string): string {
+  const norm = type.toLowerCase();
+  if (norm === "phone") return "phone number";
+  if (norm === "vpa") return "UPI ID";
+  if (norm === "sim_id") return "SIM card";
+  if (norm === "device_id") return "device";
+  return type.toLowerCase().replace(/_/g, " ");
+}
+
+function joinWithAnd(items: string[]): string {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, and ${items[items.length - 1]}`;
+}
+
+interface PlainFinding {
+  id: string;
+  headline: string;
+  statesLine: string;
+  accounts: { case_id: string; state_code: string; account_id: string }[];
+  inflow: number;
+  tokenCount: number;
+  firstMatchId: string;
+}
+
+function buildPlainFindings(scanResult: NexusScanResponse): PlainFinding[] {
+  const groups = new Map<
+    string,
+    {
+      idTypes: Set<string>;
+      stateNames: Set<string>;
+      accounts: Map<
+        string,
+        { case_id: string; state_code: string; account_id: string }
+      >;
+      inflow: number;
+      tokenCount: number;
+      firstMatchId: string;
+    }
+  >();
+
+  const stateNameByCode = new Map<string, string>();
+  for (const s of scanResult.state_nodes) {
+    stateNameByCode.set(s.state_code, s.state_name);
+  }
+
+  for (const m of scanResult.matches) {
+    const key = m.accounts
+      .map((a) => `${a.state_code}:${a.account_id}`)
+      .sort()
+      .join("|");
+
+    let g = groups.get(key);
+    if (!g) {
+      g = {
+        idTypes: new Set<string>(),
+        stateNames: new Set<string>(),
+        accounts: new Map(),
+        inflow: 0,
+        tokenCount: 0,
+        firstMatchId: m.match_id,
+      };
+      groups.set(key, g);
+    }
+
+    g.idTypes.add(plainIdentifierWord(m.identifier_type));
+    g.inflow = Math.max(g.inflow, m.combined_inflow);
+    g.tokenCount += 1;
+
+    for (const a of m.accounts) {
+      g.stateNames.add(stateNameByCode.get(a.state_code) ?? a.state_code);
+      g.accounts.set(`${a.case_id}:${a.account_id}`, {
+        case_id: a.case_id,
+        state_code: a.state_code,
+        account_id: a.account_id,
+      });
+    }
+  }
+
+  return Array.from(groups.entries())
+    .map(([id, g]) => {
+      const things = joinWithAnd(Array.from(g.idTypes));
+      const statesList = Array.from(g.stateNames);
+      const stateCount = statesList.length;
+      return {
+        id,
+        headline: `Same ${things} used across ${stateCount} ${
+          stateCount === 1 ? "state" : "states"
+        }`,
+        statesLine: statesList.join(" ↔ "),
+        accounts: Array.from(g.accounts.values()),
+        inflow: g.inflow,
+        tokenCount: g.tokenCount,
+        firstMatchId: g.firstMatchId,
+      };
+    })
+    .sort((a, b) => b.inflow - a.inflow || b.tokenCount - a.tokenCount);
+}
+
+function simplifyEnforcementAction(raw: string): {
+  title: string;
+  summary: string;
+  tag?: string;
+} {
+  const cleaned = raw.replace(/^\s*\d+[.)]\s*/, "").trim();
+  const lower = cleaned.toLowerCase();
+
+  if (lower.includes("freeze") || lower.includes("106")) {
+    return {
+      title: "Freeze linked accounts together",
+      summary:
+        "Place a joint bank freeze across all linked state FIRs before the money moves out.",
+      tag: "BNSS Sec. 106",
+    };
+  }
+  if (lower.includes("94") || lower.includes("kyc")) {
+    return {
+      title: "Request bank KYC and device logs",
+      summary:
+        "Send one joint notice to banks and UPI apps for account-holder and login details.",
+      tag: "BNSS Sec. 94",
+    };
+  }
+  if (
+    lower.includes("dot") ||
+    lower.includes("i4c") ||
+    lower.includes("blocklist") ||
+    lower.includes("imei")
+  ) {
+    return {
+      title: "Block shared SIMs, phones, and UPI IDs",
+      summary:
+        "Report the matched SIM, device, and UPI tokens to DoT / I4C for nationwide blocking.",
+      tag: "DoT / I4C",
+    };
+  }
+  if (
+    lower.includes("audit") ||
+    lower.includes("sha-256") ||
+    lower.includes("pii")
+  ) {
+    return {
+      title: "Keep each state's audit log separate",
+      summary:
+        "Preserve each state's SHA-256 hash chain locally. No raw citizen data left any state.",
+      tag: "Privacy",
+    };
+  }
+  return {
+    title: cleaned,
+    summary: "",
+  };
+}
 
 export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
   const [presets, setPresets] = useState<NexusPresetNode[]>([]);
@@ -60,6 +289,9 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
   const [error, setError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<NexusScanResponse | null>(null);
   const [selectedNode, setSelectedNode] = useState<NexusGraphNode | null>(null);
+  const [highlightedMatchId, setHighlightedMatchId] = useState<string | null>(
+    null
+  );
   const [graphScope, setGraphScope] = useState<"bridges" | "all">("bridges");
 
   const graphContainerRef = useRef<HTMLDivElement | null>(null);
@@ -104,12 +336,13 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
 
   const handleRunScan = async (idsToScan: string[] = selectedIds) => {
     if (idsToScan.length < 2) {
-      setError("Select at least 2 state cyber-cell presets to correlate.");
+      setError("Select at least 2 state cyber-cell cases to correlate.");
       return;
     }
     setScanning(true);
     setError(null);
     setSelectedNode(null);
+    setHighlightedMatchId(null);
     try {
       const res = await runNexusScan(idsToScan);
       setScanResult(res);
@@ -136,6 +369,83 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
     return map;
   }, [scanResult]);
 
+  // Sorted bridge accounts (highest risk first)
+  const rankedBridges = useMemo(() => {
+    if (!scanResult) return [];
+    return [...scanResult.bridge_accounts].sort(
+      (a, b) => b.risk_score - a.risk_score || b.inflow - a.inflow
+    );
+  }, [scanResult]);
+
+  // Plain-English grouped findings (collapses duplicate per-token alerts into clear clusters)
+  const plainFindings = useMemo(
+    () => (scanResult ? buildPlainFindings(scanResult) : []),
+    [scanResult]
+  );
+
+  // Matches connected to the currently selected node
+  const selectedNodeMatches = useMemo(() => {
+    if (!selectedNode || !scanResult) return [];
+    return scanResult.matches.filter((m) =>
+      m.accounts.some(
+        (a) =>
+          a.case_id === selectedNode.case_id &&
+          a.account_id === selectedNode.account_id
+      )
+    );
+  }, [selectedNode, scanResult]);
+
+  // Helper to apply interactive focus/dimming on the Cytoscape canvas
+  const applyGraphFocus = useCallback(
+    (focusNodeIds: string[] | null) => {
+      const cy = cyRef.current;
+      if (!cy) return;
+      cy.batch(() => {
+        cy.elements().removeClass("nexus-dimmed nexus-focused");
+        if (!focusNodeIds || focusNodeIds.length === 0) return;
+
+        let collection = cy.collection();
+        for (const id of focusNodeIds) {
+          const el = cy.getElementById(id);
+          if (el.length > 0) {
+            collection = collection.union(el).union(el.closedNeighborhood());
+          }
+        }
+        if (collection.length > 0) {
+          cy.elements().not(collection).addClass("nexus-dimmed");
+          collection.addClass("nexus-focused");
+        }
+      });
+    },
+    []
+  );
+
+  // Sync Cytoscape highlight whenever selectedNode or highlightedMatchId changes
+  useEffect(() => {
+    if (selectedNode) {
+      applyGraphFocus([selectedNode.id]);
+      return;
+    }
+    if (highlightedMatchId && scanResult) {
+      const match = scanResult.matches.find(
+        (m) => m.match_id === highlightedMatchId
+      );
+      if (match) {
+        const ids = scanResult.graph_nodes
+          .filter((gn) =>
+            match.accounts.some(
+              (a) => a.case_id === gn.case_id && a.account_id === gn.account_id
+            )
+          )
+          .map((gn) => gn.id);
+        applyGraphFocus(ids);
+        return;
+      }
+    }
+    applyGraphFocus(null);
+  }, [selectedNode, highlightedMatchId, scanResult, applyGraphFocus]);
+
+  // Build deterministic Cytoscape swim-lane graph
   useEffect(() => {
     const container = graphContainerRef.current;
     if (!container || !scanResult) return;
@@ -145,7 +455,6 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
       cyRef.current = null;
     }
 
-    // 1. Filter nodes/edges based on scope ("bridges" focuses on bridge nodes + 1-hop neighbors)
     const bridgeIds = new Set(
       scanResult.graph_nodes.filter((n) => n.is_bridge).map((n) => n.id)
     );
@@ -159,12 +468,14 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
       }
     }
 
-    const visibleNodes = scanResult.graph_nodes.filter((n) => visibleIds.has(n.id));
+    const visibleNodes = scanResult.graph_nodes.filter((n) =>
+      visibleIds.has(n.id)
+    );
     const visibleEdges = scanResult.graph_edges.filter(
       (e) => visibleIds.has(e.source) && visibleIds.has(e.target)
     );
 
-    // 2. Consolidate parallel cross-state links between the same two accounts
+    // Consolidate parallel cross-state links between the same account pair
     const consolidatedCrossLinks = new Map<
       string,
       { id: string; source: string; target: string; types: string[] }
@@ -175,7 +486,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
         const pair = [e.source, e.target].sort();
         const key = `${pair[0]}|${pair[1]}`;
         const existing = consolidatedCrossLinks.get(key);
-        const idType = (e.identifier_type ?? "ID").toUpperCase();
+        const idType = getIdentifierMeta(e.identifier_type ?? "ID").label;
         if (existing) {
           if (!existing.types.includes(idType)) existing.types.push(idType);
         } else {
@@ -191,7 +502,7 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
       }
     }
 
-    // 3. Deterministic State-Column Swimlane positioning (zero overlap!)
+    // Deterministic State-Column Swimlane positioning
     const roleOrder: Record<string, number> = {
       victim: 0,
       mule: 1,
@@ -210,25 +521,43 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
           return (roleOrder[a.role] ?? 9) - (roleOrder[b.role] ?? 9);
         });
 
-      const baseX = colIdx * 360;
+      const baseX = colIdx * 340;
       colNodes.forEach((n, rowIdx) => {
-        const xOffset = colNodes.length > 4 ? (rowIdx % 2 === 0 ? -55 : 55) : 0;
+        const xOffset = colNodes.length > 5 ? (rowIdx % 2 === 0 ? -52 : 52) : 0;
         positions.set(n.id, {
           x: baseX + xOffset,
-          y: rowIdx * 92,
+          y: rowIdx * 82,
         });
       });
     });
 
     try {
+      const cs =
+        typeof window !== "undefined"
+          ? getComputedStyle(document.documentElement)
+          : null;
+      const tok = (name: string, fallback: string) =>
+        cs?.getPropertyValue(name).trim() || fallback;
+
+      const ink = tok("--ink", tok("--text", "#14162B"));
+      const surface = tok("--surface", "#FFFFFF");
+      const hairlineStrong = tok("--hairline-strong", "#8A8FAE");
+      const critical = tok("--critical-text", tok("--critical", "#C4262E"));
+      const criticalTint = tok("--critical-tint", "#FDECEC");
+
+      const resolveStateHex = (stateCode: string) => {
+        const tokenName = STATE_TOKEN[stateCode] ?? "--ink-muted";
+        return tok(tokenName, hairlineStrong);
+      };
+
       const cy = cytoscape({
         container,
         elements: [
           ...visibleNodes.map((n) => ({
             data: {
               id: n.id,
-              label: `${n.account_id} (${n.role})`,
-              stateColor: STATE_COLOR[n.state_code] ?? "var(--text-secondary)",
+              label: `${n.account_id}\n${formatRoleLabel(n.role)}`,
+              stateColor: resolveStateHex(n.state_code),
               isBridge: n.is_bridge ? "yes" : "no",
               role: n.role,
               risk: n.risk_score,
@@ -250,92 +579,109 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
               source: cl.source,
               target: cl.target,
               edgeKind: "cross_state_link",
-              label: cl.types.join(" · "),
+              label: cl.types.join(" + "),
             },
           })),
         ],
-        style: (() => {
-          const cs = typeof window !== "undefined" ? getComputedStyle(document.documentElement) : null;
-          const tok = (n: string, fb: string) => cs?.getPropertyValue(n).trim() || fb;
-          const text = tok("--text", "#111014");
-          const surface = tok("--surface", "#FDFDFF");
-          const borderCtrl = tok("--border-control", "#8A8CA8");
-          const critical = tok("--critical", "#B4232A");
-          return [
-            {
-              selector: "node",
-              style: {
-                "background-color": "data(stateColor)",
-                label: "data(label)",
-                color: text,
-                "font-size": "12px",
-                "font-family": "ui-monospace, monospace",
-                "text-valign": "bottom",
-                "text-margin-y": 6,
-                "text-background-color": surface,
-                "text-background-opacity": 0.9,
-                "text-background-padding": "2px",
-                width: 26,
-                height: 26,
-                "border-width": 2,
-                "border-color": surface,
-              },
+        style: [
+          {
+            selector: "node",
+            style: {
+              shape: "round-rectangle",
+              width: 124,
+              height: 40,
+              "background-color": surface,
+              "border-width": 1.5,
+              "border-color": "data(stateColor)",
+              label: "data(label)",
+              color: ink,
+              "font-size": "11px",
+              "font-family":
+                '"IBM Plex Sans", system-ui, -apple-system, sans-serif',
+              "text-wrap": "wrap",
+              "text-valign": "center",
+              "text-halign": "center",
+              "line-height": 1.25,
             },
-            {
-              selector: 'node[isBridge = "yes"]',
-              style: {
-                width: 36,
-                height: 36,
-                "border-width": 4,
-                "border-color": critical,
-                "font-weight": "bold",
-                color: text,
-              },
+          },
+          {
+            selector: 'node[isBridge = "yes"]',
+            style: {
+              width: 134,
+              height: 44,
+              "background-color": criticalTint,
+              "border-width": 2.5,
+              "border-color": critical,
+              "font-weight": "bold",
+              color: ink,
             },
-            {
-              selector: "edge",
-              style: {
-                width: 1.6,
-                "line-color": borderCtrl,
-                "target-arrow-color": borderCtrl,
-                "target-arrow-shape": "triangle",
-                "curve-style": "bezier",
-                opacity: 0.7,
-              },
+          },
+          {
+            selector: "edge",
+            style: {
+              width: 1.5,
+              "line-color": hairlineStrong,
+              "target-arrow-color": hairlineStrong,
+              "target-arrow-shape": "triangle",
+              "curve-style": "bezier",
+              opacity: 0.55,
             },
-            {
-              selector: 'edge[edgeKind = "cross_state_link"]',
-              style: {
-                width: 3,
-                "line-color": critical,
-                "line-style": "dashed",
-                "target-arrow-shape": "none",
-                "curve-style": "unbundled-bezier",
-                "control-point-distances": [-45],
-                "control-point-weights": [0.5],
-                label: "data(label)",
-                color: critical,
-                "font-size": "11px",
-                "font-weight": "bold",
-                "text-background-color": surface,
-                "text-background-opacity": 0.94,
-                "text-background-padding": "3px",
-                opacity: 1,
-              },
+          },
+          {
+            selector: 'edge[edgeKind = "cross_state_link"]',
+            style: {
+              width: 2.5,
+              "line-color": critical,
+              "line-style": "dashed",
+              "target-arrow-shape": "none",
+              "curve-style": "unbundled-bezier",
+              "control-point-distances": [-48],
+              "control-point-weights": [0.5],
+              label: "data(label)",
+              color: critical,
+              "font-size": "11px",
+              "font-weight": "bold",
+              "text-background-color": surface,
+              "text-background-opacity": 0.96,
+              "text-background-padding": "4px",
+              "text-border-color": critical,
+              "text-border-width": 1,
+              "text-border-opacity": 0.35,
+              opacity: 1,
             },
-          ];
-        })(),
+          },
+          {
+            selector: ".nexus-dimmed",
+            style: {
+              opacity: 0.16,
+            },
+          },
+          {
+            selector: ".nexus-focused",
+            style: {
+              opacity: 1,
+            },
+          },
+        ],
         layout: {
           name: "preset",
           fit: true,
-          padding: 36,
+          padding: 40,
         },
       });
 
       cy.on("tap", "node", (evt) => {
         const nid = String(evt.target.id());
         const found = nodeMap.get(nid) ?? null;
+        setHighlightedMatchId(null);
         setSelectedNode(found);
+      });
+
+      cy.on("tap", (evt) => {
+        if (evt.target === cy) {
+          setSelectedNode(null);
+          setHighlightedMatchId(null);
+        }
       });
 
       cyRef.current = cy;
@@ -350,6 +696,16 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
       }
     };
   }, [scanResult, nodeMap, graphScope]);
+
+  const handleFocusBridgeAccount = (caseId: string, accountId: string) => {
+    if (!scanResult) return;
+    const found =
+      scanResult.graph_nodes.find(
+        (n) => n.case_id === caseId && n.account_id === accountId
+      ) ?? null;
+    setHighlightedMatchId(null);
+    setSelectedNode(found);
+  };
 
   const handleDownloadAdvisory = () => {
     if (!scanResult) return;
@@ -366,262 +722,364 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
     URL.revokeObjectURL(url);
   };
 
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  };
+
   return (
-    <div data-testid="nexus-panel" className="space-y-6 k-page-enter">
-      {/* Header Banner */}
-      <div className="k-card-spotlight space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full k-chip-accent">
-                <Network className="w-3.5 h-3.5" />
-                <span>Kautilya Nexus · Central Head</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full k-chip-success">
-                <Lock className="w-3 h-3" />
-                <span>
-                  Salted SHA-256 Token Correlation · Zero Raw PII Leaves State Nodes
-                </span>
-              </span>
-              {role === "viewer" && (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full bg-[var(--high-soft)] text-[var(--high)] border border-[var(--high-border)]">
-                  Viewer PII Masked
-                </span>
-              )}
-            </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[var(--text)]">
-              Multi-State Cyber-Cell Federation &amp; Syndicate Linker
+    <div data-testid="nexus-panel" className="w-full space-y-5 tabular-nums">
+      {/* 1. Page Header + Primary Action */}
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-sans text-[20px] font-semibold leading-7 tracking-tight text-[var(--ink)]">
+              Kautilya Nexus
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-3xl">
-              Load 2–4 state cyber-cell cases simultaneously, correlate salted SHA-256
-              hashes of <code className="text-[var(--link)]">phone</code>,{" "}
-              <code className="text-[var(--link)]">vpa</code>,{" "}
-              <code className="text-[var(--high)]">sim_id</code>, and{" "}
-              <code className="text-[var(--critical)]">device_id</code>, visualize the combined
-              cross-state syndicate graph, and issue a Joint Investigation Advisory.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            data-testid="nexus-run-scan-btn"
-            disabled={scanning || selectedIds.length < 2}
-            onClick={() => void handleRunScan()}
-            className="k-btn-primary h-11 px-5 shrink-0 disabled:opacity-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${scanning ? "animate-spin" : ""}`} />
-            <span>
-              {scanning
-                ? "Correlating State Nodes..."
-                : `Correlate ${selectedIds.length} State Cases`}
-            </span>
-          </button>
-        </div>
-
-        {/* State Preset Selector */}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>
-              Select 2–4 State Cyber-Cell Cases to Federate ({selectedIds.length}/4
-              selected)
-            </span>
-            {scanResult && (
-              <span className="font-mono text-[11px] text-[var(--link)]">
-                Salt FP: {scanResult.salt_fingerprint}
+            {role === "viewer" && (
+              <span className="rounded-[var(--r-input)] bg-[var(--high-tint)] px-2 py-0.5 font-sans text-[11px] font-medium text-[var(--high-text)]">
+                Viewer PII masked
               </span>
             )}
+            {scanResult && (
+              <HashChip
+                hash={scanResult.salt_fingerprint}
+                prefixChars={8}
+                suffixChars={4}
+                verified
+                label="Salt FP"
+              />
+            )}
           </div>
+          <p className="font-sans text-[13px] text-[var(--ink-muted)]">
+            Correlate separate state cyber-cell cases to expose shared mule
+            accounts and devices—without sharing raw citizen PII.
+          </p>
+        </div>
 
-          {loadingPresets ? (
-            <div className="text-xs text-[var(--text-secondary)] py-2">
-              Loading state cyber-cell nodes...
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {presets.map((node) => {
-                const isSelected = selectedIds.includes(node.preset_id);
-                const stateColor = STATE_COLOR[node.state_code] ?? "var(--text-secondary)";
-                return (
-                  <button
-                    key={node.preset_id}
-                    type="button"
-                    data-testid={`nexus-preset-${node.preset_id}`}
-                    onClick={() => handleTogglePreset(node.preset_id)}
-                    className={`text-left p-3 rounded-xl border transition-all ${
-                      isSelected
-                        ? "bg-[var(--selected)] border-[var(--primary)] text-[var(--text)]"
-                        : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--border)]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: stateColor }}
-                        />
-                        <span>{node.state_name}</span>
-                      </span>
-                      <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text-secondary)]">
-                        {node.fir_ref}
-                      </span>
-                    </div>
-                    <div className="mt-1 text-xs font-medium truncate text-[var(--text)]">
-                      {node.title}
-                    </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)] font-mono">
-                      <span>
-                        {node.num_accounts} accts · {node.num_transactions} txns
-                      </span>
-                      <span className="text-[var(--safe)]">
-                        {formatINR(node.recoverable_amount)}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+        <button
+          type="button"
+          data-testid="nexus-run-scan-btn"
+          disabled={scanning || selectedIds.length < 2}
+          onClick={() => void handleRunScan()}
+          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-[var(--r-input)] bg-[var(--violet)] px-4 font-sans text-[13px] font-medium text-[var(--on-violet)] transition-colors hover:bg-[var(--violet-hover)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--paper)]"
+        >
+          <RefreshCw
+            className={`h-3.5 w-3.5 ${scanning ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          <span>
+            {scanning
+              ? "Correlating state nodes…"
+              : `Correlate ${selectedIds.length} state cases`}
+          </span>
+        </button>
+      </header>
+
+      {/* Privacy Guarantee Callout */}
+      <Callout variant="info">
+        <span className="font-medium text-[var(--ink)]">
+          Only salted hashes leave a state node.
+        </span>{" "}
+        Phone numbers, UPI VPAs, SIM IDs, and device IMEIs are matched as
+        salted SHA-256 tokens so raw citizen data stays inside each state cyber
+        cell.
+      </Callout>
+
+      {/* 2. Compact State Cyber-Cell Selector Grid */}
+      <section aria-label="Select state cases to correlate" className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 font-sans text-[12px] text-[var(--ink-muted)]">
+          <span>
+            Select 2 to 4 state cases ({selectedIds.length} of 4 selected).
+            Selecting a 5th replaces the oldest.
+          </span>
+          {scanResult && (
+            <nav
+              aria-label="Jump to section"
+              className="hidden items-center gap-3 sm:inline-flex"
+            >
+              <button
+                type="button"
+                onClick={() => scrollToSection("nexus-band-graph")}
+                className="text-[var(--ink-muted)] hover:text-[var(--violet)]"
+              >
+                1. Syndicate map
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("nexus-band-proof")}
+                className="text-[var(--ink-muted)] hover:text-[var(--violet)]"
+              >
+                2. Hash proof ({scanResult.matches.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("nexus-band-advisory")}
+                className="text-[var(--ink-muted)] hover:text-[var(--violet)]"
+              >
+                3. Joint advisory
+              </button>
+            </nav>
           )}
         </div>
-      </div>
+
+        {loadingPresets ? (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-20 rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] p-3"
+              >
+                <div className="h-3 w-24 rounded-[2px] bg-[var(--surface-subtle)]" />
+                <div className="mt-2 h-3.5 w-3/4 rounded-[2px] bg-[var(--surface-subtle)]" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {presets.map((node) => {
+              const isSelected = selectedIds.includes(node.preset_id);
+              return (
+                <button
+                  key={node.preset_id}
+                  type="button"
+                  data-testid={`nexus-preset-${node.preset_id}`}
+                  aria-pressed={isSelected}
+                  onClick={() => handleTogglePreset(node.preset_id)}
+                  className={`flex flex-col justify-between gap-2 rounded-[var(--r-panel)] border p-3 text-left transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] ${
+                    isSelected
+                      ? "border-[var(--violet)] bg-[var(--violet-tint)]/40"
+                      : "border-[var(--hairline)] bg-[var(--surface)] hover:border-[var(--hairline-strong)] hover:bg-[var(--violet-hover-4)]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: getStateColorCss(node.state_code),
+                        }}
+                      />
+                      <span className="truncate font-sans text-[13px] font-semibold text-[var(--ink)]">
+                        {node.state_name}
+                      </span>
+                    </div>
+                    <span
+                      aria-hidden="true"
+                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border ${
+                        isSelected
+                          ? "border-[var(--violet)] bg-[var(--violet)] text-[var(--on-violet)]"
+                          : "border-[var(--hairline-strong)] bg-[var(--surface)]"
+                      }`}
+                    >
+                      {isSelected && <Check className="h-3 w-3" />}
+                    </span>
+                  </div>
+
+                  <div className="space-y-0.5">
+                    <div className="truncate font-sans text-[12px] text-[var(--ink)]">
+                      {node.title}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <code className="truncate font-mono text-[var(--ink-muted)]">
+                        {node.fir_ref}
+                      </code>
+                      <Money
+                        amount={node.recoverable_amount}
+                        className="shrink-0 font-medium text-[var(--ink)]"
+                      />
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {error && (
         <div
           role="alert"
-          className="rounded-xl bg-[var(--critical-soft)] border border-[var(--critical-border)] px-4 py-3 text-sm text-[var(--critical)] flex items-center gap-2"
+          className="flex items-center gap-2 rounded-[var(--r-panel)] border border-[var(--critical-rule)] bg-[var(--critical-tint)] px-4 py-3 font-sans text-[13px] text-[var(--critical-text)]"
         >
-          <AlertTriangle className="w-4 h-4 shrink-0 text-[var(--critical)]" />
+          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
       {scanResult && (
         <>
-          {/* KPI Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-            <div className="k-kpi-card space-y-1">
-              <div className="text-xs text-[var(--text-secondary)]">Federated State Nodes</div>
+          {/* 3. Executive Verdict Strip (Single hairline-divided summary bar) */}
+          <div className="grid grid-cols-2 divide-y divide-[var(--hairline)] rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+            <div className="space-y-0.5 px-4 py-3">
+              <div className="font-sans text-[12px] text-[var(--ink-muted)]">
+                Federated state nodes
+              </div>
               <div
                 data-testid="nexus-kpi-states"
-                className="text-2xl font-bold font-mono text-[var(--text)]"
+                className="font-sans text-[22px] font-semibold text-[var(--ink)]"
               >
                 {scanResult.states_count}
               </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                {scanResult.state_nodes.map((s) => s.state_code).join(" · ")}
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[var(--ink-muted)]">
+                {scanResult.state_nodes.map((s) => (
+                  <span
+                    key={s.case_id}
+                    className="inline-flex items-center gap-1"
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{
+                        backgroundColor: getStateColorCss(s.state_code),
+                      }}
+                    />
+                    {s.state_code}
+                  </span>
+                ))}
               </div>
             </div>
 
-            <div className="k-kpi-card space-y-1">
-              <div className="text-xs text-[var(--text-secondary)]">Shared Salted-Hash Tokens</div>
+            <div className="space-y-0.5 px-4 py-3">
+              <div className="font-sans text-[12px] text-[var(--ink-muted)]">
+                Shared hash tokens
+              </div>
               <div
                 data-testid="nexus-kpi-matches"
-                className="text-2xl font-bold font-mono text-[var(--link)]"
+                className="font-sans text-[22px] font-semibold text-[var(--violet)]"
               >
                 {scanResult.shared_entities_count}
               </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                Cross-state phone / VPA / SIM / device hits
+              <div className="font-sans text-[11px] text-[var(--ink-muted)]">
+                Phone, VPA, SIM &amp; device hits
               </div>
             </div>
 
-            <div className="k-kpi-card space-y-1">
-              <div className="text-xs text-[var(--text-secondary)]">Bridge Mule / Device Accounts</div>
+            <div className="space-y-0.5 px-4 py-3">
+              <div className="font-sans text-[12px] text-[var(--ink-muted)]">
+                Cross-state bridge accounts
+              </div>
               <div
                 data-testid="nexus-kpi-bridges"
-                className="text-2xl font-bold font-mono text-[var(--critical)]"
+                className="font-sans text-[22px] font-semibold text-[var(--critical-text)]"
               >
                 {scanResult.bridge_accounts_count}
               </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                Accounts operating across multiple state FIRs
+              <div className="font-sans text-[11px] text-[var(--ink-muted)]">
+                Operating across multiple FIRs
               </div>
             </div>
 
-            <div className="k-kpi-card space-y-1">
-              <div className="text-xs text-[var(--text-secondary)]">Linked Syndicate Exposure</div>
+            <div className="space-y-0.5 px-4 py-3">
+              <div className="font-sans text-[12px] text-[var(--ink-muted)]">
+                Linked syndicate exposure
+              </div>
               <div
                 data-testid="nexus-kpi-exposure"
-                className="text-2xl font-bold font-mono text-[var(--safe)]"
+                className="font-sans text-[22px] font-semibold text-[var(--verified-text)]"
               >
                 {formatINR(scanResult.total_linked_exposure)}
               </div>
-              <div className="text-[11px] text-[var(--text-secondary)]">
-                Combined recoverable: {formatINR(scanResult.total_combined_recoverable)}
+              <div className="font-sans text-[11px] text-[var(--ink-muted)]">
+                Recoverable pool:{" "}
+                <Money
+                  amount={scanResult.total_combined_recoverable}
+                  className="font-medium text-[var(--ink)]"
+                />
               </div>
             </div>
           </div>
 
-          {/* Combined Cross-State Syndicate Graph + Node Inspector */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 k-card space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
-                    <Link2 className="w-4 h-4 text-[var(--critical)]" />
-                    <span>Combined Cross-State Syndicate Graph</span>
+          {/* BAND 1: Cross-State Syndicate Graph + Ranked Bridge Inspector */}
+          <section
+            id="nexus-band-graph"
+            aria-label="Cross-state syndicate map and bridge accounts"
+            className="grid grid-cols-1 overflow-hidden rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] lg:grid-cols-12"
+          >
+            {/* Left 8 cols: Swim-lane Syndicate Graph */}
+            <div className="flex flex-col border-b border-[var(--hairline)] lg:col-span-8 lg:border-b-0 lg:border-r">
+              {/* Graph Header & Controls */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-3">
+                <div className="min-w-0">
+                  <h2 className="flex items-center gap-2 font-sans text-[15px] font-semibold text-[var(--ink)]">
+                    <Link2
+                      className="h-4 w-4 text-[var(--critical-text)]"
+                      aria-hidden="true"
+                    />
+                    <span>Cross-state syndicate map</span>
                   </h2>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    Organized by state column; crimson-ringed nodes and dashed crimson
-                    arcs show shared SHA-256 mule/device bridges.
+                  <p className="font-sans text-[12px] text-[var(--ink-muted)]">
+                    Click any account pill or bridge row to isolate its
+                    cross-state links.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <div className="inline-flex rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] p-0.5">
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    role="group"
+                    aria-label="Graph scope"
+                    className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] p-0.5"
+                  >
                     <button
                       type="button"
+                      aria-pressed={graphScope === "bridges"}
                       onClick={() => setGraphScope("bridges")}
-                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                      className={`h-7 rounded-[3px] px-2.5 font-sans text-[12px] font-medium transition-colors ${
                         graphScope === "bridges"
-                          ? "bg-[var(--selected)] text-[var(--link)]"
-                          : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+                          ? "bg-[var(--surface)] text-[var(--violet)] border border-[var(--violet-border-30,var(--hairline))]"
+                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                       }`}
                     >
-                      Bridges &amp; Neighbors
+                      Bridges &amp; neighbors
                     </button>
                     <button
                       type="button"
+                      aria-pressed={graphScope === "all"}
                       onClick={() => setGraphScope("all")}
-                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                      className={`h-7 rounded-[3px] px-2.5 font-sans text-[12px] font-medium transition-colors ${
                         graphScope === "all"
-                          ? "bg-[var(--selected)] text-[var(--link)]"
-                          : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+                          ? "bg-[var(--surface)] text-[var(--violet)] border border-[var(--violet-border-30,var(--hairline))]"
+                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                       }`}
                     >
-                      All Nodes
+                      All nodes
                     </button>
                   </div>
-                  <div className="inline-flex items-center gap-1">
+
+                  <div className="inline-flex items-center rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] p-0.5">
                     <button
                       type="button"
                       aria-label="Zoom in"
-                      onClick={() => cyRef.current?.zoom(cyRef.current.zoom() * 1.2)}
-                      className="p-1.5 rounded-lg bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+                      onClick={() =>
+                        cyRef.current?.zoom(cyRef.current.zoom() * 1.2)
+                      }
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
                     >
-                      <ZoomIn className="w-3.5 h-3.5" />
+                      <ZoomIn className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       aria-label="Zoom out"
-                      onClick={() => cyRef.current?.zoom(cyRef.current.zoom() * 0.85)}
-                      className="p-1.5 rounded-lg bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+                      onClick={() =>
+                        cyRef.current?.zoom(cyRef.current.zoom() * 0.85)
+                      }
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
                     >
-                      <ZoomOut className="w-3.5 h-3.5" />
+                      <ZoomOut className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       aria-label="Fit graph"
-                      onClick={() => cyRef.current?.fit(undefined, 36)}
-                      className="p-1.5 rounded-lg bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+                      onClick={() => cyRef.current?.fit(undefined, 40)}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-[3px] text-[var(--ink-muted)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
                     >
-                      <Maximize2 className="w-3.5 h-3.5" />
+                      <Maximize2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
               </div>
 
-              {/* State Column Header Strip */}
+              {/* State Column Swim-lane Headers */}
               <div
-                className="grid gap-2"
+                className="grid divide-x divide-[var(--hairline)] border-b border-[var(--hairline)] bg-[var(--paper)]"
                 style={{
                   gridTemplateColumns: `repeat(${Math.max(
                     scanResult.state_nodes.length,
@@ -632,438 +1090,711 @@ export const NexusPanel: React.FC<NexusPanelProps> = ({ role }) => {
                 {scanResult.state_nodes.map((s) => (
                   <div
                     key={s.case_id}
-                    className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] text-xs font-semibold text-[var(--text)]"
+                    className="flex items-center justify-center gap-2 px-3 py-2 font-sans text-[12px]"
                   >
                     <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
                       style={{
-                        backgroundColor: STATE_COLOR[s.state_code] ?? "var(--text-secondary)",
+                        backgroundColor: getStateColorCss(s.state_code),
                       }}
                     />
-                    <span className="truncate">{s.state_name}</span>
+                    <span className="truncate font-semibold text-[var(--ink)]">
+                      {s.state_name}
+                    </span>
+                    <code className="hidden font-mono text-[11px] text-[var(--ink-muted)] xl:inline">
+                      {s.state_code}
+                    </code>
                   </div>
                 ))}
               </div>
 
-              <div
-                ref={graphContainerRef}
-                data-testid="nexus-syndicate-graph"
-                className="w-full h-[460px] rounded-xl bg-[var(--surface-muted)] border border-[var(--border)]"
-              />
+              {/* Cytoscape Canvas */}
+              <div className="relative flex-1 bg-[var(--paper)]/40">
+                <div
+                  ref={graphContainerRef}
+                  data-testid="nexus-syndicate-graph"
+                  className="h-[430px] w-full"
+                />
+
+                {/* Compact Legend Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] bg-[var(--surface)] px-4 py-2 font-sans text-[11px] text-[var(--ink-muted)]">
+                  <div className="flex flex-wrap items-center gap-4">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-4 rounded-[2px] border-2 border-[var(--critical-text)] bg-[var(--critical-tint)]" />
+                      <span>Cross-state bridge account</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-4 border-t-2 border-dashed border-[var(--critical-text)]" />
+                      <span>Shared salted SHA-256 link</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-4 border-t border-[var(--hairline-strong)]" />
+                      <span>Intra-state money transfer</span>
+                    </span>
+                  </div>
+
+                  {(selectedNode || highlightedMatchId) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedNode(null);
+                        setHighlightedMatchId(null);
+                      }}
+                      className="inline-flex items-center gap-1 font-medium text-[var(--violet)] hover:underline"
+                    >
+                      <X className="h-3 w-3" />
+                      <span>Reset focus</span>
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
 
-            {/* Selected Node or Bridge Summary */}
-            <div className="k-card space-y-3">
-              <h2 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
-                <Fingerprint className="w-4 h-4 text-[var(--link)]" />
-                <span>
-                  {selectedNode ? "Selected Syndicate Node" : "Detected Bridge Accounts"}
-                </span>
-              </h2>
-
-              {selectedNode ? (
-                <div className="space-y-2.5 text-xs">
-                  <div className="p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-1">
-                    <div className="font-mono font-bold text-sm text-[var(--text)]">
-                      {selectedNode.label}
-                    </div>
-                    <div className="text-[var(--text-secondary)]">
-                      {selectedNode.state_name} · Role:{" "}
-                      <span className="text-[var(--link)] uppercase">
-                        {selectedNode.role}
-                      </span>
-                    </div>
-                    {selectedNode.is_bridge && (
-                      <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--critical)] mt-1">
-                        <ShieldAlert className="w-3.5 h-3.5 text-[var(--critical)]" />
-                        <span>Cross-State Bridge Account</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 font-mono">
-                    <div className="p-2.5 rounded-lg bg-[var(--surface-muted)]">
-                      <div className="text-[10px] text-[var(--text-secondary)]">Risk Score</div>
-                      <div className="text-sm font-bold text-[var(--text)]">
-                        {selectedNode.risk_score.toFixed(1)}
-                      </div>
-                    </div>
-                    <div className="p-2.5 rounded-lg bg-[var(--surface-muted)]">
-                      <div className="text-[10px] text-[var(--text-secondary)]">Inflow</div>
-                      <div className="text-sm font-bold text-[var(--safe)]">
-                        {formatINR(selectedNode.inflow)}
-                      </div>
-                    </div>
-                  </div>
+            {/* Right 4 cols: Ranked Bridge Accounts OR Selected Node Inspector */}
+            <aside className="flex flex-col lg:col-span-4">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-3">
+                <h2 className="flex items-center gap-2 font-sans text-[15px] font-semibold text-[var(--ink)]">
+                  <Fingerprint
+                    className="h-4 w-4 text-[var(--violet)]"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {selectedNode
+                      ? "Account inspector"
+                      : `Bridge accounts (${rankedBridges.length})`}
+                  </span>
+                </h2>
+                {selectedNode && (
                   <button
                     type="button"
                     onClick={() => setSelectedNode(null)}
-                    className="k-btn-ghost text-xs px-3 py-1.5"
+                    className="inline-flex h-7 items-center gap-1 rounded-[var(--r-input)] border border-[var(--hairline)] px-2 font-sans text-[12px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
                   >
-                    Back to Bridge List
+                    <span>All bridges</span>
                   </button>
-                </div>
-              ) : (
-                <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
-                  {scanResult.bridge_accounts.length === 0 ? (
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      No shared bridge accounts detected across the selected cases.
-                    </p>
-                  ) : (
-                    scanResult.bridge_accounts.map((b) => (
-                      <div
-                        key={`${b.case_id}-${b.account_id}`}
-                        className="p-2.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--critical-border)] space-y-1"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-[var(--text)]">
-                            [{b.state_code}] {b.account_id}
-                          </span>
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--critical-soft)] text-[var(--critical)]">
-                            Risk {b.risk_score.toFixed(1)}
-                          </span>
+                )}
+              </div>
+
+              {selectedNode ? (
+                <div className="flex-1 space-y-4 p-4 text-[13px]">
+                  <div className="space-y-2 border-b border-[var(--hairline)] pb-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate font-mono text-[14px] font-semibold text-[var(--ink)]">
+                          {selectedNode.account_id}
                         </div>
-                        <div className="text-[11px] text-[var(--text-secondary)] flex items-center justify-between">
-                          <span>
-                            {b.state_name} · {b.role}
-                          </span>
-                          <span className="font-mono text-[var(--safe)]">
-                            {formatINR(b.inflow)}
-                          </span>
+                        <div className="mt-0.5 flex items-center gap-1.5 font-sans text-[12px] text-[var(--ink-muted)]">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{
+                              backgroundColor: getStateColorCss(
+                                selectedNode.state_code
+                              ),
+                            }}
+                          />
+                          <span>{selectedNode.state_name}</span>
+                          <span>·</span>
+                          <span>{formatRoleLabel(selectedNode.role)}</span>
                         </div>
                       </div>
+                      <RiskPill score={selectedNode.risk_score} />
+                    </div>
+
+                    {selectedNode.is_bridge && (
+                      <div className="inline-flex items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--critical-tint)] px-2 py-1 font-sans text-[12px] font-medium text-[var(--critical-text)]">
+                        <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+                        <span>Active cross-state bridge account</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-3 py-2">
+                      <div className="font-sans text-[11px] text-[var(--ink-muted)]">
+                        Account inflow
+                      </div>
+                      <Money
+                        amount={selectedNode.inflow}
+                        className="mt-0.5 text-[15px] font-semibold text-[var(--verified-text)]"
+                      />
+                    </div>
+                    <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-3 py-2">
+                      <div className="font-sans text-[11px] text-[var(--ink-muted)]">
+                        Shared hash hits
+                      </div>
+                      <div className="mt-0.5 font-sans text-[15px] font-semibold text-[var(--ink)]">
+                        {selectedNodeMatches.length}
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedNodeMatches.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="font-sans text-[12px] font-medium text-[var(--ink-muted)]">
+                        Linked via salted SHA-256 tokens
+                      </div>
+                      <div className="space-y-2">
+                        {selectedNodeMatches.map((m) => {
+                          const meta = getIdentifierMeta(m.identifier_type);
+                          const Icon = meta.Icon;
+                          return (
+                            <div
+                              key={m.match_id}
+                              className="space-y-1.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] p-2.5 text-[12px]"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-[var(--r-input)] border px-1.5 py-0.5 text-[11px] font-medium ${meta.badgeClass}`}
+                                >
+                                  <Icon className="h-3 w-3" />
+                                  <span>{meta.label}</span>
+                                </span>
+                                <code className="font-mono text-[11px] text-[var(--ink-muted)]">
+                                  {m.display_value}
+                                </code>
+                              </div>
+                              <HashChip
+                                hash={m.token_preview}
+                                prefixChars={10}
+                                suffixChars={4}
+                                verified
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex-1 divide-y divide-[var(--hairline)] overflow-y-auto max-h-[470px]">
+                  {rankedBridges.length === 0 ? (
+                    <div className="p-6 text-center font-sans text-[13px] text-[var(--ink-muted)]">
+                      No shared bridge accounts detected across the selected
+                      state cases.
+                    </div>
+                  ) : (
+                    rankedBridges.map((b, idx) => (
+                      <button
+                        key={`${b.case_id}-${b.account_id}`}
+                        type="button"
+                        onClick={() =>
+                          handleFocusBridgeAccount(b.case_id, b.account_id)
+                        }
+                        className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[var(--violet-hover-4)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-sans text-[12px] text-[var(--ink-muted)]">
+                              {idx + 1}.
+                            </span>
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{
+                                backgroundColor: getStateColorCss(b.state_code),
+                              }}
+                            />
+                            <code className="truncate font-mono text-[13px] font-semibold text-[var(--ink)]">
+                              {b.account_id}
+                            </code>
+                          </div>
+                          <div className="pl-5 font-sans text-[12px] text-[var(--ink-muted)]">
+                            {b.state_name} · {formatRoleLabel(b.role)}
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 space-y-1 text-right">
+                          <RiskPill score={b.risk_score} />
+                          <div>
+                            <Money
+                              amount={b.inflow}
+                              className="text-[12px] font-medium text-[var(--ink)]"
+                            />
+                          </div>
+                        </div>
+                      </button>
                     ))
                   )}
                 </div>
               )}
-            </div>
-          </div>
+            </aside>
+          </section>
 
-          {/* Cross-State Entity Resolution Matches */}
-          <div className="k-card space-y-3">
-            <h2 className="text-sm font-bold text-[var(--text)]">
-              Cross-State Salted SHA-256 Entity Matches ({scanResult.matches.length})
-            </h2>
+          {/* BAND 2: Cryptographic Proof — Salted SHA-256 Entity Matches */}
+          <section
+            id="nexus-band-proof"
+            aria-label="Cross-state salted SHA-256 entity matches"
+            className="overflow-hidden rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-3">
+              <div>
+                <h2 className="font-sans text-[15px] font-semibold text-[var(--ink)]">
+                  Cryptographic proof: shared SHA-256 tokens (
+                  {scanResult.matches.length})
+                </h2>
+                <p className="font-sans text-[12px] text-[var(--ink-muted)]">
+                  Select a match row to highlight the linked accounts in the
+                  syndicate map above.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1.5 font-sans text-[12px] text-[var(--verified-text)]">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                <span>Zero raw PII transmitted</span>
+              </span>
+            </div>
+
             {scanResult.matches.length === 0 ? (
-              <p className="text-xs text-[var(--text-secondary)]">
-                No overlapping SHA-256 tokens found between these cases. Try selecting
-                Telangana + Karnataka + Maharashtra presets to see live syndicate links.
-              </p>
+              <div className="p-6 text-center font-sans text-[13px] text-[var(--ink-muted)]">
+                No overlapping SHA-256 tokens found between these cases. Select
+                Telangana, Karnataka, and Maharashtra cases to inspect live
+                cross-state syndicate links.
+              </div>
             ) : (
               <div className="overflow-x-auto">
                 <table
                   data-testid="nexus-matches-table"
-                  className="w-full text-left text-xs border-collapse"
+                  className="w-full border-collapse text-left font-sans text-[13px]"
                 >
                   <thead>
-                    <tr className="border-b border-[var(--border)] text-[var(--text-secondary)]">
-                      <th className="py-2 pr-3">Match</th>
-                      <th className="py-2 pr-3">Identifier</th>
-                      <th className="py-2 pr-3">Salted SHA-256 Token</th>
-                      <th className="py-2 pr-3">Linked State Accounts</th>
-                      <th className="py-2 pr-3 text-right">Bridge Inflow</th>
+                    <tr className="border-b border-[var(--hairline)] bg-[var(--paper)] text-[12px] font-medium text-[var(--ink-muted)]">
+                      <th scope="col" className="px-4 py-2 font-medium">
+                        Match ID
+                      </th>
+                      <th scope="col" className="px-3 py-2 font-medium">
+                        Shared identifier
+                      </th>
+                      <th scope="col" className="px-3 py-2 font-medium">
+                        Salted SHA-256 token
+                      </th>
+                      <th scope="col" className="px-3 py-2 font-medium">
+                        Connected state accounts
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-4 py-2 text-right font-medium"
+                      >
+                        Bridge inflow
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
-                    {scanResult.matches.map((m) => (
-                      <tr key={m.match_id} className="k-table-row">
-                        <td className="py-2.5 pr-3 font-mono font-bold text-[var(--text)]">
-                          {m.match_id}
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <span
-                            className={`inline-block font-mono text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
-                              ID_BADGE_CLASS[m.identifier_type] ??
-                              "bg-[var(--surface-muted)] text-[var(--text)] border-[var(--border)]"
-                            }`}
-                          >
-                            {m.identifier_type}
-                          </span>
-                          <div className="mt-1 text-[11px] font-mono text-[var(--text-secondary)]">
-                            {m.display_value}
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-3 font-mono text-[11px] text-[var(--link)]">
-                          {m.token_preview}
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <div className="flex flex-wrap gap-1.5">
-                            {m.accounts.map((a) => (
+                  <tbody className="divide-y divide-[var(--hairline)]">
+                    {scanResult.matches.map((m) => {
+                      const meta = getIdentifierMeta(m.identifier_type);
+                      const Icon = meta.Icon;
+                      const isActive = highlightedMatchId === m.match_id;
+                      return (
+                        <tr
+                          key={m.match_id}
+                          onClick={() => {
+                            setSelectedNode(null);
+                            setHighlightedMatchId((prev) =>
+                              prev === m.match_id ? null : m.match_id
+                            );
+                          }}
+                          className={`cursor-pointer transition-colors ${
+                            isActive
+                              ? "bg-[var(--violet-tint)]"
+                              : "hover:bg-[var(--violet-hover-4)]"
+                          }`}
+                        >
+                          <td className="whitespace-nowrap px-4 py-2.5 font-mono text-[12px] font-semibold text-[var(--ink)]">
+                            {m.match_id}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span
-                                key={`${m.match_id}-${a.case_id}-${a.account_id}`}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-muted)] font-mono text-[11px] text-[var(--text)]"
+                                className={`inline-flex items-center gap-1 rounded-[var(--r-input)] border px-2 py-0.5 text-[11px] font-medium ${meta.badgeClass}`}
                               >
-                                <span
-                                  className="w-2 h-2 rounded-full"
-                                  style={{
-                                    backgroundColor:
-                                      STATE_COLOR[a.state_code] ?? "var(--text-secondary)",
-                                  }}
-                                />
-                                {a.state_code}:{a.account_id} ({a.role})
+                                <Icon className="h-3 w-3" />
+                                <span>{meta.label}</span>
                               </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="py-2.5 pr-3 text-right font-mono font-bold text-[var(--safe)]">
-                          {formatINR(m.combined_inflow)}
-                        </td>
-                      </tr>
-                    ))}
+                              <code className="font-mono text-[12px] text-[var(--ink-muted)]">
+                                {m.display_value}
+                              </code>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <HashChip
+                              hash={m.token_preview}
+                              prefixChars={10}
+                              suffixChars={4}
+                              verified
+                            />
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {m.accounts.map((a, idx) => (
+                                <React.Fragment
+                                  key={`${m.match_id}-${a.case_id}-${a.account_id}`}
+                                >
+                                  <span className="inline-flex items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[11px] text-[var(--ink)]">
+                                    <span
+                                      className="h-2 w-2 rounded-full"
+                                      style={{
+                                        backgroundColor: getStateColorCss(
+                                          a.state_code
+                                        ),
+                                      }}
+                                    />
+                                    <span>
+                                      {a.state_code}:{a.account_id}
+                                    </span>
+                                    <span className="font-sans text-[var(--ink-muted)]">
+                                      ({formatRoleLabel(a.role)})
+                                    </span>
+                                  </span>
+                                  {idx < m.accounts.length - 1 && (
+                                    <ArrowRight
+                                      className="h-3 w-3 text-[var(--critical-text)]"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                </React.Fragment>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                            <Money
+                              amount={m.combined_inflow}
+                              className="font-semibold text-[var(--verified-text)]"
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
-          </div>
+          </section>
 
-          {/* Detailed Joint Investigation Advisory Report */}
-          <div
+          {/* BAND 3: Joint Investigation Advisory (Streamlined Officer Brief) */}
+          <section
+            id="nexus-band-advisory"
             data-testid="nexus-advisory-card"
-            className="k-card-spotlight border-[var(--success-border)] space-y-5"
+            aria-label="Joint investigation advisory"
+            className="overflow-hidden rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)]"
           >
-            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full k-chip-success">
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>Joint Investigation Advisory · Detailed Report</span>
+            {/* Advisory Header */}
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] px-5 py-4">
+              <div className="min-w-0 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                  <span className="inline-flex items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--verified-tint)] px-2 py-0.5 font-medium text-[var(--verified-text)]">
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Joint investigation advisory</span>
                   </span>
-                  <span className="font-mono text-xs text-[var(--link)]">
+                  <code className="font-mono text-[var(--violet)]">
                     {scanResult.advisory.advisory_id}
-                  </span>
-                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--text-secondary)]">
+                  </code>
+                  <span className="rounded-[var(--r-input)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)]">
                     {scanResult.advisory.classification}
                   </span>
                 </div>
-                <h2 className="text-base sm:text-lg font-bold text-[var(--text)]">
+                <h2 className="font-sans text-[16px] font-semibold text-[var(--ink)]">
                   {scanResult.advisory.summary_headline}
                 </h2>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex shrink-0 flex-wrap items-center gap-2 print:hidden">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="k-btn-secondary h-10 px-4"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--violet)]"
                 >
-                  <FileText className="w-4 h-4 text-[var(--safe)]" />
-                  <span>Print Report</span>
+                  <Printer className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                  <span>Print advisory</span>
                 </button>
                 <button
                   type="button"
                   data-testid="nexus-download-advisory-btn"
                   onClick={handleDownloadAdvisory}
-                  className="k-btn-primary h-10 px-4"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-3.5 font-sans text-[12px] font-medium text-[var(--on-violet)] transition-colors hover:bg-[var(--violet-hover)]"
                 >
-                  <Download className="w-4 h-4" />
-                  <span>Download Full Report (.md)</span>
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Download full report (.md)</span>
                 </button>
               </div>
             </div>
 
-            {/* Consolidated Financial & Jurisdiction Strip */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
-              <div className="k-tile">
-                <div className="text-[11px] text-[var(--text-secondary)]">States &amp; FIRs Linked</div>
-                <div className="text-lg font-bold font-mono text-[var(--text)]">
-                  {scanResult.advisory.linked_state_cases?.length ??
-                    scanResult.state_nodes.length}{" "}
-                  States
-                </div>
+            {/* Linked State Cyber Cells Breakdown Table */}
+            <div className="border-b border-[var(--hairline)]">
+              <div className="bg-[var(--paper)] px-5 py-2 font-sans text-[12px] font-medium text-[var(--ink-muted)]">
+                Linked state cyber-cell cases (
+                {scanResult.advisory.linked_state_cases?.length ??
+                  scanResult.state_nodes.length}
+                )
               </div>
-              <div className="k-tile">
-                <div className="text-[11px] text-[var(--text-secondary)]">Combined Ledger Volume</div>
-                <div className="text-lg font-bold font-mono text-[var(--text)]">
-                  {formatINR(
-                    scanResult.advisory.total_combined_volume ??
-                      scanResult.state_nodes.reduce((acc, s) => acc + s.total_volume, 0)
-                  )}
-                </div>
-              </div>
-              <div className="k-tile">
-                <div className="text-[11px] text-[var(--text-secondary)]">Linked Bridge Exposure</div>
-                <div className="text-lg font-bold font-mono text-[var(--critical)]">
-                  {formatINR(
-                    scanResult.advisory.total_linked_exposure ??
-                      scanResult.total_linked_exposure
-                  )}
-                </div>
-              </div>
-              <div className="k-tile">
-                <div className="text-[11px] text-[var(--text-secondary)]">Combined Recoverable Pool</div>
-                <div className="text-lg font-bold font-mono text-[var(--safe)]">
-                  {formatINR(
-                    scanResult.advisory.total_combined_recoverable ??
-                      scanResult.total_combined_recoverable
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* State-by-State Linked Cases Breakdown */}
-            <div className="space-y-2.5">
-              <div className="text-xs font-bold uppercase tracking-wider text-[var(--link)]">
-                Cases Linked Across State Cyber Cells
-              </div>
-              <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]">
+              <div className="overflow-x-auto">
                 <table
                   data-testid="nexus-advisory-states-table"
-                  className="w-full text-left text-xs border-collapse"
+                  className="w-full border-collapse text-left font-sans text-[13px]"
                 >
                   <thead>
-                    <tr className="border-b border-[var(--border)] text-[var(--text-secondary)] bg-[var(--surface-muted)]">
-                      <th className="py-2.5 px-3">State Cyber Cell</th>
-                      <th className="py-2.5 px-3">FIR &amp; Case ID</th>
-                      <th className="py-2.5 px-3">Case Title</th>
-                      <th className="py-2.5 px-3 text-right">Volume</th>
-                      <th className="py-2.5 px-3 text-right">Recoverable</th>
-                      <th className="py-2.5 px-3">Bridge Accounts &amp; Peer Links</th>
+                    <tr className="border-y border-[var(--hairline)] bg-[var(--paper)] text-[12px] font-medium text-[var(--ink-muted)]">
+                      <th scope="col" className="px-5 py-2 font-medium">
+                        State cyber cell
+                      </th>
+                      <th scope="col" className="px-3 py-2 font-medium">
+                        FIR &amp; case ID
+                      </th>
+                      <th scope="col" className="px-3 py-2 font-medium">
+                        Case title
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-3 py-2 text-right font-medium"
+                      >
+                        Volume
+                      </th>
+                      <th
+                        scope="col"
+                        className="px-3 py-2 text-right font-medium"
+                      >
+                        Recoverable
+                      </th>
+                      <th scope="col" className="px-5 py-2 font-medium">
+                        Bridge accounts
+                      </th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
-                    {(scanResult.advisory.linked_state_cases ?? []).map((sc) => (
-                      <tr key={sc.case_id} className="k-table-row">
-                        <td className="py-2.5 px-3 whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
-                            <span
-                              className="w-2.5 h-2.5 rounded-full shrink-0"
-                              style={{
-                                backgroundColor:
-                                  STATE_COLOR[sc.state_code] ?? "var(--text-secondary)",
-                              }}
-                            />
-                            <span>
-                              {sc.state_name} ({sc.state_code})
-                            </span>
-                          </span>
-                          <div className="text-[11px] text-[var(--text-secondary)] pl-4">
-                            {sc.city}
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 font-mono whitespace-nowrap">
-                          <div className="text-[var(--link)] font-semibold">{sc.fir_ref}</div>
-                          <div className="text-[10px] text-[var(--text-secondary)]">
-                            {sc.case_id.slice(0, 12)}… · {sc.num_accounts}a /{" "}
-                            {sc.num_transactions}t
-                          </div>
-                        </td>
-                        <td className="py-2.5 px-3 text-[var(--text)] max-w-[220px]">
-                          {sc.case_name}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono text-[var(--text-secondary)] whitespace-nowrap">
-                          {formatINR(sc.total_volume)}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-[var(--safe)] whitespace-nowrap">
-                          {formatINR(sc.recoverable_amount)}
-                        </td>
-                        <td className="py-2.5 px-3">
-                          {sc.bridge_account_ids.length > 0 ? (
-                            <div className="space-y-1">
-                              <div className="flex flex-wrap gap-1">
-                                {sc.bridge_account_ids.map((b) => (
-                                  <span
-                                    key={b}
-                                    className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--critical-soft)] text-[var(--critical)] border border-[var(--critical-border)]"
-                                  >
-                                    {b}
-                                  </span>
-                                ))}
-                              </div>
-                              {sc.linked_peer_states.length > 0 && (
-                                <div className="text-[10px] text-[var(--text-secondary)]">
-                                  Linked to: {sc.linked_peer_states.join(", ")}
-                                </div>
-                              )}
+                  <tbody className="divide-y divide-[var(--hairline)]">
+                    {(scanResult.advisory.linked_state_cases ?? []).map(
+                      (sc) => (
+                        <tr
+                          key={sc.case_id}
+                          className="hover:bg-[var(--violet-hover-4)]"
+                        >
+                          <td className="whitespace-nowrap px-5 py-2.5">
+                            <div className="flex items-center gap-2 font-medium text-[var(--ink)]">
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{
+                                  backgroundColor: getStateColorCss(
+                                    sc.state_code
+                                  ),
+                                }}
+                              />
+                              <span>
+                                {sc.state_name} ({sc.state_code})
+                              </span>
                             </div>
-                          ) : (
-                            <span className="text-[var(--text-secondary)]">No shared bridge</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                            <div className="pl-4 text-[11px] text-[var(--ink-muted)]">
+                              {sc.city}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5">
+                            <div className="font-mono text-[12px] font-medium text-[var(--violet)]">
+                              {sc.fir_ref}
+                            </div>
+                            <div className="text-[11px] text-[var(--ink-muted)]">
+                              <code className="font-mono">
+                                {sc.case_id.slice(0, 10)}…
+                              </code>{" "}
+                              · {sc.num_accounts} accts / {sc.num_transactions}{" "}
+                              txns
+                            </div>
+                          </td>
+                          <td className="max-w-[240px] px-3 py-2.5 text-[var(--ink)]">
+                            {sc.case_name}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                            <Money
+                              amount={sc.total_volume}
+                              className="text-[var(--ink-muted)]"
+                            />
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2.5 text-right">
+                            <Money
+                              amount={sc.recoverable_amount}
+                              className="font-semibold text-[var(--verified-text)]"
+                            />
+                          </td>
+                          <td className="px-5 py-2.5">
+                            {sc.bridge_account_ids.length > 0 ? (
+                              <div className="space-y-1">
+                                <div className="flex flex-wrap gap-1">
+                                  {sc.bridge_account_ids.map((b) => (
+                                    <button
+                                      key={b}
+                                      type="button"
+                                      onClick={() => {
+                                        handleFocusBridgeAccount(sc.case_id, b);
+                                        scrollToSection("nexus-band-graph");
+                                      }}
+                                      className="rounded-[var(--r-input)] border border-[var(--critical-rule)] bg-[var(--critical-tint)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--critical-text)] hover:underline"
+                                    >
+                                      {b}
+                                    </button>
+                                  ))}
+                                </div>
+                                {sc.linked_peer_states.length > 0 && (
+                                  <div className="text-[11px] text-[var(--ink-muted)]">
+                                    Linked to:{" "}
+                                    {sc.linked_peer_states.join(", ")}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[12px] text-[var(--ink-muted)]">
+                                No shared bridge
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    )}
                   </tbody>
                 </table>
               </div>
             </div>
 
-            {/* Cross-State Syndicate Link Trails */}
-            {(scanResult.advisory.cross_state_links ?? []).length > 0 && (
-              <div className="space-y-2.5">
-                <div className="text-xs font-bold uppercase tracking-wider text-[var(--critical)]">
-                  Cross-State Syndicate Bridge Trails
+            {/* Findings & Recommended Actions (2-column hairline split) */}
+            <div className="grid grid-cols-1 divide-y divide-[var(--hairline)] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+              <div className="space-y-3 p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-sans text-[13px] font-semibold text-[var(--ink)]">
+                    What Nexus found (plain summary)
+                  </h3>
+                  {plainFindings.length > 0 && (
+                    <span className="font-sans text-[11px] text-[var(--ink-muted)]">
+                      {plainFindings.length} linked{" "}
+                      {plainFindings.length === 1 ? "group" : "groups"}
+                    </span>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {(scanResult.advisory.cross_state_links ?? []).map((lk) => (
-                    <div
-                      key={lk.match_id}
-                      className="p-3 rounded-xl bg-[var(--surface-muted)] border border-[var(--critical-border)] space-y-1.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-[var(--text)]">
-                          {lk.match_id} · {lk.identifier_type.toUpperCase()}
-                        </span>
-                        <span className="font-mono text-[11px] font-bold text-[var(--safe)]">
-                          {formatINR(lk.combined_inflow)}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-[var(--link)] font-medium">
-                        {lk.states_chain}
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {lk.accounts_chain.map((ac, i) => (
-                          <span
-                            key={i}
-                            className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text-secondary)]"
-                          >
-                            {ac}
-                          </span>
-                        ))}
-                      </div>
-                      <div className="text-[10px] font-mono text-[var(--text-secondary)]">
-                        Token: {lk.token_preview} · {lk.display_value}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-              <div className="p-3.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-2">
-                <div className="font-bold text-[var(--text)]">
-                  Key Cross-State Findings
-                </div>
-                <ul className="space-y-1.5 text-[var(--text-secondary)]">
-                  {scanResult.advisory.key_findings.map((f, idx) => (
-                    <li key={idx} className="flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[var(--link)] shrink-0 mt-0.5" />
-                      <span>{f}</span>
-                    </li>
-                  ))}
-                </ul>
+                {plainFindings.length > 0 ? (
+                  <ul className="space-y-2.5">
+                    {plainFindings.map((item) => (
+                      <li
+                        key={item.id}
+                        className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] p-3 space-y-1.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2 min-w-0">
+                            <CheckCircle2
+                              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--violet)]"
+                              aria-hidden="true"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-sans text-[13px] font-medium text-[var(--ink)]">
+                                {item.headline}
+                              </div>
+                              <div className="font-sans text-[12px] text-[var(--ink-muted)]">
+                                {item.statesLine} · {item.tokenCount}{" "}
+                                {item.tokenCount === 1
+                                  ? "hash match"
+                                  : "hash matches"}
+                              </div>
+                            </div>
+                          </div>
+                          <Money
+                            amount={item.inflow}
+                            className="shrink-0 text-[13px] font-semibold text-[var(--verified-text)]"
+                          />
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5 pl-6">
+                          {item.accounts.map((acc) => (
+                            <button
+                              key={`${acc.case_id}-${acc.account_id}`}
+                              type="button"
+                              onClick={() => {
+                                setSelectedNode(null);
+                                setHighlightedMatchId(item.firstMatchId);
+                                scrollToSection("nexus-band-graph");
+                              }}
+                              className="inline-flex items-center gap-1 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ink)] hover:border-[var(--violet)]"
+                            >
+                              <span
+                                className="h-1.5 w-1.5 rounded-full"
+                                style={{
+                                  backgroundColor: getStateColorCss(
+                                    acc.state_code
+                                  ),
+                                }}
+                              />
+                              <span>
+                                {acc.state_code}:{acc.account_id}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <ul className="space-y-2 font-sans text-[13px] leading-relaxed text-[var(--ink)]">
+                    {scanResult.advisory.key_findings.map((f, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <CheckCircle2
+                          className="mt-0.5 h-4 w-4 shrink-0 text-[var(--violet)]"
+                          aria-hidden="true"
+                        />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] space-y-2">
-                <div className="font-bold text-[var(--text)]">
-                  Recommended Coordinated Enforcement Actions
-                </div>
-                <ul className="space-y-1.5 text-[var(--text-secondary)]">
-                  {scanResult.advisory.recommended_actions.map((act, idx) => (
-                    <li key={idx}>{act}</li>
-                  ))}
-                </ul>
+              <div className="space-y-3 p-5">
+                <h3 className="font-sans text-[13px] font-semibold text-[var(--ink)]">
+                  Next steps for officers
+                </h3>
+                <ol className="space-y-2.5">
+                  {scanResult.advisory.recommended_actions.map((act, idx) => {
+                    const step = simplifyEnforcementAction(act);
+                    return (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] p-3"
+                      >
+                        <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[var(--violet-border-30,var(--hairline-strong))] bg-[var(--violet-tint)] font-sans text-[11px] font-semibold text-[var(--violet)]">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-sans text-[13px] font-medium text-[var(--ink)]">
+                              {step.title}
+                            </span>
+                            {step.tag && (
+                              <span className="rounded-[var(--r-input)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-sans text-[11px] font-medium text-[var(--ink-muted)]">
+                                {step.tag}
+                              </span>
+                            )}
+                          </div>
+                          {step.summary && (
+                            <p className="font-sans text-[12px] leading-relaxed text-[var(--ink-muted)]">
+                              {step.summary}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[var(--text-secondary)] pt-2 border-t border-[var(--border)]">
+            {/* Quiet Audit Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] bg-[var(--paper)] px-5 py-2.5 font-sans text-[12px] text-[var(--ink-muted)]">
               <span>
-                Prepared by {scanResult.advisory.prepared_by} ·{" "}
-                {scanResult.advisory.generated_at_ist}
+                Prepared by{" "}
+                <span className="font-medium text-[var(--ink)]">
+                  {scanResult.advisory.prepared_by}
+                </span>{" "}
+                · Logged at {scanResult.advisory.generated_at_ist}
               </span>
-              <span>
-                Advisory SHA-256: {scanResult.advisory.advisory_hash.slice(0, 24)}…
-              </span>
+              <HashChip
+                hash={scanResult.advisory.advisory_hash}
+                prefixChars={10}
+                suffixChars={6}
+                verified
+                label="Advisory SHA-256"
+              />
             </div>
-          </div>
+          </section>
         </>
       )}
     </div>

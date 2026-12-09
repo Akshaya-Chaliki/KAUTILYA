@@ -1,16 +1,8 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  Compass,
-  Database,
-  FolderUp,
-  GitFork,
-  Globe2,
-  Lock,
-  Network,
-  PlayCircle,
-  ShieldBan,
-  Star,
+  ArrowRight,
+  Info,
   X,
 } from "lucide-react";
 import { fetchCurrentSession, logoutSession, setUnauthorizedHandler } from "./api/client";
@@ -31,11 +23,7 @@ import { FreezeListPanel } from "./components/freeze/FreezeListPanel";
 import { IngestionStudio } from "./components/ingestion/IngestionStudio";
 import { NavSidebar } from "./components/layout/NavSidebar";
 import { TopHeader } from "./components/layout/TopHeader";
-import {
-  KpiRow,
-  SlimSummaryBar,
-  WorkflowStepper,
-} from "./components/layout/WorkspaceChrome";
+import { GoldenHourBar } from "./components/layout/GoldenHourBar";
 import { LegalRagPanel } from "./components/legal/LegalRagPanel";
 import { VictimRefundsPanel } from "./components/recovery/VictimRefundsPanel";
 import { FundTrailReplay } from "./components/replay/FundTrailReplay";
@@ -57,7 +45,6 @@ const NetworkTimelinePanel = lazy(() =>
     default: m.NetworkTimelinePanel,
   }))
 );
-import { formatINR } from "./utils/format";
 import { usePerformanceMode } from "./utils/performanceMode";
 
 export function App(): React.ReactElement {
@@ -71,6 +58,7 @@ export function App(): React.ReactElement {
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() =>
     typeof window !== "undefined" ? window.innerWidth < 1100 : false
   );
+  const [isMainScrolled, setIsMainScrolled] = useState(false);
   const { performanceMode, togglePerformanceMode } = usePerformanceMode();
 
   useEffect(() => {
@@ -100,7 +88,7 @@ export function App(): React.ReactElement {
         });
         setShowHero(false);
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => {
         if (active) setAuthChecking(false);
       });
@@ -197,29 +185,49 @@ export function App(): React.ReactElement {
     return map;
   }, [graph]);
 
+  const pendingFreezeCount = useMemo(() => {
+    if (!freezeList) return 0;
+    const approvedSet = new Set(freezeList.approved_accounts ?? []);
+    return freezeList.freeze_list.filter((f) => !approvedSet.has(f.account_id))
+      .length;
+  }, [freezeList]);
+
   const navCounts: Partial<Record<ScreenTab, number>> = useMemo(
     () => ({
-      ingest: presets.length,
       alerts: highRiskCount,
-      graph: graph?.nodes.length,
-      freeze: freezeList?.freeze_list.length,
-      refunds: attribution?.victims.length,
-      crypto: cryptoWatchlist?.matched_count,
+      freeze: pendingFreezeCount,
     }),
-    [
-      presets.length,
-      highRiskCount,
-      graph?.nodes.length,
-      freezeList?.freeze_list.length,
-      attribution?.victims.length,
-      cryptoWatchlist?.matched_count,
-    ]
+    [highRiskCount, pendingFreezeCount]
   );
 
-  const recommendedPreset = useMemo(
-    () => presets.find((p) => p.preset_id === "demo_case") ?? presets[0] ?? null,
-    [presets]
-  );
+  const nextAction: { label: string; target: ScreenTab; loadDemoIfEmpty?: boolean } | null = useMemo(() => {
+    if (!caseMeta) {
+      if (activeTab === "ingest") {
+        return {
+          label: "Review flagged accounts",
+          target: "alerts",
+          loadDemoIfEmpty: true,
+        };
+      }
+      return null;
+    }
+    const map: Partial<Record<ScreenTab, { label: string; target: ScreenTab }>> = {
+      ingest: { label: "Review flagged accounts", target: "alerts" },
+      alerts: { label: "Inspect money-flow graph", target: "graph" },
+      graph: { label: "Request account freezes", target: "freeze" },
+      geomap: { label: "Request account freezes", target: "freeze" },
+      nexus: { label: "Inspect money-flow graph", target: "graph" },
+      replay: { label: "Request account freezes", target: "freeze" },
+      timeline: { label: "Request account freezes", target: "freeze" },
+      freeze: { label: "Review victim refund shares", target: "refunds" },
+      refunds: { label: "Verify evidence & audit chain", target: "evidence" },
+      crypto: { label: "Request account freezes", target: "freeze" },
+      copilot: { label: "Inspect money-flow graph", target: "graph" },
+      agents: { label: "Verify evidence & audit chain", target: "evidence" },
+      legal: { label: "Verify evidence & audit chain", target: "evidence" },
+    };
+    return map[activeTab] ?? null;
+  }, [caseMeta, activeTab]);
 
   const handleLogin = (nextSession: OperatorSession) => {
     setSessionNotice(null);
@@ -228,7 +236,7 @@ export function App(): React.ReactElement {
   };
 
   const handleLogout = () => {
-    void logoutSession().catch(() => {});
+    void logoutSession().catch(() => { });
     setSessionNotice(null);
     setSession(null);
     setGuidedOpen(false);
@@ -243,9 +251,9 @@ export function App(): React.ReactElement {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen k-glass-backdrop text-[var(--text)] flex flex-col items-center justify-center gap-3">
+      <div className="min-h-screen k-glass-backdrop text-[var(--ink)] flex flex-col items-center justify-center gap-3">
         <Logo variant="mark" size="lg" />
-        <span className="text-[12px] font-mono text-[var(--text-secondary)]">
+        <span className="text-[12px] text-[var(--ink-muted)]">
           Checking operator session...
         </span>
       </div>
@@ -266,26 +274,12 @@ export function App(): React.ReactElement {
     );
   }
 
-  const showFullKpi = caseMeta && activeTab === "freeze";
-  const showSlimSummary =
-    caseMeta &&
-    activeTab !== "alerts" &&
-    activeTab !== "freeze" &&
-    activeTab !== "evidence";
-
   return (
     <div
-      className={`app-shell relative k-glass-backdrop text-[var(--text)] ${
-        sidebarCollapsed ? "app-shell-collapsed" : ""
-      }`}
+      className={`app-shell relative k-glass-backdrop text-[var(--ink)] ${sidebarCollapsed ? "app-shell-collapsed" : ""
+        }`}
     >
       <GlassBackdrop paused={performanceMode} />
-      {/* 2px Route-Change Top Progress Bar */}
-      <div
-        key={`route-bar-${activeTab}`}
-        aria-hidden="true"
-        className="fixed top-0 left-0 right-0 h-[2px] z-50 bg-[var(--primary)] pointer-events-none k-route-progress"
-      />
 
       <TopHeader
         session={session}
@@ -321,280 +315,309 @@ export function App(): React.ReactElement {
       />
 
       {/* Only the main content area scrolls */}
-      <main className="app-main relative z-10 bg-transparent">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-0 pb-4 space-y-4">
-          <WorkflowStepper
+      <main
+        className="app-main relative z-10 bg-transparent"
+        onScroll={(e) => {
+          const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+          // Hysteresis: collapsing the bar shortens the page, so collapse only
+          // when there is enough scroll room left, and expand only near the top.
+          setIsMainScrolled((prev) =>
+            prev
+              ? scrollTop > 8
+              : scrollTop > 64 && scrollHeight - clientHeight > 160
+          );
+        }}
+      >
+        {caseMeta && (
+          <GoldenHourBar
+            caseMeta={caseMeta}
+            caseTitle={caseTitle}
             activeTab={activeTab}
-            onTabChange={setActiveTab}
-            hasCaseLoaded={Boolean(caseMeta)}
+            freezeList={freezeList}
+            graph={graph}
+            replay={replay}
+            highRiskCount={highRiskCount}
+            pendingApprovalsCount={pendingFreezeCount}
+            role={role}
+            isScrolled={isMainScrolled}
+            onOpenFreeze={() => setActiveTab("freeze")}
           />
-            {error && (
-              <div
-                role="alert"
-                className="flex items-center justify-between gap-3 rounded-[var(--radius-card)] bg-[var(--critical-soft)] border border-[var(--critical-border)] px-4 sm:px-5 py-3.5 text-sm text-[var(--critical-text)] k-page-enter"
-              >
-                <div className="flex items-center gap-2.5">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-[var(--critical-text)]" />
-                  <span>{error}</span>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Dismiss error"
-                  onClick={clearError}
-                  className="text-[var(--critical-text)] hover:text-[var(--text)] p-1 rounded-lg"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+        )}
+
+        <div className="w-full p-6 space-y-4">
+          {error && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 rounded-[var(--r-panel)] bg-[var(--critical-tint)] border border-[var(--critical-rule)] px-3.5 py-2.5 text-[13px] text-[var(--critical-text)]"
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-[var(--critical-text)]" />
+                <span>{error}</span>
               </div>
-            )}
+              <button
+                type="button"
+                aria-label="Dismiss error"
+                onClick={clearError}
+                className="text-[var(--critical-text)] hover:text-[var(--ink)] p-1 rounded-[var(--r-input)]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
-            {loading ? (
-              <SkeletonLoader />
-            ) : (
-              <>
-                {showFullKpi && (
-                  <KpiRow
-                    freezeList={freezeList}
-                    graph={graph}
-                    highRiskCount={highRiskCount}
-                    role={role}
-                  />
-                )}
+          {loading ? (
+            <SkeletonLoader />
+          ) : (
+            <>
 
-                {showSlimSummary && (
-                  <SlimSummaryBar
-                    freezeList={freezeList}
-                    graph={graph}
-                    highRiskCount={highRiskCount}
-                    role={role}
-                  />
-                )}
+              {activeTab === "nexus" ? (
+                <Suspense fallback={<SkeletonLoader />}>
+                  <NexusPanel role={role} actorName={session.operatorName} />
+                </Suspense>
+              ) : activeTab === "ingest" || !caseMeta ? (
+                <IngestionStudio
+                  role={role}
+                  presets={presets}
+                  presetsLoading={presetsLoading}
+                  loading={loading}
+                  generating={generating}
+                  ingestionReport={ingestionReport}
+                  generatedBundle={generatedBundle}
+                  hasCaseLoaded={Boolean(caseMeta)}
+                  onContinueCase={() => setActiveTab("alerts")}
+                  onLoadPreset={async (pid) => {
+                    await loadPreset(pid, "alerts");
+                  }}
+                  onUploadCustom={async (payload) => {
+                    await uploadCase(payload, "ingest");
+                  }}
+                  onGenerateSynthetic={async (payload) => {
+                    await generateCase(payload);
+                  }}
+                  onFetchPresetFiles={fetchPresetFiles}
+                  onGoToGraph={() => setActiveTab("graph")}
+                />
+              ) : (
+                <>
+                  {activeTab === "alerts" && alerts && (
+                    <div key="tab-alerts" className="k-page-enter">
+                      <AlertQueue
+                        alerts={alerts.alerts}
+                        topCollector={graph?.top_collector ?? ""}
+                        role={role}
+                        selectedAccountId={selectedAccountId}
+                        onInspectAccount={handleInspectAccount}
+                        freezeList={freezeList}
+                        graph={graph}
+                        highRiskCount={highRiskCount}
+                        onContinueToFreeze={() => setActiveTab("freeze")}
+                      />
+                    </div>
+                  )}
 
-                {activeTab === "nexus" ? (
-                  <Suspense fallback={<SkeletonLoader />}>
-                    <NexusPanel role={role} actorName={session.operatorName} />
-                  </Suspense>
-                ) : activeTab === "ingest" || !caseMeta ? (
-                  <IngestionStudio
-                    role={role}
-                    presets={presets}
-                    presetsLoading={presetsLoading}
-                    loading={loading}
-                    generating={generating}
-                    ingestionReport={ingestionReport}
-                    generatedBundle={generatedBundle}
-                    hasCaseLoaded={Boolean(caseMeta)}
-                    onContinueCase={() => setActiveTab("alerts")}
-                    onLoadPreset={async (pid) => {
-                      await loadPreset(pid, "alerts");
-                    }}
-                    onUploadCustom={async (payload) => {
-                      await uploadCase(payload, "ingest");
-                    }}
-                    onGenerateSynthetic={async (payload) => {
-                      await generateCase(payload);
-                    }}
-                    onFetchPresetFiles={fetchPresetFiles}
-                    onGoToGraph={() => setActiveTab("graph")}
-                  />
-                ) : (
-                  <>
-                    {activeTab === "alerts" && alerts && (
-                      <div key="tab-alerts" className="k-page-enter">
-                        <AlertQueue
-                          alerts={alerts.alerts}
-                          topCollector={graph?.top_collector ?? ""}
+                  {activeTab === "graph" && graph && (
+                    <div key="tab-graph" className="k-page-enter">
+                      <Suspense fallback={<SkeletonLoader />}>
+                        <MoneyFlowGraph
+                          graph={graph}
                           role={role}
                           selectedAccountId={selectedAccountId}
-                          onInspectAccount={handleInspectAccount}
-                          freezeList={freezeList}
+                          selectedAccountDetail={selectedAccountDetail}
+                          accountDetailLoading={accountDetailLoading}
+                          onSelectAccount={(id) => void selectAccount(id)}
+                          onOpenGeoMap={() => setActiveTab("geomap")}
+                        />
+                      </Suspense>
+                    </div>
+                  )}
+
+                  {activeTab === "geomap" && graph && (
+                    <div key="tab-geomap" className="k-page-enter">
+                      <Suspense fallback={<SkeletonLoader />}>
+                        <GeoFlowMap
                           graph={graph}
-                          highRiskCount={highRiskCount}
-                          onContinueToFreeze={() => setActiveTab("freeze")}
+                          role={role}
+                          alerts={alerts?.alerts ?? []}
+                          freezeList={freezeList}
+                          replay={replay}
+                          cryptoWatchlist={cryptoWatchlist}
+                          presets={presets}
+                          onInspectAccount={handleInspectAccount}
+                          onGoToFreeze={() => setActiveTab("freeze")}
+                          onLoadPreset={async (pid) => {
+                            await loadPreset(pid, "geomap");
+                          }}
+                        />
+                      </Suspense>
+                    </div>
+                  )}
+
+                  {activeTab === "replay" && replay && (
+                    <div key="tab-replay" className="k-page-enter">
+                      <FundTrailReplay
+                        replay={replay}
+                        accountTypes={accountTypesMap}
+                        role={role}
+                      />
+                    </div>
+                  )}
+
+                  {activeTab === "freeze" && freezeList && (
+                    <div key="tab-freeze" className="k-page-enter">
+                      <FreezeListPanel
+                        freezeList={freezeList}
+                        whatIf={whatIf}
+                        whatIfCurve={whatIfCurve}
+                        delayHours={delayHours}
+                        onDelayChange={(h) => void updateDelayHours(h)}
+                        role={role}
+                        approving={approving}
+                        lastApproval={lastApproval}
+                        onApproveFreeze={submitFreezeApproval}
+                        holdAsOfDate={holdAsOfDate}
+                        onHoldAsOfChange={(d) => void updateHoldAsOfDate(d)}
+                        onExtendHold={extendHold}
+                        onCoverHoldLegal={coverHoldLegal}
+                        actorName={session.operatorName}
+                        currentUsername={session.username}
+                        onAuditUpdated={refreshAudit}
+                      />
+                    </div>
+                  )}
+
+                  {activeTab === "refunds" &&
+                    (attribution ||
+                      attributionLoading ||
+                      attributionError) && (
+                      <div key="tab-refunds" className="k-page-enter">
+                        <VictimRefundsPanel
+                          attribution={attribution}
+                          comparisonAttribution={comparisonAttribution}
+                          replay={replay}
+                          method={attributionMethod}
+                          role={role}
+                          loading={attributionLoading}
+                          error={attributionError}
+                          onRetry={() => void retryAttribution()}
+                          onMethodChange={(m) =>
+                            void changeAttributionMethod(m)
+                          }
+                          onGenerateReport={requestAttributionReport}
+                          actorName={session.operatorName}
+                          onAuditUpdated={refreshAudit}
                         />
                       </div>
                     )}
 
-                    {activeTab === "graph" && graph && (
-                      <div key="tab-graph" className="k-page-enter">
-                        <Suspense fallback={<SkeletonLoader />}>
-                          <MoneyFlowGraph
-                            graph={graph}
-                            role={role}
-                            selectedAccountId={selectedAccountId}
-                            selectedAccountDetail={selectedAccountDetail}
-                            accountDetailLoading={accountDetailLoading}
-                            onSelectAccount={(id) => void selectAccount(id)}
-                            onOpenGeoMap={() => setActiveTab("geomap")}
-                          />
-                        </Suspense>
-                      </div>
-                    )}
+                  {activeTab === "agents" && agentsTrace && (
+                    <div key="tab-agents" className="k-page-enter">
+                      <AgentPipelinePanel
+                        agentsTrace={agentsTrace}
+                        role={role}
+                        onGoToFreezeGate={() => setActiveTab("freeze")}
+                      />
+                    </div>
+                  )}
 
-                    {activeTab === "geomap" && graph && (
-                      <div key="tab-geomap" className="k-page-enter">
-                        <Suspense fallback={<SkeletonLoader />}>
-                          <GeoFlowMap
-                            graph={graph}
-                            role={role}
-                            alerts={alerts?.alerts ?? []}
-                            freezeList={freezeList}
-                            replay={replay}
-                            cryptoWatchlist={cryptoWatchlist}
-                            presets={presets}
-                            onInspectAccount={handleInspectAccount}
-                            onGoToFreeze={() => setActiveTab("freeze")}
-                            onLoadPreset={async (pid) => {
-                              await loadPreset(pid, "geomap");
-                            }}
-                          />
-                        </Suspense>
-                      </div>
-                    )}
+                  {activeTab === "evidence" && evidenceAudit && (
+                    <div key="tab-evidence" className="k-page-enter">
+                      <EvidenceAuditPanel
+                        evidence={evidenceAudit}
+                        role={role}
+                        actorName={session.operatorName}
+                        onVerifyChain={refreshAudit}
+                      />
+                    </div>
+                  )}
 
-                    {activeTab === "replay" && replay && (
-                      <div key="tab-replay" className="k-page-enter">
-                        <FundTrailReplay
+                  {activeTab === "crypto" && cryptoWatchlist && (
+                    <div key="tab-crypto" className="k-page-enter">
+                      <CryptoWatchlistPanel
+                        crypto={cryptoWatchlist}
+                        graph={graph}
+                        replay={replay}
+                        role={role}
+                        actorName={session.operatorName}
+                        onAuditUpdated={refreshAudit}
+                      />
+                    </div>
+                  )}
+
+                  {activeTab === "copilot" && (
+                    <div key="tab-copilot" className="k-page-enter">
+                      <CopilotPanel
+                        result={copilotResult}
+                        loading={copilotLoading}
+                        role={role}
+                        onRunQuery={executeCopilot}
+                        onHighlightInGraph={handleInspectAccount}
+                      />
+                    </div>
+                  )}
+
+                  {activeTab === "legal" && alerts && (
+                    <div key="tab-legal" className="k-page-enter">
+                      <LegalRagPanel
+                        caseId={caseMeta?.case_id}
+                        legalRag={legalRag}
+                        alerts={alerts.alerts}
+                        loading={legalLoading}
+                        role={role}
+                        onFetchForAccount={fetchLegalForAccount}
+                        onSearchQuery={searchLegalQuery}
+                        onReviewDossier={() => setActiveTab("evidence")}
+                        onAuditUpdated={refreshAudit}
+                      />
+                    </div>
+                  )}
+
+                  {activeTab === "timeline" && replay && (
+                    <div key="tab-timeline" className="k-page-enter">
+                      <Suspense fallback={<SkeletonLoader />}>
+                        <NetworkTimelinePanel
                           replay={replay}
                           accountTypes={accountTypesMap}
                           role={role}
                         />
-                      </div>
-                    )}
+                      </Suspense>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
 
-                    {activeTab === "freeze" && freezeList && (
-                      <div key="tab-freeze" className="k-page-enter">
-                        <FreezeListPanel
-                          freezeList={freezeList}
-                          whatIf={whatIf}
-                          whatIfCurve={whatIfCurve}
-                          delayHours={delayHours}
-                          onDelayChange={(h) => void updateDelayHours(h)}
-                          role={role}
-                          approving={approving}
-                          lastApproval={lastApproval}
-                          onApproveFreeze={submitFreezeApproval}
-                          holdAsOfDate={holdAsOfDate}
-                          onHoldAsOfChange={(d) => void updateHoldAsOfDate(d)}
-                          onExtendHold={extendHold}
-                          onCoverHoldLegal={coverHoldLegal}
-                          actorName={session.operatorName}
-                          currentUsername={session.username}
-                          onAuditUpdated={refreshAudit}
-                        />
-                      </div>
-                    )}
+          <footer
+            data-testid="synthetic-disclaimer-footer"
+            className="pt-3 pb-1 border-t border-[var(--hairline)] flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--ink-muted)]"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Info className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+              <span>
+                Synthetic demo data — no real persons or institutions. Runs offline on CPU. Verify statutory citations with a legal source.
+              </span>
+            </span>
 
-                    {activeTab === "refunds" &&
-                      (attribution ||
-                        attributionLoading ||
-                        attributionError) && (
-                        <div key="tab-refunds" className="k-page-enter">
-                          <VictimRefundsPanel
-                            attribution={attribution}
-                            comparisonAttribution={comparisonAttribution}
-                            replay={replay}
-                            method={attributionMethod}
-                            role={role}
-                            loading={attributionLoading}
-                            error={attributionError}
-                            onRetry={() => void retryAttribution()}
-                            onMethodChange={(m) =>
-                              void changeAttributionMethod(m)
-                            }
-                            onGenerateReport={requestAttributionReport}
-                            actorName={session.operatorName}
-                            onAuditUpdated={refreshAudit}
-                          />
-                        </div>
-                      )}
-
-                    {activeTab === "agents" && agentsTrace && (
-                      <div key="tab-agents" className="k-page-enter">
-                        <AgentPipelinePanel
-                          agentsTrace={agentsTrace}
-                          role={role}
-                          onGoToFreezeGate={() => setActiveTab("freeze")}
-                        />
-                      </div>
-                    )}
-
-                    {activeTab === "evidence" && evidenceAudit && (
-                      <div key="tab-evidence" className="k-page-enter">
-                        <EvidenceAuditPanel
-                          evidence={evidenceAudit}
-                          role={role}
-                          actorName={session.operatorName}
-                          onVerifyChain={refreshAudit}
-                        />
-                      </div>
-                    )}
-
-                    {activeTab === "crypto" && cryptoWatchlist && (
-                      <div key="tab-crypto" className="k-page-enter">
-                        <CryptoWatchlistPanel
-                          crypto={cryptoWatchlist}
-                          graph={graph}
-                          replay={replay}
-                          role={role}
-                          actorName={session.operatorName}
-                          onAuditUpdated={refreshAudit}
-                        />
-                      </div>
-                    )}
-
-                    {activeTab === "copilot" && (
-                      <div key="tab-copilot" className="k-page-enter">
-                        <CopilotPanel
-                          result={copilotResult}
-                          loading={copilotLoading}
-                          role={role}
-                          onRunQuery={executeCopilot}
-                          onHighlightInGraph={handleInspectAccount}
-                        />
-                      </div>
-                    )}
-
-                    {activeTab === "legal" && alerts && (
-                      <div key="tab-legal" className="k-page-enter">
-                        <LegalRagPanel
-                          caseId={caseMeta?.case_id}
-                          legalRag={legalRag}
-                          alerts={alerts.alerts}
-                          loading={legalLoading}
-                          role={role}
-                          onFetchForAccount={fetchLegalForAccount}
-                          onSearchQuery={searchLegalQuery}
-                          onReviewDossier={() => setActiveTab("evidence")}
-                          onAuditUpdated={refreshAudit}
-                        />
-                      </div>
-                    )}
-
-                    {activeTab === "timeline" && replay && (
-                      <div key="tab-timeline" className="k-page-enter">
-                        <Suspense fallback={<SkeletonLoader />}>
-                          <NetworkTimelinePanel
-                            replay={replay}
-                            accountTypes={accountTypesMap}
-                            role={role}
-                          />
-                        </Suspense>
-                      </div>
-                    )}
-                  </>
-                )}
-              </>
+            {nextAction && (
+              <button
+                type="button"
+                data-testid="contextual-next-action"
+                onClick={() => {
+                  if (nextAction.loadDemoIfEmpty && !caseMeta) {
+                    void loadDemo(nextAction.target);
+                  } else {
+                    setActiveTab(nextAction.target);
+                  }
+                }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] px-2 text-[12px] font-medium text-[var(--ink-muted)] transition-colors hover:text-[var(--violet)]"
+              >
+                <span>Next: {nextAction.label}</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
             )}
-
-            <footer
-              data-testid="synthetic-disclaimer-footer"
-              className="pt-4 pb-2 border-t border-[var(--border)] text-[12px] text-[var(--text-secondary)]"
-            >
-              Synthetic demo data. No real persons or institutions. Runs fully offline on CPU.
-            </footer>
-          </div>
-        </main>
+          </footer>
+        </div>
+      </main>
 
       <GuidedDemoOverlay
         open={guidedOpen}

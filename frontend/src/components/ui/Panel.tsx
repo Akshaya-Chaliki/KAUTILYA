@@ -2,17 +2,20 @@ import React from "react";
 import { cn } from "../../lib/cn";
 
 export interface PanelProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Slightly darker solid surface for a secondary region. Still flat: no shadow, no blur. */
   raised?: boolean;
   padded?: boolean;
 }
 
+/** Solid panel: 6px radius, hairline border, no shadow. Do not nest a Panel inside a Panel. */
 export const Panel = React.forwardRef<HTMLDivElement, PanelProps>(
   ({ className, raised = false, padded = true, children, ...props }, ref) => (
     <div
       ref={ref}
       className={cn(
-        raised ? "glass-strong rounded-[16px]" : "glass",
-        padded && "p-5 md:p-6",
+        "rounded-[var(--r-panel)] border border-[var(--hairline)]",
+        raised ? "bg-[var(--surface-subtle)]" : "bg-[var(--surface)]",
+        padded && "p-4",
         className
       )}
       {...props}
@@ -28,7 +31,7 @@ export const PanelHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   ...props
 }) => (
   <div
-    className={cn("flex items-start justify-between gap-4 mb-4", className)}
+    className={cn("mb-3 flex items-start justify-between gap-4", className)}
     {...props}
   />
 );
@@ -39,7 +42,7 @@ export const PanelTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement>> = ({
 }) => (
   <h3
     className={cn(
-      "text-[16px] font-semibold text-[var(--text-primary)] leading-snug",
+      "text-[15px] font-semibold leading-[22px] text-[var(--text-primary)]",
       className
     )}
     {...props}
@@ -50,7 +53,7 @@ export const PanelDescription: React.FC<
   React.HTMLAttributes<HTMLParagraphElement>
 > = ({ className, ...props }) => (
   <p
-    className={cn("text-[13px] text-[var(--text-secondary)] mt-0.5", className)}
+    className={cn("mt-0.5 text-[13px] leading-5 text-[var(--text-secondary)]", className)}
     {...props}
   />
 );

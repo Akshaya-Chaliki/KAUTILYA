@@ -1,9 +1,11 @@
 import type { GraphEdgeData, GraphNodeData, Role } from "../../api/types";
 import { getEntityDisplay } from "../../utils/entityDirectory";
-import { formatINR, formatPtr, formatScore } from "../../utils/format";
+import { formatINR } from "../../utils/format";
 
-export const CARD_WIDTH = 248;
-export const CARD_HEIGHT = 110;
+export const CARD_WIDTH = 120;
+export const CARD_HEIGHT = 40;
+export const LANE_X_STEP = 200;
+export const LANE_X_START = 100;
 
 export interface RoleVisualStyle {
   tag: string;
@@ -19,80 +21,40 @@ export interface StageColumnInfo {
 }
 
 const STAGE_TITLES: Record<number, string> = {
-  0: "Stage 1 · Victims",
-  1: "Stage 2 · Layer-1 Mules",
-  2: "Stage 3 · Shell Entities",
-  3: "Stage 4 · Suspected Collector",
-  4: "Stage 5 · Off-Ramp",
+  0: "Victims",
+  1: "Mules",
+  2: "Shell firms",
+  3: "Collector",
+  4: "Off-ramp",
 };
 
+function token(name: string, fallback: string): string {
+  if (typeof window === "undefined") return fallback;
+  return (
+    getComputedStyle(document.documentElement).getPropertyValue(name).trim() ||
+    fallback
+  );
+}
+
+/** Left-edge colour carries risk, using the same bands as the alert queue. */
 export function getRoleVisualStyle(
   data: GraphNodeData,
   isTopCollector: boolean
 ): RoleVisualStyle {
-  const cs =
-    typeof window !== "undefined"
-      ? getComputedStyle(document.documentElement)
-      : null;
-  const tok = (name: string, fallback: string) =>
-    cs?.getPropertyValue(name).trim() || fallback;
+  const critical = token("--critical-text", "#C4262E");
+  const high = token("--high-text", "#9A5006");
+  const neutral = token("--hairline-strong", "#8A8FAE");
+  const surface = token("--surface", "#FFFFFF");
 
-  const criticalText = tok("--critical-text", "#A3202F");
-  const criticalSoft = tok("--critical-soft", "#FDE8EA");
-  const criticalBar = tok("--accent-coral", criticalText);
-  const highText = tok("--high-text", "#7A4B00");
-  const highSoft = tok("--high-soft", "#FBF0DC");
-  const infoText = tok("--info-text", "#2F4A9E");
-  const infoSoft = tok("--info-soft", "#E8EEFC");
-  const mutedBg = tok("--surface-muted", "#F7F7F9");
-  const textSecondary = tok("--text-secondary", "#565A66");
-  const borderCol = tok("--border", "#E4E4EA");
+  const isCritical =
+    isTopCollector ||
+    Boolean(data.crypto_offramp?.matched) ||
+    (data.type !== "victim" && data.risk_score >= 90);
+  const isHigh = data.type !== "victim" && data.risk_score >= 70;
+  const accent = isCritical ? critical : isHigh ? high : neutral;
+  const tag = isTopCollector ? "Collector" : data.type;
 
-  if (isTopCollector) {
-    return {
-      tag: "SUSPECTED COLLECTOR",
-      accent: criticalText,
-      border: criticalBar,
-      badgeBg: criticalSoft,
-    };
-  }
-  switch (data.type) {
-    case "victim":
-      return {
-        tag: "VICTIM",
-        accent: textSecondary,
-        border: borderCol,
-        badgeBg: mutedBg,
-      };
-    case "mule":
-      return {
-        tag: "RECIPIENT (MULE)",
-        accent: criticalText,
-        border: criticalBar,
-        badgeBg: criticalSoft,
-      };
-    case "company":
-      return {
-        tag: "SHELL ENTITY",
-        accent: highText,
-        border: highText,
-        badgeBg: highSoft,
-      };
-    case "offramp":
-      return {
-        tag: data.crypto_offramp?.matched ? "CRYPTO OFF-RAMP" : "OFF-RAMP",
-        accent: criticalText,
-        border: criticalBar,
-        badgeBg: criticalSoft,
-      };
-    default:
-      return {
-        tag: "ACCOUNT",
-        accent: infoText,
-        border: infoText,
-        badgeBg: infoSoft,
-      };
-  }
+  return { tag, accent, border: accent, badgeBg: surface };
 }
 
 function escapeXml(raw: string): string {
@@ -109,113 +71,35 @@ function truncateText(text: string, maxLen: number): string {
   return `${text.slice(0, maxLen - 1)}…`;
 }
 
-/**
- * Generate an air-gapped inline SVG card matching the tactical obsidian + cyan + semantic risk aesthetic.
- */
+/** Offline inline-SVG node pill: name, then ID and rupees held. */
 export function buildNodeCardDataUri(
   data: GraphNodeData,
   role: Role,
-  isTopCollector: boolean,
-  isSelected: boolean
+  isTopCollector: boolean
 ): string {
   const style = getRoleVisualStyle(data, isTopCollector);
   const entity = getEntityDisplay(data.id, role);
-  const titleBase =
-    entity.displayName !== entity.idTag
-      ? `${entity.displayName} (${entity.idTag})`
-      : entity.idTag;
-  const titleText = isTopCollector ? `★ ${titleBase}` : titleBase;
+  const surface = token("--surface", "#FFFFFF");
+  const hairline = token("--hairline-strong", "#8A8FAE");
+  const ink = token("--ink", "#14162B");
+  const muted = token("--ink-muted", "#5B5F7A");
+  const font = "system-ui, -apple-system, sans-serif";
 
-  let badgeText = `RISK ${formatScore(data.risk_score)}`;
-  if (isTopCollector) {
-    badgeText = "PRIMARY HUB";
-  } else if (data.crypto_offramp?.matched) {
-    badgeText = data.crypto_offramp.risk_level || "VASP MATCH";
-  } else if (data.type === "victim") {
-    badgeText = "ORIGIN";
-  }
-
-  let subtitleText =
-    entity.secondaryLine ??
-    `In ${formatINR(data.inflow)} · Out ${formatINR(data.outflow)}`;
-  if (!entity.secondaryLine && data.type === "victim") {
-    subtitleText = `Outflow ${formatINR(data.outflow)}`;
-  } else if (
-    data.crypto_offramp?.matched &&
-    !entity.secondaryLine &&
-    data.crypto_offramp.exchange_name
-  ) {
-    subtitleText = truncateText(data.crypto_offramp.exchange_name, 32);
-  }
-
-  const balanceVal =
+  const name = truncateText(entity.displayName, 17);
+  const held =
     typeof data.balance === "number" ? formatINR(data.balance) : "—";
-  const footerLeft =
-    data.type === "victim"
-      ? `Net: ${balanceVal}`
-      : `Held: ${balanceVal}`;
-
-  const cs =
-    typeof window !== "undefined"
-      ? getComputedStyle(document.documentElement)
-      : null;
-  const tok = (name: string, fallback: string) =>
-    cs?.getPropertyValue(name).trim() || fallback;
-
-  const surface = tok("--surface", "#FFFFFF");
-  const borderToken = tok("--border", "#E4E4EA");
-  const textPrimary = tok("--text", "#16171B");
-  const textSecondary = tok("--text-secondary", "#565A66");
-  const linkColor = tok("--link", "#2F4A9E");
-  const criticalText = tok("--critical-text", "#A3202F");
-  const criticalBar = tok("--accent-coral", criticalText);
-
-  let footerRight = `PTR ${formatPtr(data.ptr ?? 0)}`;
-  let footerRightColor = textSecondary;
-
-  if (data.crypto_offramp?.matched) {
-    footerRight = truncateText(
-      data.crypto_offramp.asset || "Digital Asset",
-      18
-    );
-    footerRightColor = criticalText;
-  } else if (data.type === "victim") {
-    footerRight = "Complaint Origin";
-    footerRightColor = textSecondary;
-  } else if (typeof data.dwell_minutes === "number" && data.dwell_minutes <= 60) {
-    footerRight = `PTR ${formatPtr(data.ptr ?? 0)} · ${data.dwell_minutes}m`;
-    footerRightColor = criticalText;
-  } else if (isTopCollector) {
-    footerRight = `PTR ${formatPtr(data.ptr ?? 0)} · Sink`;
-    footerRightColor = linkColor;
-  }
-
-  const borderColor = isSelected ? linkColor : borderToken;
-  const strokeWidth = isSelected ? 2.2 : 1.2;
-  const topBarColor = isSelected
-    ? linkColor
-    : isTopCollector
-      ? criticalBar
-      : style.border;
-  const badgeWidth = Math.max(70, Math.min(116, badgeText.length * 6.6 + 16));
-  const badgeX = CARD_WIDTH - badgeWidth - 12;
-
-  const hasLeftPort = data.type !== "victim";
-  const hasRightPort = data.type !== "offramp";
+  const idLine = truncateText(entity.idTag, 8);
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
-  <rect x="1" y="1" width="${CARD_WIDTH - 2}" height="${CARD_HEIGHT - 2}" rx="12" fill="${surface}" stroke="${borderColor}" stroke-width="${strokeWidth}"/>
-  <rect x="2" y="2" width="${CARD_WIDTH - 4}" height="4" rx="2" fill="${topBarColor}"/>
-  <text x="14" y="24" fill="${style.accent}" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="10" font-weight="700" letter-spacing="0.6">${escapeXml(style.tag)}</text>
-  <rect x="${badgeX}" y="11" width="${badgeWidth}" height="17" rx="8.5" fill="${style.badgeBg}"/>
-  <text x="${badgeX + badgeWidth / 2}" y="23" text-anchor="middle" fill="${isTopCollector ? criticalText : style.accent}" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">${escapeXml(badgeText)}</text>
-  <text x="14" y="48" fill="${textPrimary}" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="13.5" font-weight="700">${escapeXml(truncateText(titleText, 22))}</text>
-  <text x="14" y="66" fill="${textSecondary}" font-family="Inter, system-ui, -apple-system, sans-serif" font-size="12">${escapeXml(truncateText(subtitleText, 30))}</text>
-  <line x1="12" y1="77" x2="${CARD_WIDTH - 12}" y2="77" stroke="${borderToken}" stroke-width="1"/>
-  <text x="14" y="96" fill="${textPrimary}" font-family="ui-monospace, monospace" font-size="12">${escapeXml(truncateText(footerLeft, 18))}</text>
-  <text x="${CARD_WIDTH - 14}" y="96" text-anchor="end" fill="${footerRightColor}" font-family="ui-monospace, monospace" font-size="12" font-weight="600">${escapeXml(truncateText(footerRight, 18))}</text>
-  ${hasLeftPort ? `<circle cx="3" cy="${CARD_HEIGHT / 2}" r="4" fill="${textSecondary}" stroke="${surface}" stroke-width="1.5"/>` : ""}
-  ${hasRightPort ? `<circle cx="${CARD_WIDTH - 3}" cy="${CARD_HEIGHT / 2}" r="4" fill="${linkColor}" stroke="${surface}" stroke-width="1.5"/>` : ""}
+  <clipPath id="c"><rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" rx="6"/></clipPath>
+  <g clip-path="url(#c)">
+    <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="${surface}"/>
+    <rect width="4" height="${CARD_HEIGHT}" fill="${style.accent}"/>
+  </g>
+  <rect x="0.5" y="0.5" width="${CARD_WIDTH - 1}" height="${CARD_HEIGHT - 1}" rx="6" fill="none" stroke="${hairline}"/>
+  <text x="10" y="17" fill="${ink}" font-family="${font}" font-size="11" font-weight="600">${escapeXml(name)}</text>
+  <text x="10" y="31" fill="${muted}" font-family="${font}" font-size="10">${escapeXml(idLine)}</text>
+  <text x="${CARD_WIDTH - 8}" y="31" text-anchor="end" fill="${ink}" font-family="${font}" font-size="10">${escapeXml(held)}</text>
 </svg>`;
 
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
@@ -278,8 +162,8 @@ export function computeLayeredPositions(
     tierBuckets.set(tier, list);
   }
 
-  const xStep = 360;
-  const yStep = 148;
+  const xStep = LANE_X_STEP;
+  const yStep = 64;
   const maxTierCount = Math.max(
     1,
     ...Array.from(tierBuckets.values()).map((b) => b.length)
@@ -317,7 +201,7 @@ export function computeLayeredPositions(
     if (tier === 0 || bucket.length >= maxTierCount) {
       bucket.forEach((node, idx) => {
         positions[node.id] = {
-          x: tier * xStep + 150,
+          x: tier * xStep + LANE_X_START,
           y: defaultStartY + idx * yStep,
         };
       });
@@ -342,7 +226,7 @@ export function computeLayeredPositions(
 
       bucket.forEach((node, idx) => {
         positions[node.id] = {
-          x: tier * xStep + 150,
+          x: tier * xStep + LANE_X_START,
           y: desiredYs[idx],
         };
       });

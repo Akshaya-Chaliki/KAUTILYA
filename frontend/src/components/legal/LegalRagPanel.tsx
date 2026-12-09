@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -22,9 +22,9 @@ import type {
   Role,
 } from "../../api/types";
 import { getEntityDisplay } from "../../utils/entityDirectory";
+import { copyText } from "../../utils/Clipboard.ts";
 import { maskAccountId } from "../../utils/rbac";
-import { formatShortHash } from "../common/CopyHash";
-import { PageHeader } from "../common/SkeletonLoader";
+import { HashChip, RiskPill } from "../forensic/primitives";
 import { emitToast } from "../common/Toast";
 import { Dialog, DrawerContent } from "../ui";
 
@@ -40,42 +40,16 @@ interface LegalRagPanelProps {
   onAuditUpdated?: () => Promise<void>;
 }
 
-function getRiskLabel(score: number): { label: string; cls: string } {
-  if (score >= 90) {
-    return {
-      label: "Critical",
-      cls: "bg-[var(--critical-soft)] text-[var(--critical-text)]",
-    };
-  }
-  if (score >= 70) {
-    return {
-      label: "High",
-      cls: "bg-[var(--high-soft)] text-[var(--high-text)]",
-    };
-  }
-  return {
-    label: "Standard",
-    cls: "bg-[var(--surface-muted)] text-[var(--text-secondary)]",
-  };
-}
+const PANEL = "rounded-md border border-[var(--border)] bg-[var(--surface)]";
 
 function getMatchStrength(score: number): { label: string; cls: string } {
   if (score >= 0.35) {
-    return {
-      label: "Strong match",
-      cls: "bg-[var(--safe-soft)] text-[var(--safe-text)]",
-    };
+    return { label: "Strong match", cls: "bg-[var(--safe-soft)] text-[var(--safe-text)]" };
   }
   if (score >= 0.18) {
-    return {
-      label: "Moderate match",
-      cls: "bg-[var(--info-soft)] text-[var(--info-text)]",
-    };
+    return { label: "Moderate match", cls: "bg-[var(--info-soft)] text-[var(--info-text)]" };
   }
-  return {
-    label: "Partial match",
-    cls: "bg-[var(--surface-muted)] text-[var(--text-secondary)]",
-  };
+  return { label: "Partial match", cls: "bg-[var(--surface-muted)] text-[var(--text-secondary)]" };
 }
 
 function highlightTerms(text: string, terms: string[]): React.ReactNode {
@@ -123,6 +97,15 @@ function traceSignalForHit(
   return null;
 }
 
+const Tag: React.FC<{ className: string; children: React.ReactNode }> = ({
+  className,
+  children,
+}) => (
+  <span className={`text-meta font-medium px-1.5 py-0.5 rounded ${className}`}>
+    {children}
+  </span>
+);
+
 export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
   caseId,
   legalRag,
@@ -147,8 +130,8 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
   );
   const [addingId, setAddingId] = useState<string | null>(null);
   const [copiedCitation, setCopiedCitation] = useState(false);
-  const [copiedHash, setCopiedHash] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     if (legalRag?.saved_citations) {
@@ -219,23 +202,16 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
     }
   };
 
-  const handleCopyCitation = (c: LegalCitation) => {
+  const handleCopyCitation = async (c: LegalCitation) => {
     const title = `${c.act || c.document}${c.section_number ? `, Section ${c.section_number}` : ""} — ${c.heading || c.section}`;
     const text = `${title}\n${c.text}\nSource: ${c.source_file || c.document} (${c.amended_up_to || "As on file"}) · SHA-256: ${c.sha256 || c.chunk_id}`;
-    void navigator.clipboard?.writeText(text);
+    if (!(await copyText(text))) {
+      emitToast({ title: "Could not copy citation", detail: title, tone: "info" });
+      return;
+    }
     setCopiedCitation(true);
-    emitToast({
-      title: "Citation copied",
-      detail: title,
-      tone: "info",
-    });
+    emitToast({ title: "Citation copied", detail: title, tone: "info" });
     window.setTimeout(() => setCopiedCitation(false), 1500);
-  };
-
-  const handleCopyHash = (hash: string) => {
-    void navigator.clipboard?.writeText(hash);
-    setCopiedHash(true);
-    window.setTimeout(() => setCopiedHash(false), 1500);
   };
 
   const handleAddToDossier = async (c: LegalCitation) => {
@@ -264,6 +240,15 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
     }
   };
 
+  // Arrow keys move both the selection and the keyboard focus. Moving focus is
+  // what lets a second Arrow press continue from the new row.
+  const moveTo = (idx: number) => {
+    const target = filteredCitations[idx];
+    if (!target) return;
+    setSelectedChunkId(target.chunk_id);
+    optionRefs.current[idx]?.focus();
+  };
+
   const handleListKeyDown = (
     e: React.KeyboardEvent,
     idx: number,
@@ -271,13 +256,10 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
   ) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      const next =
-        filteredCitations[Math.min(filteredCitations.length - 1, idx + 1)];
-      if (next) setSelectedChunkId(next.chunk_id);
+      moveTo(Math.min(filteredCitations.length - 1, idx + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      const prev = filteredCitations[Math.max(0, idx - 1)];
-      if (prev) setSelectedChunkId(prev.chunk_id);
+      moveTo(Math.max(0, idx - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
       setSelectedChunkId(chunkId);
@@ -289,11 +271,11 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
     if (!selectedCitation) {
       return (
         <div className="p-6 text-center space-y-2">
-          <BookOpen className="w-6 h-6 mx-auto text-[var(--text-secondary)]" />
-          <p className="text-[14px] font-medium text-[var(--text)]">
+          <BookOpen className="w-6 h-6 mx-auto text-[var(--text-secondary)]" aria-hidden="true" />
+          <p className="text-body font-medium text-[var(--text)]">
             No provision selected
           </p>
-          <p className="text-[13px] text-[var(--text-secondary)]">
+          <p className="text-body text-[var(--text-secondary)]">
             Select a matched provision to read its full clauses and record it in
             the case dossier.
           </p>
@@ -308,57 +290,38 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
     const canAdd = role !== "viewer" && Boolean(caseId);
 
     return (
-      <div className="flex flex-col h-full">
-        {/* Reader Header */}
+      <div className="flex flex-col h-full min-h-0">
         <div className="p-4 border-b border-[var(--border)] space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--link)]">
+            <span className="text-label font-medium text-[var(--link)]">
               {selectedCitation.act || selectedCitation.document}
             </span>
-            <span className="text-[12px] font-mono px-2 py-0.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]">
+            <span className="text-label text-[var(--text-secondary)]">
               Rank {selectedCitation.rank}
             </span>
           </div>
-          <h2 className="text-[17px] font-semibold text-[var(--text)] leading-snug">
+          <h2 className="text-section font-semibold text-[var(--text)] leading-snug">
             {selectedCitation.section_number
               ? `Section ${selectedCitation.section_number} · ${selectedCitation.heading || selectedCitation.section}`
               : selectedCitation.heading || selectedCitation.section}
           </h2>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-[var(--text-secondary)]">
             <span>
-              Source:{" "}
+              Source{" "}
               <code className="font-mono text-[var(--text)]">
                 {selectedCitation.source_file || `${selectedCitation.document}.txt`}
               </code>
             </span>
             {selectedCitation.amended_up_to && (
-              <span>· {selectedCitation.amended_up_to}</span>
+              <span>{selectedCitation.amended_up_to}</span>
             )}
           </div>
           {selectedCitation.sha256 && (
-            <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-              <span>SHA-256:</span>
-              <code className="font-mono text-[var(--text)]">
-                {formatShortHash(selectedCitation.sha256)}
-              </code>
-              <button
-                type="button"
-                onClick={() => handleCopyHash(selectedCitation.sha256!)}
-                aria-label="Copy provision SHA-256 hash"
-                className="p-1 rounded hover:bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--link)]"
-              >
-                {copiedHash ? (
-                  <Check className="w-3.5 h-3.5 text-[var(--safe)]" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
+            <HashChip hash={selectedCitation.sha256} label="SHA-256" />
           )}
         </div>
 
-        {/* Reader Body — 15px, 1.65 line-height, ~70ch */}
-        <div className="p-5 flex-1 overflow-y-auto space-y-3">
+        <div className="p-4 flex-1 overflow-y-auto">
           <div className="max-w-[70ch] space-y-3 text-[15px] leading-[1.65] text-[var(--text)]">
             {clauses.map((clause, idx) => (
               <p key={idx}>
@@ -368,18 +331,17 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
           </div>
         </div>
 
-        {/* Reader Disclaimer & Actions */}
-        <div className="border-t border-[var(--border)] p-4 space-y-3 bg-[var(--surface-muted)]">
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-            <Info className="w-3.5 h-3.5 shrink-0 text-[var(--link)]" />
+        <div className="border-t border-[var(--border)] p-4 space-y-3">
+          <div className="flex items-center gap-2 text-label text-[var(--text-secondary)]">
+            <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>Retrieved text for officer review. Not legal advice.</span>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => handleCopyCitation(selectedCitation)}
-              className="k-btn-secondary !h-9 px-3 text-[13px]"
+              onClick={() => void handleCopyCitation(selectedCitation)}
+              className="k-btn-secondary px-3 text-label"
             >
               {copiedCitation ? (
                 <>
@@ -399,7 +361,7 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
               data-testid="add-to-dossier-btn"
               disabled={!canAdd || isSaved || addingId === selectedCitation.chunk_id}
               onClick={() => void handleAddToDossier(selectedCitation)}
-              className="k-btn-primary !h-9 px-3.5 text-[13px]"
+              className="k-btn-primary px-3 text-label"
             >
               {addingId === selectedCitation.chunk_id ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -422,69 +384,71 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
     );
   };
 
+  const actChip = (active: boolean) =>
+    `px-2.5 h-7 rounded text-label font-medium ${active
+      ? "bg-[var(--selected)] text-[var(--link)]"
+      : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+    }`;
+
   return (
     <section aria-label="Legal RAG statute citations" className="space-y-4">
-      <PageHeader
-        eyebrow="Step 4 · Air-Gapped Statutory Retrieval"
-        title="Legal RAG Citations"
-        description="Inspect offline-indexed Indian statutory provisions for flagged accounts. Officers select and record citations manually into the case dossier."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-medium bg-[var(--safe-soft)] text-[var(--safe-text)] border border-[var(--success-border)]">
-              <WifiOff className="w-3.5 h-3.5" />
-              <span>Offline</span>
-            </span>
-            <span
-              data-testid="legal-chunks-count"
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[12px] font-mono bg-[var(--surface)] border border-[var(--border)] text-[var(--text)]"
-            >
-              {legalRag?.total_chunks_indexed ?? 0} chunks indexed
-            </span>
-          </div>
-        }
-      />
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1 max-w-3xl">
+          <h2 className="text-title font-semibold text-[var(--text)]">
+            Legal RAG Citations
+          </h2>
+          <p className="text-body text-[var(--text-secondary)]">
+            Inspect offline-indexed Indian statutory provisions for flagged
+            accounts. Officers select and record citations manually into the
+            case dossier.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-label text-[var(--text-secondary)]">
+          <span className="inline-flex items-center gap-1.5">
+            <WifiOff className="w-3.5 h-3.5" aria-hidden="true" />
+            Offline
+          </span>
+          <span data-testid="legal-chunks-count">
+            {legalRag?.total_chunks_indexed ?? 0} chunks indexed
+          </span>
+        </div>
+      </header>
 
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-[var(--radius-card)] bg-[var(--critical-soft)] border border-[var(--critical-border)] px-4 py-3 text-[13px] text-[var(--critical-text)] flex items-center gap-2"
+          className="rounded-md bg-[var(--critical-soft)] border border-[var(--critical-border)] px-3 py-2 text-body text-[var(--critical-text)] flex items-center gap-2"
         >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* 3-COLUMN WORKSPACE (>=1440px: 280px | 1fr | 420px; <=1366px: 280px | 1fr + slide-over) */}
       <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] min-[1440px]:grid-cols-[280px_minmax(0,1fr)_420px] gap-4 items-start">
-        {/* LEFT (280px): CASE EVIDENCE */}
-        <aside
-          aria-label="Case evidence and search"
-          className="k-card space-y-4"
-        >
-          <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
-            Case Evidence
-          </div>
+        <aside aria-label="Case evidence and search" className={`${PANEL} p-4 space-y-4`}>
+          <h3 className="text-section font-semibold text-[var(--text)]">
+            Case evidence
+          </h3>
 
           <div className="space-y-1.5">
             <label
               htmlFor="legal-account-select"
-              className="block text-[13px] font-medium text-[var(--text)]"
+              className="block text-label font-medium text-[var(--text)]"
             >
-              Flagged Account
+              Flagged account
             </label>
             <select
               id="legal-account-select"
               value={selectedAcct}
               onChange={(e) => void handleAccountSelect(e.target.value)}
-              className="w-full h-9 px-2.5 text-[13px]"
+              className="w-full"
             >
               {alerts.map((a) => {
                 const disp = getEntityDisplay(a.account_id, role);
-                const risk = getRiskLabel(a.risk_score);
                 return (
                   <option key={a.account_id} value={a.account_id}>
                     {disp.displayName} ({maskAccountId(a.account_id, role)}) ·{" "}
-                    {a.role} · {risk.label}
+                    {a.role} · {a.risk_score.toFixed(1)}
                   </option>
                 );
               })}
@@ -492,62 +456,51 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
           </div>
 
           {activeAlert && (
-            <div className="space-y-2.5 pt-2 border-t border-[var(--border)]">
+            <div className="space-y-2 pt-3 border-t border-[var(--border)]">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[12px] font-medium text-[var(--text-secondary)]">
-                  Triggered Signals
+                <span className="text-label font-medium text-[var(--text-secondary)]">
+                  Triggered signals
                 </span>
-                <span
-                  className={`text-[12px] font-medium px-2 py-0.5 rounded-full ${getRiskLabel(activeAlert.risk_score).cls}`}
-                >
-                  {getRiskLabel(activeAlert.risk_score).label} ·{" "}
-                  {activeAlert.risk_score.toFixed(1)}
-                </span>
+                <RiskPill score={activeAlert.risk_score} />
               </div>
 
-              <div className="space-y-1.5">
+              <ul className="divide-y divide-[var(--border)]">
                 {activeAlert.rules.map((r) => (
-                  <div
-                    key={r.name}
-                    className="p-2.5 rounded-[var(--radius-control)] bg-[var(--surface-muted)] border border-[var(--border)] space-y-0.5"
-                  >
-                    <div className="text-[12px] font-semibold text-[var(--text)]">
+                  <li key={r.name} className="py-1.5 space-y-0.5">
+                    <div className="text-label font-semibold text-[var(--text)]">
                       {r.name.replace(/_/g, " ")}
                     </div>
-                    <div className="text-[12px] text-[var(--text-secondary)] leading-snug">
+                    <div className="text-label text-[var(--text-secondary)] leading-snug">
                       {r.reason}
                     </div>
-                  </div>
+                  </li>
                 ))}
-
                 {activeAlert.shap_reasons.slice(0, 3).map((s) => (
-                  <div
+                  <li
                     key={s.feature}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[var(--radius-control)] bg-[var(--surface-muted)] border border-[var(--border)] text-[12px]"
+                    className="py-1.5 flex items-center justify-between gap-2 text-label"
                   >
                     <span className="font-mono text-[var(--text-secondary)] truncate">
                       {s.feature}
                     </span>
-                    <span className="font-mono font-semibold text-[var(--text)] shrink-0">
-                      {typeof s.value === "number"
-                        ? s.value.toFixed(2)
-                        : String(s.value)}
+                    <span className="font-semibold text-[var(--text)] shrink-0 tabular-nums">
+                      {typeof s.value === "number" ? s.value.toFixed(2) : String(s.value)}
                     </span>
-                  </div>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           )}
 
           <form
             onSubmit={(e) => void handleSearch(e)}
-            className="space-y-2 pt-2 border-t border-[var(--border)]"
+            className="space-y-2 pt-3 border-t border-[var(--border)]"
           >
             <label
               htmlFor="legal-custom-query"
-              className="block text-[13px] font-medium text-[var(--text)]"
+              className="block text-label font-medium text-[var(--text)]"
             >
-              Direct Statute Search
+              Direct statute search
             </label>
             <input
               id="legal-custom-query"
@@ -555,12 +508,12 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
               value={customQuery}
               onChange={(e) => setCustomQuery(e.target.value)}
               placeholder="e.g. provisional attachment"
-              className="w-full h-9 px-3 text-[13px]"
+              className="w-full"
             />
             <button
               type="submit"
               disabled={loading || !customQuery.trim()}
-              className="k-btn-primary w-full !h-9 text-[13px]"
+              className="k-btn-primary w-full text-label"
             >
               {loading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -572,18 +525,17 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
           </form>
         </aside>
 
-        {/* CENTRE: MATCHED PROVISIONS */}
-        <div className="k-card space-y-4 min-w-0">
+        <div className={`${PANEL} p-4 space-y-3 min-w-0`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
-              Matched Provisions ({filteredCitations.length})
-            </div>
-
+            <h3 className="text-section font-semibold text-[var(--text)]">
+              Matched provisions ({filteredCitations.length})
+            </h3>
             {legalRag && (
               <button
                 type="button"
+                aria-expanded={showExplain}
                 onClick={() => setShowExplain((v) => !v)}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--link)] hover:underline"
+                className="inline-flex items-center gap-1 text-label font-medium text-[var(--link)] hover:underline"
               >
                 <span>How this was retrieved</span>
                 {showExplain ? (
@@ -595,21 +547,17 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
             )}
           </div>
 
-          {/* Act Filter Chips (only acts actually indexed) */}
           {indexedActs.length > 0 && (
             <div
               role="group"
               aria-label="Filter by indexed act"
-              className="flex flex-wrap items-center gap-1.5"
+              className="flex flex-wrap items-center gap-1"
             >
               <button
                 type="button"
+                aria-pressed={actFilter === "all"}
                 onClick={() => setActFilter("all")}
-                className={`px-2.5 py-1 rounded-full text-[12px] font-medium border transition-colors ${
-                  actFilter === "all"
-                    ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
-                    : "bg-[var(--surface-muted)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text)]"
-                }`}
+                className={actChip(actFilter === "all")}
               >
                 All acts
               </button>
@@ -617,12 +565,9 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
                 <button
                   key={a.document}
                   type="button"
+                  aria-pressed={actFilter === a.document}
                   onClick={() => setActFilter(a.document)}
-                  className={`px-2.5 py-1 rounded-full text-[12px] font-medium border transition-colors ${
-                    actFilter === a.document
-                      ? "bg-[var(--primary)] text-[var(--on-primary)] border-transparent"
-                      : "bg-[var(--surface-muted)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text)]"
-                  }`}
+                  className={actChip(actFilter === a.document)}
                 >
                   {a.document.toUpperCase().replace(/_/g, " ")} ({a.chunk_count})
                 </button>
@@ -630,12 +575,9 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
             </div>
           )}
 
-          {/* Collapsible Retrieval Explanation (raw TF-IDF score + executed query) */}
           {showExplain && legalRag && (
-            <div className="p-3 rounded-[var(--radius-control)] bg-[var(--surface-muted)] border border-[var(--border)] space-y-2 text-[12px]">
-              <div className="font-medium text-[var(--text)]">
-                Executed TF-IDF Query
-              </div>
+            <div className="py-2 border-y border-[var(--border)] space-y-2 text-label">
+              <div className="font-medium text-[var(--text)]">Executed TF-IDF query</div>
               <code className="block font-mono text-[var(--text-secondary)] break-words">
                 &quot;{legalRag.query_used}&quot;
               </code>
@@ -644,12 +586,9 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
                 not probability or legal confidence.
               </p>
               {filteredCitations.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
+                <div className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums text-[var(--text)]">
                   {filteredCitations.map((c) => (
-                    <span
-                      key={c.chunk_id}
-                      className="font-mono px-2 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[var(--text)]"
-                    >
+                    <span key={c.chunk_id}>
                       Rank {c.rank}: {c.score.toFixed(4)}
                     </span>
                   ))}
@@ -658,43 +597,45 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
             </div>
           )}
 
-          {/* States: Loading / Empty / No-Match / List */}
           {loading ? (
             <div
               data-testid="legal-loading"
               className="py-12 text-center space-y-2 text-[var(--text-secondary)]"
             >
               <Loader2 className="w-6 h-6 animate-spin mx-auto text-[var(--primary)]" />
-              <p className="text-[13px]">Retrieving matching provisions...</p>
+              <p className="text-body">Retrieving matching provisions...</p>
             </div>
           ) : !legalRag ? (
             <div className="py-12 text-center space-y-2">
-              <BookOpen className="w-6 h-6 mx-auto text-[var(--text-secondary)]" />
-              <p className="text-[14px] font-medium text-[var(--text)]">
+              <BookOpen className="w-6 h-6 mx-auto text-[var(--text-secondary)]" aria-hidden="true" />
+              <p className="text-body font-medium text-[var(--text)]">
                 Select a flagged account or search statutes
               </p>
-              <p className="text-[13px] text-[var(--text-secondary)]">
+              <p className="text-body text-[var(--text-secondary)]">
                 No retrieval query has been run yet.
               </p>
             </div>
           ) : filteredCitations.length === 0 ? (
             <div
               data-testid="legal-no-match"
-              className="py-10 px-4 text-center rounded-[var(--radius-control)] bg-[var(--surface-muted)] border border-[var(--border)] space-y-2"
+              className="py-10 px-4 text-center space-y-2"
             >
-              <p className="text-[14px] font-medium text-[var(--text)]">
+              <p className="text-body font-medium text-[var(--text)]">
                 No provisions matched well enough
               </p>
-              <p className="text-[13px] text-[var(--text-secondary)] max-w-md mx-auto">
+              <p className="text-body text-[var(--text-secondary)] max-w-md mx-auto">
                 No indexed statute section scored above the retrieval threshold
                 for this query. Try different legal terms or switch the act filter.
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5" role="listbox" aria-label="Matched provisions">
+            <div
+              className="divide-y divide-[var(--border)]"
+              role="listbox"
+              aria-label="Matched provisions"
+            >
               {filteredCitations.map((hit, idx) => {
-                const isSelected =
-                  selectedCitation?.chunk_id === hit.chunk_id;
+                const isSelected = selectedCitation?.chunk_id === hit.chunk_id;
                 const strength = getMatchStrength(hit.score);
                 const tracedSignal = traceSignalForHit(hit, activeAlert);
                 const isSaved = savedCitations.some(
@@ -704,71 +645,70 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
                 return (
                   <button
                     key={hit.chunk_id}
+                    ref={(el) => {
+                      optionRefs.current[idx] = el;
+                    }}
                     type="button"
                     role="option"
                     aria-selected={isSelected}
+                    tabIndex={isSelected ? 0 : -1}
                     data-testid={`legal-hit-${idx}`}
                     onClick={() => {
                       setSelectedChunkId(hit.chunk_id);
                       if (window.innerWidth < 1440) setDrawerOpen(true);
                     }}
-                    onKeyDown={(e) =>
-                      handleListKeyDown(e, idx, hit.chunk_id)
-                    }
-                    className={`w-full text-left p-3.5 rounded-[var(--radius-card)] border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] space-y-2 ${
-                      isSelected
-                        ? "bg-[var(--selected)] border-[var(--primary)]"
-                        : "bg-[var(--surface)] border-[var(--border)] hover:bg-[var(--surface-muted)]"
-                    }`}
+                    onKeyDown={(e) => handleListKeyDown(e, idx, hit.chunk_id)}
+                    className={`w-full text-left px-2 py-2.5 space-y-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${isSelected
+                      ? "bg-[var(--selected)]"
+                      : "hover:bg-[var(--surface-muted)]"
+                      }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <span className="text-[12px] font-mono font-semibold text-[var(--link)]">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0 text-label">
+                        <span className="font-semibold text-[var(--link)] tabular-nums">
                           Rank {hit.rank}
                         </span>
-                        <span className="text-[12px] text-[var(--text-secondary)] truncate">
+                        <span className="text-[var(--text-secondary)] truncate">
                           {hit.act || hit.document}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {isSaved && (
-                          <span className="text-[12px] font-medium px-2 py-0.5 rounded-full bg-[var(--safe-soft)] text-[var(--safe-text)]">
+                          <Tag className="bg-[var(--safe-soft)] text-[var(--safe-text)]">
                             In dossier
-                          </span>
+                          </Tag>
                         )}
-                        <span
-                          className={`text-[12px] font-medium px-2 py-0.5 rounded-full ${strength.cls}`}
-                        >
-                          {strength.label}
-                        </span>
+                        <Tag className={strength.cls}>{strength.label}</Tag>
                       </div>
                     </div>
 
-                    <div className="text-[14px] font-semibold text-[var(--text)] leading-snug">
+                    <div className="text-body font-semibold text-[var(--text)] leading-snug">
                       {hit.section_number
                         ? `Section ${hit.section_number} · ${hit.heading || hit.section}`
                         : hit.heading || hit.section}
                     </div>
 
-                    <p className="text-[13px] text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+                    <p className="text-label text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
                       {highlightTerms(hit.text, hit.matched_terms ?? [])}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      {tracedSignal && (
-                        <span className="text-[12px] px-2 py-0.5 rounded-full bg-[var(--info-soft)] text-[var(--info-text)] font-medium">
-                          Signal: {tracedSignal}
-                        </span>
-                      )}
-                      {(hit.matched_terms ?? []).map((term) => (
-                        <span
-                          key={term}
-                          className="text-[12px] font-mono px-2 py-0.5 rounded-full bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)]"
-                        >
-                          {term}
-                        </span>
-                      ))}
-                    </div>
+                    {(tracedSignal || (hit.matched_terms ?? []).length > 0) && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {tracedSignal && (
+                          <Tag className="bg-[var(--info-soft)] text-[var(--info-text)]">
+                            Signal: {tracedSignal}
+                          </Tag>
+                        )}
+                        {(hit.matched_terms ?? []).map((term) => (
+                          <span
+                            key={term}
+                            className="text-meta font-mono text-[var(--text-secondary)]"
+                          >
+                            {term}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </button>
                 );
               })}
@@ -776,23 +716,20 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
           )}
         </div>
 
-        {/* RIGHT (420px on >=1440px): PROVISION READER */}
-        <div className="hidden min-[1440px]:flex flex-col k-card !p-0 overflow-hidden sticky top-12 max-h-[calc(100vh-9rem)]">
+        <div className={`hidden min-[1440px]:flex flex-col ${PANEL} overflow-hidden sticky top-12 max-h-[calc(100vh-9rem)]`}>
           {renderReader()}
         </div>
       </div>
 
-      {/* Slide-over Provision Reader at <=1366px */}
       <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
         <DrawerContent className="p-0 bg-[var(--surface)] border-l border-[var(--border)] max-w-lg w-full">
           {renderReader()}
         </DrawerContent>
       </Dialog>
 
-      {/* BOTTOM BAR */}
-      <div className="k-card !py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-[13px] text-[var(--text)]">
-          <ShieldCheck className="w-4 h-4 text-[var(--safe)]" />
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border)]">
+        <div className="flex items-center gap-2 text-body text-[var(--text)]">
+          <ShieldCheck className="w-4 h-4 text-[var(--safe)]" aria-hidden="true" />
           <span data-testid="legal-dossier-count">
             <strong>{savedCitations.length}</strong>{" "}
             {savedCitations.length === 1 ? "citation" : "citations"} selected
@@ -804,7 +741,7 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
           <button
             type="button"
             onClick={onReviewDossier}
-            className="k-btn-primary !h-9 px-4 text-[13px]"
+            className="k-btn-primary px-3"
           >
             <span>Review in dossier</span>
           </button>

@@ -14,9 +14,6 @@ interface NodeInspectorProps {
   onClose: () => void;
 }
 
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
 export const NodeInspector: React.FC<NodeInspectorProps> = ({
   detail,
   loading,
@@ -25,8 +22,10 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
   onClose,
 }) => {
   const isOpen = loading || Boolean(detail);
-  const panelRef = useRef<HTMLElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen) return;
@@ -34,34 +33,18 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
     closeBtnRef.current?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
         e.preventDefault();
-        onClose();
-        return;
-      }
-      if (e.key === "Tab" && panelRef.current) {
-        const focusables = Array.from(
-          panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-        );
-        if (focusables.length === 0) return;
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+        closeRef.current();
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      prevFocus?.focus?.();
+      if (prevFocus?.isConnected) prevFocus.focus();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
@@ -71,97 +54,78 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
 
   const riskBadgeClass =
     detail?.risk_level === "HIGH"
-      ? "bg-[var(--critical-soft)] text-[var(--critical)] border-[var(--critical-border)]"
+      ? "bg-[var(--critical-tint)] text-[var(--critical-text)]"
       : detail?.risk_level === "MEDIUM"
-        ? "bg-[var(--high-soft)] text-[var(--high)] border-[var(--high-border)]"
-        : "bg-[var(--safe-soft)] text-[var(--safe)] border-[var(--success-border)]";
+        ? "bg-[var(--high-tint)] text-[var(--high-text)]"
+        : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]";
+
+  const ready = !loading && detail && entityInfo;
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-[var(--backdrop-scrim)] flex items-center justify-center p-3 sm:p-5"
-      onClick={onClose}
+    <aside
+      role="dialog"
+      aria-label="Node forensic inspector"
+      data-testid="node-inspector-panel"
+      className="k-float-glass absolute bottom-2 right-2 top-2 z-20 flex w-[320px] max-w-[calc(100%-16px)] flex-col overflow-hidden"
     >
-      <aside
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Node forensic inspector"
-        data-testid="node-inspector-panel"
-        onClick={(e) => e.stopPropagation()}
-        className="w-[90vw] max-w-[1400px] max-h-[85vh] k-glass-3 k-modal-enter flex flex-col overflow-hidden"
-      >
-        {/* Full-Width Sticky Header */}
-        <div className="sticky top-0 z-10 bg-[var(--surface-muted)] border-b border-[var(--border)] px-6 py-4 flex items-start justify-between gap-4 shrink-0">
-          {loading || !detail || !entityInfo ? (
-            <div className="space-y-1.5">
-              <div className="h-5 w-48 rounded bg-[var(--surface-muted)] animate-pulse" />
-              <div className="h-4 w-64 rounded bg-[var(--surface-muted)] animate-pulse" />
-            </div>
-          ) : (
-            <div className="space-y-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-bold text-[var(--text)]">
-                  {entityInfo.displayName}
-                </h2>
-                <code className="text-xs font-mono px-2 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text)]">
-                  {entityInfo.idTag}
-                </code>
-                <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[var(--surface-muted)] text-[var(--text)] capitalize">
-                  {detail.role}
-                </span>
-                {isTopCollector && (
-                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[var(--selected)] text-[var(--link)]">
-                    Suspected Collector
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
-                {entityInfo.secondaryLine && (
-                  <span>{entityInfo.secondaryLine}</span>
-                )}
-                {entityInfo.secondaryLine && <span>·</span>}
-                <span
-                  className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold ${riskBadgeClass}`}
-                >
-                  {detail.risk_level} RISK
-                </span>
-              </div>
-            </div>
-          )}
-
-          <button
-            ref={closeBtnRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close node inspector"
-            className="p-2 rounded-xl bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--focus)] shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* 3-Column Wide Body: Evidence -> Reasoning -> Law */}
-        {loading || !detail || !entityInfo ? (
-          <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-5">
-            {[0, 1, 2].map((col) => (
-              <div key={col} className="space-y-3">
-                <div className="h-4 w-32 rounded bg-[var(--surface-muted)] k-shimmer" />
-                <div className="h-32 rounded-xl bg-[var(--surface-muted)] k-shimmer" />
-                <div className="h-28 rounded-xl bg-[var(--surface-muted)] k-shimmer" />
-              </div>
-            ))}
+      <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[var(--hairline)] px-3 py-2.5">
+        {!ready ? (
+          <div className="space-y-1.5" aria-label="Loading account">
+            <div className="h-4 w-40 rounded bg-[var(--surface-subtle)] k-shimmer" />
+            <div className="h-3 w-52 rounded bg-[var(--surface-subtle)] k-shimmer" />
           </div>
         ) : (
-          <div className="k-inspector-grid flex-1 min-h-0 overflow-y-auto xl:overflow-hidden px-6 py-5">
-            <EntitySnapshot detail={detail} entityInfo={entityInfo} />
-            <FlagReasoning
-              rules={detail.rules}
-              shapReasons={detail.shap_reasons}
-            />
-            <LegalCitations citations={detail.legal_citations} />
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+                {entityInfo.displayName}
+              </h2>
+              <code className="font-mono text-[12px] text-[var(--ink-muted)]">
+                {entityInfo.idTag}
+              </code>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className={`rounded-[var(--r-input)] px-1.5 py-0.5 font-semibold ${riskBadgeClass}`}>
+                {detail.risk_level} RISK
+              </span>
+              <span className="capitalize text-[var(--ink-muted)]">{detail.role}</span>
+              {isTopCollector && (
+                <span className="rounded-[var(--r-input)] bg-[var(--violet-tint)] px-1.5 py-0.5 font-medium text-[var(--ink)]">
+                  Suspected Collector
+                </span>
+              )}
+            </div>
+            {entityInfo.secondaryLine && (
+              <div className="text-[12px] text-[var(--ink-muted)]">
+                {entityInfo.secondaryLine}
+              </div>
+            )}
           </div>
         )}
-      </aside>
-    </div>
+
+        <button
+          ref={closeBtnRef}
+          type="button"
+          onClick={onClose}
+          aria-label="Close node inspector"
+          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--r-input)] text-[var(--ink-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      {ready ? (
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-3">
+          <EntitySnapshot detail={detail} entityInfo={entityInfo} />
+          <FlagReasoning rules={detail.rules} shapReasons={detail.shap_reasons} />
+          <LegalCitations citations={detail.legal_citations} />
+        </div>
+      ) : (
+        <div className="space-y-3 p-3">
+          <div className="h-32 rounded-[var(--r-panel)] bg-[var(--surface-subtle)] k-shimmer" />
+          <div className="h-28 rounded-[var(--r-panel)] bg-[var(--surface-subtle)] k-shimmer" />
+        </div>
+      )}
+    </aside>
   );
 };

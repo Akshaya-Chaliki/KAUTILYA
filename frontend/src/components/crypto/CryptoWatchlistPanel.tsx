@@ -3,9 +3,11 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
-  Coins,
+  ChevronDown,
+  ChevronRight,
   Copy,
   FileText,
+  Info,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -17,13 +19,15 @@ import type {
   ReplayResponse,
   Role,
 } from "../../api/types";
-import { formatIstTimestamp, getEntityDisplay } from "../../utils/entityDirectory";
+import {
+  formatIstTimestamp,
+  getEntityDisplay,
+} from "../../utils/entityDirectory";
 import { formatINR } from "../../utils/format";
 import { maskAccountId, shouldMaskPii } from "../../utils/rbac";
 import { EntityLabel } from "../common/EntityLabel";
 import { Logo } from "../common/Logo";
 import { ReportPdfActions } from "../common/ReportPdfActions";
-import { PageHeader } from "../common/SkeletonLoader";
 import { emitToast } from "../common/Toast";
 
 interface CryptoWatchlistPanelProps {
@@ -64,6 +68,7 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
       ""
   );
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [strExpanded, setStrExpanded] = useState<boolean>(false);
 
   const isViewer = shouldMaskPii(role);
 
@@ -119,6 +124,10 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
     });
 
     return [...list].sort((a, b) => {
+      // Matched-in-case entries always sort first
+      const aMatched = a.matched && a.in_case;
+      const bMatched = b.matched && b.in_case;
+      if (aMatched !== bMatched) return aMatched ? -1 : 1;
       if (a.in_case !== b.in_case) return a.in_case ? -1 : 1;
       if (sortBy === "amount_desc") {
         return (
@@ -167,7 +176,7 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
 
   const handleCopy = (key: string, value: string, label: string) => {
     if (isViewer || !value) return;
-    navigator.clipboard?.writeText(value).catch(() => {});
+    navigator.clipboard?.writeText(value).catch(() => { });
     setCopiedKey(key);
     emitToast({
       title: `Copied ${label}`,
@@ -178,25 +187,41 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
     }, 1500);
   };
 
-  const renderCopyBtn = (key: string, value: string, label: string) => {
+  const renderCopyAction = (
+    key: string,
+    value: string,
+    label: string,
+    compact = false
+  ) => {
     const isCopied = copiedKey === key;
     return (
       <button
         type="button"
         disabled={isViewer || !value}
-        onClick={() => handleCopy(key, value, label)}
+        onClick={(e) => {
+          e.stopPropagation();
+          handleCopy(key, value, label);
+        }}
         aria-label={
           isViewer ? `${label} masked for Viewer role` : `Copy ${label}`
         }
         title={isViewer ? "Copy restricted for Viewer role" : `Copy ${label}`}
-        className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--link)] disabled:opacity-40 transition-colors"
+        className={`inline-flex items-center justify-center gap-1 rounded-[4px] text-[11px] font-medium transition-colors disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${compact
+          ? "h-6 w-6 text-[var(--muted-ink,var(--text-secondary))] hover:text-[var(--violet,var(--primary))] hover:bg-[var(--violet-hover-4,var(--surface-muted))]"
+          : "h-6 px-2 bg-[var(--paper,var(--surface-muted))] border border-[var(--hairline,var(--border))] text-[var(--muted-ink,var(--text-secondary))] hover:text-[var(--ink,var(--text))]"
+          }`}
       >
         {isCopied ? (
-          <Check className="w-3 h-3 text-[var(--safe)]" />
+          <Check
+            className="w-3.5 h-3.5 text-[var(--safe)]"
+            aria-hidden="true"
+          />
         ) : (
-          <Copy className="w-3 h-3" />
+          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
         )}
-        <span>{isViewer ? "Masked" : isCopied ? "Copied" : "Copy"}</span>
+        {!compact && (
+          <span>{isViewer ? "Masked" : isCopied ? "Copied" : "Copy"}</span>
+        )}
       </button>
     );
   };
@@ -229,25 +254,40 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
   const formatNodeRef = (id: string) =>
     isViewer ? maskAccountId(id, role) : id;
 
+  // Separate matched-in-case vs registry-only for clean visual grouping
+  const hasMatchedSection = filteredMatches.some((m) => m.matched && m.in_case);
+  const hasRegistrySection = filteredMatches.some(
+    (m) => !(m.matched && m.in_case)
+  );
+
   return (
     <section
       aria-label="Crypto off-ramp watchlist"
-      className="space-y-6 tabular-nums"
+      className="space-y-5 tabular-nums"
     >
-      <PageHeader
-        eyebrow="Step 3 · Off-Ramp Intelligence"
-        title="Crypto Watchlist"
-        description="Matches outbound case transfers against an offline synthetic VASP registry. No live blockchain tracing is performed."
-        badge={
-          <span
-            data-testid="synthetic-watchlist-badge"
-            className="text-xs font-medium px-2.5 py-1 rounded-full k-chip-warning"
-          >
-            Synthetic watchlist, offline match
-          </span>
-        }
-        actions={
-          selectedMatch && (
+      {/* Page header */}
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[20px] font-semibold tracking-tight text-[var(--ink,var(--text))]">
+              Crypto watchlist
+            </h1>
+            <span
+              data-testid="synthetic-watchlist-badge"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[var(--high-soft)] text-[var(--high-text,var(--high))] text-[11px] font-medium"
+            >
+              <Info className="w-3 h-3 shrink-0" aria-hidden="true" />
+              <span>Synthetic watchlist, offline match</span>
+            </span>
+          </div>
+          <p className="text-[13px] text-[var(--muted-ink,var(--text-secondary))] max-w-2xl">
+            Inspect outbound case transfers matching the offline VASP registry
+            and export a draft FIU-IND Suspicious Transaction Report.
+          </p>
+        </div>
+
+        {selectedMatch && (
+          <div className="shrink-0">
             <ReportPdfActions
               caseId={crypto.case_id}
               role={role}
@@ -256,57 +296,65 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
               accountId={
                 selectedMatch.matched ? selectedMatch.account_id : undefined
               }
-              primaryLabel="Download Draft STR PDF"
+              primaryLabel="Download draft STR PDF"
               primaryTestId="print-str-btn"
               compact
               onAuditUpdated={onAuditUpdated}
             />
-          )
-        }
-      />
+          </div>
+        )}
+      </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">Matches</div>
+      {/* Compact single-strip summary bar */}
+      <div className="rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--hairline,var(--border))]">
+        <div className="px-4 py-3 space-y-0.5">
+          <div className="text-[12px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
+            Watchlist matches in case
+          </div>
           <div
             data-testid="crypto-kpi-matches"
-            className="text-2xl font-bold font-mono text-[var(--text)]"
+            className="text-[20px] font-semibold text-[var(--ink,var(--text))] tabular-nums"
           >
             {crypto.matched_count}
           </div>
         </div>
 
-        <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">
-            Matched Amount
+        <div className="px-4 py-3 space-y-0.5">
+          <div className="text-[12px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
+            Exited to watchlisted VASP
           </div>
           <div
             data-testid="crypto-kpi-amount"
-            className="text-2xl font-bold font-mono text-[var(--critical)]"
+            className="text-[20px] font-semibold text-[var(--critical)] tabular-nums"
           >
             {formatINR(matchedAmountTotal)}
           </div>
         </div>
 
-        <div className="k-kpi-card p-4 space-y-1">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">
-            Linked Accounts
+        <div className="px-4 py-3 space-y-0.5">
+          <div className="text-[12px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
+            Linked upstream accounts
           </div>
           <div
             data-testid="crypto-kpi-linked"
-            className="text-2xl font-bold font-mono text-[var(--link)]"
+            className="text-[20px] font-semibold text-[var(--violet,var(--primary))] tabular-nums"
           >
             {linkedAccountCount}
           </div>
         </div>
       </div>
 
+      {/* Empty case-match notice */}
       {inCaseMatches.length === 0 && (
         <div
           data-testid="crypto-empty-state"
-          className="k-glass-2 p-5 flex items-center gap-3 text-sm text-[var(--text-secondary)]"
+          role="note"
+          className="rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] px-4 py-3 flex items-center gap-2.5 text-[13px] text-[var(--muted-ink,var(--text-secondary))]"
         >
-          <ShieldCheck className="w-5 h-5 text-[var(--safe)] shrink-0" />
+          <ShieldCheck
+            className="w-4 h-4 text-[var(--safe)] shrink-0"
+            aria-hidden="true"
+          />
           <span>
             No outbound transfers in this case matched any watchlisted VASP
             off-ramp endpoint.
@@ -314,288 +362,378 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
         </div>
       )}
 
+      {/* Master-detail layout */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-5 k-glass-2 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
-              <Coins className="w-4 h-4 text-[var(--link)]" />
-              <span>Watchlist Matches ({filteredMatches.length})</span>
+        {/* LEFT: Watchlist master list */}
+        <section
+          aria-label="Watchlist endpoints"
+          className="xl:col-span-5 rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] overflow-hidden"
+        >
+          {/* Single compact filter toolbar */}
+          <div className="p-3 border-b border-[var(--hairline,var(--border))] space-y-2.5">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search
+                  className="w-3.5 h-3.5 text-[var(--muted-ink,var(--text-secondary))] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  data-testid="crypto-search-input"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search exchange, wallet, asset, or ID..."
+                  className="w-full !h-8 !pl-8 !pr-2.5 text-[12px]"
+                />
+              </div>
+
+              <select
+                aria-label="Sort matches"
+                data-testid="crypto-sort-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as CryptoSort)}
+                className="!h-8 !px-2.5 !py-0 text-[12px] shrink-0"
+              >
+                <option value="amount_desc">Amount ↓</option>
+                <option value="risk_desc">Risk tier</option>
+                <option value="account_asc">Account A–Z</option>
+              </select>
             </div>
 
-            <select
-              aria-label="Sort matches"
-              data-testid="crypto-sort-select"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as CryptoSort)}
-              className="!h-8 !px-2 !py-0 !text-xs"
-            >
-              <option value="amount_desc">Sort: Amount ↓</option>
-              <option value="risk_desc">Sort: Risk Tier</option>
-              <option value="account_asc">Sort: Account A–Z</option>
-            </select>
-          </div>
+            <div className="flex items-center justify-between gap-2">
+              <div
+                role="group"
+                aria-label="Filter watchlist"
+                className="inline-flex h-7 items-center rounded-[4px] bg-[var(--paper,var(--surface-muted))] border border-[var(--hairline,var(--border))] p-0.5"
+              >
+                {(
+                  [
+                    ["all", "All"],
+                    ["in_case", "Matched in case"],
+                    ["other", "Registry"],
+                  ] as [CryptoFilter, string][]
+                ).map(([val, label]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    data-testid={`crypto-filter-${val}`}
+                    aria-pressed={filter === val}
+                    onClick={() => setFilter(val)}
+                    className={`h-6 px-2 rounded-[3px] text-[12px] font-medium transition-colors ${filter === val
+                      ? "bg-[var(--surface)] text-[var(--violet,var(--primary))] border border-[var(--violet-border-30,var(--border))]"
+                      : "text-[var(--muted-ink,var(--text-secondary))] hover:text-[var(--ink,var(--text))] border border-transparent"
+                      }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
 
-          <div className="space-y-2.5">
-            <div className="relative">
-              <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                data-testid="crypto-search-input"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search exchange, wallet, asset, or ID..."
-                className="w-full !h-9 !pl-9 !pr-3 text-xs"
-              />
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  ["all", "All"],
-                  ["in_case", "Matched in case"],
-                  ["other", "Monitored registry"],
-                ] as [CryptoFilter, string][]
-              ).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  data-testid={`crypto-filter-${val}`}
-                  aria-pressed={filter === val}
-                  onClick={() => setFilter(val)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
-                    filter === val
-                      ? "bg-[var(--primary)]/18 text-[var(--link)] border border-[var(--primary)]"
-                      : "bg-[var(--surface-muted)] text-[var(--text-secondary)] hover:text-[var(--text)] border border-transparent"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
+              <span className="text-[11px] text-[var(--muted-ink,var(--text-secondary))] tabular-nums">
+                {filteredMatches.length}{" "}
+                {filteredMatches.length === 1 ? "entry" : "entries"}
+              </span>
             </div>
           </div>
 
           {filteredMatches.length === 0 ? (
-            <div className="k-tile p-6 text-center text-xs text-[var(--text-secondary)]">
-              No watchlist entries match the current search or filter.
+            <div className="p-6 text-center text-[12px] text-[var(--muted-ink,var(--text-secondary))]">
+              No watchlist entries match the current search or filter. Clear the
+              filter to view the full offline registry.
             </div>
           ) : (
-            <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
-              {filteredMatches.map((m) => {
+            <div className="max-h-[560px] overflow-y-auto divide-y divide-[var(--hairline,var(--border))]">
+              {filteredMatches.map((m, idx) => {
+                const isMatchedInCase = m.matched && m.in_case;
+                const prev = idx > 0 ? filteredMatches[idx - 1] : null;
+                const showRegistryDivider =
+                  hasMatchedSection &&
+                  hasRegistrySection &&
+                  !isMatchedInCase &&
+                  (prev === null || (prev.matched && prev.in_case));
+
                 const isSelected = selectedMatch?.account_id === m.account_id;
                 const mInfo = getEntityDisplay(m.account_id, role);
-                return (
-                  <button
-                    key={m.account_id}
-                    type="button"
-                    data-testid={`crypto-match-${m.account_id}`}
-                    aria-pressed={isSelected}
-                    onClick={() => setSelectedId(m.account_id)}
-                    className={`w-full text-left rounded-xl p-3.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${
-                      isSelected
-                        ? "k-selected-glass"
-                        : "bg-[var(--surface-muted)] hover:bg-[var(--surface-muted)] border border-[var(--border)]"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-[var(--text)] truncate">
-                          {m.in_case && mInfo.isDirectoryEntry
-                            ? mInfo.displayName
-                            : m.exchange_name ||
-                              maskAccountId(m.account_id, role)}
-                        </div>
-                        <div className="text-xs font-mono text-[var(--text-secondary)] truncate mt-0.5">
-                          {maskAccountId(m.account_id, role)} ·{" "}
-                          {m.asset || "VASP"}
-                        </div>
-                      </div>
+                const primaryName =
+                  m.in_case && mInfo.isDirectoryEntry
+                    ? mInfo.displayName
+                    : m.exchange_name || maskAccountId(m.account_id, role);
 
-                      <div className="text-right shrink-0">
-                        <div
-                          className={`font-mono text-sm font-bold ${
-                            m.in_case ? "text-[var(--critical)]" : "text-[var(--text-secondary)]"
-                          }`}
-                        >
-                          {formatINR(m.inflow_amount)}
-                        </div>
-                        <span
-                          className={`inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full mt-0.5 ${
-                            m.in_case ? "k-chip-danger" : "k-chip-neutral"
-                          }`}
-                        >
-                          <ShieldAlert className="w-3 h-3" />
-                          <span>
-                            {m.in_case ? "In Case" : "Monitored"} ·{" "}
-                            {m.risk_level || "CRITICAL"}
-                          </span>
-                        </span>
+                return (
+                  <React.Fragment key={m.account_id}>
+                    {showRegistryDivider && (
+                      <div className="px-3.5 py-1.5 bg-[var(--paper,var(--surface-muted))] text-[11px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
+                        Offline monitored registry (no match in this case)
                       </div>
-                    </div>
-                  </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid={`crypto-match-${m.account_id}`}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedId(m.account_id)}
+                      className={`w-full text-left px-3.5 py-2.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] ${isSelected
+                        ? "bg-[var(--violet-hover-4,var(--selected))]"
+                        : "hover:bg-[var(--violet-hover-4,var(--surface-muted))]"
+                        } ${!isMatchedInCase && !isSelected ? "opacity-75 hover:opacity-100" : ""}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2 min-w-0">
+                          <span
+                            aria-hidden="true"
+                            className={`w-1 h-8 rounded-full shrink-0 mt-0.5 ${isSelected
+                              ? "bg-[var(--violet,var(--primary))]"
+                              : isMatchedInCase
+                                ? "bg-[var(--critical)]"
+                                : "bg-transparent"
+                              }`}
+                          />
+                          <div className="min-w-0">
+                            <div
+                              className={`text-[13px] font-medium truncate ${isMatchedInCase
+                                ? "text-[var(--ink,var(--text))]"
+                                : "text-[var(--muted-ink,var(--text-secondary))]"
+                                }`}
+                            >
+                              {primaryName}
+                            </div>
+                            <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[var(--muted-ink,var(--text-secondary))]">
+                              <code className="font-mono truncate">
+                                {maskAccountId(m.account_id, role)}
+                              </code>
+                              <span>{m.asset || "VASP"}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0 space-y-0.5">
+                          <div
+                            className={`text-[13px] font-semibold tabular-nums ${isMatchedInCase
+                              ? "text-[var(--critical)]"
+                              : "text-[var(--muted-ink,var(--text-secondary))]"
+                              }`}
+                          >
+                            {formatINR(m.inflow_amount)}
+                          </div>
+                          <div>
+                            <span
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] text-[11px] font-medium ${isMatchedInCase
+                                ? "bg-[var(--critical-soft)] text-[var(--critical)]"
+                                : "bg-[var(--paper,var(--surface-muted))] text-[var(--muted-ink,var(--text-secondary))]"
+                                }`}
+                            >
+                              <ShieldAlert
+                                className="w-3 h-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {isMatchedInCase ? "In case" : "Registry"}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+                  </React.Fragment>
                 );
               })}
             </div>
           )}
-        </div>
+        </section>
 
+        {/* RIGHT: Detail inspector */}
         <div
           data-testid="crypto-detail-panel"
           className="xl:col-span-7 space-y-4"
         >
           {!selectedMatch ? (
-            <div className="k-glass-2 p-8 text-center text-sm text-[var(--text-secondary)]">
-              Select a watchlist match on the left to inspect transfer facts,
-              victim trail, and Draft STR output.
+            <div className="rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] p-8 text-center text-[13px] text-[var(--muted-ink,var(--text-secondary))]">
+              Select a watchlist entry on the left to inspect transfer facts,
+              victim trails, and the draft STR.
             </div>
           ) : (
             <>
-              <div className="k-glass-2 p-5 space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-4 pb-3 border-b border-[var(--border)]">
-                  <div className="space-y-1">
+              <div className="rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] divide-y divide-[var(--hairline,var(--border))]">
+                {/* Detail header */}
+                <div className="p-4 flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-1 min-w-0">
                     <EntityLabel
                       accountId={selectedMatch.account_id}
                       role={role}
                     />
                     {selectedMatch.exchange_name && (
-                      <div className="text-xs text-[var(--text)]">
+                      <div className="text-[12px] text-[var(--muted-ink,var(--text-secondary))]">
                         Registry VASP:{" "}
-                        <span className="font-medium text-[var(--text)]">
+                        <span className="font-medium text-[var(--ink,var(--text))]">
                           {selectedMatch.exchange_name}
                         </span>
                       </div>
                     )}
                   </div>
-                  <div className="text-right">
-                    <div className="text-xs text-[var(--text-secondary)]">
-                      Dissipated Inflow
+
+                  <div className="text-right shrink-0">
+                    <div className="text-[11px] text-[var(--muted-ink,var(--text-secondary))]">
+                      Dissipated inflow
                     </div>
-                    <div className="text-2xl font-bold font-mono text-[var(--critical)]">
+                    <div
+                      className={`text-[20px] font-semibold tabular-nums ${selectedMatch.in_case
+                        ? "text-[var(--critical)]"
+                        : "text-[var(--muted-ink,var(--text-secondary))]"
+                        }`}
+                    >
                       {formatINR(selectedMatch.inflow_amount)}
                     </div>
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                    1. Transfer Facts
-                  </div>
-                  {selectedTransfers.length === 0 ? (
-                    <div className="k-tile p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <span className="text-[var(--text)]">
-                        {selectedMatch.in_case
-                          ? "Case inflow recorded directly to watchlisted endpoint"
-                          : "No inbound transfers observed in the active case"}
+                {/* Wallet HashChip & Match metadata */}
+                <div className="p-4 space-y-3">
+                  <h2 className="text-[13px] font-semibold text-[var(--ink,var(--text))]">
+                    Wallet and registry match
+                  </h2>
+
+                  {/* Wallet as HashChip */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[4px] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[12px] text-[var(--muted-ink,var(--text-secondary))] shrink-0">
+                        Wallet
                       </span>
-                      <span className="font-mono font-semibold text-[var(--text)]">
+                      <code
+                        className="font-mono text-[12px] text-[var(--ink,var(--text))] truncate"
+                        title={displayWallet || "Unavailable"}
+                      >
+                        {displayWallet || "Unavailable"}
+                      </code>
+                    </div>
+                    {rawWallet &&
+                      renderCopyAction(
+                        `wallet-${selectedMatch.account_id}`,
+                        rawWallet,
+                        "wallet address",
+                        true
+                      )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3 text-[12px]">
+                    <div>
+                      <div className="text-[var(--muted-ink,var(--text-secondary))]">
+                        Asset
+                      </div>
+                      <div className="font-medium text-[var(--ink,var(--text))] mt-0.5">
+                        {selectedMatch.asset || "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[var(--muted-ink,var(--text-secondary))]">
+                        Category
+                      </div>
+                      <div className="font-medium text-[var(--ink,var(--text))] mt-0.5">
+                        {selectedMatch.category || "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[var(--muted-ink,var(--text-secondary))]">
+                        Risk tier
+                      </div>
+                      <div className="mt-0.5 inline-flex items-center gap-1 font-medium text-[var(--critical)]">
+                        <ShieldAlert
+                          className="w-3.5 h-3.5 shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span>{selectedMatch.risk_level || "CRITICAL"}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {selectedMatch.notes && (
+                    <p className="text-[12px] text-[var(--muted-ink,var(--text-secondary))] leading-relaxed">
+                      {selectedMatch.notes}
+                    </p>
+                  )}
+                </div>
+
+                {/* Transfer facts */}
+                <div className="p-4 space-y-2.5">
+                  <h2 className="text-[13px] font-semibold text-[var(--ink,var(--text))]">
+                    Transfer facts
+                  </h2>
+                  {selectedTransfers.length === 0 ? (
+                    <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted-ink,var(--text-secondary))]">
+                      <span>
+                        {selectedMatch.in_case
+                          ? "Case inflow recorded directly to watchlisted endpoint."
+                          : "No inbound transfers observed in the active case."}
+                      </span>
+                      <span className="font-medium text-[var(--ink,var(--text))] tabular-nums shrink-0">
                         {formatINR(selectedMatch.inflow_amount)}
                       </span>
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <ul className="divide-y divide-[var(--hairline,var(--border))] border-t border-b border-[var(--hairline,var(--border))]">
                       {selectedTransfers.map((t) => (
-                        <div
+                        <li
                           key={t.txn_id}
-                          className="k-tile p-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                          className="py-2 flex flex-wrap items-center justify-between gap-2 text-[12px]"
                         >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <code className="font-mono text-[var(--link)]">
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
+                            <code className="font-mono text-[var(--violet,var(--primary))]">
                               {isViewer
                                 ? maskAccountId(t.txn_id, role)
                                 : t.txn_id}
                             </code>
-                            {renderCopyBtn(
+                            {renderCopyAction(
                               `txn-${t.txn_id}`,
                               t.txn_id,
-                              "reference"
+                              "reference",
+                              true
                             )}
-                            <span className="font-mono text-[var(--text)]">
+                            <span className="font-mono text-[var(--ink,var(--text))]">
                               {formatNodeRef(t.from_account)} →{" "}
                               {formatNodeRef(t.to_account)}
                             </span>
                           </div>
-                          <div className="flex items-center gap-3 font-mono">
-                            <span className="text-[var(--text-secondary)]">
-                              {t.channel} · {formatIstTimestamp(t.timestamp)}
+                          <div className="flex items-center gap-3 tabular-nums shrink-0">
+                            <span className="text-[var(--muted-ink,var(--text-secondary))]">
+                              {t.channel}, incident time{" "}
+                              {formatIstTimestamp(t.timestamp)}
                             </span>
-                            <span className="font-bold text-[var(--critical)]">
+                            <span className="font-semibold text-[var(--critical)]">
                               {formatINR(t.amount)}
                             </span>
                           </div>
-                        </div>
+                        </li>
                       ))}
-                    </div>
+                    </ul>
                   )}
                 </div>
 
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                    2. Why It Matched
-                  </div>
-                  <div className="k-tile p-3.5 space-y-2 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[var(--text-secondary)]">
-                        Wallet Address:{" "}
-                        <code className="font-mono text-[var(--text)]">
-                          {displayWallet || "Unavailable"}
-                        </code>
-                      </span>
-                      {rawWallet &&
-                        renderCopyBtn(
-                          `wallet-${selectedMatch.account_id}`,
-                          rawWallet,
-                          "wallet address"
-                        )}
-                    </div>
-                    <div className="flex flex-wrap gap-3 text-[var(--text)]">
-                      <span>
-                        Asset:{" "}
-                        <strong className="font-mono text-[var(--text)]">
-                          {selectedMatch.asset || "—"}
-                        </strong>
-                      </span>
-                      <span>
-                        Category:{" "}
-                        <strong className="font-mono text-[var(--text)]">
-                          {selectedMatch.category || "—"}
-                        </strong>
-                      </span>
-                      <span>
-                        Risk Tier:{" "}
-                        <strong className="text-[var(--critical)]">
-                          {selectedMatch.risk_level || "CRITICAL"}
-                        </strong>
-                      </span>
-                    </div>
-                    {selectedMatch.notes && (
-                      <p className="text-[var(--text)] pt-1">
-                        {selectedMatch.notes}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                    3. Trail From Victims
-                  </div>
+                {/* Trail from victims */}
+                <div className="p-4 space-y-2.5">
+                  <h2 className="text-[13px] font-semibold text-[var(--ink,var(--text))]">
+                    Trail from victims
+                  </h2>
                   {selectedTrails.length === 0 ? (
-                    <div className="k-tile p-3 text-xs text-[var(--text-secondary)]">
+                    <p className="text-[12px] text-[var(--muted-ink,var(--text-secondary))]">
                       {selectedMatch.in_case
-                        ? "Direct upstream trace available on the Money-Flow Graph."
-                        : "Endpoint is not connected to active case victims."}
-                    </div>
+                        ? "Direct upstream trace is available on the Money-Flow Graph."
+                        : "Endpoint is not connected to victims in the active case."}
+                    </p>
                   ) : (
-                    <div className="k-tile p-3 space-y-1.5">
+                    <div className="space-y-1.5">
                       {selectedTrails.map((p, idx) => (
                         <div
                           key={idx}
-                          className="flex flex-wrap items-center gap-1.5 font-mono text-xs text-[var(--text)]"
+                          className="flex flex-wrap items-center gap-1.5 font-mono text-[12px] text-[var(--ink,var(--text))]"
                         >
                           {p.map((node, nIdx) => (
                             <React.Fragment key={`${node}-${nIdx}`}>
-                              <span>{formatNodeRef(node)}</span>
+                              <span className="px-1.5 py-0.5 rounded-[4px] bg-[var(--paper,var(--surface-muted))] border border-[var(--hairline,var(--border))]">
+                                {formatNodeRef(node)}
+                              </span>
                               {nIdx < p.length - 1 && (
-                                <ArrowRight className="w-3 h-3 text-[var(--link)]" />
+                                <ArrowRight
+                                  className="w-3 h-3 text-[var(--muted-ink,var(--text-secondary))]"
+                                  aria-hidden="true"
+                                />
                               )}
                             </React.Fragment>
                           ))}
@@ -605,44 +743,67 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                   )}
                 </div>
 
-                <div className="space-y-2">
-                  <div className="text-xs font-semibold text-[var(--text-secondary)]">
-                    4. Suggested Next Step
-                  </div>
-                  <div className="k-tile p-3 flex items-start gap-2.5 text-xs text-[var(--text)]">
-                    <AlertTriangle className="w-4 h-4 text-[var(--high)] shrink-0 mt-0.5" />
+                {/* Recommended next step (Callout) */}
+                <div className="p-4">
+                  <div
+                    role="note"
+                    className="rounded-[4px] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3.5 py-2.5 flex items-start gap-2.5 text-[12px] text-[var(--ink,var(--text))] leading-relaxed"
+                  >
+                    <AlertTriangle
+                      className="w-4 h-4 text-[var(--high-text,var(--high))] shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
                     <span>
                       {selectedMatch.in_case
-                        ? `Issue preservation & KYC disclosure request to ${
-                            selectedMatch.exchange_name || "VASP compliance"
-                          } under Section 94 BNSS / PMLA, attach the Draft STR below, and freeze upstream suspected collector balances immediately.`
-                        : "Retain on passive synthetic watchlist monitoring; no action required unless outbound case transfers match this wallet."}
+                        ? `Issue a preservation and KYC disclosure request to ${selectedMatch.exchange_name || "VASP compliance"
+                        } under Section 94 BNSS / PMLA, attach the draft STR below, and freeze upstream collector balances immediately.`
+                        : "Retain on passive offline watchlist monitoring. No action is required unless outbound case transfers match this wallet."}
                     </span>
                   </div>
                 </div>
               </div>
 
+              {/* Collapsible FIU-IND STR Draft */}
               {selectedMatch.str_snippet && (
                 <div
                   data-testid="crypto-str-panel"
-                  className="k-glass-solid p-5 space-y-3 print:bg-white print:text-black"
+                  className="rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] overflow-hidden print:bg-white print:text-black"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <FileText className="w-4 h-4 text-[var(--link)]" />
-                      <span className="text-sm font-bold text-[var(--text)]">
-                        FIU-IND Suspicious Transaction Report (STR) Preview
+                  <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      aria-expanded={strExpanded}
+                      onClick={() => setStrExpanded((prev) => !prev)}
+                      className="inline-flex items-center gap-2 text-left min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] rounded-[4px]"
+                    >
+                      {strExpanded ? (
+                        <ChevronDown
+                          className="w-4 h-4 text-[var(--muted-ink,var(--text-secondary))] shrink-0"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <ChevronRight
+                          className="w-4 h-4 text-[var(--muted-ink,var(--text-secondary))] shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <FileText
+                        className="w-4 h-4 text-[var(--violet,var(--primary))] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span className="text-[13px] font-semibold text-[var(--ink,var(--text))] truncate">
+                        FIU-IND Suspicious Transaction Report (STR)
                       </span>
                       <span
                         data-testid="crypto-str-draft-badge"
-                        className="text-[11px] font-semibold px-2 py-0.5 rounded-full k-chip-warning"
+                        className="px-1.5 py-0.5 rounded-[4px] bg-[var(--high-soft)] text-[var(--high-text,var(--high))] text-[11px] font-medium shrink-0"
                       >
                         Draft
                       </span>
-                    </div>
+                    </button>
 
-                    <div className="flex items-center gap-2 print:hidden">
-                      {renderCopyBtn(
+                    <div className="flex items-center gap-2 print:hidden shrink-0">
+                      {renderCopyAction(
                         "str-body",
                         selectedMatch.str_snippet,
                         "STR draft"
@@ -651,9 +812,13 @@ export const CryptoWatchlistPanel: React.FC<CryptoWatchlistPanelProps> = ({
                     </div>
                   </div>
 
-                  <p className="text-xs font-mono text-[var(--text)] leading-relaxed whitespace-pre-wrap">
-                    {displayStrText}
-                  </p>
+                  {strExpanded && (
+                    <div className="px-4 pb-4 pt-3 border-t border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))]">
+                      <p className="text-[12px] font-mono text-[var(--ink,var(--text))] leading-relaxed whitespace-pre-wrap">
+                        {displayStrText}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
             </>

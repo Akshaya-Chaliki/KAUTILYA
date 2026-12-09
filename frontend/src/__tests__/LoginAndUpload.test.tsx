@@ -209,44 +209,41 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     expect(card).toHaveTextContent("₹13,00,000");
     expect(card).toHaveTextContent("*******OR_Z");
 
-    // Uniform grid shows all cases + Import Case Data tile immediately without Show more
+    // Uniform layout shows all cases + Add case action immediately without Show more
     expect(screen.getByTestId("preset-card-case_8")).toBeInTheDocument();
     expect(screen.getByTestId("import-case-tile")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Show more/i })
     ).not.toBeInTheDocument();
-
-    // Cases count label sits next to title
-    expect(screen.getByTestId("cases-count-label")).toHaveTextContent("· 8");
+    expect(
+      screen.getByText("Open a case to investigate it, or add one.")
+    ).toBeInTheDocument();
 
     const user = userEvent.setup();
 
-    // Slim green success bar shows Open Money-Flow Graph
+    // Quiet inline ingestion summary shows Open Money-Flow Graph
     const banner = screen.getByTestId("ingestion-report-banner");
     expect(banner).toHaveTextContent("₹4,50,000");
     expect(banner).toHaveTextContent("Open Money-Flow Graph");
 
-    // Data quality report shows parse errors and complaint verification before acting
+    // Data quality summary shows parse errors inline
     const dqReport = screen.getByTestId("data-quality-report");
     expect(dqReport).toHaveTextContent("Data-Quality Validation Report");
     expect(dqReport).toHaveTextContent("1 flagged");
     expect(dqReport).toHaveTextContent("Negative amount rejected");
 
-    // FilterPopover filters by Typology and shows active badge count
-    await user.click(screen.getByTestId("filter-popover-trigger"));
-    const popover = screen.getByTestId("filter-popover-panel");
-    expect(popover).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^circular$/i }));
-    await user.click(screen.getByRole("button", { name: /^Apply$/i }));
-    expect(screen.getByTestId("filter-active-count")).toHaveTextContent("1");
+    // Type dropdown narrows rows cleanly
+    await user.selectOptions(screen.getByLabelText("Type"), "circular");
     expect(screen.getByTestId("preset-card-case_2")).toBeInTheDocument();
     expect(screen.queryByTestId("preset-card-demo_case")).not.toBeInTheDocument();
 
-    // Clear resets filter
-    await user.click(screen.getByTestId("filter-popover-trigger"));
-    await user.click(screen.getByRole("button", { name: /^Clear$/i }));
-    expect(screen.queryByTestId("filter-active-count")).not.toBeInTheDocument();
+    // Resetting Type dropdown restores pinned canonical row
+    await user.selectOptions(screen.getByLabelText("Type"), "");
     expect(screen.getByTestId("preset-card-demo_case")).toBeInTheDocument();
+
+    // Density toggle switches between Compact (32px) and Comfortable (40px)
+    await user.selectOptions(screen.getByLabelText("Density"), "comfortable");
+    await user.selectOptions(screen.getByLabelText("Density"), "compact");
 
     // Search filters down cleanly
     await user.type(screen.getByLabelText("Search test cases"), "Golden Hour");
@@ -254,7 +251,7 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     expect(screen.queryByTestId("preset-card-case_2")).not.toBeInTheDocument();
     await user.clear(screen.getByLabelText("Search test cases"));
 
-    // Click Import Case Data tile to open modal
+    // Click Add case button to open import modal
     await user.click(screen.getByTestId("import-case-tile"));
     expect(screen.getByTestId("import-case-modal")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Fill Sample CSV Ledger/i }));
@@ -268,8 +265,8 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
       })
     );
 
-    // Open Demo Tools via overflow menu button
-    await user.click(screen.getByTestId("ingestion-more-menu-btn"));
+    // Open Generate synthetic scenario tab inside Add case modal
+    await user.click(screen.getByTestId("import-case-tile"));
     await user.click(screen.getByTestId("menu-item-demo-tools"));
     expect(screen.getByTestId("demo-tools-modal")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Synthesize & Open Case/i }));

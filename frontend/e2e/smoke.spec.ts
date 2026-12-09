@@ -98,7 +98,7 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await expect(page.getByTestId("nav-badge-alerts")).toHaveText("6");
   await expect(
     page.getByTestId("synthetic-disclaimer-footer")
-  ).toContainText(/Synthetic demo data[.\s-]+no real persons or institutions/i);
+  ).toContainText(/Synthetic demo data[.\s\u2014-]+no real persons or institutions/i);
 
   // 3. Navigate to Money-Flow Graph (Slim Summary Bar) -> Slide-in 440px Drawer + ESC close
   await page.getByRole("tab", { name: /Money-Flow Graph/i }).click();
@@ -136,11 +136,13 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await page.getByRole("tab", { name: /Freeze & What-If/i }).click();
   await expect(page.getByTestId("kpi-row")).toBeVisible();
   await expect(page.getByTestId("kpi-recoverable")).toHaveText("₹13,00,000");
+  await page.getByRole("tab", { name: /^What-if$/i }).click();
   await expect(page.getByTestId("manual-vs-kautilya-card")).toBeVisible();
   await expect(page.getByTestId("whatif-immediate")).toHaveText("₹13,00,000");
   await expect(page.getByTestId("whatif-peak-chart")).toBeVisible();
   await expect(page.getByTestId("whatif-decay-chart")).toBeVisible();
 
+  await page.getByRole("tab", { name: /^Requests$/i }).click();
   await page.getByRole("switch", { name: /Group by bank/i }).click();
   await expect(page.getByTestId("freeze-bank-table")).toContainText(
     "Bharat Nagarik Bank"

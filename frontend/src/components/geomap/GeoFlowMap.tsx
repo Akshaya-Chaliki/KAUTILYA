@@ -37,7 +37,6 @@ import {
   type StateJurisdictionStats,
 } from "../../utils/geoMapping";
 import { shouldMaskPii } from "../../utils/rbac";
-import { PageHeader } from "../common/SkeletonLoader";
 
 interface GeoFlowMapProps {
   graph: GraphResponse;
@@ -130,58 +129,13 @@ function curveSvgPath(
   return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 }
 
-function arcColor(stage: GeoFlowArc["stage"]): string {
-  switch (stage) {
-    case "victim_hop":
-      return "var(--critical)"; // coral red: victim loss departure
-    case "layering":
-      return "var(--high)"; // amber: inter-state mule hops
-    case "collection":
-      return "var(--primary)"; // cyan: collector consolidation
-    case "offramp":
-      return "var(--link)"; // violet: cross-border off-ramp exit
-  }
+// One fill for states involved in this case; outlines stay hairline.
+function stateFillColor(stats?: StateJurisdictionStats): string {
+  return stats ? "var(--violet-tint)" : "var(--surface)";
 }
 
-function stateFillColor(stats?: StateJurisdictionStats, isSelected = false): string {
-  if (!stats) return "var(--surface)";
-  if (isSelected) {
-    switch (stats.dominantRole) {
-      case "victim":
-        return "var(--critical-soft)";
-      case "control":
-        return "var(--safe-soft)";
-      case "offramp":
-        return "var(--info-soft)";
-      default:
-        return "var(--high-soft)";
-    }
-  }
-  switch (stats.dominantRole) {
-    case "victim":
-      return "var(--critical-soft)";
-    case "control":
-      return "var(--safe-soft)";
-    case "offramp":
-      return "var(--info-soft)";
-    default:
-      return "var(--high-soft)";
-  }
-}
-
-function stateStrokeColor(stats?: StateJurisdictionStats, isSelected = false): string {
-  if (isSelected) return "var(--primary)";
-  if (!stats) return "var(--border-control)";
-  switch (stats.dominantRole) {
-    case "victim":
-      return "var(--critical-soft)";
-    case "control":
-      return "var(--safe-soft)";
-    case "offramp":
-      return "var(--info-soft)";
-    default:
-      return "var(--high-soft)";
-  }
+function stateStrokeColor(isSelected: boolean): string {
+  return isSelected ? "var(--violet)" : "var(--hairline-strong)";
 }
 
 export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
@@ -371,114 +325,66 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
       data-testid="geo-flow-page"
       className="space-y-6"
     >
-      <style>{`
-        @keyframes kGeoDashFlow {
-          to { stroke-dashoffset: -28; }
-        }
-        .k-geo-flow-arc {
-          animation: kGeoDashFlow 1.4s linear infinite;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .k-geo-flow-arc { animation: none; }
-        }
-      `}</style>
-
-      <PageHeader
-        eyebrow="Step 2 · Inter-State & Cross-Border Geo Intelligence"
-        title="Geo-Flow & Case Registration Map"
-        description="Trace how cyber-fraud proceeds jump across state police jurisdictions within minutes and exit into overseas off-ramps — rendered 100% offline with zero external map calls."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {isViewer && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium k-chip-warning rounded-xl px-3 py-1.5">
-                <Lock className="w-3.5 h-3.5" />
-                <span>City PII Masked · State Level</span>
-              </span>
-            )}
-            <div
-              role="group"
-              aria-label="Geographic scope"
-              data-testid="geo-view-toggle"
-              className="inline-flex rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] p-1"
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[20px] font-semibold text-[var(--text)]">Geo-flow map</h1>
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            See which states and exit corridors hold or received the money.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isViewer && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium k-chip-warning rounded-[var(--r-panel)] px-3 py-1.5">
+              <Lock className="w-3.5 h-3.5" />
+              <span>City PII Masked · State Level</span>
+            </span>
+          )}
+          <div
+            role="group"
+            aria-label="Geographic scope"
+            data-testid="geo-view-toggle"
+            className="inline-flex rounded-[var(--r-panel)] bg-[var(--surface-muted)] border border-[var(--border)] p-1"
+          >
+            <button
+              type="button"
+              data-testid="geo-scope-india"
+              onClick={() => setScope("india")}
+              aria-pressed={scope === "india"}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${scope === "india"
+                ? "bg-[var(--primary)]/18 text-[var(--link)] border border-[var(--primary)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+                }`}
             >
-              <button
-                type="button"
-                data-testid="geo-scope-india"
-                onClick={() => setScope("india")}
-                aria-pressed={scope === "india"}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  scope === "india"
-                    ? "bg-[var(--primary)]/18 text-[var(--link)] border border-[var(--primary)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+              <MapIcon className="w-3.5 h-3.5" />
+              <span>India Inter-State Trail</span>
+            </button>
+            <button
+              type="button"
+              data-testid="geo-scope-global"
+              onClick={() => setScope("global")}
+              aria-pressed={scope === "global"}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${scope === "global"
+                ? "bg-[var(--selected)] text-[var(--link)] border border-[var(--primary)]"
+                : "text-[var(--text-secondary)] hover:text-[var(--text)]"
                 }`}
-              >
-                <MapIcon className="w-3.5 h-3.5" />
-                <span>India Inter-State Trail</span>
-              </button>
-              <button
-                type="button"
-                data-testid="geo-scope-global"
-                onClick={() => setScope("global")}
-                aria-pressed={scope === "global"}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                  scope === "global"
-                    ? "bg-[var(--selected)] text-[var(--link)] border border-[var(--primary)]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text)]"
-                }`}
-              >
-                <Globe2 className="w-3.5 h-3.5" />
-                <span>Global Exit Corridors</span>
-              </button>
-            </div>
+            >
+              <Globe2 className="w-3.5 h-3.5" />
+              <span>Global Exit Corridors</span>
+            </button>
           </div>
-        }
-      />
+        </div>
+      </header>
 
-      {/* Jurisdiction Telemetry Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 tabular-nums">
-        <div className="k-tile p-4 space-y-1">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">
-            Registered Complaint States
-          </div>
-          <div className="text-2xl font-bold font-mono text-[var(--critical)]">
-            {geoModel.registeredStateCount}{" "}
-            <span className="text-xs font-sans font-normal text-[var(--text-secondary)]">
-              states filed
-            </span>
-          </div>
-        </div>
-        <div className="k-tile p-4 space-y-1">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">
-            Jurisdictions Crossed
-          </div>
-          <div className="text-2xl font-bold font-mono text-[var(--high)]">
-            {geoModel.domesticStateCount}{" "}
-            <span className="text-xs font-sans font-normal text-[var(--text-secondary)]">
-              states · {geoModel.crossStateHopCount} cross-state hops
-            </span>
-          </div>
-        </div>
-        <div className="k-tile p-4 space-y-1">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">
-            Cross-Border Off-Ramp Volume
-          </div>
-          <div className="text-2xl font-bold font-mono text-[var(--link)]">
-            {formatINR(geoModel.crossBorderVolume)}
-          </div>
-        </div>
-        <div className="k-tile p-4 space-y-1 border-[var(--success-border)]">
-          <div className="text-xs font-medium text-[var(--text-secondary)]">
-            Inter-State Freezable Pool
-          </div>
-          <div className="text-2xl font-bold font-mono text-[var(--safe)]">
-            {formatINR(totalFreezable)}
-          </div>
-        </div>
-      </div>
+      <p className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] tabular-nums text-[var(--text-secondary)]">
+        <span>States with complaints: <strong className="text-[var(--text)]">{geoModel.registeredStateCount}</strong></span>
+        <span>States crossed: <strong className="text-[var(--text)]">{geoModel.domesticStateCount}</strong> ({geoModel.crossStateHopCount} cross-state hops)</span>
+        <span>Cross-border exits: <strong className="text-[var(--text)]">{formatINR(geoModel.crossBorderVolume)}</strong></span>
+        <span>All freezable accounts: <strong className="text-[var(--text)]">{formatINR(totalFreezable)}</strong></span>
+      </p>
 
       {/* Main Split: Interactive Map Canvas (8 cols) + Jurisdiction Intelligence Panel (4 cols) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-        <div className="xl:col-span-8 k-card p-4 sm:p-5 space-y-4">
+        <div className="xl:col-span-8 space-y-3">
           {/* Map Canvas Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
             <div className="flex flex-wrap items-center gap-3 text-xs">
@@ -506,11 +412,10 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                 data-testid="toggle-case-registrations"
                 aria-pressed={showRegistrations}
                 onClick={() => setShowRegistrations((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
-                  showRegistrations
-                    ? "bg-[var(--primary)]/14 border-[var(--primary)] text-[var(--link)]"
-                    : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text-secondary)]"
-                }`}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--r-panel)] text-xs font-medium border transition-colors ${showRegistrations
+                  ? "bg-[var(--primary)]/14 border-[var(--primary)] text-[var(--link)]"
+                  : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text-secondary)]"
+                  }`}
               >
                 <MapPin className="w-3.5 h-3.5" />
                 <span>Registered Cases Overlay ({presets.length})</span>
@@ -519,7 +424,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           </div>
 
           {/* Interactive SVG Canvas */}
-          <div className="relative rounded-2xl bg-[var(--surface-muted)] border border-[var(--border)] overflow-hidden">
+          <div className="relative rounded-[var(--r-panel)] bg-[var(--surface-muted)] border border-[var(--border)] overflow-hidden">
             {hoveredStateName && (
               <div className="absolute top-3 left-3 z-10 pointer-events-none rounded-lg bg-[var(--surface-muted)] border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text)] shadow-lg">
                 {hoveredStateName}
@@ -527,7 +432,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
             )}
 
             {hoveredArc && (
-              <div className="absolute top-3 right-3 z-10 pointer-events-none rounded-xl bg-[var(--surface-muted)] border border-[var(--primary)] px-3.5 py-2 text-xs space-y-0.5 shadow-xl">
+              <div className="absolute top-3 right-3 z-10 pointer-events-none rounded-[var(--r-panel)] bg-[var(--surface-muted)] border border-[var(--primary)] px-3.5 py-2 text-xs space-y-0.5 shadow-xl">
                 <div className="font-semibold text-[var(--text)] flex items-center gap-1.5">
                   <span>{hoveredArc.fromGeo.city}</span>
                   <ArrowRight className="w-3.5 h-3.5 text-[var(--link)]" />
@@ -555,13 +460,6 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                 aria-label="India inter-state money flow and case registration map"
                 className="w-full max-h-[540px] h-auto mx-auto block select-none"
               >
-                <defs>
-                  <radialGradient id="kGeoGlowCyan" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.35" />
-                    <stop offset="100%" stopColor="var(--primary)" stopOpacity="0" />
-                  </radialGradient>
-                </defs>
-
                 {/* All 36 Indian States */}
                 <g>
                   {typedIndiaMap.locations.map((loc) => {
@@ -571,8 +469,8 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                       <path
                         key={loc.id}
                         d={loc.path}
-                        fill={stateFillColor(stats, isSel)}
-                        stroke={stateStrokeColor(stats, isSel)}
+                        fill={stateFillColor(stats)}
+                        stroke={stateStrokeColor(isSel)}
                         strokeWidth={isSel ? 1.8 : 0.8}
                         className="cursor-pointer transition-colors duration-150 hover:brightness-125"
                         onClick={() => setSelectedStateId(loc.id)}
@@ -610,7 +508,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                       fontSize="9.5"
                       fontWeight="700"
                     >
-                      OFFSHORE EXITS
+                      Offshore exits
                     </text>
                   </g>
                 )}
@@ -625,7 +523,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                       arc.toGeo.svgY,
                       0.22 + (idx % 3) * 0.05
                     );
-                    const color = arcColor(arc.stage);
+                    const color = arc.crossBorder ? "var(--ink-muted)" : "var(--violet)";
                     const strokeW = Math.min(5, Math.max(1.8, Math.log10(Math.max(1, arc.amount)) - 3.3));
                     return (
                       <g
@@ -638,18 +536,10 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                           d={d}
                           fill="none"
                           stroke={color}
-                          strokeOpacity={0.28}
-                          strokeWidth={strokeW + 2.5}
-                          strokeLinecap="round"
-                        />
-                        <path
-                          d={d}
-                          fill="none"
-                          stroke={color}
                           strokeWidth={strokeW}
-                          strokeDasharray="6 8"
+                          strokeDasharray={arc.crossBorder ? "6 6" : undefined}
                           strokeLinecap="round"
-                          className="k-geo-flow-arc"
+
                         />
                       </g>
                     );
@@ -719,7 +609,6 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                         }
                         onMouseLeave={() => setHoveredStateName(null)}
                       >
-                        <circle r={radius + 6} fill={color} fillOpacity={0.22} />
                         <circle
                           r={radius}
                           fill={color}
@@ -729,7 +618,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                         <text
                           y={-radius - 4}
                           textAnchor="middle"
-                          fill="#F1F5F9"
+                          fill="var(--ink)"
                           fontSize="8.5"
                           fontWeight="600"
                           paintOrder="stroke"
@@ -768,7 +657,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                         (f.id === "344" && s.countryCode === "HK")
                     );
                     const fill = isIndia
-                      ? "rgba(47, 107, 255, 0.34)"
+                      ? "var(--violet-tint)"
                       : hasActiveExit
                         ? "var(--info-soft)"
                         : targetLabel
@@ -807,7 +696,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                       arc.toGeo.lat,
                     ]);
                     if (!p1 || !p2) return null;
-                    const color = arcColor(arc.stage);
+                    const color = arc.crossBorder ? "var(--ink-muted)" : "var(--violet)";
                     const d = curveSvgPath(
                       p1[0],
                       p1[1],
@@ -828,8 +717,8 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                           stroke={color}
                           strokeOpacity={arc.crossBorder ? 0.9 : 0.55}
                           strokeWidth={arc.crossBorder ? 2.8 : 1.5}
-                          strokeDasharray="6 7"
-                          className="k-geo-flow-arc"
+                          strokeDasharray={arc.crossBorder ? "6 6" : undefined}
+
                         />
                       </g>
                     );
@@ -860,7 +749,6 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                         }
                         onMouseLeave={() => setHoveredStateName(null)}
                       >
-                        <circle r={9} fill={color} fillOpacity={0.22} />
                         <circle
                           r={4.5}
                           fill={color}
@@ -893,7 +781,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           {totalSteps > 0 && (
             <div
               data-testid="geo-replay-controls"
-              className="rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+              className="rounded-[var(--r-panel)] bg-[var(--surface-muted)] border border-[var(--border)] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
             >
               <div className="flex items-center gap-2">
                 <button
@@ -936,7 +824,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                     setIsPlaying(false);
                     setReplayStep(Number(e.target.value));
                   }}
-                  className="w-full accent-[#2F6BFF]"
+                  className="w-full accent-[var(--violet)]"
                 />
                 <span className="font-mono text-xs text-[var(--text)] shrink-0">
                   Hop {replayStep}/{totalSteps}
@@ -953,14 +841,12 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           )}
 
           {/* Transparency & Forensics Disclaimer */}
-          <div className="flex items-start gap-2 rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] px-3.5 py-2.5 text-[11px] text-[var(--text-secondary)]">
+          <div className="flex items-start gap-2 rounded-[var(--r-panel)] bg-[var(--surface-muted)] border border-[var(--border)] px-3.5 py-2.5 text-[11px] text-[var(--text-secondary)]">
             <Info className="w-3.5 h-3.5 text-[var(--link)] shrink-0 mt-0.5" />
             <span>
-              <strong>Offline Geo-Intelligence:</strong> Map boundaries are
-              embedded locally with zero network requests. Domestic city hubs reflect
-              entity/bank branch records; custom uploads and crypto off-ramps map
-              deterministically onto regional &amp; VASP exit corridors for
-              cross-jurisdictional triage.
+              Boundaries are stored locally and need no network. Domestic city
+              hubs come from entity or bank branch records. Custom uploads and
+              crypto off-ramps are placed by rule, not from a recorded location.
             </span>
           </div>
         </div>
@@ -970,11 +856,11 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           {/* Selected Jurisdiction Dossier */}
           <div
             data-testid="geo-jurisdiction-card"
-            className="k-card p-5 space-y-4 tabular-nums"
+            className="border-t border-[var(--border)] pt-3 space-y-4 tabular-nums"
           >
             <div className="flex items-start justify-between gap-3 border-b border-[var(--border)] pb-3">
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--link)]">
+                <div className="text-[11px] font-semibold text-[var(--link)]">
                   Selected Jurisdiction
                 </div>
                 <h2 className="text-lg font-bold text-[var(--text)]">
@@ -1060,7 +946,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           </div>
 
           {/* Active States Breakdown */}
-          <div className="k-card p-5 space-y-3 tabular-nums">
+          <div className="border-t border-[var(--border)] pt-3 space-y-3 tabular-nums">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-[var(--high)]" />
@@ -1076,11 +962,10 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
                   key={st.stateId}
                   type="button"
                   onClick={() => setSelectedStateId(st.stateId)}
-                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs border transition-colors ${
-                    selectedStateId === st.stateId
-                      ? "bg-[var(--surface-muted)] border-[var(--primary)] text-[var(--text)]"
-                      : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text)] hover:border-[var(--border)]"
-                  }`}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--r-panel)] text-xs border transition-colors ${selectedStateId === st.stateId
+                    ? "bg-[var(--surface-muted)] border-[var(--primary)] text-[var(--text)]"
+                    : "bg-[var(--surface-muted)] border-[var(--border)] text-[var(--text)] hover:border-[var(--border)]"
+                    }`}
                 >
                   <div className="text-left min-w-0">
                     <div className="font-semibold truncate">{st.stateName}</div>
@@ -1115,7 +1000,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
           {presetPins.length > 0 && (
             <div
               data-testid="registered-cases-panel"
-              className="k-card p-5 space-y-3 tabular-nums"
+              className="border-t border-[var(--border)] pt-3 space-y-3 tabular-nums"
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-[var(--text)] flex items-center gap-2">
