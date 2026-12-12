@@ -25,6 +25,7 @@ import type { CasePresetSummary, Role } from "../../api/types";
 import rawDirectory from "../../data/entity_directory.json";
 import type { ScreenTab } from "../../hooks/useCaseData";
 import { getEntityDisplay } from "../../utils/entityDirectory";
+import { formatINR } from "../../utils/format";
 
 interface CommandItem {
   id: string;
@@ -41,6 +42,7 @@ interface CommandPaletteProps {
   onClose: () => void;
   role: Role;
   presets: CasePresetSummary[];
+  activeTotalRecoverable?: number | null;
   onNavigateTab: (tab: ScreenTab) => void;
   onInspectAccount: (accountId: string) => void;
   onLoadDemo: () => void;
@@ -79,6 +81,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onClose,
   role,
   presets,
+  activeTotalRecoverable = null,
   onNavigateTab,
   onInspectAccount,
   onLoadDemo,
@@ -144,7 +147,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       id: "scenario-demo",
       category: "Scenario",
       label: "Open Canonical Demo (Operation Golden Hour)",
-      sublabel: "Standard 13-account ₹13,00,000 traced remaining investigation",
+      sublabel:
+        activeTotalRecoverable !== null
+          ? `13-account layered trace · ${formatINR(activeTotalRecoverable)} recoverable`
+          : "Canonical 13-account layered mule network investigation",
       keywords: "demo canonical golden hour open case load case scenario".toLowerCase(),
       icon: Database,
       onSelect: () => {

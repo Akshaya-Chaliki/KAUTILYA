@@ -49,8 +49,8 @@ export function getRoleVisualStyle(
   const isCritical =
     isTopCollector ||
     Boolean(data.crypto_offramp?.matched) ||
-    (data.type !== "victim" && data.risk_score >= 90);
-  const isHigh = data.type !== "victim" && data.risk_score >= 70;
+    (data.type !== "victim" && (data.risk_level === "HIGH" || (!data.risk_level && data.risk_score >= 50)));
+  const isHigh = data.type !== "victim" && (data.risk_level === "MEDIUM" || (!data.risk_level && data.risk_score >= 30));
   const accent = isCritical ? critical : isHigh ? high : neutral;
   const tag = isTopCollector ? "Collector" : data.type;
 
@@ -91,6 +91,7 @@ export function buildNodeCardDataUri(
   const idLine = truncateText(entity.idTag, 8);
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
+  <title>${escapeXml(style.tag)}: ${escapeXml(entity.displayName)} (${escapeXml(entity.idTag)})</title>
   <clipPath id="c"><rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" rx="6"/></clipPath>
   <g clip-path="url(#c)">
     <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="${surface}"/>

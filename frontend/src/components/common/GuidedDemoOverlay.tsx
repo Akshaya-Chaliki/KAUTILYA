@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import type { ScreenTab } from "../../hooks/useCaseData";
+import { formatINR, formatSharePercent } from "../../utils/format";
 import { Logo } from "./Logo";
 
 export interface GuidedStep {
@@ -20,50 +21,62 @@ export interface GuidedStep {
   highlight: string;
 }
 
-const GUIDED_STEPS: GuidedStep[] = [
-  {
-    step: 1,
-    title: "1. Ingest & Detect Mules",
-    tab: "ingest",
-    durationSec: 7,
-    narration:
-      "Kautilya ingests bank CSVs, pdfplumber PDFs, and English complaints using strict integer rupee math—flagging suspicious accounts with zero cloud calls.",
-    highlight: "Open the Canonical Demo or import custom ledgers in 1 click.",
-  },
-  {
-    step: 2,
-    title: "2. Trace the Suspected Collector Hub",
-    tab: "graph",
-    durationSec: 8,
-    narration:
-      "The directional Money-Flow Graph isolates the central suspected collector node Z receiving layered proceeds from mule clusters A1–A4 via shell firms CO_X and CO_Y.",
-    highlight: "Click any node to inspect SHAP risk attribution and statutory citations.",
-  },
-  {
-    step: 3,
-    title: "3. Execute Golden-Hour Freeze",
-    tab: "freeze",
-    durationSec: 8,
-    narration:
-      "Golden-Hour prioritization ranks Z, CO_Y, and CO_X to trap ₹13,00,000 (41.9% recovery share). Delaying freezes leaks remaining funds toward off-ramps.",
-    highlight: "Only Supervisor clearance can sign off and unlock freeze execution.",
-  },
-  {
-    step: 4,
-    title: "4. Verify Cryptographic Audit",
-    tab: "evidence",
-    durationSec: 7,
-    narration:
-      "Every pipeline step, freeze decision, and court-ready evidence packet is sealed in an offline SHA-256 hash chain and verifiable Merkle root QR.",
-    highlight: "Zero hallucinated numbers. Tamper-evident custody ready for FIU/LEA filing.",
-  },
-];
+function buildGuidedSteps(
+  totalRecoverable?: number | null,
+  recoveryShare?: number | null,
+  topCollector?: string | null
+): GuidedStep[] {
+  const freezeSummary =
+    totalRecoverable != null && recoveryShare != null
+      ? `Golden-Hour prioritization ranks suspected accounts to trap ${formatINR(totalRecoverable)} (${formatSharePercent(recoveryShare)} recovery share) before off-ramp dissipation.`
+      : "Golden-Hour prioritization ranks suspected accounts by priority to freeze remaining balances before off-ramp dissipation.";
+  const collectorLabel = topCollector || "the primary collector";
+  return [
+    {
+      step: 1,
+      title: "1. Ingest & Detect Mules",
+      tab: "ingest",
+      durationSec: 7,
+      narration:
+        "Kautilya ingests bank CSVs, pdfplumber PDFs, and English complaints using strict integer rupee math—flagging suspicious accounts with zero cloud calls.",
+      highlight: "Open the Canonical Demo or import custom ledgers in 1 click.",
+    },
+    {
+      step: 2,
+      title: "2. Trace the Suspected Collector Hub",
+      tab: "graph",
+      durationSec: 8,
+      narration: `The directional Money-Flow Graph isolates the central suspected collector node ${collectorLabel} receiving layered proceeds from intermediary accounts.`,
+      highlight: "Click any node to inspect logistic contribution risk attribution and statutory citations.",
+    },
+    {
+      step: 3,
+      title: "3. Execute Golden-Hour Freeze",
+      tab: "freeze",
+      durationSec: 8,
+      narration: freezeSummary,
+      highlight: "Only Supervisor clearance can sign off and unlock freeze execution.",
+    },
+    {
+      step: 4,
+      title: "4. Verify Cryptographic Audit",
+      tab: "evidence",
+      durationSec: 7,
+      narration:
+        "Every pipeline step, freeze decision, and court-ready evidence packet is sealed in an offline SHA-256 hash chain and verifiable Merkle root QR.",
+      highlight: "Zero hallucinated numbers. Tamper-evident custody ready for FIU/LEA filing.",
+    },
+  ];
+}
 
 interface GuidedDemoOverlayProps {
   open: boolean;
   onClose: () => void;
   onNavigateTab: (tab: ScreenTab) => void;
   hasCaseLoaded: boolean;
+  totalRecoverable?: number | null;
+  recoveryShare?: number | null;
+  topCollector?: string | null;
   onLoadDemo: () => Promise<void>;
 }
 
@@ -72,6 +85,9 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
   onClose,
   onNavigateTab,
   hasCaseLoaded,
+  totalRecoverable = null,
+  recoveryShare = null,
+  topCollector = null,
   onLoadDemo,
 }) => {
   const [stepIdx, setStepIdx] = useState(0);
@@ -79,7 +95,11 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
   const [elapsed, setElapsed] = useState(0);
   const [voiceEnabled, setVoiceEnabled] = useState(false);
 
-  const current = GUIDED_STEPS[stepIdx];
+  const steps = useMemo(
+    () => buildGuidedSteps(totalRecoverable, recoveryShare, topCollector),
+    [totalRecoverable, recoveryShare, topCollector]
+  );
+  const current = steps[stepIdx];
   const speechSupported =
     typeof window !== "undefined" &&
     "speechSynthesis" in window &&
@@ -121,7 +141,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
     const timer = window.setInterval(() => {
       setElapsed((prev) => {
         if (prev + 1 >= current.durationSec) {
-          if (stepIdx < GUIDED_STEPS.length - 1) {
+          if (stepIdx < steps.length - 1) {
             setStepIdx((s) => s + 1);
             return 0;
           }
@@ -207,7 +227,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
         </div>
         <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
           <span>
-            Step {stepIdx + 1} of {GUIDED_STEPS.length}
+            Step {stepIdx + 1} of {steps.length}
           </span>
           <span className="font-mono">
             {elapsed}s / {current.durationSec}s
@@ -249,7 +269,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
           </button>
         </div>
 
-        {stepIdx < GUIDED_STEPS.length - 1 ? (
+        {stepIdx < steps.length - 1 ? (
           <button
             type="button"
             onClick={() => {

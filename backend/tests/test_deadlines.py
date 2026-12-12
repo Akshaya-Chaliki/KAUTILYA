@@ -92,7 +92,7 @@ def test_hold_extension_and_legal_direction_boundaries() -> None:
 
 
 def test_hold_deadline_api_endpoints_rbac_and_audit() -> None:
-    from tests.auth_helpers import create_and_login_client
+    from tests.auth_helpers import create_and_login_client, approve_via_maker_checker, confirm_test_bank_hold
 
     audit_log.clear()
     sup = create_and_login_client(role="supervisor")
@@ -103,12 +103,11 @@ def test_hold_deadline_api_endpoints_rbac_and_audit() -> None:
     assert load_resp.status_code == 200
     case_id = load_resp.json()["case_id"]
 
-    app_resp = sup.post(
-        "/freeze/approve",
-        json={"case_id": case_id, "account_id": "Z", "investigator": "Sup_A"},
-    )
+    app_resp = approve_via_maker_checker(sup, case_id, ["Z"])
     assert app_resp.status_code == 200
-    start_str = app_resp.json()["approved_at"][:10]
+    confirmed = confirm_test_bank_hold(sup, app_resp.json())
+    assert confirmed.status_code == 200, confirmed.text
+    start_str = app_resp.json()["reviewed_at"][:10]
     start_d = date.fromisoformat(start_str)
 
     fl_day75 = sup.get(

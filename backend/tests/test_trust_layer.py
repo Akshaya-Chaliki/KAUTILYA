@@ -215,25 +215,13 @@ def test_api_freeze_approve_writes_audit_log():
     # 2. Record initial audit log count
     initial_count = len(audit_log.records)
 
-    # 3. Approve freeze for account Z
-    approve_payload = {
-        "case_id": case_id,
-        "account_id": "Z",
-        "investigator": "Officer_Sharma",
-    }
-    resp_approve = client.post("/freeze/approve", json=approve_payload)
-    assert resp_approve.status_code == 200
-    data = resp_approve.json()
-    assert data["account_id"] == "Z"
-    assert data["investigator"] == "Officer_Sharma"
-
-    # 4. Verify audit log entry
-    assert len(audit_log.records) == initial_count + 1
-    latest_record = audit_log.records[-1]
-    assert latest_record.action == "approve"
-    assert latest_record.actor == "Officer_Sharma"
-    assert latest_record.account_id == "Z"
-    assert latest_record.case_id == case_id
-
-    # 5. Verify cryptographic hash chain integrity
+    # A different maker submits and the authenticated checker approves.
+    from tests.auth_helpers import approve_via_maker_checker
+    response = approve_via_maker_checker(client, case_id, ["Z"])
+    assert response.status_code == 200
+    assert response.json()["status"] == "LETTERS_SIGNED"
+    assert len(audit_log.records) > initial_count
+    transitions = [r for r in audit_log.records if r.action == "freeze_request_state_change"]
+    assert transitions[-1].details["new_status"] == "LETTERS_SIGNED"
+    assert transitions[-1].case_id == case_id
     assert audit_log.verify_integrity() is None

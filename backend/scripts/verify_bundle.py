@@ -61,7 +61,9 @@ def main() -> None:
         print(f"  Computed: {computed_root[:16]}...")
 
         # Find the tampered item
-        tampered_idx = verify_bundle(fresh_tree, evidence_items)
+        saved_tree = MerkleTree(case_id=tree_data["case_id"], root_hash=expected_root,
+                                leaves=leaves, levels=tree_data.get("levels", []))
+        tampered_idx = verify_bundle(saved_tree, evidence_items)
         if tampered_idx is not None:
             # Actually compare against original leaves
             for i, item in enumerate(evidence_items):

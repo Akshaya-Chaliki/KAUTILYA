@@ -151,7 +151,7 @@ def create_report_router(
         if case_id not in cases_store:
             raise HTTPException(404, "Case not found")
         role = Role(user.role)
-        actor_name = req.actor.strip() or user.display_name
+        actor_name = user.display_name or user.username
         try:
             res = generate_report_pdf(
                 report_type=req.report_type,

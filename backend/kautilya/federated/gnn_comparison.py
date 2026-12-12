@@ -11,8 +11,7 @@ accounts each gets right/wrong.
 
 from __future__ import annotations
 
-from collections import defaultdict
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional
 
 import networkx as nx
 import numpy as np
@@ -36,7 +35,6 @@ def extract_structural_features(
     7. number of successors' successors (2-hop out-reach)
     """
     n = len(node_ids)
-    node_set = set(node_ids)
 
     # Pre-compute centralities
     betweenness = nx.betweenness_centrality(G)

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from kautilya.api.roles import mask_account
 from kautilya.ingestion.validator import Account, Transaction
-from kautilya.nexus.hasher import extract_account_tokens, mask_identifier
+from kautilya.nexus.hasher import extract_account_tokens, mask_identifier, hash_entity_token
 
 
 # Synthetic state-node jurisdiction & telemetry profiles for preset demos.
@@ -328,7 +328,7 @@ def run_federated_scan(
 
         sample_raw = hits[0][2]
         sample_masked = hits[0][3]
-        display_val = sample_masked if is_viewer else f"{sample_raw} ({sample_masked})"
+        display_val = sample_masked
         if is_viewer:
             display_val = mask_identifier(id_type, sample_raw)
 
@@ -342,7 +342,7 @@ def run_federated_scan(
                 match_id=f"NXM-{match_seq:03d}",
                 identifier_type=id_type,
                 token_hash=tok_hash,
-                token_preview=f"sha256:{tok_hash[:12]}…",
+                token_preview=f"hmac-sha256:{tok_hash[:12]}…",
                 display_value=display_val,
                 states_involved=states_set,
                 accounts=acct_refs,
@@ -365,8 +365,8 @@ def run_federated_scan(
             link_edges.append(
                 NexusGraphEdge(
                     id=f"nxlink-{match_seq}-{idx}",
-                    source=f"{c1}:{a1}",
-                    target=f"{c2}:{a2}",
+                    source=hash_entity_token("graph_node", f"{c1}:{a1}"),
+                    target=hash_entity_token("graph_node", f"{c2}:{a2}"),
                     edge_kind="cross_state_link",
                     identifier_type=id_type,
                     token_preview=tok_hash[:12],
@@ -386,7 +386,7 @@ def run_federated_scan(
             is_bridge = (node.case_id, acct.account_id) in bridge_keys
             graph_nodes.append(
                 NexusGraphNode(
-                    id=f"{node.case_id}:{acct.account_id}",
+                    id=hash_entity_token("graph_node", f"{node.case_id}:{acct.account_id}"),
                     label=f"[{node.state_code}] {disp_aid}",
                     case_id=node.case_id,
                     preset_id=node.preset_id,
@@ -404,8 +404,8 @@ def run_federated_scan(
             graph_edges.append(
                 NexusGraphEdge(
                     id=f"{node.case_id}:{t.txn_id}",
-                    source=f"{node.case_id}:{t.from_account}",
-                    target=f"{node.case_id}:{t.to_account}",
+                    source=hash_entity_token("graph_node", f"{node.case_id}:{t.from_account}"),
+                    target=hash_entity_token("graph_node", f"{node.case_id}:{t.to_account}"),
                     edge_kind="money_flow",
                     amount=int(t.amount),
                     channel=t.channel,

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from kautilya.config import classify_risk, get_risk_policy, round_risk_score
 
 
 # ── Health ───────────────────────────────────────────────────────────
@@ -15,6 +17,40 @@ class HealthResponse(BaseModel):
 
     status: str
     version: str
+
+
+# ── Risk Policy ──────────────────────────────────────────────────────
+
+
+class RiskBandOut(BaseModel):
+    """One threshold band within the versioned risk-classification policy."""
+
+    level: str
+    label: str
+    min_score: float
+    max_score: float
+    inclusive_min: bool = True
+    inclusive_max: bool = False
+    flagged: bool = False
+    description: str = ""
+
+
+class RiskPolicyResponse(BaseModel):
+    """GET /risk-policy — versioned behavioral priority classification policy."""
+
+    version: str
+    scale_min: float = 0.0
+    scale_max: float = 100.0
+    flag_threshold: float
+    high_threshold: float
+    medium_threshold: float
+    is_calibrated_probability: bool = False
+    description: str = ""
+    bands: List[RiskBandOut] = Field(default_factory=list)
+
+
+def _default_risk_policy() -> RiskPolicyResponse:
+    return RiskPolicyResponse(**get_risk_policy())
 
 
 # ── Cases ────────────────────────────────────────────────────────────
@@ -32,16 +68,19 @@ class CaseLoadResponse(BaseModel):
 
 
 class ShapReason(BaseModel):
-    """One SHAP feature attribution entry for an account."""
+    """Exact deployed-model contribution; legacy field name kept for clients."""
 
     feature: str
     value: float
     shap_value: float
     contribution_pct: float
+    method: str = "logistic_weighted_term"
+    output_space: str = "log_odds"
+    model_version: str = "logistic-behaviour-v2"
 
 
 class LegalCitation(BaseModel):
-    """Retrieved legal statute citation from LegalRAG."""
+    """Retrieved legal statute citation with provenance metadata from LegalRAG."""
 
     rank: int
     document: str
@@ -49,12 +88,23 @@ class LegalCitation(BaseModel):
     chunk_id: str
     score: float
     text: str
+    summary: str = ""
     act: str = ""
     section_number: str = ""
     heading: str = ""
     source_file: str = ""
+    source_url: str = ""
+    publication_date: str = ""
+    locator: str = ""
     amended_up_to: str = ""
     sha256: str = ""
+    original_document_sha256: str = ""
+    extraction_version: str = ""
+    content_type: str = "unverified_text"
+    is_verbatim: bool = False
+    reviewer_status: str = "unverified"
+    verified_for_drafting: bool = False
+    verification_warning: str = ""
     matched_terms: List[str] = Field(default_factory=list)
 
 
@@ -82,6 +132,7 @@ class AlertsResponse(BaseModel):
 
     case_id: str
     alerts: List[AlertItem]
+    risk_policy: RiskPolicyResponse = Field(default_factory=_default_risk_policy)
 
 
 # ── Graph (Cytoscape-compatible) ─────────────────────────────────────
@@ -107,6 +158,7 @@ class GraphResponse(BaseModel):
     edges: List[CytoscapeEdge]
     top_collector: str = ""
     victim_offramp_paths: List[List[str]] = Field(default_factory=list)
+    risk_policy: RiskPolicyResponse = Field(default_factory=_default_risk_policy)
 
 
 # ── Account Detail ──────────────────────────────────────────────────
@@ -133,6 +185,7 @@ class AccountDetailResponse(BaseModel):
     shap_reasons: List[ShapReason]
     legal_citations: List[LegalCitation]
     crypto_match: Optional[Dict[str, Any]] = None
+    risk_policy: RiskPolicyResponse = Field(default_factory=_default_risk_policy)
 
 
 # ── Replay ──────────────────────────────────────────────────────────
@@ -170,6 +223,13 @@ class FreezeItem(BaseModel):
     balance: int
     risk: float
     priority: float
+    risk_level: str = ""
+
+    @model_validator(mode="after")
+    def _populate_risk_level(self) -> FreezeItem:
+        if not self.risk_level:
+            self.risk_level = classify_risk(round_risk_score(self.risk))
+        return self
 
 
 class HoldDeadlineItem(BaseModel):
@@ -208,6 +268,7 @@ class FreezeListResponse(BaseModel):
     freeze_list: List[FreezeItem]
     approved_accounts: List[str] = Field(default_factory=list)
     holds: List[HoldDeadlineItem] = Field(default_factory=list)
+    risk_policy: RiskPolicyResponse = Field(default_factory=_default_risk_policy)
 
 
 # ── What-if delay simulation ────────────────────────────────────────
@@ -267,7 +328,7 @@ class AgentPipelineItem(BaseModel):
     order: int
     name: str
     role: str
-    status: str  # COMPLETED | AWAITING_APPROVAL | BLOCKED_AT_GATE
+    status: str  # COMPLETED | AWAITING_APPROVAL | AWAITING_BANK | BLOCKED_AT_GATE
     summary: str
     output_data: Dict[str, Any] = Field(default_factory=dict)
 
@@ -397,6 +458,10 @@ class IndexedActInfo(BaseModel):
     document: str
     act: str
     chunk_count: int
+    reviewer_status: str = "unverified"
+    content_type: str = "unverified_text"
+    is_verbatim: bool = False
+    source_url: str = ""
 
 
 class DossierCitationRequest(BaseModel):
@@ -420,6 +485,12 @@ class DossierCitationItem(BaseModel):
     source_file: str
     amended_up_to: str
     sha256: str
+    source_url: str = ""
+    publication_date: str = ""
+    locator: str = ""
+    content_type: str = "unverified_text"
+    is_verbatim: bool = False
+    reviewer_status: str = "unverified"
     account_id: Optional[str] = None
     query_used: str = ""
     added_by: str
@@ -458,6 +529,8 @@ class ExtractedTransactionOut(BaseModel):
     timestamp: str
     channel: str
     confidence: float
+    flagged_for_human: bool = False
+    unclear_fields: List[str] = Field(default_factory=list)
 
 
 class ExtractedComplaintOut(BaseModel):
@@ -775,7 +848,9 @@ class NexusPresetsResponse(BaseModel):
 
 
 class NexusScanRequest(BaseModel):
-    preset_ids: List[str] = Field(default_factory=lambda: ["demo_case", "upi_digital_arrest", "upi_vpa_churn"])
+    preset_ids: List[str] = Field(
+        default_factory=lambda: ["demo_case", "upi_digital_arrest", "upi_vpa_churn"]
+    )
     salt: Optional[str] = None
 
 
@@ -906,7 +981,75 @@ class NexusScanResponse(BaseModel):
     advisory: NexusJointAdvisoryOut
 
 
+# ── Supervisor Command Statistics & Unified Single-Click Freeze ───────
 
 
+class StaffMemberSummary(BaseModel):
+    username: str
+    display_name: str
+    badge_id: str
+    role: str
+    totp_enabled: bool = True
 
 
+class StaffCountsSummary(BaseModel):
+    total: int = 0
+    supervisors: int = 0
+    investigators: int = 0
+    viewers: int = 0
+
+
+class PendingRequestSummary(BaseModel):
+    id: str
+    case_id: str
+    status: str
+    created_by_name: str
+    total_held_amount: int
+    account_count: int
+    pending_age_minutes: Optional[float] = None
+    review_alert_exceeded: bool = False
+
+
+class SupervisorStatsResponse(BaseModel):
+    cases_total: int = 0
+    cases_solved: int = 0
+    active_holds_count: int = 0
+    total_recoverable_inr: int = 0
+    total_frozen_inr: int = 0
+    pending_approvals_count: int = 0
+    signed_letters_count: int = 0
+    dispatched_packets_count: int = 0
+    audit_records_count: int = 0
+    audit_chain_valid: bool = True
+    staff_counts: StaffCountsSummary = Field(default_factory=StaffCountsSummary)
+    staff_roster: List[StaffMemberSummary] = Field(default_factory=list)
+    pending_requests: List[PendingRequestSummary] = Field(default_factory=list)
+    masked: bool = False
+
+
+class ApproveAllFreezesRequest(BaseModel):
+    investigator: str = ""
+    reason: str = "Approved after automated snapshot, conservation, and audit verification"
+    auto_dispatch: bool = True
+
+
+class SignedLetterSummaryOut(BaseModel):
+    bank_name: str
+    report_number: str
+    filename: str
+    pdf_sha256: str
+    account_ids: List[str] = Field(default_factory=list)
+    total_held: int = 0
+
+
+class ApproveAllFreezesResponse(BaseModel):
+    case_id: str
+    freeze_request_id: Optional[str] = None
+    approved_accounts: List[str] = Field(default_factory=list)
+    newly_approved_count: int = 0
+    total_frozen_inr: int = 0
+    signed_letters: List[SignedLetterSummaryOut] = Field(default_factory=list)
+    dispatched_count: int = 0
+    approved_by: str
+    approved_at: str
+    evidence_hash: str = ""

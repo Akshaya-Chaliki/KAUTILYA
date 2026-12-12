@@ -1,5 +1,6 @@
 """Maker-Checker Freeze Request state machine, immutable case snapshot builder,
-and SQLite persistence store.
+and SQLite persistence store with resumable, idempotent per-bank signing and
+durable dispatch progress tracking.
 
 Statutory hold / notice windows (e.g., 90-day hold, 15-day prior notice) are
 marked VERIFY WITH A LEGAL SOURCE and are distinct from the configurable
@@ -15,17 +16,19 @@ import os
 import sqlite3
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from kautilya.api.roles import Role, mask_account
 from kautilya.audit.log import audit_log
 from kautilya.auth.config import get_auth_dir
 from kautilya.evidence.merkle import build_merkle_tree, verify_bundle
-from kautilya.recovery.deadlines import HOLD_DAYS, SHO_NOTICE_LEAD_DAYS, evaluate_hold_deadline
+from kautilya.recovery.deadlines import HOLD_DAYS, SHO_NOTICE_LEAD_DAYS
 from kautilya.recovery.freeze_list import what_if
 from kautilya.reports.formatting import resolve_entity
+
+SIGNING_LEASE_SECONDS = 120
 
 
 class FreezeRequestStatus(str, enum.Enum):
@@ -33,6 +36,7 @@ class FreezeRequestStatus(str, enum.Enum):
     SUBMITTED = "SUBMITTED"
     UNDER_REVIEW = "UNDER_REVIEW"
     APPROVED = "APPROVED"
+    SIGNING_FAILED = "SIGNING_FAILED"
     REJECTED = "REJECTED"
     RETURNED_FOR_CHANGES = "RETURNED_FOR_CHANGES"
     LETTERS_SIGNED = "LETTERS_SIGNED"
@@ -51,7 +55,11 @@ ALLOWED_TRANSITIONS: Dict[FreezeRequestStatus, Set[FreezeRequestStatus]] = {
         FreezeRequestStatus.RETURNED_FOR_CHANGES,
     },
     FreezeRequestStatus.RETURNED_FOR_CHANGES: {FreezeRequestStatus.DRAFT},
-    FreezeRequestStatus.APPROVED: {FreezeRequestStatus.LETTERS_SIGNED},
+    FreezeRequestStatus.APPROVED: {
+        FreezeRequestStatus.LETTERS_SIGNED,
+        FreezeRequestStatus.SIGNING_FAILED,
+    },
+    FreezeRequestStatus.SIGNING_FAILED: {FreezeRequestStatus.LETTERS_SIGNED},
     FreezeRequestStatus.LETTERS_SIGNED: {FreezeRequestStatus.DISPATCHED},
     FreezeRequestStatus.DISPATCHED: {FreezeRequestStatus.HOLD_ACTIVE},
     FreezeRequestStatus.HOLD_ACTIVE: {
@@ -68,6 +76,11 @@ REVIEW_QUEUE_STATUSES = {
     FreezeRequestStatus.UNDER_REVIEW.value,
 }
 
+RESUMABLE_SIGNING_STATUSES = {
+    FreezeRequestStatus.APPROVED.value,
+    FreezeRequestStatus.SIGNING_FAILED.value,
+}
+
 STATUTORY_HOLD_VERIFY_NOTE = (
     f"Hold clock ({HOLD_DAYS}-day window, {SHO_NOTICE_LEAD_DAYS}-day prior SHO notice "
     "under BNSS 2023 §106 / cyber-fraud SOPs) — VERIFY WITH A LEGAL SOURCE."
@@ -80,6 +93,10 @@ class IllegalTransitionError(ValueError):
 
 class StaleSnapshotError(ValueError):
     """Raised when the underlying case changed after the freeze request snapshot was sealed."""
+
+
+class SigningInProgressError(RuntimeError):
+    """Raised when another active worker holds a valid signing lease on the request."""
 
 
 def get_freeze_requests_db_path() -> Path:
@@ -209,21 +226,12 @@ def build_target_accounts_for_case(
     return targets
 
 
-def build_immutable_case_snapshot(
-    case_id: str,
-    case: Dict[str, Any],
-    target_accounts: List[Dict[str, Any]],
-    investigator_note: str,
-) -> Tuple[Dict[str, Any], str]:
-    """Build an immutable, deterministic forensic snapshot for supervisor review."""
+def build_evidence_items(case: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Build the canonical 5 evidence leaves for Merkle tree sealing and verification."""
     res = case["result"]
     validation = res["validation"]
     recovery = res["recovery"]
-    shap_map = case.get("shap_map", {})
-    target_ids = [t["account_id"] for t in target_accounts]
-
-    # Evidence Merkle root & audit chain verification
-    evidence_items: List[Dict[str, Any]] = [
+    return [
         {
             "item_id": "conservation_summary",
             "conserved": bool(validation.conserved),
@@ -256,6 +264,23 @@ def build_immutable_case_snapshot(
             "approved_accounts": list(case.get("approved_accounts", [])),
         },
     ]
+
+
+def build_immutable_case_snapshot(
+    case_id: str,
+    case: Dict[str, Any],
+    target_accounts: List[Dict[str, Any]],
+    investigator_note: str,
+) -> Tuple[Dict[str, Any], str]:
+    """Build an immutable, deterministic forensic snapshot for supervisor review."""
+    res = case["result"]
+    validation = res["validation"]
+    recovery = res["recovery"]
+    shap_map = case.get("shap_map", {})
+    target_ids = [t["account_id"] for t in target_accounts]
+
+    # Evidence Merkle root & audit chain verification
+    evidence_items = build_evidence_items(case)
     merkle_tree = build_merkle_tree(case_id, evidence_items)
     merkle_valid = verify_bundle(merkle_tree, evidence_items) is None
     audit_tampered = audit_log.verify_integrity()
@@ -395,6 +420,149 @@ def build_immutable_case_snapshot(
     return snapshot, snapshot_hash
 
 
+def _letter_row_to_meta(row: sqlite3.Row) -> Dict[str, Any]:
+    raw_accts = row["account_ids_json"] if "account_ids_json" in row.keys() else "[]"
+    try:
+        account_ids = json.loads(raw_accts or "[]")
+    except ValueError:
+        account_ids = []
+    return {
+        "bank_name": row["bank_name"],
+        "report_number": row["report_number"],
+        "filename": row["filename"],
+        "pdf_sha256": row["pdf_sha256"],
+        "cert_fingerprint": row["cert_fingerprint"],
+        "signed_by": row["signed_by"],
+        "signed_at_ist": row["signed_at_ist"],
+        "account_ids": account_ids,
+        "total_held": int(row["total_held"] or 0),
+        "snapshot_hash": row["snapshot_hash"] or "",
+    }
+
+
+def _reconcile_signing_progress(
+    existing: Optional[Dict[str, Any]],
+    *,
+    snapshot_hash: str,
+    bank_names: Sequence[str],
+    signed_meta_by_bank: Dict[str, Dict[str, Any]],
+    ts: str,
+) -> Dict[str, Any]:
+    prior = existing if (existing and existing.get("snapshot_hash") == snapshot_hash) else {}
+    prior_banks = prior.get("banks") if isinstance(prior.get("banks"), dict) else {}
+    ordered = sorted(set(bank_names) | set(prior_banks.keys()) | set(signed_meta_by_bank.keys()))
+
+    banks_map: Dict[str, Dict[str, Any]] = {}
+    for bank in ordered:
+        if bank in signed_meta_by_bank:
+            sm = signed_meta_by_bank[bank]
+            prev_entry = prior_banks.get(bank) or {}
+            banks_map[bank] = {
+                "status": "signed",
+                "report_number": sm["report_number"],
+                "pdf_sha256": sm["pdf_sha256"],
+                "filename": sm["filename"],
+                "updated_at": prev_entry.get("updated_at")
+                if prev_entry.get("status") == "signed"
+                and prev_entry.get("report_number") == sm["report_number"]
+                else ts,
+                "error": None,
+            }
+        else:
+            prev_entry = prior_banks.get(bank) or {}
+            banks_map[bank] = {
+                "status": prev_entry.get("status")
+                if prev_entry.get("status") in ("pending", "failed")
+                else "pending",
+                "report_number": None,
+                "pdf_sha256": None,
+                "filename": None,
+                "updated_at": prev_entry.get("updated_at"),
+                "error": prev_entry.get("error"),
+            }
+
+    signed_banks = [b for b in ordered if banks_map[b]["status"] == "signed"]
+    pending_banks = [b for b in ordered if banks_map[b]["status"] != "signed"]
+    return {
+        "snapshot_hash": snapshot_hash,
+        "state": prior.get("state", "not_started"),
+        "attempts": int(prior.get("attempts", 0)),
+        "last_error": prior.get("last_error"),
+        "last_attempt_at": prior.get("last_attempt_at"),
+        "last_actor": prior.get("last_actor"),
+        "completed_at": prior.get("completed_at"),
+        "total_banks": len(ordered),
+        "signed_banks": signed_banks,
+        "pending_banks": pending_banks,
+        "failed_bank": prior.get("failed_bank"),
+        "banks": banks_map,
+        "lock_pid": prior.get("lock_pid"),
+        "lock_expires_at": prior.get("lock_expires_at"),
+    }
+
+
+def _reconcile_dispatch_status(
+    existing: Optional[Dict[str, Any]],
+    *,
+    snapshot_hash: str,
+    signed_letters: Sequence[Dict[str, Any]],
+    default_channel: str,
+) -> Dict[str, Any]:
+    prior = existing if (existing and existing.get("snapshot_hash") == snapshot_hash) else {}
+    prior_banks = prior.get("banks") if isinstance(prior.get("banks"), dict) else {}
+    by_bank = {str(sl["bank_name"]): sl for sl in signed_letters}
+    ordered = sorted(set(by_bank.keys()) | set(prior_banks.keys()))
+
+    banks_map: Dict[str, Dict[str, Any]] = {}
+    for bank in ordered:
+        sl = by_bank.get(bank)
+        report_number = str(sl["report_number"]) if sl else None
+        prev_entry = prior_banks.get(bank) or {}
+        same_report = (
+            report_number is None
+            or prev_entry.get("report_number") == report_number
+        )
+        if same_report and prev_entry.get("status") == "dispatched":
+            banks_map[bank] = dict(prev_entry)
+        else:
+            banks_map[bank] = {
+                "status": prev_entry.get("status")
+                if same_report and prev_entry.get("status") in ("pending", "failed")
+                else "pending",
+                "channel": prev_entry.get("channel") or default_channel,
+                "report_number": report_number or prev_entry.get("report_number"),
+                "dispatch_id": prev_entry.get("dispatch_id") if same_report else None,
+                "updated_at": prev_entry.get("updated_at") if same_report else None,
+                "error": prev_entry.get("error") if same_report else None,
+            }
+
+    dispatched_banks = [b for b in ordered if banks_map[b]["status"] == "dispatched"]
+    pending_banks = [b for b in ordered if banks_map[b]["status"] != "dispatched"]
+    return {
+        "snapshot_hash": snapshot_hash,
+        "state": prior.get("state", "not_started"),
+        "attempts": int(prior.get("attempts", 0)),
+        "last_error": prior.get("last_error"),
+        "last_attempt_at": prior.get("last_attempt_at"),
+        "completed_at": prior.get("completed_at"),
+        "total_banks": len(ordered),
+        "dispatched_banks": dispatched_banks,
+        "pending_banks": pending_banks,
+        "banks": banks_map,
+    }
+
+
+def _strip_internal_progress_fields(
+    progress: Optional[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    if progress is None:
+        return None
+    cleaned = json.loads(json.dumps(progress))
+    cleaned.pop("lock_pid", None)
+    cleaned.pop("lock_expires_at", None)
+    return cleaned
+
+
 @dataclass
 class FreezeRequestRecord:
     id: str
@@ -423,6 +591,13 @@ class FreezeRequestRecord:
     created_at: str
     updated_at: str
     events: List[Dict[str, Any]]
+    verification: Optional[List[Dict[str, Any]]] = None
+    bank_confirmation_reference: Optional[str] = None
+    bank_confirmation_date: Optional[str] = None
+    bank_confirmation_sha256: Optional[str] = None
+    bank_confirmed_amounts: Optional[Dict[str, int]] = None
+    signing_progress: Optional[Dict[str, Any]] = None
+    dispatch_status: Optional[Dict[str, Any]] = None
 
 
 class FreezeRequestStore:
@@ -467,6 +642,13 @@ class FreezeRequestStore:
                     dispatched_at TEXT,
                     dispatch_channel TEXT,
                     dispatch_reference TEXT,
+                    verification_json TEXT,
+                    bank_confirmation_reference TEXT,
+                    bank_confirmation_date TEXT,
+                    bank_confirmation_sha256 TEXT,
+                    bank_confirmed_amounts_json TEXT,
+                    signing_progress_json TEXT,
+                    dispatch_status_json TEXT,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
@@ -497,10 +679,68 @@ class FreezeRequestStore:
                     signed_by TEXT NOT NULL,
                     signed_at_ist TEXT NOT NULL,
                     pdf_bytes BLOB NOT NULL,
+                    snapshot_hash TEXT NOT NULL DEFAULT '',
+                    account_ids_json TEXT NOT NULL DEFAULT '[]',
+                    total_held INTEGER NOT NULL DEFAULT 0,
+                    created_at TEXT NOT NULL DEFAULT '',
                     PRIMARY KEY (request_id, report_number)
                 );
                 """
             )
+            cols = {
+                r["name"]
+                for r in conn.execute("PRAGMA table_info(freeze_requests)").fetchall()
+            }
+            for col_name, col_type in (
+                ("verification_json", "TEXT"),
+                ("bank_confirmation_reference", "TEXT"),
+                ("bank_confirmation_date", "TEXT"),
+                ("bank_confirmation_sha256", "TEXT"),
+                ("bank_confirmed_amounts_json", "TEXT"),
+                ("signing_progress_json", "TEXT"),
+                ("dispatch_status_json", "TEXT"),
+            ):
+                if col_name not in cols:
+                    conn.execute(
+                        f"ALTER TABLE freeze_requests ADD COLUMN {col_name} {col_type}"
+                    )
+
+            letter_cols = {
+                r["name"]
+                for r in conn.execute("PRAGMA table_info(freeze_request_letters)").fetchall()
+            }
+            for col_name, col_def in (
+                ("snapshot_hash", "TEXT NOT NULL DEFAULT ''"),
+                ("account_ids_json", "TEXT NOT NULL DEFAULT '[]'"),
+                ("total_held", "INTEGER NOT NULL DEFAULT 0"),
+                ("created_at", "TEXT NOT NULL DEFAULT ''"),
+            ):
+                if col_name not in letter_cols:
+                    conn.execute(
+                        f"ALTER TABLE freeze_request_letters ADD COLUMN {col_name} {col_def}"
+                    )
+
+            conn.execute(
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS idx_frq_letters_idempotent
+                ON freeze_request_letters(request_id, snapshot_hash, bank_name)
+                """
+            )
+
+    def _load_snapshot_letter_meta(
+        self, conn: sqlite3.Connection, request_id: str, snapshot_hash: str
+    ) -> Dict[str, Dict[str, Any]]:
+        rows = conn.execute(
+            """
+            SELECT report_number, bank_name, filename, pdf_sha256, cert_fingerprint,
+                   signed_by, signed_at_ist, snapshot_hash, account_ids_json, total_held
+            FROM freeze_request_letters
+            WHERE request_id = ? AND snapshot_hash = ?
+            ORDER BY bank_name ASC
+            """,
+            (request_id, snapshot_hash),
+        ).fetchall()
+        return {str(r["bank_name"]): _letter_row_to_meta(r) for r in rows}
 
     def _log_audit_and_event(
         self,
@@ -605,6 +845,21 @@ class FreezeRequestStore:
             created_at=row["created_at"],
             updated_at=row["updated_at"],
             events=events,
+            verification=json.loads(row["verification_json"])
+            if row["verification_json"]
+            else None,
+            bank_confirmation_reference=row["bank_confirmation_reference"],
+            bank_confirmation_date=row["bank_confirmation_date"],
+            bank_confirmation_sha256=row["bank_confirmation_sha256"],
+            bank_confirmed_amounts=json.loads(row["bank_confirmed_amounts_json"])
+            if row["bank_confirmed_amounts_json"]
+            else None,
+            signing_progress=json.loads(row["signing_progress_json"])
+            if row["signing_progress_json"]
+            else None,
+            dispatch_status=json.loads(row["dispatch_status_json"])
+            if row["dispatch_status_json"]
+            else None,
         )
 
     def create_draft(
@@ -689,11 +944,9 @@ class FreezeRequestStore:
                 clauses.append("created_by = ?")
                 params.append(username)
             elif viewer_role == Role.SUPERVISOR:
-                # Supervisors see the full review/actioned queue plus their own drafts
                 clauses.append("(status != 'DRAFT' OR created_by = ?)")
                 params.append(username)
             else:
-                # Viewers see non-draft requests (masked at serialization)
                 clauses.append("status != 'DRAFT'")
 
             where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
@@ -749,7 +1002,10 @@ class FreezeRequestStore:
                 UPDATE freeze_requests
                 SET status = ?, target_accounts_json = ?, total_held_amount = ?,
                     investigator_note = ?, checklist_json = ?,
-                    snapshot_json = NULL, snapshot_hash = NULL, updated_at = ?
+                    snapshot_json = NULL, snapshot_hash = NULL,
+                    signed_letters_json = '[]',
+                    signing_progress_json = NULL, dispatch_status_json = NULL,
+                    updated_at = ?
                 WHERE id = ?
                 """,
                 (
@@ -802,7 +1058,12 @@ class FreezeRequestStore:
                     snapshot_json = ?, snapshot_hash = ?, submitted_at = ?,
                     review_started_at = NULL, reviewed_by = NULL,
                     reviewed_by_name = NULL, reviewed_at = NULL,
-                    review_reason = NULL, updated_at = ?
+                    review_reason = NULL, verification_json = NULL,
+                    signed_letters_json = '[]',
+                    signing_progress_json = NULL, dispatch_status_json = NULL,
+                    bank_confirmation_reference = NULL, bank_confirmation_date = NULL,
+                    bank_confirmation_sha256 = NULL, bank_confirmed_amounts_json = NULL,
+                    updated_at = ?
                 WHERE id = ?
                 """,
                 (
@@ -835,6 +1096,549 @@ class FreezeRequestStore:
             assert updated is not None
             return self._row_to_record(conn, updated)
 
+    def begin_signing(
+        self,
+        request_id: str,
+        *,
+        snapshot_hash: str,
+        bank_names: Sequence[str],
+        actor: str,
+        lease_seconds: int = SIGNING_LEASE_SECONDS,
+        now_iso: Optional[str] = None,
+    ) -> FreezeRequestRecord:
+        """Atomically claim signing/resume progress without creating a new approval."""
+        now_dt = datetime.fromisoformat(now_iso) if now_iso else datetime.now(timezone.utc)
+        if now_dt.tzinfo is None:
+            now_dt = now_dt.replace(tzinfo=timezone.utc)
+        ts = now_dt.isoformat()
+        expires_at = (now_dt + timedelta(seconds=max(10, lease_seconds))).isoformat()
+        my_pid = os.getpid()
+
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Freeze request '{request_id}' not found")
+            current = row["status"]
+            if current not in RESUMABLE_SIGNING_STATUSES:
+                raise IllegalTransitionError(
+                    f"Cannot begin signing while request is in status {current}."
+                )
+            existing = (
+                json.loads(row["signing_progress_json"])
+                if row["signing_progress_json"]
+                else None
+            )
+            if existing and existing.get("state") == "in_progress":
+                lock_pid = existing.get("lock_pid")
+                lock_exp_raw = existing.get("lock_expires_at")
+                if lock_pid is not None and lock_pid != my_pid and lock_exp_raw:
+                    try:
+                        exp_dt = datetime.fromisoformat(str(lock_exp_raw))
+                        if exp_dt.tzinfo is None:
+                            exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                        if exp_dt > now_dt:
+                            raise SigningInProgressError(
+                                f"Signing is currently in progress in worker PID {lock_pid} "
+                                f"(lease expires at {lock_exp_raw})."
+                            )
+                    except ValueError:
+                        pass
+
+            signed_by_bank = self._load_snapshot_letter_meta(conn, request_id, snapshot_hash)
+            progress = _reconcile_signing_progress(
+                existing,
+                snapshot_hash=snapshot_hash,
+                bank_names=bank_names,
+                signed_meta_by_bank=signed_by_bank,
+                ts=ts,
+            )
+            progress["state"] = "in_progress"
+            progress["attempts"] = int(progress["attempts"]) + 1
+            progress["last_error"] = None
+            progress["failed_bank"] = None
+            progress["last_attempt_at"] = ts
+            progress["last_actor"] = actor
+            progress["lock_pid"] = my_pid
+            progress["lock_expires_at"] = expires_at
+            for bank in progress["pending_banks"]:
+                progress["banks"][bank]["status"] = "pending"
+                progress["banks"][bank]["error"] = None
+
+            conn.execute(
+                """
+                UPDATE freeze_requests
+                SET signing_progress_json = ?, signed_letters_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    json.dumps(progress),
+                    json.dumps(list(signed_by_bank.values())),
+                    ts,
+                    request_id,
+                ),
+            )
+            updated = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            assert updated is not None
+            return self._row_to_record(conn, updated)
+
+    def save_signed_letter(
+        self,
+        request_id: str,
+        *,
+        snapshot_hash: str,
+        letter_meta: Dict[str, Any],
+        letter_blob: Dict[str, Any],
+        bank_names: Optional[Sequence[str]] = None,
+        now_iso: Optional[str] = None,
+    ) -> Tuple[Dict[str, Any], bool]:
+        """Idempotently persist one signed bank letter keyed by (request_id, snapshot_hash, bank_name).
+
+        Returns ``(stored_meta, inserted)``. When a letter already exists for the
+        same request, snapshot revision, and bank, it is preserved untouched.
+        """
+        ts = now_iso or datetime.now(timezone.utc).isoformat()
+        bank_name = str(letter_meta["bank_name"])
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Freeze request '{request_id}' not found")
+
+            existing_row = conn.execute(
+                """
+                SELECT report_number, bank_name, filename, pdf_sha256, cert_fingerprint,
+                       signed_by, signed_at_ist, snapshot_hash, account_ids_json, total_held
+                FROM freeze_request_letters
+                WHERE request_id = ? AND snapshot_hash = ? AND bank_name = ?
+                """,
+                (request_id, snapshot_hash, bank_name),
+            ).fetchone()
+
+            if existing_row is not None:
+                stored_meta = _letter_row_to_meta(existing_row)
+                inserted = False
+            else:
+                account_ids = list(letter_meta.get("account_ids", []))
+                total_held = int(letter_meta.get("total_held", 0))
+                conn.execute(
+                    """
+                    INSERT INTO freeze_request_letters (
+                        request_id, report_number, bank_name, filename,
+                        pdf_sha256, cert_fingerprint, signed_by, signed_at_ist,
+                        pdf_bytes, snapshot_hash, account_ids_json, total_held, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        request_id,
+                        str(letter_blob["report_number"]),
+                        bank_name,
+                        str(letter_blob["filename"]),
+                        str(letter_blob["pdf_sha256"]),
+                        letter_blob.get("cert_fingerprint"),
+                        str(letter_blob["signed_by"]),
+                        str(letter_blob["signed_at_ist"]),
+                        bytes(letter_blob["pdf_bytes"]),
+                        snapshot_hash,
+                        json.dumps(account_ids),
+                        total_held,
+                        ts,
+                    ),
+                )
+                stored_meta = {
+                    "bank_name": bank_name,
+                    "report_number": str(letter_blob["report_number"]),
+                    "filename": str(letter_blob["filename"]),
+                    "pdf_sha256": str(letter_blob["pdf_sha256"]),
+                    "cert_fingerprint": letter_blob.get("cert_fingerprint"),
+                    "signed_by": str(letter_blob["signed_by"]),
+                    "signed_at_ist": str(letter_blob["signed_at_ist"]),
+                    "account_ids": account_ids,
+                    "total_held": total_held,
+                    "snapshot_hash": snapshot_hash,
+                }
+                inserted = True
+
+            targets = json.loads(row["target_accounts_json"] or "[]")
+            expected_banks = (
+                list(bank_names)
+                if bank_names is not None
+                else sorted({str(t["bank_name"]) for t in targets})
+            )
+            signed_by_bank = self._load_snapshot_letter_meta(conn, request_id, snapshot_hash)
+            existing_progress = (
+                json.loads(row["signing_progress_json"])
+                if row["signing_progress_json"]
+                else None
+            )
+            progress = _reconcile_signing_progress(
+                existing_progress,
+                snapshot_hash=snapshot_hash,
+                bank_names=expected_banks,
+                signed_meta_by_bank=signed_by_bank,
+                ts=ts,
+            )
+            if progress["state"] == "not_started":
+                progress["state"] = "in_progress"
+            conn.execute(
+                """
+                UPDATE freeze_requests
+                SET signed_letters_json = ?, signing_progress_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    json.dumps(list(signed_by_bank.values())),
+                    json.dumps(progress),
+                    ts,
+                    request_id,
+                ),
+            )
+            return stored_meta, inserted
+
+    def get_signed_letters_for_snapshot(
+        self,
+        request_id: str,
+        snapshot_hash: str,
+        *,
+        include_bytes: bool = False,
+    ) -> Dict[str, Dict[str, Any]]:
+        """Return already-persisted signed letters keyed by bank_name for a snapshot revision."""
+        cols = (
+            "report_number, bank_name, filename, pdf_sha256, cert_fingerprint, "
+            "signed_by, signed_at_ist, snapshot_hash, account_ids_json, total_held, created_at"
+        )
+        if include_bytes:
+            cols += ", pdf_bytes"
+        with self._connect() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT {cols}
+                FROM freeze_request_letters
+                WHERE request_id = ? AND snapshot_hash = ?
+                ORDER BY bank_name ASC
+                """,
+                (request_id, snapshot_hash),
+            ).fetchall()
+            out: Dict[str, Dict[str, Any]] = {}
+            for r in rows:
+                entry = _letter_row_to_meta(r)
+                entry["created_at"] = r["created_at"]
+                if include_bytes:
+                    entry["pdf_bytes"] = bytes(r["pdf_bytes"])
+                out[str(r["bank_name"])] = entry
+            return out
+
+    def record_signing_failure(
+        self,
+        request_id: str,
+        *,
+        snapshot_hash: str,
+        bank_name: Optional[str],
+        error: str,
+        actor: str,
+        actor_name: str,
+        role: str,
+        bank_names: Optional[Sequence[str]] = None,
+        now_iso: Optional[str] = None,
+    ) -> FreezeRequestRecord:
+        """Persist a retryable SIGNING_FAILED state while preserving all already-signed letters."""
+        ts = now_iso or datetime.now(timezone.utc).isoformat()
+        err_text = str(error)[:1000]
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Freeze request '{request_id}' not found")
+            current = FreezeRequestStatus(row["status"])
+            if current not in (
+                FreezeRequestStatus.APPROVED,
+                FreezeRequestStatus.SIGNING_FAILED,
+            ):
+                raise IllegalTransitionError(
+                    f"Cannot record signing failure for request in status {current.value}."
+                )
+            if current == FreezeRequestStatus.APPROVED:
+                validate_transition(current, FreezeRequestStatus.SIGNING_FAILED)
+
+            targets = json.loads(row["target_accounts_json"] or "[]")
+            expected_banks = (
+                list(bank_names)
+                if bank_names is not None
+                else sorted({str(t["bank_name"]) for t in targets})
+            )
+            signed_by_bank = self._load_snapshot_letter_meta(conn, request_id, snapshot_hash)
+            existing_progress = (
+                json.loads(row["signing_progress_json"])
+                if row["signing_progress_json"]
+                else None
+            )
+            progress = _reconcile_signing_progress(
+                existing_progress,
+                snapshot_hash=snapshot_hash,
+                bank_names=expected_banks,
+                signed_meta_by_bank=signed_by_bank,
+                ts=ts,
+            )
+            progress["state"] = "failed"
+            progress["last_error"] = err_text
+            progress["failed_bank"] = bank_name
+            progress["lock_pid"] = None
+            progress["lock_expires_at"] = None
+            if bank_name and bank_name in progress["banks"]:
+                if progress["banks"][bank_name]["status"] != "signed":
+                    progress["banks"][bank_name]["status"] = "failed"
+                    progress["banks"][bank_name]["updated_at"] = ts
+                    progress["banks"][bank_name]["error"] = err_text
+
+            conn.execute(
+                """
+                UPDATE freeze_requests
+                SET status = ?, signed_letters_json = ?, signing_progress_json = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (
+                    FreezeRequestStatus.SIGNING_FAILED.value,
+                    json.dumps(list(signed_by_bank.values())),
+                    json.dumps(progress),
+                    ts,
+                    request_id,
+                ),
+            )
+            scope = f"bank '{bank_name}'" if bank_name else "certificate setup"
+            reason = (
+                f"Signing failed at {scope} ({len(progress['signed_banks'])}/"
+                f"{progress['total_banks']} bank letter(s) saved; retryable): {err_text}"
+            )
+            self._log_audit_and_event(
+                conn,
+                request_id=request_id,
+                case_id=row["case_id"],
+                old_status=current.value,
+                new_status=FreezeRequestStatus.SIGNING_FAILED.value,
+                actor=actor,
+                actor_name=actor_name,
+                role=role,
+                reason=reason,
+                snapshot_hash=row["snapshot_hash"],
+                ts=ts,
+            )
+            updated = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            assert updated is not None
+            return self._row_to_record(conn, updated)
+
+    def release_signing_lease(self, request_id: str) -> None:
+        """Clear an in-process worker's signing lease if it is still held."""
+        my_pid = os.getpid()
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT signing_progress_json FROM freeze_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+            if row is None or not row["signing_progress_json"]:
+                return
+            progress = json.loads(row["signing_progress_json"])
+            if progress.get("lock_pid") == my_pid:
+                progress["lock_pid"] = None
+                progress["lock_expires_at"] = None
+                conn.execute(
+                    "UPDATE freeze_requests SET signing_progress_json = ? WHERE id = ?",
+                    (json.dumps(progress), request_id),
+                )
+
+    def begin_dispatch(
+        self,
+        request_id: str,
+        *,
+        snapshot_hash: str,
+        signed_letters: Sequence[Dict[str, Any]],
+        channel: str = "local_outbox",
+        now_iso: Optional[str] = None,
+    ) -> FreezeRequestRecord:
+        """Initialize or resume durable per-bank dispatch tracking."""
+        ts = now_iso or datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Freeze request '{request_id}' not found")
+            existing = (
+                json.loads(row["dispatch_status_json"])
+                if row["dispatch_status_json"]
+                else None
+            )
+            status_doc = _reconcile_dispatch_status(
+                existing,
+                snapshot_hash=snapshot_hash,
+                signed_letters=signed_letters,
+                default_channel=channel,
+            )
+            status_doc["state"] = "in_progress"
+            status_doc["attempts"] = int(status_doc["attempts"]) + 1
+            status_doc["last_error"] = None
+            status_doc["last_attempt_at"] = ts
+            conn.execute(
+                "UPDATE freeze_requests SET dispatch_status_json = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(status_doc), ts, request_id),
+            )
+            updated = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            assert updated is not None
+            return self._row_to_record(conn, updated)
+
+    def record_bank_dispatch(
+        self,
+        request_id: str,
+        *,
+        snapshot_hash: str,
+        bank_name: str,
+        report_number: str,
+        channel: str,
+        dispatch_id: Optional[str] = None,
+        now_iso: Optional[str] = None,
+    ) -> FreezeRequestRecord:
+        """Mark one bank letter durably dispatched so retries skip it."""
+        ts = now_iso or datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Freeze request '{request_id}' not found")
+            signed_letters = json.loads(row["signed_letters_json"] or "[]")
+            existing = (
+                json.loads(row["dispatch_status_json"])
+                if row["dispatch_status_json"]
+                else None
+            )
+            status_doc = _reconcile_dispatch_status(
+                existing,
+                snapshot_hash=snapshot_hash,
+                signed_letters=signed_letters,
+                default_channel=channel,
+            )
+            status_doc["banks"][bank_name] = {
+                "status": "dispatched",
+                "channel": channel,
+                "report_number": report_number,
+                "dispatch_id": dispatch_id,
+                "updated_at": ts,
+                "error": None,
+            }
+            ordered = sorted(status_doc["banks"].keys())
+            status_doc["total_banks"] = len(ordered)
+            status_doc["dispatched_banks"] = [
+                b for b in ordered if status_doc["banks"][b]["status"] == "dispatched"
+            ]
+            status_doc["pending_banks"] = [
+                b for b in ordered if status_doc["banks"][b]["status"] != "dispatched"
+            ]
+            if not status_doc["pending_banks"]:
+                status_doc["state"] = "completed"
+                status_doc["completed_at"] = ts
+                status_doc["last_error"] = None
+            conn.execute(
+                "UPDATE freeze_requests SET dispatch_status_json = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(status_doc), ts, request_id),
+            )
+            updated = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            assert updated is not None
+            return self._row_to_record(conn, updated)
+
+    def record_dispatch_failure(
+        self,
+        request_id: str,
+        *,
+        snapshot_hash: str,
+        bank_name: str,
+        report_number: str,
+        channel: str,
+        error: str,
+        actor: str,
+        now_iso: Optional[str] = None,
+    ) -> FreezeRequestRecord:
+        """Persist per-bank dispatch delivery failure without rolling back signed letters."""
+        ts = now_iso or datetime.now(timezone.utc).isoformat()
+        err_text = str(error)[:1000]
+        with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"Freeze request '{request_id}' not found")
+            signed_letters = json.loads(row["signed_letters_json"] or "[]")
+            existing = (
+                json.loads(row["dispatch_status_json"])
+                if row["dispatch_status_json"]
+                else None
+            )
+            status_doc = _reconcile_dispatch_status(
+                existing,
+                snapshot_hash=snapshot_hash,
+                signed_letters=signed_letters,
+                default_channel=channel,
+            )
+            if status_doc["banks"].get(bank_name, {}).get("status") != "dispatched":
+                status_doc["banks"][bank_name] = {
+                    "status": "failed",
+                    "channel": channel,
+                    "report_number": report_number,
+                    "dispatch_id": None,
+                    "updated_at": ts,
+                    "error": err_text,
+                }
+            ordered = sorted(status_doc["banks"].keys())
+            status_doc["total_banks"] = len(ordered)
+            status_doc["dispatched_banks"] = [
+                b for b in ordered if status_doc["banks"][b]["status"] == "dispatched"
+            ]
+            status_doc["pending_banks"] = [
+                b for b in ordered if status_doc["banks"][b]["status"] != "dispatched"
+            ]
+            status_doc["state"] = "partial_failure"
+            status_doc["last_error"] = err_text
+            conn.execute(
+                "UPDATE freeze_requests SET dispatch_status_json = ?, updated_at = ? WHERE id = ?",
+                (json.dumps(status_doc), ts, request_id),
+            )
+            audit_log.log_action(
+                action="freeze_request_dispatch_failed",
+                actor=actor,
+                case_id=row["case_id"],
+                account_id=None,
+                model_version="v1.0.0",
+                details={
+                    "request_id": request_id,
+                    "bank_name": bank_name,
+                    "report_number": report_number,
+                    "channel": channel,
+                    "error": err_text,
+                },
+                timestamp=ts,
+            )
+            updated = conn.execute(
+                "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
+            ).fetchone()
+            assert updated is not None
+            return self._row_to_record(conn, updated)
+
     def transition(
         self,
         request_id: str,
@@ -848,10 +1652,17 @@ class FreezeRequestStore:
         letter_blobs: Optional[List[Dict[str, Any]]] = None,
         dispatch_channel: Optional[str] = None,
         dispatch_reference: Optional[str] = None,
+        verification: Optional[List[Dict[str, Any]]] = None,
+        bank_confirmation_reference: Optional[str] = None,
+        bank_confirmation_date: Optional[str] = None,
+        bank_confirmation_sha256: Optional[str] = None,
+        bank_confirmed_amounts: Optional[Dict[str, int]] = None,
         now_iso: Optional[str] = None,
     ) -> FreezeRequestRecord:
         ts = now_iso or datetime.now(timezone.utc).isoformat()
         with self._connect() as conn:
+            # Serialize the read/validate/write transaction across worker processes.
+            conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
                 "SELECT * FROM freeze_requests WHERE id = ?", (request_id,)
             ).fetchone()
@@ -859,6 +1670,7 @@ class FreezeRequestStore:
                 raise KeyError(f"Freeze request '{request_id}' not found")
             current = FreezeRequestStatus(row["status"])
             validate_transition(current, new_status)
+            snap_hash = str(row["snapshot_hash"] or "")
 
             fields: Dict[str, Any] = {
                 "status": new_status.value,
@@ -877,8 +1689,36 @@ class FreezeRequestStore:
                 fields["reviewed_by_name"] = actor_name
                 fields["reviewed_at"] = ts
                 fields["review_reason"] = (reason or "").strip()
-            elif new_status == FreezeRequestStatus.LETTERS_SIGNED and signed_letters is not None:
-                fields["signed_letters_json"] = json.dumps(signed_letters)
+                if new_status == FreezeRequestStatus.APPROVED and verification is not None:
+                    fields["verification_json"] = json.dumps(verification)
+            elif new_status == FreezeRequestStatus.LETTERS_SIGNED:
+                if signed_letters is not None:
+                    fields["signed_letters_json"] = json.dumps(signed_letters)
+                final_letters = (
+                    signed_letters
+                    if signed_letters is not None
+                    else json.loads(row["signed_letters_json"] or "[]")
+                )
+                signed_by_bank = {str(sl["bank_name"]): sl for sl in final_letters}
+                existing_progress = (
+                    json.loads(row["signing_progress_json"])
+                    if row["signing_progress_json"]
+                    else None
+                )
+                progress = _reconcile_signing_progress(
+                    existing_progress,
+                    snapshot_hash=snap_hash,
+                    bank_names=list(signed_by_bank.keys()),
+                    signed_meta_by_bank=signed_by_bank,
+                    ts=ts,
+                )
+                progress["state"] = "completed"
+                progress["completed_at"] = ts
+                progress["failed_bank"] = None
+                progress["last_error"] = None
+                progress["lock_pid"] = None
+                progress["lock_expires_at"] = None
+                fields["signing_progress_json"] = json.dumps(progress)
             elif new_status == FreezeRequestStatus.DISPATCHED:
                 fields["dispatched_by"] = actor
                 fields["dispatched_at"] = ts
@@ -886,6 +1726,21 @@ class FreezeRequestStore:
                     fields["dispatch_channel"] = dispatch_channel
                 if dispatch_reference is not None:
                     fields["dispatch_reference"] = dispatch_reference
+                if row["dispatch_status_json"]:
+                    d_doc = json.loads(row["dispatch_status_json"])
+                    d_doc["state"] = "completed"
+                    d_doc["completed_at"] = ts
+                    d_doc["last_error"] = None
+                    fields["dispatch_status_json"] = json.dumps(d_doc)
+            elif new_status == FreezeRequestStatus.HOLD_ACTIVE:
+                if bank_confirmation_reference is not None:
+                    fields["bank_confirmation_reference"] = bank_confirmation_reference
+                if bank_confirmation_date is not None:
+                    fields["bank_confirmation_date"] = bank_confirmation_date
+                if bank_confirmation_sha256 is not None:
+                    fields["bank_confirmation_sha256"] = bank_confirmation_sha256
+                if bank_confirmed_amounts is not None:
+                    fields["bank_confirmed_amounts_json"] = json.dumps(bank_confirmed_amounts)
 
             set_clause = ", ".join(f"{k} = ?" for k in fields.keys())
             conn.execute(
@@ -894,13 +1749,18 @@ class FreezeRequestStore:
             )
 
             if letter_blobs:
+                meta_by_report = {
+                    str(sl["report_number"]): sl for sl in (signed_letters or [])
+                }
                 for lb in letter_blobs:
+                    sl_meta = meta_by_report.get(str(lb["report_number"]), {})
                     conn.execute(
                         """
                         INSERT OR REPLACE INTO freeze_request_letters (
                             request_id, report_number, bank_name, filename,
-                            pdf_sha256, cert_fingerprint, signed_by, signed_at_ist, pdf_bytes
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            pdf_sha256, cert_fingerprint, signed_by, signed_at_ist,
+                            pdf_bytes, snapshot_hash, account_ids_json, total_held, created_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """,
                         (
                             request_id,
@@ -912,6 +1772,12 @@ class FreezeRequestStore:
                             lb["signed_by"],
                             lb["signed_at_ist"],
                             lb["pdf_bytes"],
+                            str(lb.get("snapshot_hash", snap_hash)),
+                            json.dumps(
+                                lb.get("account_ids", sl_meta.get("account_ids", []))
+                            ),
+                            int(lb.get("total_held", sl_meta.get("total_held", 0))),
+                            str(lb.get("created_at", ts)),
                         ),
                     )
 
@@ -1050,6 +1916,13 @@ def serialize_freeze_request(
         else:
             snap_out = rec.snapshot
 
+    confirmed_amounts_out: Optional[Dict[str, int]] = None
+    if rec.bank_confirmed_amounts is not None:
+        confirmed_amounts_out = {
+            (mask_account(str(k)) if is_viewer else str(k)): int(v)
+            for k, v in rec.bank_confirmed_amounts.items()
+        }
+
     return {
         "id": rec.id,
         "case_id": rec.case_id,
@@ -1063,6 +1936,15 @@ def serialize_freeze_request(
         "checklist": rec.checklist,
         "snapshot": snap_out,
         "snapshot_hash": rec.snapshot_hash,
+        "verification": rec.verification,
+        "signing_progress": _strip_internal_progress_fields(rec.signing_progress),
+        "dispatch_status": json.loads(json.dumps(rec.dispatch_status))
+        if rec.dispatch_status is not None
+        else None,
+        "bank_confirmation_reference": rec.bank_confirmation_reference,
+        "bank_confirmation_date": rec.bank_confirmation_date,
+        "bank_confirmation_sha256": rec.bank_confirmation_sha256,
+        "bank_confirmed_amounts": confirmed_amounts_out,
         "submitted_at": rec.submitted_at,
         "review_started_at": rec.review_started_at,
         "reviewed_by": rec.reviewed_by,

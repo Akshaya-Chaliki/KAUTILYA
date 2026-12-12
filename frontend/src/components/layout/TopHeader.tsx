@@ -56,6 +56,24 @@ function formatElapsed(ms: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+const ROLE_AVATAR_STYLE: Record<Role, string> = {
+  supervisor:
+    "bg-[var(--violet-tint)] text-[var(--violet)] border border-[var(--violet-border-30)]",
+  investigator:
+    "bg-[var(--info-tint)] text-[var(--info-text)] border border-[var(--info-rule)]",
+  viewer:
+    "bg-[var(--surface-subtle)] text-[var(--ink-muted)] border border-[var(--hairline)]",
+};
+
+const ROLE_BADGE_STYLE: Record<Role, string> = {
+  supervisor:
+    "bg-[var(--violet-tint)] border-[var(--violet-border-30)] text-[var(--violet)]",
+  investigator:
+    "bg-[var(--info-tint)] border-[var(--info-rule)] text-[var(--info-text)]",
+  viewer:
+    "bg-[var(--surface-subtle)] border-[var(--hairline)] text-[var(--ink-muted)]",
+};
+
 export const TopHeader: React.FC<TopHeaderProps> = ({
   session,
   role,
@@ -79,11 +97,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onTogglePerformanceMode,
 }) => {
   const [caseMenuOpen, setCaseMenuOpen] = useState(false);
-  const [systemMenuOpen, setSystemMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const menuRef = useRef<HTMLDivElement>(null);
-  const systemRef = useRef<HTMLDivElement>(null);
   const userRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -98,9 +114,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setCaseMenuOpen(false);
       }
-      if (systemRef.current && !systemRef.current.contains(e.target as Node)) {
-        setSystemMenuOpen(false);
-      }
       if (userRef.current && !userRef.current.contains(e.target as Node)) {
         setUserMenuOpen(false);
       }
@@ -108,7 +121,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setCaseMenuOpen(false);
-        setSystemMenuOpen(false);
         setUserMenuOpen(false);
       }
     };
@@ -128,9 +140,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
     .join("");
 
   return (
-    <header className="app-topbar h-[52px] glass-topbar px-3 flex items-center gap-3 shrink-0 z-40">
-      {/* Left: Mobile Nav Trigger + Logo + Breadcrumb */}
-      <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+    <header className="app-topbar h-[56px] glass-topbar px-3.5 flex items-center gap-3 shrink-0 z-40">
+      {/* Left: Mobile Nav Trigger + Brand + Active Case Switcher */}
+      <div className="flex items-center gap-2 min-w-0 shrink-0">
         {onOpenMobileNav && (
           <button
             type="button"
@@ -139,7 +151,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             onClick={onOpenMobileNav}
             className="lg:hidden h-8 w-8 inline-flex items-center justify-center rounded-[var(--r-input)] text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
           >
-            <Menu className="w-4 h-4" strokeWidth={1.5} />
+            <Menu className="w-4 h-4" strokeWidth={1.6} />
           </button>
         )}
 
@@ -147,15 +159,23 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           type="button"
           onClick={() => onTabChange("ingest")}
           aria-label="Go to Cases & Intake"
-          className="inline-flex items-center gap-2 rounded-[var(--r-input)] px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] shrink-0"
+          className="inline-flex items-center gap-2 rounded-[var(--r-input)] px-1.5 py-1 hover:bg-[var(--surface-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] transition-colors shrink-0"
         >
           <Logo variant="mark" size="sm" className="!h-7 !w-7" />
-          <span className="hidden sm:inline text-[14px] font-semibold text-[var(--ink)] whitespace-nowrap">
-            Kautilya
-          </span>
+          <div className="hidden sm:flex flex-col text-left leading-none">
+            <span className="text-[14px] font-semibold tracking-tight text-[var(--ink)] whitespace-nowrap">
+              Kautilya
+            </span>
+            <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--ink-muted)] mt-0.5">
+              Forensics
+            </span>
+          </div>
         </button>
 
-        <span className="text-[var(--ink-muted)] hidden sm:inline">/</span>
+        <span
+          aria-hidden="true"
+          className="h-4 w-px bg-[var(--hairline)] hidden sm:inline-block mx-0.5"
+        />
 
         <div className="relative min-w-0" ref={menuRef}>
           <button
@@ -165,20 +185,36 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             aria-expanded={caseMenuOpen}
             title={caseMeta ? `Case › ${caseTitle}` : "Cases & Intake"}
             onClick={() => setCaseMenuOpen((o) => !o)}
-            className="h-8 px-2 inline-flex items-center gap-1.5 rounded-[var(--r-input)] text-[13px] font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors whitespace-nowrap"
+            className={`h-8 px-2.5 inline-flex items-center gap-2 rounded-[var(--r-input)] border text-[13px] font-medium transition-colors whitespace-nowrap ${caseMeta
+              ? "border-[var(--hairline)] bg-[var(--surface-subtle)] text-[var(--ink)] hover:border-[var(--hairline-strong)]"
+              : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
+              }`}
           >
-            <span className="max-w-[40vw] truncate lg:max-w-[420px]">
+            {caseMeta && (
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 rounded-full bg-[var(--violet)] shrink-0"
+              />
+            )}
+            <span className="max-w-[36vw] truncate lg:max-w-[340px]">
               {caseMeta ? `Case › ${caseTitle}` : "Cases & Intake"}
             </span>
-            <ChevronDown className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+            <ChevronDown
+              className={`w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 transition-transform ${caseMenuOpen ? "rotate-180" : ""
+                }`}
+              strokeWidth={1.6}
+            />
           </button>
 
           {caseMenuOpen && (
             <div
               role="menu"
               aria-label="Case actions"
-              className="absolute left-0 mt-1.5 w-64 k-float-glass p-1.5 space-y-0.5 z-50"
+              className="absolute left-0 mt-2 w-72 k-float-glass p-1.5 space-y-0.5 z-50"
             >
+              <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                Workspace
+              </div>
               <button
                 type="button"
                 role="menuitem"
@@ -186,10 +222,12 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   setCaseMenuOpen(false);
                   onTabChange("ingest");
                 }}
-                className="w-full h-9 flex items-center gap-2.5 px-3 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
+                className="w-full h-9 flex items-center justify-between gap-2.5 px-2.5 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
               >
-                <FolderUp className="w-4 h-4 text-[var(--violet)]" strokeWidth={1.5} />
-                <span>Cases &amp; Intake ({presetsCount})</span>
+                <span className="inline-flex items-center gap-2.5">
+                  <FolderUp className="w-4 h-4 text-[var(--violet)]" strokeWidth={1.6} />
+                  <span>Cases &amp; Intake ({presetsCount})</span>
+                </span>
               </button>
 
               <button
@@ -200,9 +238,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   setCaseMenuOpen(false);
                   onLoadDemo();
                 }}
-                className="w-full h-9 flex items-center gap-2.5 px-3 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-50 transition-colors"
+                className="w-full h-9 flex items-center gap-2.5 px-2.5 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-50 transition-colors"
               >
-                <Database className="w-4 h-4 text-[var(--violet)]" strokeWidth={1.5} />
+                <Database className="w-4 h-4 text-[var(--violet)]" strokeWidth={1.6} />
                 <span>Open Demo Case</span>
               </button>
 
@@ -214,16 +252,16 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   setCaseMenuOpen(false);
                   onResetCase();
                 }}
-                className="w-full h-9 flex items-center gap-2.5 px-3 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-40 transition-colors"
+                className="w-full h-9 flex items-center gap-2.5 px-2.5 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-40 transition-colors"
               >
-                <RotateCcw className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
+                <RotateCcw className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.6} />
                 <span>Reset Case</span>
               </button>
 
               {presets.length > 0 && onLoadPreset && (
                 <>
-                  <div className="h-px bg-[var(--hairline)] my-1" />
-                  <div className="px-3 py-1 text-[12px] font-medium text-[var(--ink-muted)]">
+                  <div className="h-px bg-[var(--hairline)] my-1.5" />
+                  <div className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
                     Quick Scenario Switch
                   </div>
                   {presets.slice(0, 4).map((preset) => (
@@ -237,10 +275,10 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                         setCaseMenuOpen(false);
                         onLoadPreset(preset.preset_id);
                       }}
-                      className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--r-input)] text-left text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-50 transition-colors"
+                      className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[var(--r-input)] text-left text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-50 transition-colors"
                     >
                       <span className="truncate">{preset.title}</span>
-                      <span className="text-[12px] font-mono tabular-nums text-[var(--violet)] shrink-0">
+                      <span className="text-[11px] font-mono tabular-nums px-1.5 py-0.5 rounded bg-[var(--violet-tint)] text-[var(--violet)] shrink-0">
                         {preset.num_accounts}a
                       </span>
                     </button>
@@ -250,7 +288,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
               {onTogglePerformanceMode && (
                 <>
-                  <div className="h-px bg-[var(--hairline)] my-1" />
+                  <div className="h-px bg-[var(--hairline)] my-1.5" />
                   <button
                     type="button"
                     role="menuitemcheckbox"
@@ -260,13 +298,18 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                       onTogglePerformanceMode();
                       setCaseMenuOpen(false);
                     }}
-                    className="w-full h-9 flex items-center justify-between gap-2.5 px-3 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
+                    className="w-full h-9 flex items-center justify-between gap-2.5 px-2.5 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] transition-colors"
                   >
                     <span className="inline-flex items-center gap-2.5">
-                      <Gauge className="w-4 h-4 text-[var(--violet)]" strokeWidth={1.5} />
+                      <Gauge className="w-4 h-4 text-[var(--violet)]" strokeWidth={1.6} />
                       <span>Performance mode</span>
                     </span>
-                    <span className="text-[12px] font-semibold px-2 py-0.5 rounded-[var(--r-input)] bg-[var(--surface)] border border-[var(--hairline)] text-[var(--ink-muted)]">
+                    <span
+                      className={`text-[11px] font-semibold px-2 py-0.5 rounded-[var(--r-input)] border ${performanceMode
+                        ? "bg-[var(--violet-tint)] border-[var(--violet-border-30)] text-[var(--violet)]"
+                        : "bg-[var(--surface)] border-[var(--hairline)] text-[var(--ink-muted)]"
+                        }`}
+                    >
                       {performanceMode ? "ON" : "OFF"}
                     </span>
                   </button>
@@ -280,7 +323,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
       {/* Flexible Spacer */}
       <div className="flex-1 min-w-0" />
 
-      {/* Right: Command Palette, Hash Chain Status, User Menu (Theme, Guided Demo, Sign Out) */}
+      {/* Right: Command Search, Offline/Clock Telemetry, Hash Chain Status, User Menu */}
       <div className="flex items-center gap-2 shrink-0">
         {onOpenCommandPalette && (
           <button
@@ -288,50 +331,46 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             data-testid="command-palette-trigger"
             onClick={onOpenCommandPalette}
             title="Open Command Palette (Ctrl+K)"
-            className="h-8 px-2.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] text-[13px] text-[var(--ink-muted)] hover:text-[var(--ink)] hidden sm:inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+            className="h-8 w-8 sm:w-44 md:w-52 px-2.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)] text-[13px] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:border-[var(--hairline-strong)] inline-flex items-center justify-center sm:justify-between gap-2 transition-colors whitespace-nowrap"
           >
-            <Search className="w-3.5 h-3.5" strokeWidth={1.5} />
-            <span className="hidden md:inline">Search</span>
-            <kbd className="font-mono text-[11px]">⌘K</kbd>
+            <span className="inline-flex items-center gap-2 min-w-0">
+              <Search className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+              <span className="hidden sm:inline truncate text-[12px]">
+                Search case or jump…
+              </span>
+            </span>
+            <kbd className="hidden sm:inline-flex items-center rounded border border-[var(--hairline)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--ink-muted)]">
+              ⌘K
+            </kbd>
           </button>
         )}
 
-        <div className="relative" ref={systemRef}>
-          <button
-            type="button"
-            data-testid="hash-chain-badge"
-            title="Open Evidence & audit ledger"
-            onClick={() => onTabChange("evidence")}
-            className={`h-8 inline-flex items-center gap-1.5 rounded-[var(--r-input)] px-2.5 text-[12px] font-medium border transition-colors whitespace-nowrap ${!auditStatus
-              ? "bg-[var(--surface-subtle)] border-[var(--hairline)] text-[var(--ink-muted)]"
-              : auditStatus.valid
-                ? "bg-[var(--verified-tint)] border-[var(--verified-rule)] text-[var(--verified-text)] hover:border-[var(--verified-text)]"
-                : "bg-[var(--high-tint)] border-[var(--high-rule)] text-[var(--high-text)]"
-              }`}
-          >
-            {auditStatus?.valid ? (
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-            ) : (
-              <ShieldAlert className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
-            )}
-            <span className="hidden lg:inline">
-              {!auditStatus
-                ? "Chain not checked"
-                : auditStatus.valid
-                  ? "Hash Chain Verified"
-                  : "Chain Unverified"}
-            </span>
-            <span className="lg:hidden">Audit</span>
-          </button>
-
-          <div data-testid="airgapped-badge" className="sr-only">
-            <span>100% Air-Gapped</span>
+        {/* Air-Gapped & Active Case Clock Telemetry */}
+        <div
+          data-testid="airgapped-badge"
+          title="100% Air-Gapped Offline — Zero external APIs, CDNs, or cloud LLM calls."
+          className="hidden xl:inline-flex items-center gap-2 h-8 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)] px-2.5 text-[12px] text-[var(--ink-muted)] whitespace-nowrap"
+        >
+          <span className="inline-flex items-center gap-1.5 font-medium text-[var(--verified-text)]">
+            <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} />
             <span>Offline</span>
-            <span>Zero external APIs, CDNs, or cloud LLM calls.</span>
-            {caseMeta && caseLoadedAtMs && (
-              <div data-testid="golden-hour-clock">
+          </span>
+          <span className="sr-only">
+            100% Air-Gapped. Zero external APIs, CDNs, or cloud LLM calls.
+          </span>
+          {caseMeta && caseLoadedAtMs && (
+            <>
+              <span aria-hidden="true" className="h-3.5 w-px bg-[var(--hairline)]" />
+              <div
+                data-testid="golden-hour-clock"
+                className="inline-flex items-center gap-1.5 font-mono text-[12px] font-medium tabular-nums text-[var(--ink)]"
+              >
+                <Clock
+                  className="w-3.5 h-3.5 text-[var(--violet)] shrink-0"
+                  strokeWidth={1.6}
+                />
                 <span>{formatElapsed(nowMs - caseLoadedAtMs)}</span>
-                <span>
+                <span className="sr-only">
                   Estimated leakage if unfrozen:{" "}
                   <strong>{formatINR(leakagePerMin)}/min</strong>
                   {leakagePerMin > 0 && (
@@ -341,10 +380,39 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   )}
                 </span>
               </div>
-            )}
-          </div>
+            </>
+          )}
         </div>
 
+        {/* Hash Chain Verification Pill */}
+        <button
+          type="button"
+          data-testid="hash-chain-badge"
+          title="Open Evidence & audit ledger"
+          onClick={() => onTabChange("evidence")}
+          className={`h-8 inline-flex items-center gap-1.5 rounded-[var(--r-input)] px-2.5 text-[12px] font-medium border transition-colors whitespace-nowrap ${!auditStatus
+            ? "bg-[var(--surface-subtle)] border-[var(--hairline)] text-[var(--ink-muted)] hover:border-[var(--hairline-strong)]"
+            : auditStatus.valid
+              ? "bg-[var(--verified-tint)] border-[var(--verified-rule)] text-[var(--verified-text)] hover:border-[var(--verified-text)]"
+              : "bg-[var(--high-tint)] border-[var(--high-rule)] text-[var(--high-text)] hover:border-[var(--high-text)]"
+            }`}
+        >
+          {auditStatus?.valid ? (
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} />
+          ) : (
+            <ShieldAlert className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} />
+          )}
+          <span className="hidden lg:inline">
+            {!auditStatus
+              ? "Chain not checked"
+              : auditStatus.valid
+                ? "Hash Chain Verified"
+                : "Chain Unverified"}
+          </span>
+          <span className="lg:hidden">Audit</span>
+        </button>
+
+        {/* Operator Menu */}
         <div className="relative" ref={userRef}>
           <button
             type="button"
@@ -352,24 +420,30 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             aria-expanded={userMenuOpen}
             data-testid="user-menu-trigger"
             onClick={() => setUserMenuOpen((v) => !v)}
-            className="h-8 flex items-center gap-2 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 hover:border-[var(--hairline-strong)] transition-colors whitespace-nowrap"
+            className="h-8 flex items-center gap-2 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2 hover:border-[var(--hairline-strong)] transition-colors whitespace-nowrap"
           >
-            <div className="hidden sm:flex h-5 w-5 rounded-[var(--r-input)] bg-[var(--violet-tint)] text-[var(--violet)] font-semibold text-[12px] items-center justify-center shrink-0">
+            <div
+              className={`hidden sm:flex h-5 w-5 rounded-[4px] font-semibold text-[11px] items-center justify-center shrink-0 ${ROLE_AVATAR_STYLE[role]}`}
+            >
               {initials || "OP"}
             </div>
             <span
               data-testid="signed-in-user-name"
-              className="text-[13px] font-medium text-[var(--ink)]"
+              className="text-[13px] font-medium text-[var(--ink)] max-w-[120px] truncate"
             >
               {session.operatorName}
             </span>
             <span
               data-testid="signed-in-role-badge"
-              className="inline-flex items-center px-1.5 py-0.5 rounded-[var(--r-input)] text-[12px] font-medium bg-[var(--surface)] border border-[var(--hairline)] text-[var(--ink-muted)] capitalize"
+              className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[11px] font-semibold border capitalize ${ROLE_BADGE_STYLE[role]}`}
             >
               {role}
             </span>
-            <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-muted)]" strokeWidth={1.5} />
+            <ChevronDown
+              className={`w-3.5 h-3.5 text-[var(--ink-muted)] transition-transform ${userMenuOpen ? "rotate-180" : ""
+                }`}
+              strokeWidth={1.6}
+            />
           </button>
 
           <div
@@ -380,11 +454,20 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             }}
             className={
               userMenuOpen
-                ? "absolute right-0 mt-1.5 w-60 k-float-glass p-2 space-y-1.5 z-50"
+                ? "absolute right-0 mt-2 w-64 k-float-glass p-2 space-y-1.5 z-50"
                 : "sr-only"
             }
           >
-            <div className="px-2 py-1 text-[12px] font-medium text-[var(--ink-muted)]">
+            <div className="px-2 py-1.5 border-b border-[var(--hairline)]">
+              <div className="text-[13px] font-semibold text-[var(--ink)] truncate">
+                {session.operatorName}
+              </div>
+              <div className="text-[11px] text-[var(--ink-muted)] capitalize">
+                {role} clearance · Local session
+              </div>
+            </div>
+
+            <div className="px-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
               Theme
             </div>
             <ThemeSegmentedControl />
@@ -400,7 +483,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               aria-label="Guided Demo"
               className="w-full h-8 px-2.5 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] flex items-center gap-2 transition-colors"
             >
-              <Compass className="w-4 h-4 text-[var(--violet)]" strokeWidth={1.5} />
+              <Compass className="w-4 h-4 text-[var(--violet)]" strokeWidth={1.6} />
               <span>Guided Demo</span>
             </button>
             <div className="h-px bg-[var(--hairline)]" />
@@ -411,9 +494,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 onLogout();
               }}
               aria-label="Sign Out"
-              className="w-full h-8 px-2.5 rounded-[var(--r-input)] text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] flex items-center gap-2 transition-colors"
+              className="w-full h-8 px-2.5 rounded-[var(--r-input)] text-[13px] text-[var(--critical-text)] hover:bg-[var(--critical-tint)] flex items-center gap-2 transition-colors"
             >
-              <LogOut className="w-4 h-4 text-[var(--ink-muted)]" strokeWidth={1.5} />
+              <LogOut className="w-4 h-4" strokeWidth={1.6} />
               <span>Sign Out</span>
             </button>
           </div>

@@ -158,7 +158,7 @@ def test_gate_demo_case_runs_from_pdf_and_complaint():
     assert result["graph"]["top_collector"] == "Z"
 
     # Mule A1 scored
-    assert result["scores"]["A1"] == pytest.approx(96.1, abs=0.5)
+    assert result["scores"]["A1"] == pytest.approx(80.2868, abs=0.01)
 
     # Recovery freeze list prioritized
     fl_accounts = [item.account_id for item in result["freeze_list"]]

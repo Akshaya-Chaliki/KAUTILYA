@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
+import secrets
 import os
 import re
 from dataclasses import dataclass
@@ -10,7 +12,7 @@ from typing import Dict, List, Optional
 
 from kautilya.ingestion.validator import Account
 
-NEXUS_DEFAULT_SALT = "kautilya-federated-nexus-2026"
+NEXUS_DEFAULT_SALT = secrets.token_hex(32)  # ephemeral demo key, never a public constant
 IDENTIFIER_TYPES = ("phone", "vpa", "sim_id", "device_id")
 
 
@@ -65,8 +67,8 @@ def hash_entity_token(kind: str, value: str, salt: Optional[str] = None) -> str:
     """Compute salted SHA-256 digest for a normalized entity identifier."""
     active_salt = get_nexus_salt(salt)
     normalized = normalize_identifier(kind, value)
-    payload = f"{active_salt}|{kind}|{normalized}".encode("utf-8")
-    return hashlib.sha256(payload).hexdigest()
+    payload = f"v2|{kind}|{normalized}".encode("utf-8")
+    return hmac.new(active_salt.encode("utf-8"), payload, hashlib.sha256).hexdigest()
 
 
 def extract_account_tokens(

@@ -59,7 +59,7 @@ describe("SplashScreen entrance animation and skip flags", () => {
       "animated"
     );
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await user.click(screen.getByTestId("splash-screen"));
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(window.sessionStorage.getItem(SPLASH_SESSION_KEY)).toBe("1");
@@ -74,12 +74,12 @@ describe("HeroPage landing showcase", () => {
     expect(screen.getByTestId("hero-page")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Kautilya logo" })).toBeInTheDocument();
     expect(
-      screen.getByText("The AI Investigator Copilot for Financial Crime")
+      screen.getByText("Follow the money. Prove every step.")
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Replay" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("hero-quick-demo-btn")).not.toBeInTheDocument();
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await user.click(screen.getByTestId("hero-enter-btn"));
     expect(onEnterLogin).toHaveBeenCalledTimes(1);
     expect(shouldSkipHero()).toBe(false);

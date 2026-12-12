@@ -52,3 +52,7 @@ auth_data/
 *.sqlite3
 *.db
 .kautilya_secrets/
+frontend/.e2e-state/
+frontend/test-results/
+frontend/playwright-report/
+frontend/review-vitest.json

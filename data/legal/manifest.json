@@ -1,0 +1,98 @@
+{
+    "schema_version": "1.0.0",
+    "extraction_version": "2026-12-11-v2",
+    "notes": "Provenance registry for Kautilya legal reference files. Files marked 'reference_summary' are curated extracts audited against official section indices and must not be represented as full verbatim Gazette PDFs.",
+    "documents": {
+        "bnss_2023": {
+            "act": "Bharatiya Nagarik Suraksha Sanhita, 2023",
+            "source_file": "bnss_2023.txt",
+            "source_url": "https://www.ncrb.mha.gov.in/uploads/SankalanPortal/IndexBNSS.html",
+            "publication_date": "2023-12-25",
+            "amended_up_to": "Act No. 46 of 2023 (in force 2024-07-01)",
+            "content_type": "reference_summary",
+            "is_verbatim": false,
+            "reviewer_status": "verified_index",
+            "reviewed_on": "2026-12-11",
+            "extraction_version": "2026-12-11-v2",
+            "section_summaries": {
+                "94": "Summons or written order to produce documents or digital evidence for investigation.",
+                "105": "Mandatory audio-video electronic recording of search and seizure.",
+                "106": "Police power to seize property suspected of being stolen or linked to an offence (replaces CrPC s. 102).",
+                "107": "Court-ordered attachment, forfeiture, and rateable restoration of proceeds of crime to victims.",
+                "490": "Deposit of money or Government promissory notes in lieu of executing a bond or bail bond (replaces CrPC s. 445)."
+            }
+        },
+        "bns_2023": {
+            "act": "Bharatiya Nyaya Sanhita, 2023",
+            "source_file": "bns_2023.txt",
+            "source_url": "https://www.indiacode.nic.in/",
+            "publication_date": "2023-12-25",
+            "amended_up_to": "Act No. 45 of 2023 (in force 2024-07-01)",
+            "content_type": "reference_summary",
+            "is_verbatim": false,
+            "reviewer_status": "verified_index",
+            "reviewed_on": "2026-12-11",
+            "extraction_version": "2026-12-11-v2",
+            "section_summaries": {
+                "61": "Definition of criminal conspiracy (Chapter IV; replaces IPC s. 120A).",
+                "316": "Criminal breach of trust involving entrusted property (replaces IPC s. 405-409).",
+                "318": "Cheating and dishonestly inducing delivery of property (replaces IPC s. 415, 420).",
+                "319": "Cheating by personation (replaces IPC s. 416, 419).",
+                "336": "Forgery, including forgery for the purpose of cheating under sub-section (3).",
+                "338": "Forgery of valuable security, will, or authority to transfer (replaces IPC s. 467)."
+            }
+        },
+        "pmla_2002": {
+            "act": "Prevention of Money-Laundering Act, 2002",
+            "source_file": "pmla_2002.txt",
+            "source_url": "https://enforcementdirectorate.gov.in/",
+            "publication_date": "2003-01-17",
+            "amended_up_to": "As amended by Finance Act, 2023",
+            "content_type": "reference_summary",
+            "is_verbatim": false,
+            "reviewer_status": "verified_index",
+            "reviewed_on": "2026-12-11",
+            "extraction_version": "2026-12-11-v2",
+            "section_summaries": {
+                "2": "Key statutory definitions including attachment, proceeds of crime, and scheduled offence (Rs. 1 crore Part B threshold).",
+                "3": "Offence of money-laundering.",
+                "4": "Punishment for money-laundering.",
+                "5": "Provisional attachment of property involved in money-laundering (up to 180 days).",
+                "12": "Reporting entity record-keeping and reporting obligations.",
+                "13": "Powers of Director to inquire and impose fines."
+            }
+        },
+        "it_act_2000": {
+            "act": "Information Technology Act, 2000",
+            "source_file": "it_act_2000.txt",
+            "source_url": "https://www.indiacode.nic.in/",
+            "publication_date": "2000-06-09",
+            "amended_up_to": "As amended by IT (Amendment) Act, 2008",
+            "content_type": "reference_summary",
+            "is_verbatim": false,
+            "reviewer_status": "verified_index",
+            "reviewed_on": "2026-12-11",
+            "extraction_version": "2026-12-11-v2",
+            "section_summaries": {
+                "43A": "Compensation for failure to protect sensitive personal data (Chapter IX; subject to DPDP Act 2023 commencement).",
+                "66": "Computer-related offences.",
+                "66C": "Punishment for identity theft.",
+                "66D": "Punishment for cheating by personation using a computer resource.",
+                "72": "Penalty for breach of confidentiality and privacy."
+            }
+        },
+        "fiu_ind_guidance": {
+            "act": "FIU-IND Reporting Guidelines",
+            "source_file": "fiu_ind_guidance.txt",
+            "source_url": "https://fiuindia.gov.in/",
+            "publication_date": "2004-11-18",
+            "amended_up_to": "Reference overview — verify against latest PMLA Maintenance of Records Rules",
+            "content_type": "reference_summary",
+            "is_verbatim": false,
+            "reviewer_status": "unverified",
+            "reviewed_on": "",
+            "extraction_version": "2026-12-11-v2",
+            "section_summaries": {}
+        }
+    }
+}

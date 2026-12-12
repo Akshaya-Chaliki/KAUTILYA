@@ -8,16 +8,29 @@ silently ignored or crashing the parser.
 from __future__ import annotations
 
 import csv
+import re
+from decimal import Decimal, InvalidOperation
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Generic, Iterator, List, Tuple, TypeVar, Union
+from typing import Any, Dict, Generic, Iterator, List, TypeVar, Union
 
 from pydantic import ValidationError
 
 from kautilya.ingestion.validator import Account, Transaction
 
 T = TypeVar("T")
+
+
+def exact_rupees(value: str) -> int:
+    """Reject unsupported fractional rupees instead of silently losing paise."""
+    try:
+        amount = Decimal(value.replace(",", ""))
+        if not amount.is_finite() or amount != amount.to_integral_value():
+            raise ValueError("Fractional rupees require review; this ledger accepts exact whole rupees only")
+        return int(amount)
+    except InvalidOperation as exc:
+        raise ValueError("Invalid currency amount") from exc
 
 
 @dataclass
@@ -176,7 +189,7 @@ def parse_transactions_csv(path: Union[str, Path]) -> ParseResult[Transaction]:
                     raise ValueError(f"Invalid transaction timestamp: '{ts}'")
 
                 try:
-                    amount = int(float(amt_str)) if "." in amt_str else int(amt_str)
+                    amount = exact_rupees(amt_str)
                 except (ValueError, TypeError):
                     raise ValueError(f"Invalid integer amount: '{amt_str}'")
 
@@ -240,10 +253,15 @@ def parse_statement_pdf(
                 try:
                     import pytesseract
                     img = page.to_image(resolution=150).original
-                    _ = pytesseract.image_to_string(img)
-                except Exception:
-                    # Cleanly skip if Tesseract binary is not installed
-                    pass
+                    text = pytesseract.image_to_string(img, config="--psm 6")
+                    # Explicit six-column interchange format; ambiguous layouts
+                    # remain review items rather than guessed bank transactions.
+                    rows = [re.split(r"\s*\|\s*|\t+|\s{2,}", line.strip()) for line in text.splitlines() if line.strip()]
+                    if rows:
+                        tables = [rows]
+                    errors.append(ParseError(page_num, {"page": page_num, "ocr_text": text}, "OCR transcription requires comparison with the original page"))
+                except Exception as exc:
+                    errors.append(ParseError(page_num, {"page": page_num}, f"OCR unavailable: {exc}"))
 
             for table in tables:
                 if not table or len(table) < 2:
@@ -285,7 +303,7 @@ def parse_statement_pdf(
                             raise ValueError(f"Missing required transaction field in row: {row_dict}")
 
                         try:
-                            amt = int(float(amt_clean)) if "." in amt_clean else int(amt_clean)
+                            amt = exact_rupees(amt_clean)
                         except (ValueError, TypeError):
                             raise ValueError(f"Invalid integer amount: '{amt_raw}'")
 

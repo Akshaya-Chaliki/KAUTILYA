@@ -85,11 +85,8 @@ class TestFreezeApproval:
             "account_id": "Z",
             "investigator": "Inspector Sharma",
         })
-        assert r.status_code == 200
-        body = r.json()
-        assert body["account_id"] == "Z"
-        assert body["investigator"] == "Inspector Sharma"
-        assert "approved_at" in body
+        assert r.status_code == 410
+        assert "freeze-requests" in r.json()["detail"]
 
     def test_approve_404_bad_case(self, sup_client):
         r = sup_client.post("/freeze/approve", json={
@@ -97,4 +94,4 @@ class TestFreezeApproval:
             "account_id": "Z",
             "investigator": "test",
         })
-        assert r.status_code == 404
+        assert r.status_code == 410

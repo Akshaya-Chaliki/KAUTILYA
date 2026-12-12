@@ -43,6 +43,7 @@ from kautilya.datagen.upi_typologies import (
     generate_qr_swap_case,
     generate_refund_fraud_case,
 )
+from kautilya.ingestion.evidence import archive_sources
 from kautilya.ingestion.extractor import (
     SAMPLE_COMPLAINT_1_DIGITAL_ARREST,
     SAMPLE_COMPLAINT_2_TASK_FRAUD,
@@ -173,12 +174,14 @@ def _to_complaint_out(extraction: Any) -> ExtractedComplaintOut:
         ambiguity_reasons=ambiguity_reasons,
         extracted_transactions=[
             ExtractedTransactionOut(
-                from_account=str(t.from_account or v_acct or "COMPLAINANT_VICTIM"),
-                to_account=str(t.to_account or "SUSPECT_MULE_1"),
+                from_account=str(t.from_account or ""),
+                to_account=str(t.to_account or ""),
                 amount=int(t.amount or 0),
-                timestamp=str(t.timestamp or "2025-02-10T10:00:00"),
-                channel=str(t.channel or "UPI"),
+                timestamp=str(t.timestamp or ""),
+                channel=str(t.channel or ""),
                 confidence=0.6 if getattr(t, "unclear_fields", None) else 0.95,
+                flagged_for_human=t.flagged_for_human,
+                unclear_fields=t.unclear_fields,
             )
             for t in txns
         ],
@@ -337,6 +340,7 @@ def _ingest_payload(
     acct_types: Dict[str, str] = {}
     extracted_complaint: Optional[ExtractedComplaintOut] = None
     sources: List[str] = []
+    pdf_bytes: Optional[bytes] = None
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = Path(tmpdir)
@@ -386,7 +390,7 @@ def _ingest_payload(
         # 3. Fallback: if only complaint narrative was provided with extracted txns
         if not txns and extracted_complaint is not None:
             for idx, et in enumerate(extracted_complaint.extracted_transactions, start=1):
-                if et.amount > 0:
+                if et.amount > 0 and et.from_account and et.to_account and et.timestamp and et.channel and not et.flagged_for_human:
                     txns.append(
                         Transaction(
                             txn_id=f"FIR_TX_{idx:03d}",
@@ -397,33 +401,9 @@ def _ingest_payload(
                             channel=et.channel or "UPI",
                         )
                     )
-            if not txns and extracted_complaint.amounts:
-                src_acc = (
-                    extracted_complaint.victim_accounts[0]
-                    if extracted_complaint.victim_accounts
-                    else "COMPLAINANT_VICTIM"
-                )
-                dst_acc = (
-                    extracted_complaint.suspect_accounts[0]
-                    if extracted_complaint.suspect_accounts
-                    else "SUSPECT_MULE_1"
-                )
-                for idx, amt in enumerate(extracted_complaint.amounts, start=1):
-                    txns.append(
-                        Transaction(
-                            txn_id=f"FIR_AMT_{idx:03d}",
-                            from_account=src_acc,
-                            to_account=dst_acc,
-                            amount=int(amt),
-                            timestamp="2025-02-10T10:00:00",
-                            channel=extracted_complaint.channels[0]
-                            if extracted_complaint.channels
-                            else "UPI",
-                        )
-                    )
 
         if not txns:
-            detail_msg = "No valid transactions could be parsed from CSV, PDF, or complaint text."
+            detail_msg = "No complete transactions could be parsed. Review the extraction and supply sender, recipient, exact amount, date/time and channel in the CSV; missing facts are never invented."
             if parse_errors:
                 detail_msg = f"{detail_msg} First diagnostic: {parse_errors[0].reason}"
             raise HTTPException(
@@ -484,7 +464,7 @@ def _ingest_payload(
                 deduped_txns, victim_hints, suspect_hints
             )
 
-    return _build_upload_response(
+    response = _build_upload_response(
         register_case_fn=register_case_fn,
         case_name=req.case_name or "Custom Uploaded Investigation",
         source_summary=" + ".join(sources) if sources else "Custom Ingestion",
@@ -501,6 +481,19 @@ def _ingest_payload(
         unrecognized_accounts=unrecognized_accounts,
         invalid_account_types=invalid_account_types,
     )
+
+    originals: Dict[str, bytes] = {}
+    for name, value in (
+        ("complaint.txt", req.complaint_text),
+        ("transactions.csv", req.transactions_csv_text),
+        ("accounts.csv", req.accounts_csv_text),
+    ):
+        if value:
+            originals[name] = value.encode("utf-8")
+    if pdf_bytes is not None:
+        originals["statement.pdf"] = pdf_bytes
+    archive_sources(response.case_id, originals)
+    return response
 
 
 def _mask_upload_response(resp: CustomUploadResponse) -> CustomUploadResponse:

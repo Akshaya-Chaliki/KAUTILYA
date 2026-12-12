@@ -9,13 +9,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 import joblib
 import numpy as np
 from sklearn.metrics import precision_score, recall_score, f1_score
 from xgboost import XGBClassifier
 
-from kautilya.config import MODELS_DIR
 from kautilya.feedback.store import FeedbackStore
 
 

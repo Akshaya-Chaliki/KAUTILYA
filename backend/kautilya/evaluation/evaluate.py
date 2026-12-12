@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 import numpy as np
 
-from kautilya.config import DATA_DIR, FLAG_THRESHOLD, PROJECT_ROOT
+from kautilya.config import DATA_DIR, PROJECT_ROOT
 from kautilya.datagen.generator import generate_dataset
 from kautilya.features.behaviour import compute_all_features
 from kautilya.ingestion.parsers import parse_accounts_csv, parse_transactions_csv
@@ -30,7 +30,6 @@ from kautilya.scoring.ml_models import (
     FEATURE_NAMES,
     blend_scores,
     extract_features,
-    load_models,
     predict_isolation_forest_risk,
     predict_xgboost_risk,
     save_models,
@@ -129,7 +128,11 @@ def independent_held_balances_check(
         if acct in mule_accounts and acct not in victims and acct not in offramps and bal > 0
     )
 
-    pred_held = sum(e.balance for e in predicted_freeze_entries)
+    # Compare the same population on both sides; report extraneous candidates
+    # separately rather than hiding their amounts inside a recovery error.
+    population = mule_accounts - victims - offramps
+    pred_held = sum(e.balance for e in predicted_freeze_entries if e.account_id in population)
+    outside_population = sum(e.balance for e in predicted_freeze_entries if e.account_id not in population)
     abs_err = abs(pred_held - true_held)
     pct_err = round(float(abs_err / true_held * 100.0), 2) if true_held > 0 else 0.0
 
@@ -138,6 +141,7 @@ def independent_held_balances_check(
         "predicted_held": pred_held,
         "absolute_error": abs_err,
         "percentage_error": pct_err,
+        "outside_population_amount": outside_population,
     }
 
 
@@ -388,8 +392,8 @@ def evaluate_all(
             for t in d_txns
         ]
         X_d, aids_d, _ = extract_features(txns_list, d_types)
-        y_d = np.array([next(l["is_mule"] for l in d_labels if l["account_id"] == aid) for aid in aids_d], dtype=np.int32)
-        c_ids_d = [next(l["case_id"] for l in d_labels if l["account_id"] == aid) for aid in aids_d]
+        y_d = np.array([next(label_row["is_mule"] for label_row in d_labels if label_row["account_id"] == aid) for aid in aids_d], dtype=np.int32)
+        c_ids_d = [next(label_row["case_id"] for label_row in d_labels if label_row["account_id"] == aid) for aid in aids_d]
 
         X_tr_d, X_va_d, X_te_d, y_tr_d, y_va_d, y_te_d, _, _, _ = train_val_test_split_by_case(X_d, y_d, c_ids_d, seed=42)
         xgb_d = train_xgboost(X_tr_d, y_tr_d)
@@ -475,10 +479,10 @@ def _generate_honest_markdown_report(data: Dict[str, Any]) -> str:
     layering = data["layering_checks"]
 
     lines = [
-        "# Kautilya Fraud Detection Evaluation Report (Robustness & Honesty Verified)",
+        "# Kautilya Fraud Detection Evaluation Report (Synthetic Research Benchmark)",
         "",
         "## 1. Executive Summary & Target Compliance",
-        "This evaluation strictly adheres to evaluation honesty: models are evaluated across 5 random seeds using **case-disjoint train, validation, and test splits** (zero data leakage across cases). Hyperparameters (blend weights $\\alpha, \\beta, \\gamma$ with $\\alpha+\\beta+\\gamma=1$ and decision threshold) are tuned strictly on the validation set, never on test.",
+        "This evaluation strictly adheres to evaluation honesty: models are evaluated across 5 random seeds using **case-disjoint train, validation, and test splits** (positive-case separation; normal-account splits and graph context need further validation). Hyperparameters (blend weights $\\alpha, \\beta, \\gamma$ with $\\alpha+\\beta+\\gamma=1$ and decision threshold) are tuned strictly on the validation set, never on test.",
         "",
         "### Target Compliance Status",
         f"- **Precision Target (>85.0%)**: {targets['precision_target_gt_85']['achieved']} — **{targets['precision_target_gt_85']['status']}**",
@@ -537,7 +541,7 @@ def _generate_honest_markdown_report(data: Dict[str, Any]) -> str:
         "| :--- | :---: | :--- |",
     ])
     for fname, imp in feat_imp:
-        lines.append(f"| `{fname}` | {imp:.4f} | Safe (pure domain metric; no ID or round-number tell) |")
+        lines.append(f"| `{fname}` | {imp:.4f} | Label-independent feature; external validation pending |")
 
     lines.extend([
         "",
@@ -548,7 +552,7 @@ def _generate_honest_markdown_report(data: Dict[str, Any]) -> str:
         "| :--- | :---: | :---: | :---: | :---: | :--- |",
     ])
     for lc in layering:
-        explanation = "Full recovery (all intermediary nodes correctly flagged above threshold)" if lc["percentage_error"] == 0.0 else "Partial recovery due to unflagged intermediary"
+        explanation = "Matching observed balances in the evaluated population; not bank-confirmed recovery" if lc["percentage_error"] == 0.0 else "Difference between candidate balances and evaluated population; inspect inputs"
         lines.append(f"| `{lc['case_id']}` | ₹{lc['true_held']:,} | ₹{lc['predicted_held']:,} | ₹{lc['absolute_error']:,} | {lc['percentage_error']}% | {explanation} |")
 
     lines.extend([

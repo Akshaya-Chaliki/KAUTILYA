@@ -104,7 +104,7 @@ describe("Screen 3 — NodeInspector", () => {
 
 describe("Screen 4 — FundTrailReplay", () => {
   it("renders active step, cumulative balances, and responds to step/speed controls", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(
       <FundTrailReplay
         replay={MOCK_REPLAY}
@@ -153,7 +153,7 @@ describe("Screen 3 — Forensic Graph Card & Layered Positions", () => {
       true
     );
     const decodedSup = decodeURIComponent(supervisorUri);
-    expect(decodedSup).toContain("SUSPECTED COLLECTOR");
+    expect(decodedSup).toContain("Collector");
     expect(decodedSup).toContain("COLLECTOR_998877");
     expect(decodedSup).toContain("₹4,50,000");
 
@@ -194,11 +194,11 @@ describe("Screen 3 — Forensic Graph Card & Layered Positions", () => {
 
     const stages = getStageSummary(nodes, "Z");
     expect(stages.map((s) => s.label)).toEqual([
-      "Stage 1 · Victims",
-      "Stage 2 · Layer-1 Mules",
-      "Stage 3 · Shell Entities",
-      "Stage 4 · Suspected Collector",
-      "Stage 5 · Off-Ramp",
+      "Victims",
+      "Mules",
+      "Shell firms",
+      "Collector",
+      "Off-ramp",
     ]);
   });
 });

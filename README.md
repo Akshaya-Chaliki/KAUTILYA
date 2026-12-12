@@ -38,7 +38,7 @@ In Indian cyber-financial fraud (UPI/IMPS/RTGS), stolen funds move through **3�
 
 | Metric | Verified Value | Meaning |
 | :--- | :--- | :--- |
-| **Traced Remaining** | `₹13,00,000` | Funds still held in domestic bank accounts |
+| **Traced Remaining** | `₹13,00,000` | Victim-attributed estimate from the supplied synthetic ledger; bank confirmation pending |
 | **Golden-Hour Share** | `41.9%` | `₹13,00,000` recoverable vs `₹18,00,000` exited |
 | **Network Topology** | `13` nodes / `14` edges | Entities and directed fund transfers |
 | **Primary Collector** | `Z` — **Bluepeak Enterprises** | Final domestic consolidation shell |
@@ -197,12 +197,36 @@ Kautilya's backend (`backend/kautilya/reports/pdf_builder.py`) generates four A4
 - **Backend:** Python 3.13, FastAPI, Uvicorn, NetworkX, `pdfplumber`, ReportLab, PyOTP, Cryptography.
 - **Testing:** `pytest` (backend), Vitest (frontend unit), Playwright (E2E).
 
-```powershell
-# 1. Start Backend (Port 8000)
-cd backend
-python -m uvicorn kautilya.api.main:app --host 127.0.0.1 --port 8000
+Local setup from the repository root (Python 3.11?3.13 and Node 22):
 
-# 2. Start Frontend (Port 5173)
+```powershell
+python -m venv .venv
+.venv/Scripts/Activate.ps1
+python -m pip install -r backend/requirements.txt
+$env:PYTHONPATH = "backend"
+python -m kautilya.auth.cli init-keys
+python -m kautilya.auth.cli create-user --username investigator --role investigator --display-name "Investigating Officer" --badge-id INV-01
+python -m kautilya.auth.cli create-user --username supervisor --role supervisor --display-name "Reviewing Supervisor" --badge-id SUP-01
+python -m uvicorn kautilya.api.main:app --host 127.0.0.1 --port 8000 --workers 1
+```
+
+Passwords are prompted; enroll each user's authenticator on first sign-in. Keep generated keys and certificates private and backed up. Use two separate users for maker?checker approval. Environment variables must be exported in the server shell; the Python app does not automatically load this example file.
+
+In a second terminal:
+
+```powershell
 cd frontend
+npm ci
 npm run dev -- --host 127.0.0.1 --port 5173
 ```
+
+Verification from the repository root:
+
+```powershell
+python backend/scripts/run_checks.py
+cd frontend
+npm test
+npm run build
+```
+
+See [Engineering update](docs/ENGINEERING_UPDATE.md) for corrected scoring, bank confirmation, evidence provenance, benchmark scope, and deployment limits. Older screenshots show the earlier demonstration and are not evidence of the current scoring values.

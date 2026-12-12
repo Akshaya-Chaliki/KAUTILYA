@@ -26,7 +26,7 @@ class AccountFeatures:
     speed: float            # exp(−dwell / 120)
     unrelated_senders: int  # distinct accounts that sent money here
     fan_in: float           # min(unrelated_senders / 5, 1)
-    new_counterparty: int   # 1 for mules and companies in the demo case
+    new_counterparty: int   # observed novelty against a supplied historical window; otherwise 0
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -71,10 +71,20 @@ def compute_account_features(
     account_id: str,
     transactions: List[Transaction],
     account_types: Dict[str, str],
+    history: Optional[List[Transaction]] = None,
 ) -> AccountFeatures:
     """Compute all behavioural features for *account_id*."""
     credits = [t for t in transactions if t.to_account == account_id]
     debits = [t for t in transactions if t.from_account == account_id]
+    return _features_from_index(account_id, credits, debits, history)
+
+
+def _features_from_index(
+    account_id: str,
+    credits: List[Transaction],
+    debits: List[Transaction],
+    history: Optional[List[Transaction]] = None,
+) -> AccountFeatures:
 
     inflow = sum(t.amount for t in credits)
     outflow = sum(t.amount for t in debits)
@@ -88,8 +98,19 @@ def compute_account_features(
     unrelated_senders = len(senders)
     fan_in = min(unrelated_senders / 5.0, 1.0)
 
-    acct_type = account_types.get(account_id, "unknown")
-    new_counterparty = 1 if acct_type in ("mule", "company") else 0
+    # A case label is a target, never predictive evidence. Without a preceding
+    # observation window novelty is unknown and contributes no risk.
+    new_counterparty = 0
+    if history and credits:
+        cutoff = min(t.timestamp for t in credits)
+        prior = [t for t in history if t.timestamp < cutoff]
+        observed_senders = {t.from_account for t in prior}
+        prior_pairs = {(t.from_account, t.to_account) for t in prior}
+        new_counterparty = int(any(
+            t.from_account in observed_senders
+            and (t.from_account, account_id) not in prior_pairs
+            for t in credits
+        ))
 
     return AccountFeatures(
         account_id=account_id,
@@ -110,12 +131,13 @@ def compute_all_features(
     account_types: Dict[str, str],
 ) -> Dict[str, AccountFeatures]:
     """Return a dict mapping every account appearing in *transactions* to its features."""
-    all_ids: set[str] = set()
+    credits: Dict[str, List[Transaction]] = {}
+    debits: Dict[str, List[Transaction]] = {}
     for t in transactions:
-        all_ids.add(t.from_account)
-        all_ids.add(t.to_account)
+        credits.setdefault(t.to_account, []).append(t)
+        debits.setdefault(t.from_account, []).append(t)
 
     return {
-        aid: compute_account_features(aid, transactions, account_types)
-        for aid in sorted(all_ids)
+        aid: _features_from_index(aid, credits.get(aid, []), debits.get(aid, []))
+        for aid in sorted(credits.keys() | debits.keys())
     }

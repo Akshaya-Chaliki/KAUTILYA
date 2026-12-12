@@ -319,6 +319,12 @@ export const LegalRagPanel: React.FC<LegalRagPanelProps> = ({
           {selectedCitation.sha256 && (
             <HashChip hash={selectedCitation.sha256} label="SHA-256" />
           )}
+          <div className="rounded-md border border-[var(--hairline)] bg-[var(--surface-subtle)] p-2 text-[11px] text-[var(--ink-muted)]">
+            <strong>{selectedCitation.is_verbatim ? "Verbatim extract" : "Reference extract / summary"}</strong>
+            <span> · {selectedCitation.reviewer_status || "Source review pending"}</span>
+            <p>{selectedCitation.verification_warning || "Verify the official text, date and applicability before including this reference in an order."}</p>
+            {selectedCitation.source_url && <a href={selectedCitation.source_url} target="_blank" rel="noopener noreferrer" className="underline text-[var(--violet)]">Open source reference</a>}
+          </div>
         </div>
 
         <div className="p-4 flex-1 overflow-y-auto">

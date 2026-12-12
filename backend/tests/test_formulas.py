@@ -146,8 +146,8 @@ class TestReportSection9Formulas:
         # A1 linear predictor z and risk score R
         z = logistic_z_formula(a1.ptr, a1.speed, a1.fan_in, a1.new_counterparty)
         r = logistic_risk_formula(z)
-        assert z == pytest.approx(3.21, abs=0.02)
-        assert r == pytest.approx(96.1, abs=0.5)
+        assert z == pytest.approx(1.4043, abs=0.001)
+        assert r == pytest.approx(80.2868, abs=0.01)
 
         # Z freeze priority = 450,000 * 94 / 100 = 423,000
         z_balance = 450_000

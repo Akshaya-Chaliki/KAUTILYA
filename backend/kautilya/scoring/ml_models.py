@@ -27,7 +27,6 @@ from kautilya.graph.analysis import betweenness, weighted_pagerank
 from kautilya.graph.builder import build_graph
 from kautilya.ingestion.parsers import parse_accounts_csv, parse_transactions_csv
 from kautilya.ingestion.validator import Transaction
-from kautilya.scoring.logistic_core import logistic_risk
 
 FEATURE_NAMES: List[str] = [
     "inflow",
@@ -171,7 +170,6 @@ def train_val_test_split_by_case(
 
     test_normal_idx = set(normal_indices[:n_norm_test])
     val_normal_idx = set(normal_indices[n_norm_test : n_norm_test + n_norm_val])
-    train_normal_idx = set(normal_indices[n_norm_test + n_norm_val:])
 
     train_idx: List[int] = []
     val_idx: List[int] = []
@@ -272,7 +270,6 @@ def train_test_split_by_case(
     rng.shuffle(normal_indices)
     split_norm_idx = int(len(normal_indices) * (1.0 - test_size))
     train_normal_idx = set(normal_indices[:split_norm_idx])
-    test_normal_idx = set(normal_indices[split_norm_idx:])
 
     train_indices: List[int] = []
     test_indices: List[int] = []
@@ -419,6 +416,8 @@ def save_models(
 
     meta = {
         "version": "1.0.0",
+        "feature_schema": "behaviour-v2-label-independent",
+        "validation_scope": "synthetic research; not deployed API score",
         "features": FEATURE_NAMES,
         "weights": DEFAULT_WEIGHTS,
     }
@@ -450,5 +449,8 @@ def load_models(
     if meta_path.exists():
         with open(meta_path, "r", encoding="utf-8") as f:
             metadata = json.load(f)
+
+    if metadata.get("feature_schema") != "behaviour-v2-label-independent":
+        raise ValueError("Model predates label-independent features; retrain before use")
 
     return xgb_model, if_model, metadata

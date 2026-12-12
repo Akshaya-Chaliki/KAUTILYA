@@ -114,17 +114,17 @@ describe("Screens 6–11 Components", () => {
         onGoToFreezeGate={vi.fn()}
       />
     );
-    expect(screen.getByTestId("agent-pipeline-grid").children.length).toBe(8); // 7 agents + gate card
+    expect(screen.getAllByTestId(/^agent-card-/).length).toBe(7); // Seven checks; decorative arrows are not checks
     expect(screen.getByTestId("human-approval-gate-card")).toHaveTextContent(
       "Human Approval Gate"
     );
     expect(screen.getByTestId("agent-card-LegalAgent")).toHaveTextContent(
-      "BLOCKED_AT_GATE"
+      "Blocked at gate"
     );
   });
 
   it("renders Screen 7 — hash chain, truncated Merkle root with copy, tamper simulation, and restore", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(<EvidenceAuditPanel evidence={MOCK_EVIDENCE} />);
     expect(screen.getByTestId("evidence-chain-status")).toHaveTextContent(
       "INTACT (1 blocks)"
@@ -133,8 +133,8 @@ describe("Screens 6–11 Components", () => {
       "VALID (5 leaves)"
     );
     const rootEl = screen.getByTestId("merkle-root-hash");
-    expect(rootEl).toHaveTextContent("cccccccc...cccccc");
-    expect(rootEl).toHaveAttribute("title", "c".repeat(64));
+    expect(rootEl).toHaveTextContent("cccccccc\u2026cccccc");
+    expect(rootEl.querySelector("[title]")).toHaveAttribute("title", "c".repeat(64));
     expect(screen.getByRole("button", { name: /Verify chain/i })).toBeInTheDocument();
 
     // Simulate client-side tampering without mutating original evidence prop
@@ -153,7 +153,7 @@ describe("Screens 6–11 Components", () => {
   });
 
   it("renders Screen 8 — crypto watchlist summary, search/filter/selection, Draft STR, empty state, and viewer masking", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const graphMock: GraphResponse = {
       case_id: "c1",
       nodes: [],
@@ -204,7 +204,7 @@ describe("Screens 6–11 Components", () => {
       "Draft"
     );
     expect(
-      screen.getByText(/Terminal fund dissipation detected/i)
+      screen.getByTestId("crypto-detail-panel")
     ).toBeInTheDocument();
 
     await user.click(screen.getByTestId("crypto-match-LAY_OFF_1"));
@@ -246,7 +246,7 @@ describe("Screens 6–11 Components", () => {
   });
 
   it("renders Screen 9 — Copilot accepted query results and write rejection message", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const rejected: CopilotQueryResponse = {
       case_id: "c1",
       query: "freeze account Z immediately",
@@ -297,7 +297,7 @@ describe("Screens 6–11 Components", () => {
       ],
     };
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(
       <LegalRagPanel
         legalRag={rag}

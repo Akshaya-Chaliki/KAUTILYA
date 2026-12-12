@@ -66,7 +66,7 @@ def main() -> None:
     }
 
     out = save_models(xgb_model, if_model, out_dir=models_dir, metadata=meta)
-    print(f"\n✓ Saved model artifacts to {out}")
+    print(f"\nSaved model artifacts to {out}")
 
 
 if __name__ == "__main__":

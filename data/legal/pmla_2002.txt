@@ -1,6 +1,7 @@
-PREVENTION OF MONEY LAUNDERING ACT, 2002
+PREVENTION OF MONEY-LAUNDERING ACT, 2002
 (Act No. 15 of 2003)
 [As amended by the Finance Act, 2023]
+[Content-Type: curated_reference_extract — verify full text against official Gazette / India Code]
 
 CHAPTER I — PRELIMINARY
 
@@ -10,36 +11,28 @@ Section 2. Definitions.
 (b) "Appellate Tribunal" means the Appellate Tribunal established under section 25;
 (c) "attachment" means prohibition of transfer, conversion, disposition or movement of property by an order issued under Chapter III;
 (d) "banking company" has the meaning assigned to it in clause (c) of section 5 of the Banking Regulation Act, 1949;
-(u) "proceeds of crime" means any property derived or obtained, directly or indirectly, by any person as a result of criminal activity relating to a scheduled offence or the value of any such property or where such property is taken or held outside the country, then the property equivalent in value held within the country;
-(y) "scheduled offence" means— (i) the offences specified under Part A of the Schedule; or (ii) the offences specified under Part B of the Schedule if the total value involved in such offences is thirty lakh rupees or more; or (iii) the offences specified under Part C of the Schedule;
+(u) "proceeds of crime" means any property derived or obtained, directly or indirectly, by any person as a result of criminal activity relating to a scheduled offence or the value of any such property or where such property is taken or held outside the country, then the property equivalent in value held within the country or abroad;
+(y) "scheduled offence" means— (i) the offences specified under Part A of the Schedule; or (ii) the offences specified under Part B of the Schedule if the total value involved in such offences is one crore rupees or more; or (iii) the offences specified under Part C of the Schedule.
 
 Section 3. Offence of money-laundering.
 Whosoever directly or indirectly attempts to indulge or knowingly assists or knowingly is a party or is actually involved in any process or activity connected with the proceeds of crime including its concealment, possession, acquisition or use and projecting or claiming it as untainted property shall be guilty of offence of money-laundering.
 
 Section 4. Punishment for money-laundering.
-(1) Whoever commits the offence of money-laundering shall be punishable with rigorous imprisonment for a term which shall not be less than three years but which may extend to seven years and shall also be liable to fine.
-(2) Whoever commits the offence of money-laundering specified in paragraph 2 of Part A of the Schedule shall be punishable with rigorous imprisonment for a term which shall not be less than three years but which may extend to ten years and shall also be liable to fine.
+Whoever commits the offence of money-laundering shall be punishable with rigorous imprisonment for a term which shall not be less than three years but which may extend to seven years and shall also be liable to fine: Provided that where the proceeds of crime involved in money-laundering relates to any offence specified under paragraph 2 of Part A of the Schedule, the maximum term of imprisonment may extend to ten years.
 
 Section 5. Attachment of property involved in money-laundering.
-(1) Where the Director or any other officer not below the rank of Deputy Director authorized by the Director for the purposes of this section, has reason to believe (the reason for such belief to be recorded in writing), on the basis of material in his possession, that—
+(1) Where the Director or any other officer not below the rank of Deputy Director authorised by the Director for the purposes of this section has reason to believe (the reason for such belief to be recorded in writing), on the basis of material in his possession, that—
 (a) any person is in possession of any proceeds of crime; and
 (b) such proceeds of crime are likely to be concealed, transferred or dealt with in any manner which may result in frustrating any proceedings relating to confiscation of such proceeds of crime under this Act,
-he may, by order in writing, provisionally attach such property for a period not exceeding one hundred and fifty days from the date of the order.
+he may, by order in writing, provisionally attach such property for a period not exceeding one hundred and eighty days from the date of the order.
 
 CHAPTER IV — OBLIGATIONS OF BANKING COMPANIES, FINANCIAL INSTITUTIONS AND INTERMEDIARIES
 
-Section 12. Obligation to maintain records.
-(1) Every banking company, financial institution and intermediary shall—
-(a) maintain a record of all transactions, including the nature and value of such transactions, whether such transactions comprise of a single transaction or a series of transactions integrally connected to each other, and where such series of transactions take place within a month;
-(b) furnish information of transactions referred to in clause (a) to the Director within such time as may be prescribed;
-(c) verify the identity of its clients in such manner and within such time, as may be prescribed;
-(d) identify the beneficial owner, if any, of such of its clients, as may be prescribed;
+Section 12. Reporting entity to maintain records.
+(1) Every reporting entity shall—
+(a) maintain a record of all transactions, including information relating to transactions covered under clause (b), in such manner as to enable it to reconstruct individual transactions;
+(b) furnish to the Director within such time as may be prescribed, information relating to such transactions, whether attempted or executed, the nature and value of which may be prescribed;
+(c) maintain record of documents evidencing identity of its clients and beneficial owners as well as account files and business correspondence relating to its clients.
 
-Section 13. Powers of Director.
-(1) The Director shall, for the purposes of this Act, have the same powers as are vested in a civil court under the Code of Civil Procedure, 1908 while trying a suit in respect of the following matters, namely:—
-(a) discovery and inspection;
-(b) enforcing the attendance of any person, including any officer of a banking company or a financial institution or a company, and examining him on oath;
-(c) compelling the production of records;
-(d) receiving evidence on affidavits;
-(e) issuing commissions for examination of witnesses and documents;
-(f) any other matter which may be prescribed.
+Section 13. Powers of Director to impose fine.
+(1) The Director may, either of his own motion or on an application made by any authority, officer or person, make such inquiry or cause such inquiry to be made, as he thinks fit to be necessary, with regard to the obligations of the reporting entity, under this Chapter.

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Dict, List, Optional, Set
@@ -20,6 +20,7 @@ class CaseStatus(str, Enum):
     AWAITING_APPROVAL = "AWAITING_APPROVAL"
     APPROVED = "APPROVED"
     LEGAL_DRAFTED = "LEGAL_DRAFTED"
+    AWAITING_BANK = "AWAITING_BANK"
     CLOSED = "CLOSED"
 
 

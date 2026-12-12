@@ -34,6 +34,8 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   );
 
   await page.setViewportSize({ width: 1280, height: 800 });
+  const pageErrors: string[] = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
   await page.goto("/");
 
   await expect(page.getByTestId("hero-page")).toBeVisible();
@@ -157,23 +159,13 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
     page.getByTestId("download-freeze-letter-pdf-btn").click(),
   ]);
   expect(freezeDraftDl.suggestedFilename()).toContain(".pdf");
-  const [freezeSignedDl] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByTestId("approve-sign-pdf-freeze_letter").click(),
-  ]);
-  expect(freezeSignedDl.suggestedFilename()).toContain("_signed.pdf");
-  await expect(page.getByTestId("signed-pdf-status-freeze_letter")).toBeVisible();
+  await expect(
+    page.getByTestId("approve-sign-pdf-freeze_letter")
+  ).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("freeze-letter-modal")).toBeHidden();
   await page.getByRole("switch", { name: /Group by bank/i }).click();
 
-  await page.getByRole("button", { name: /Approve All Freezes/i }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: /Confirm & Record Approval/i }).click();
-
-  await expect(page.getByTestId("freeze-approval-confirmation")).toBeVisible({
-    timeout: 10_000,
-  });
   await expect(page.getByTestId("hash-chain-badge")).toContainText(
     "Hash Chain Verified"
   );
@@ -210,6 +202,12 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
     page.getByTestId("print-str-btn").click(),
   ]);
   expect(strPdfDl.suggestedFilename()).toContain("draft_str");
+
+  // 5d. Governance: Checks & approvals (Agent Trace) + Legal RAG must render cleanly
+  await page.getByRole("tab", { name: /Checks & approvals/i }).click();
+  await expect(page.getByTestId("agent-pipeline-grid")).toBeVisible();
+  await page.getByRole("tab", { name: /Legal RAG/i }).click();
+  await expect(page.getByText(/BNSS|Statutory|Verify/i).first()).toBeVisible();
 
   // 6. Evidence & Audit: KPI cards hidden, Simulate tampering -> Restore -> Verify chain & Dossier PDF
   await page.getByRole("tab", { name: /Evidence & Audit/i }).click();
@@ -248,4 +246,5 @@ test("end-to-end hackathon flow across 1280/1440/1920 viewports: login -> upload
   await page.getByTestId("user-menu-trigger").click();
   await page.getByRole("button", { name: /Sign Out/i }).click();
   await expect(page.getByTestId("login-page")).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });

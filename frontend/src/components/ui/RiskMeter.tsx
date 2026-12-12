@@ -19,16 +19,16 @@ export const RiskMeter: React.FC<RiskMeterProps> = ({
   const filledTicks = Math.round(clamped / 10);
 
   const activeColor =
-    clamped >= 90
+    clamped >= 50
       ? "bg-[var(--critical-text)]"
-      : clamped >= 70
+      : clamped >= 30
         ? "bg-[var(--high-text)]"
         : "bg-[var(--text-secondary)]";
 
   const scoreTextColor =
-    clamped >= 90
+    clamped >= 50
       ? "text-[var(--critical-text)]"
-      : clamped >= 70
+      : clamped >= 30
         ? "text-[var(--high-text)]"
         : "text-[var(--text-secondary)]";
 

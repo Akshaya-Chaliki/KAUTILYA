@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { SourceDocuments } from "./SourceDocuments";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   AlertTriangle,
@@ -62,23 +63,88 @@ const OVERSCAN = 8;
 
 const PANEL = "rounded-md border border-[var(--border)] bg-[var(--surface)]";
 
-/** SHA-256 for the local tamper test. The fallback is not a real SHA-256 and
- * only runs where WebCrypto is unavailable (plain HTTP); it is never shown as
- * evidence. */
-async function sha256Hex(input: string): Promise<string> {
-  if (typeof window !== "undefined" && window.crypto?.subtle) {
-    const encoded = new TextEncoder().encode(input);
-    const buf = await window.crypto.subtle.digest("SHA-256", encoded);
-    return Array.from(new Uint8Array(buf))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
+const SHA256_PRIMES = (() => {
+  const primes: number[] = [];
+  for (let n = 2; primes.length < 64; n += 1) {
+    let isPrime = true;
+    for (let d = 2; d * d <= n; d += 1) {
+      if (n % d === 0) {
+        isPrime = false;
+        break;
+      }
+    }
+    if (isPrime) primes.push(n);
   }
-  let h = 2166136261;
-  for (let i = 0; i < input.length; i += 1) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+  return primes;
+})();
+
+const SHA256_INIT = SHA256_PRIMES.slice(0, 8).map(
+  (p) => Math.floor((Math.sqrt(p) % 1) * 0x100000000) >>> 0
+);
+const SHA256_K = SHA256_PRIMES.map(
+  (p) => Math.floor((Math.cbrt(p) % 1) * 0x100000000) >>> 0
+);
+
+function rotr(value: number, bits: number): number {
+  return ((value >>> bits) | (value << (32 - bits))) >>> 0;
+}
+
+/** Synchronous FIPS 180-4 SHA-256 for the local client-side tamper test. */
+function sha256HexSync(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  const bitLen = bytes.length * 8;
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  const buf = new Uint8Array(paddedLen);
+  buf.set(bytes);
+  buf[bytes.length] = 0x80;
+
+  const view = new DataView(buf.buffer);
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  const hash = [...SHA256_INIT];
+  const w = new Uint32Array(64);
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i += 1) {
+      w[i] = view.getUint32(offset + i * 4, false);
+    }
+    for (let i = 16; i < 64; i += 1) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+
+    let [a, b, c, d, e, f, g, h] = hash;
+    for (let i = 0; i < 64; i += 1) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+
+    hash[0] = (hash[0] + a) >>> 0;
+    hash[1] = (hash[1] + b) >>> 0;
+    hash[2] = (hash[2] + c) >>> 0;
+    hash[3] = (hash[3] + d) >>> 0;
+    hash[4] = (hash[4] + e) >>> 0;
+    hash[5] = (hash[5] + f) >>> 0;
+    hash[6] = (hash[6] + g) >>> 0;
+    hash[7] = (hash[7] + h) >>> 0;
   }
-  return (h >>> 0).toString(16).padStart(64, "f");
+
+  return hash.map((v) => v.toString(16).padStart(8, "0")).join("");
 }
 
 export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
@@ -159,7 +225,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
     }
   };
 
-  const handleSimulateTampering = async () => {
+  const handleSimulateTampering = () => {
     if (evidence.blocks.length === 0) return;
     const copy: AuditBlockItem[] = evidence.blocks.map((b) => ({
       ...b,
@@ -171,7 +237,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
       ...target.payload,
       action: `${String(target.payload?.action ?? "event")} [TAMPERED]`,
     };
-    const mutatedDigest = await sha256Hex(JSON.stringify(tamperedPayload));
+    const mutatedDigest = sha256HexSync(JSON.stringify(tamperedPayload));
     copy[targetIdx] = {
       ...target,
       payload: tamperedPayload,
@@ -275,7 +341,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
               type="button"
               data-testid="simulate-tampering-btn"
               disabled={evidence.blocks.length === 0}
-              onClick={() => void handleSimulateTampering()}
+              onClick={handleSimulateTampering}
               className="k-btn-secondary px-3"
             >
               <AlertTriangle className="w-4 h-4 text-[var(--high)]" />
@@ -293,6 +359,12 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
           </button>
         </div>
       </header>
+
+      <SourceDocuments
+        key={evidence.case_id}
+        caseId={evidence.case_id}
+        role={role}
+      />
 
       {tamperDetail && (
         <div
@@ -438,7 +510,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
                         <span>{blk.index}</span>
                         {isBroken && (
                           <span className="ml-1.5 text-meta font-semibold">
-                            Broken
+                            BROKEN
                           </span>
                         )}
                       </td>

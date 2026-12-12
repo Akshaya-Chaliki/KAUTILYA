@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from kautilya.api.main import app
-from tests.auth_helpers import create_and_login_client
+from tests.auth_helpers import create_and_login_client, approve_via_maker_checker, confirm_test_bank_hold
 
 client: TestClient
 
@@ -31,7 +31,7 @@ class TestEnrichedAlertsAndGraph:
         a1 = next(a for a in alerts if a["account_id"] == "A1")
         assert a1["role"] == "mule"
         assert a1["ptr"] == 0.968
-        assert 95.5 <= a1["risk_score"] <= 96.6
+        assert 80.28 <= a1["risk_score"] <= 80.30
         assert a1["risk_level"] == "HIGH"
         assert "HIGH RISK" in a1["alert_text"]
         assert len(a1["shap_reasons"]) > 0
@@ -113,10 +113,7 @@ class TestWhatIfAndAuditVerify:
         r_pre = client.get(f"/cases/{cid}/freeze-list")
         assert r_pre.json()["approved_accounts"] == []
 
-        r_app = client.post(
-            "/freeze/approve",
-            json={"case_id": cid, "account_id": "Z", "investigator": "Supervisor_1"},
-        )
+        r_app = approve_via_maker_checker(client, cid, ["Z"])
         assert r_app.status_code == 200
 
         r_post = client.get(f"/cases/{cid}/freeze-list")
@@ -148,21 +145,27 @@ class TestScreens6To10Routes:
         assert pre["agents"][5]["status"] == "BLOCKED_AT_GATE"
         assert pre["agents"][6]["status"] == "BLOCKED_AT_GATE"
 
-        r_app = client.post(
-            "/freeze/approve",
-            json={"case_id": cid, "account_id": "Z", "investigator": "Inspector_Sharma"},
-        )
+        r_app = approve_via_maker_checker(client, cid, ["Z"])
         assert r_app.status_code == 200
 
         r_post = client.get(f"/cases/{cid}/agents")
         assert r_post.status_code == 200
         post = r_post.json()
         assert post["approval_granted"] is True
-        assert post["case_status"] == "CLOSED"
+        assert post["case_status"] == "AWAITING_BANK"
         assert post["agents"][5]["status"] == "COMPLETED"
-        assert post["agents"][6]["status"] == "COMPLETED"
+        assert post["agents"][6]["status"] == "AWAITING_BANK"
         assert len(post["legal_notices"]) >= 1
-        assert post["final_report"]["top_collector"] == "Z"
+
+        from tests.auth_helpers import confirm_test_bank_hold
+        assert confirm_test_bank_hold(client, r_app.json()).status_code == 200
+        r_closed = client.get(f"/cases/{cid}/agents")
+        assert r_closed.status_code == 200
+        closed = r_closed.json()
+        assert closed["case_status"] == "CLOSED"
+        assert closed["agents"][6]["status"] == "COMPLETED"
+        assert closed["final_report"]["top_collector"] == "Z"
+        assert closed["final_report"]["total_recovered"] > 0
 
     def test_evidence_and_audit_bundle(self):
         cid = _load_case()

@@ -83,7 +83,7 @@ const MOCK_REPLAY: ReplayResponse = {
 
 describe("Screen A — VictimRefundsPanel Redesign", () => {
   it("renders summary strip, 3-column selection, method diff, hop amounts, and officer report", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onMethodChange = vi.fn();
     const reportResp: AttributionReportResponse = {
       case_id: "case-demo-1",
@@ -119,8 +119,8 @@ describe("Screen A — VictimRefundsPanel Redesign", () => {
       "2"
     );
     expect(screen.getByTestId("victim-share-V1")).toHaveTextContent("₹3,24,397");
-    expect(screen.getByTestId("victim-row-V1")).toHaveTextContent(/share of held pool/i);
-    expect(screen.getByTestId("victim-row-V1")).toHaveTextContent(/share of victim's loss/i);
+    expect(screen.getByTestId("victim-row-V1")).toHaveTextContent(/61.9% of pool/i);
+    expect(screen.getByTestId("victim-row-V1")).toHaveTextContent(/40.5%/i);
     expect(screen.getByTestId("victim-diff-V1")).toHaveTextContent("+₹24,397");
     expect(screen.getByTestId("victim-trail-panel")).toHaveTextContent(
       "₹8,00,000"
@@ -191,11 +191,11 @@ describe("Screen A — VictimRefundsPanel Redesign", () => {
     expect(screen.getByTestId("victim-refunds-table")).toHaveTextContent("**");
     expect(
       screen.getByTestId("officer-summary-evidence-hash")
-    ).toHaveTextContent(/Copy restricted for Viewer/i);
+    ).toHaveTextContent(/copy restricted/i);
   });
 
   it("handles API error state with retry action", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onRetry = vi.fn();
 
     render(

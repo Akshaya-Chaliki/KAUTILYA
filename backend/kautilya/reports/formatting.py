@@ -145,7 +145,9 @@ def make_qr_png_bytes(payload_str: str, box_size: int = 10) -> bytes:
         box_size=box_size,
         border=4,
     )
-    qr.add_data(payload_str)
+    # Keep one byte segment: mixed numeric segments in hex digests confuse
+    # some offline scanners even when the encoded symbol is valid.
+    qr.add_data(payload_str, optimize=0)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
     buf = io.BytesIO()
@@ -160,7 +162,7 @@ def make_qr_svg(payload_str: str) -> str:
         box_size=1,
         border=4,
     )
-    qr.add_data(payload_str)
+    qr.add_data(payload_str, optimize=0)
     qr.make(fit=True)
     matrix = qr.get_matrix()
     size = len(matrix)

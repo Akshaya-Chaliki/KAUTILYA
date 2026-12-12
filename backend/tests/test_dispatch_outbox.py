@@ -10,7 +10,7 @@ from kautilya.api.main import _cases, _dispatch_outbox, _signed_reports
 from kautilya.audit.log import audit_log
 from kautilya.reports.setup_cert import setup_demo_certificate
 from kautilya.reports.signing import verify_pdf_bytes
-from tests.auth_helpers import create_and_login_client
+from tests.auth_helpers import create_and_login_client, approve_via_maker_checker, confirm_test_bank_hold
 
 
 @pytest.fixture(autouse=True)
@@ -72,10 +72,7 @@ def test_dispatch_requires_supervisor_and_freeze_approval():
     assert "Approve at least one freeze hold" in pre_resp.json()["detail"]
 
     # Approve the bank account freeze first (never auto-sends mail on approval)
-    approve = sup.post(
-        "/freeze/approve",
-        json={"case_id": case_id, "account_id": acct_id, "investigator": "Inspector_Rao"},
-    )
+    approve = approve_via_maker_checker(sup, case_id, [acct_id])
     assert approve.status_code == 200
 
     mid_outbox = sup.get(f"/cases/{case_id}/dispatch/outbox").json()
@@ -160,10 +157,7 @@ def test_eml_export_for_investigator_and_smtp_relay(monkeypatch):
     assert inv_eml.headers["x-report-signed"] == "false"
 
     # Without KAUTILYA_SMTP_HOST, SMTP send fails clearly with 400
-    sup.post(
-        "/freeze/approve",
-        json={"case_id": case_id, "account_id": acct_id, "investigator": "Sup"},
-    )
+    approve_via_maker_checker(sup, case_id, [acct_id])
     no_smtp = sup.post(
         f"/cases/{case_id}/dispatch/send",
         json={"bank_name": bank_name, "mode": "smtp"},

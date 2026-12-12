@@ -44,3 +44,39 @@ def create_and_login_client(
     csrf = r_conf.json()["csrf_token"]
     c.headers["X-CSRF-Token"] = csrf
     return c
+
+
+def approve_via_maker_checker(supervisor, case_id, account_ids=None):
+    """Exercise independent authenticated submission, review, and signing."""
+    investigator = create_and_login_client(role="investigator")
+    created = investigator.post("/freeze-requests", json={"case_id": case_id, "account_ids": account_ids})
+    assert created.status_code == 200, created.text
+    rid = created.json()["id"]
+    submitted = investigator.post(f"/freeze-requests/{rid}/submit", json={})
+    assert submitted.status_code == 200, submitted.text
+    reviewed = supervisor.post(f"/freeze-requests/{rid}/start-review", json={})
+    assert reviewed.status_code == 200, reviewed.text
+    approved = supervisor.post(f"/freeze-requests/{rid}/approve", json={"reason": "Independent review of sealed evidence"})
+    assert approved.status_code == 200, approved.text
+    return approved
+
+
+def confirm_test_bank_hold(supervisor, request):
+    """Explicit test bank acknowledgment, separate from request approval."""
+    import base64
+    import io
+    from datetime import datetime, timezone
+    from reportlab.pdfgen.canvas import Canvas
+    buffer = io.BytesIO()
+    canvas = Canvas(buffer)
+    canvas.drawString(50, 750, "SYNTHETIC BANK ACKNOWLEDGMENT - TEST ONLY")
+    canvas.save()
+    rid = request["id"]
+    if request["status"] == "LETTERS_SIGNED":
+        queued = supervisor.post(f"/freeze-requests/{rid}/dispatch", json={})
+        assert queued.status_code == 200, queued.text
+    return supervisor.post(f"/freeze-requests/{rid}/confirm-hold", json={
+        "reference": "TEST-BANK-ACK-001", "confirmed_on": datetime.now(timezone.utc).date().isoformat(),
+        "amounts": {t["account_id"]: t["held_amount"] for t in request["target_accounts"]},
+        "evidence_pdf_base64": base64.b64encode(buffer.getvalue()).decode(),
+    })

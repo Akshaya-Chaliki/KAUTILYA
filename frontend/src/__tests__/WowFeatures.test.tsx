@@ -42,7 +42,7 @@ const MOCK_EVIDENCE: EvidenceAuditResponse = {
 
 describe("Hackathon Wow Features", () => {
   it("CommandPalette filters entities and invokes onInspectAccount on selection", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onInspectAccount = vi.fn();
     const onClose = vi.fn();
 
@@ -72,7 +72,7 @@ describe("Hackathon Wow Features", () => {
   });
 
   it("TopHeader displays air-gapped badge, per-second leakage rate, and scenario switcher", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onLoadPreset = vi.fn();
 
     render(
@@ -142,7 +142,7 @@ describe("Hackathon Wow Features", () => {
   });
 
   it("EvidenceAuditPanel opens printable Court-Ready Evidence Dossier modal", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(<EvidenceAuditPanel evidence={MOCK_EVIDENCE} />);
 
     await user.click(screen.getByTestId("export-dossier-btn"));

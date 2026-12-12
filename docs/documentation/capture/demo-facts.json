@@ -1,0 +1,2230 @@
+{
+  "alerts": {
+    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "alerts": [
+      {
+        "account_id": "A1",
+        "risk_score": 80.29,
+        "rules": [
+          {
+            "name": "many_to_one",
+            "reason": "A1 received funds from 2 distinct senders"
+          },
+          {
+            "name": "fast_forwarding",
+            "reason": "A1 forwarded funds within 35 minutes"
+          },
+          {
+            "name": "high_pass_through",
+            "reason": "A1 pass-through ratio 96.77% exceeds 85%"
+          }
+        ],
+        "role": "mule",
+        "inflow": 1550000,
+        "outflow": 1500000,
+        "ptr": 0.968,
+        "dwell_minutes": 35,
+        "risk_level": "HIGH",
+        "alert_text": "HIGH RISK — Account A1 (mule) scored 80.29/100: A1 received funds from 2 distinct senders; A1 forwarded funds within 35 minutes; A1 pass-through ratio 96.77% exceeds 85%.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0.9677,
+            "shap_value": 3.0968,
+            "contribution_pct": 57.3,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0.747,
+            "shap_value": 1.8675,
+            "contribution_pct": 34.56,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0.4,
+            "shap_value": 0.44,
+            "contribution_pct": 8.14,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "A2",
+        "risk_score": 69.32,
+        "rules": [
+          {
+            "name": "fast_forwarding",
+            "reason": "A2 forwarded funds within 70 minutes"
+          },
+          {
+            "name": "high_pass_through",
+            "reason": "A2 pass-through ratio 100.00% exceeds 85%"
+          }
+        ],
+        "role": "mule",
+        "inflow": 600000,
+        "outflow": 600000,
+        "ptr": 1,
+        "dwell_minutes": 70,
+        "risk_level": "HIGH",
+        "alert_text": "HIGH RISK — Account A2 (mule) scored 69.32/100: A2 forwarded funds within 70 minutes; A2 pass-through ratio 100.00% exceeds 85%.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 1,
+            "shap_value": 3.2,
+            "contribution_pct": 66.46,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0.558,
+            "shap_value": 1.3951,
+            "contribution_pct": 28.97,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0.2,
+            "shap_value": 0.22,
+            "contribution_pct": 4.57,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "A3",
+        "risk_score": 62.81,
+        "rules": [
+          {
+            "name": "fast_forwarding",
+            "reason": "A3 forwarded funds within 70 minutes"
+          },
+          {
+            "name": "high_pass_through",
+            "reason": "A3 pass-through ratio 90.91% exceeds 85%"
+          }
+        ],
+        "role": "mule",
+        "inflow": 550000,
+        "outflow": 500000,
+        "ptr": 0.909,
+        "dwell_minutes": 70,
+        "risk_level": "HIGH",
+        "alert_text": "HIGH RISK — Account A3 (mule) scored 62.81/100: A3 forwarded funds within 70 minutes; A3 pass-through ratio 90.91% exceeds 85%.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0.9091,
+            "shap_value": 2.9091,
+            "contribution_pct": 64.3,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0.558,
+            "shap_value": 1.3951,
+            "contribution_pct": 30.84,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0.2,
+            "shap_value": 0.22,
+            "contribution_pct": 4.86,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "A4",
+        "risk_score": 60.23,
+        "rules": [
+          {
+            "name": "fast_forwarding",
+            "reason": "A4 forwarded funds within 70 minutes"
+          },
+          {
+            "name": "high_pass_through",
+            "reason": "A4 pass-through ratio 87.50% exceeds 85%"
+          }
+        ],
+        "role": "mule",
+        "inflow": 400000,
+        "outflow": 350000,
+        "ptr": 0.875,
+        "dwell_minutes": 70,
+        "risk_level": "HIGH",
+        "alert_text": "HIGH RISK — Account A4 (mule) scored 60.23/100: A4 forwarded funds within 70 minutes; A4 pass-through ratio 87.50% exceeds 85%.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0.875,
+            "shap_value": 2.8,
+            "contribution_pct": 63.42,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0.558,
+            "shap_value": 1.3951,
+            "contribution_pct": 31.6,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0.2,
+            "shap_value": 0.22,
+            "contribution_pct": 4.98,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "Z",
+        "risk_score": 48.41,
+        "rules": [
+          {
+            "name": "many_to_one",
+            "reason": "Z received funds from 3 distinct senders"
+          },
+          {
+            "name": "collector_node",
+            "reason": "Z collects from 3 sources"
+          }
+        ],
+        "role": "control",
+        "inflow": 2250000,
+        "outflow": 1800000,
+        "ptr": 0.8,
+        "dwell_minutes": 150,
+        "risk_level": "MEDIUM",
+        "alert_text": "MEDIUM RISK — Account Z (control) scored 48.41/100 under observation.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0.8,
+            "shap_value": 2.56,
+            "contribution_pct": 65.04,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0.2865,
+            "shap_value": 0.7163,
+            "contribution_pct": 18.2,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0.6,
+            "shap_value": 0.66,
+            "contribution_pct": 16.77,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "CO_X",
+        "risk_score": 40.9,
+        "rules": [
+          {
+            "name": "many_to_one",
+            "reason": "CO_X received funds from 2 distinct senders"
+          }
+        ],
+        "role": "company",
+        "inflow": 1500000,
+        "outflow": 1200000,
+        "ptr": 0.8,
+        "dwell_minutes": 165,
+        "risk_level": "MEDIUM",
+        "alert_text": "MEDIUM RISK — Account CO_X (company) scored 40.90/100 under observation.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0.8,
+            "shap_value": 2.56,
+            "contribution_pct": 70.48,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0.2528,
+            "shap_value": 0.6321,
+            "contribution_pct": 17.4,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0.4,
+            "shap_value": 0.44,
+            "contribution_pct": 12.11,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "CO_Y",
+        "risk_score": 38.79,
+        "rules": [
+          {
+            "name": "many_to_one",
+            "reason": "CO_Y received funds from 3 distinct senders"
+          },
+          {
+            "name": "collector_node",
+            "reason": "CO_Y collects from 3 sources"
+          }
+        ],
+        "role": "company",
+        "inflow": 1350000,
+        "outflow": 950000,
+        "ptr": 0.704,
+        "dwell_minutes": 165,
+        "risk_level": "MEDIUM",
+        "alert_text": "MEDIUM RISK — Account CO_Y (company) scored 38.79/100 under observation.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0.7037,
+            "shap_value": 2.2519,
+            "contribution_pct": 63.54,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0.6,
+            "shap_value": 0.66,
+            "contribution_pct": 18.62,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0.2528,
+            "shap_value": 0.6321,
+            "contribution_pct": 17.84,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "OFFRAMP",
+        "risk_score": 2.23,
+        "rules": [],
+        "role": "offramp",
+        "inflow": 1800000,
+        "outflow": 0,
+        "ptr": 0,
+        "dwell_minutes": null,
+        "risk_level": "LOW",
+        "alert_text": "LOW RISK — Account OFFRAMP (offramp) scored 2.23/100.",
+        "shap_reasons": [
+          {
+            "feature": "fan_in",
+            "value": 0.2,
+            "shap_value": 0.22,
+            "contribution_pct": 100,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "ptr",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "V1",
+        "risk_score": 1.8,
+        "rules": [],
+        "role": "victim",
+        "inflow": 0,
+        "outflow": 800000,
+        "ptr": 0,
+        "dwell_minutes": null,
+        "risk_level": "LOW",
+        "alert_text": "LOW RISK — Account V1 (victim) scored 1.80/100.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "V2",
+        "risk_score": 1.8,
+        "rules": [],
+        "role": "victim",
+        "inflow": 0,
+        "outflow": 750000,
+        "ptr": 0,
+        "dwell_minutes": null,
+        "risk_level": "LOW",
+        "alert_text": "LOW RISK — Account V2 (victim) scored 1.80/100.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "V3",
+        "risk_score": 1.8,
+        "rules": [],
+        "role": "victim",
+        "inflow": 0,
+        "outflow": 600000,
+        "ptr": 0,
+        "dwell_minutes": null,
+        "risk_level": "LOW",
+        "alert_text": "LOW RISK — Account V3 (victim) scored 1.80/100.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "V4",
+        "risk_score": 1.8,
+        "rules": [],
+        "role": "victim",
+        "inflow": 0,
+        "outflow": 550000,
+        "ptr": 0,
+        "dwell_minutes": null,
+        "risk_level": "LOW",
+        "alert_text": "LOW RISK — Account V4 (victim) scored 1.80/100.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      },
+      {
+        "account_id": "V5",
+        "risk_score": 1.8,
+        "rules": [],
+        "role": "victim",
+        "inflow": 0,
+        "outflow": 400000,
+        "ptr": 0,
+        "dwell_minutes": null,
+        "risk_level": "LOW",
+        "alert_text": "LOW RISK — Account V5 (victim) scored 1.80/100.",
+        "shap_reasons": [
+          {
+            "feature": "ptr",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "speed",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "fan_in",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          },
+          {
+            "feature": "new_counterparty",
+            "value": 0,
+            "shap_value": 0,
+            "contribution_pct": 0,
+            "method": "logistic_weighted_term",
+            "output_space": "log_odds",
+            "model_version": "logistic-behaviour-v2"
+          }
+        ]
+      }
+    ]
+  },
+  "graph": {
+    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "nodes": [
+      {
+        "data": {
+          "id": "A1",
+          "type": "mule",
+          "risk_score": 80.29,
+          "risk_level": "HIGH",
+          "inflow": 1550000,
+          "outflow": 1500000,
+          "balance": 50000,
+          "ptr": 0.968,
+          "dwell_minutes": 35,
+          "is_top_collector": false,
+          "pagerank": 0.0691,
+          "betweenness": 0.0606,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "A2",
+          "type": "mule",
+          "risk_score": 69.32,
+          "risk_level": "HIGH",
+          "inflow": 600000,
+          "outflow": 600000,
+          "balance": 0,
+          "ptr": 1,
+          "dwell_minutes": 70,
+          "is_top_collector": false,
+          "pagerank": 0.0473,
+          "betweenness": 0.0227,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "A3",
+          "type": "mule",
+          "risk_score": 62.81,
+          "risk_level": "HIGH",
+          "inflow": 550000,
+          "outflow": 500000,
+          "balance": 50000,
+          "ptr": 0.909,
+          "dwell_minutes": 70,
+          "is_top_collector": false,
+          "pagerank": 0.0473,
+          "betweenness": 0.0227,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "A4",
+          "type": "mule",
+          "risk_score": 60.23,
+          "risk_level": "HIGH",
+          "inflow": 400000,
+          "outflow": 350000,
+          "balance": 50000,
+          "ptr": 0.875,
+          "dwell_minutes": 70,
+          "is_top_collector": false,
+          "pagerank": 0.0473,
+          "betweenness": 0.0227,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "CO_X",
+          "type": "company",
+          "risk_score": 40.9,
+          "risk_level": "MEDIUM",
+          "inflow": 1500000,
+          "outflow": 1200000,
+          "balance": 300000,
+          "ptr": 0.8,
+          "dwell_minutes": 165,
+          "is_top_collector": false,
+          "pagerank": 0.0982,
+          "betweenness": 0.0227,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "CO_Y",
+          "type": "company",
+          "risk_score": 38.79,
+          "risk_level": "MEDIUM",
+          "inflow": 1350000,
+          "outflow": 950000,
+          "balance": 400000,
+          "ptr": 0.704,
+          "dwell_minutes": 165,
+          "is_top_collector": false,
+          "pagerank": 0.1256,
+          "betweenness": 0.0833,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "OFFRAMP",
+          "type": "offramp",
+          "risk_score": 2.23,
+          "risk_level": "LOW",
+          "inflow": 1800000,
+          "outflow": 0,
+          "balance": 1800000,
+          "ptr": 0,
+          "dwell_minutes": null,
+          "is_top_collector": false,
+          "pagerank": 0.2147,
+          "betweenness": 0,
+          "crypto_offramp": {
+            "account_id": "OFFRAMP",
+            "matched": true,
+            "exchange_name": "CoinHaven / P2P Settlement Escrow",
+            "wallet_address": "0x71C...38f98A4",
+            "asset": "USDT (TRC-20)",
+            "category": "exchange_deposit_gateway",
+            "risk_level": "CRITICAL",
+            "notes": "Synthetic primary exit node in demo fraud syndicate; immediate conversion to stablecoin"
+          }
+        }
+      },
+      {
+        "data": {
+          "id": "V1",
+          "type": "victim",
+          "risk_score": 1.8,
+          "risk_level": "LOW",
+          "inflow": 0,
+          "outflow": 800000,
+          "balance": -800000,
+          "ptr": 0,
+          "dwell_minutes": null,
+          "is_top_collector": false,
+          "pagerank": 0.0256,
+          "betweenness": 0,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "V2",
+          "type": "victim",
+          "risk_score": 1.8,
+          "risk_level": "LOW",
+          "inflow": 0,
+          "outflow": 750000,
+          "balance": -750000,
+          "ptr": 0,
+          "dwell_minutes": null,
+          "is_top_collector": false,
+          "pagerank": 0.0256,
+          "betweenness": 0,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "V3",
+          "type": "victim",
+          "risk_score": 1.8,
+          "risk_level": "LOW",
+          "inflow": 0,
+          "outflow": 600000,
+          "balance": -600000,
+          "ptr": 0,
+          "dwell_minutes": null,
+          "is_top_collector": false,
+          "pagerank": 0.0256,
+          "betweenness": 0,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "V4",
+          "type": "victim",
+          "risk_score": 1.8,
+          "risk_level": "LOW",
+          "inflow": 0,
+          "outflow": 550000,
+          "balance": -550000,
+          "ptr": 0,
+          "dwell_minutes": null,
+          "is_top_collector": false,
+          "pagerank": 0.0256,
+          "betweenness": 0,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "V5",
+          "type": "victim",
+          "risk_score": 1.8,
+          "risk_level": "LOW",
+          "inflow": 0,
+          "outflow": 400000,
+          "balance": -400000,
+          "ptr": 0,
+          "dwell_minutes": null,
+          "is_top_collector": false,
+          "pagerank": 0.0256,
+          "betweenness": 0,
+          "crypto_offramp": null
+        }
+      },
+      {
+        "data": {
+          "id": "Z",
+          "type": "control",
+          "risk_score": 48.41,
+          "risk_level": "MEDIUM",
+          "inflow": 2250000,
+          "outflow": 1800000,
+          "balance": 450000,
+          "ptr": 0.8,
+          "dwell_minutes": 150,
+          "is_top_collector": true,
+          "pagerank": 0.2225,
+          "betweenness": 0.0833,
+          "crypto_offramp": null
+        }
+      }
+    ],
+    "edges": [
+      {
+        "data": {
+          "id": "T01",
+          "source": "V1",
+          "target": "A1",
+          "amount": 800000,
+          "timestamp": "2024-01-15T10:05:00",
+          "channel": "UPI"
+        }
+      },
+      {
+        "data": {
+          "id": "T02",
+          "source": "V2",
+          "target": "A1",
+          "amount": 750000,
+          "timestamp": "2024-01-15T10:05:00",
+          "channel": "UPI"
+        }
+      },
+      {
+        "data": {
+          "id": "T03",
+          "source": "V3",
+          "target": "A2",
+          "amount": 600000,
+          "timestamp": "2024-01-15T10:05:00",
+          "channel": "UPI"
+        }
+      },
+      {
+        "data": {
+          "id": "T04",
+          "source": "V4",
+          "target": "A3",
+          "amount": 550000,
+          "timestamp": "2024-01-15T10:05:00",
+          "channel": "UPI"
+        }
+      },
+      {
+        "data": {
+          "id": "T05",
+          "source": "V5",
+          "target": "A4",
+          "amount": 400000,
+          "timestamp": "2024-01-15T10:05:00",
+          "channel": "UPI"
+        }
+      },
+      {
+        "data": {
+          "id": "T06",
+          "source": "A1",
+          "target": "CO_X",
+          "amount": 1000000,
+          "timestamp": "2024-01-15T10:40:00",
+          "channel": "NEFT"
+        }
+      },
+      {
+        "data": {
+          "id": "T07",
+          "source": "A1",
+          "target": "CO_Y",
+          "amount": 500000,
+          "timestamp": "2024-01-15T10:40:00",
+          "channel": "NEFT"
+        }
+      },
+      {
+        "data": {
+          "id": "T08",
+          "source": "A2",
+          "target": "CO_X",
+          "amount": 500000,
+          "timestamp": "2024-01-15T11:15:00",
+          "channel": "NEFT"
+        }
+      },
+      {
+        "data": {
+          "id": "T09",
+          "source": "A2",
+          "target": "Z",
+          "amount": 100000,
+          "timestamp": "2024-01-15T11:15:00",
+          "channel": "NEFT"
+        }
+      },
+      {
+        "data": {
+          "id": "T10",
+          "source": "A3",
+          "target": "CO_Y",
+          "amount": 500000,
+          "timestamp": "2024-01-15T11:15:00",
+          "channel": "NEFT"
+        }
+      },
+      {
+        "data": {
+          "id": "T11",
+          "source": "A4",
+          "target": "CO_Y",
+          "amount": 350000,
+          "timestamp": "2024-01-15T11:15:00",
+          "channel": "NEFT"
+        }
+      },
+      {
+        "data": {
+          "id": "T12",
+          "source": "CO_X",
+          "target": "Z",
+          "amount": 1200000,
+          "timestamp": "2024-01-15T14:00:00",
+          "channel": "RTGS"
+        }
+      },
+      {
+        "data": {
+          "id": "T13",
+          "source": "CO_Y",
+          "target": "Z",
+          "amount": 950000,
+          "timestamp": "2024-01-15T14:00:00",
+          "channel": "RTGS"
+        }
+      },
+      {
+        "data": {
+          "id": "T14",
+          "source": "Z",
+          "target": "OFFRAMP",
+          "amount": 1800000,
+          "timestamp": "2024-01-15T16:30:00",
+          "channel": "RTGS"
+        }
+      }
+    ],
+    "top_collector": "Z",
+    "victim_offramp_paths": [
+      [
+        "V1",
+        "A1",
+        "CO_Y",
+        "Z",
+        "OFFRAMP"
+      ],
+      [
+        "V1",
+        "A1",
+        "CO_X",
+        "Z",
+        "OFFRAMP"
+      ],
+      [
+        "V2",
+        "A1",
+        "CO_Y",
+        "Z",
+        "OFFRAMP"
+      ],
+      [
+        "V2",
+        "A1",
+        "CO_X",
+        "Z",
+        "OFFRAMP"
+      ],
+      [
+        "V3",
+        "A2",
+        "Z",
+        "OFFRAMP"
+      ],
+      [
+        "V3",
+        "A2",
+        "CO_X",
+        "Z",
+        "OFFRAMP"
+      ],
+      [
+        "V4",
+        "A3",
+        "CO_Y",
+        "Z",
+        "OFFRAMP"
+      ],
+      [
+        "V5",
+        "A4",
+        "CO_Y",
+        "Z",
+        "OFFRAMP"
+      ]
+    ]
+  },
+  "freeze": {
+    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "total_recoverable": 1300000,
+    "recovery_share": 0.4194,
+    "freeze_list": [
+      {
+        "account_id": "Z",
+        "balance": 449999,
+        "risk": 48.41,
+        "priority": 217831.42
+      },
+      {
+        "account_id": "CO_Y",
+        "balance": 400001,
+        "risk": 38.79,
+        "priority": 155169.78
+      },
+      {
+        "account_id": "CO_X",
+        "balance": 300000,
+        "risk": 40.9,
+        "priority": 122714.49
+      },
+      {
+        "account_id": "A1",
+        "balance": 50000,
+        "risk": 80.29,
+        "priority": 40143.41
+      },
+      {
+        "account_id": "A3",
+        "balance": 50000,
+        "risk": 62.81,
+        "priority": 31406.22
+      },
+      {
+        "account_id": "A4",
+        "balance": 50000,
+        "risk": 60.23,
+        "priority": 30115.36
+      }
+    ],
+    "approved_accounts": [],
+    "holds": []
+  },
+  "attribution": {
+    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "method": "traced",
+    "total_victim_loss": 3100000,
+    "total_held": 1300000,
+    "unattributed_amount": 0,
+    "masked": false,
+    "evidence_hash": "b9d5b170c69e528943affca52eb3967bc07d0db3fc11f47459e3485a3195da04",
+    "label": "Proposed share, for investigating officer review",
+    "warnings": [],
+    "victims": [
+      {
+        "victim_id": "V1",
+        "loss": 800000,
+        "proposed_share": 324397,
+        "share_pct": 24.95,
+        "loss_recovery_pct": 40.55,
+        "label": "Proposed share, for investigating officer review",
+        "holding_accounts": [
+          {
+            "account_id": "A1",
+            "amount": 25806
+          },
+          {
+            "account_id": "CO_X",
+            "amount": 103226
+          },
+          {
+            "account_id": "CO_Y",
+            "amount": 76464
+          },
+          {
+            "account_id": "Z",
+            "amount": 118901
+          }
+        ],
+        "paths": [
+          [
+            "V1",
+            "A1"
+          ],
+          [
+            "V1",
+            "A1",
+            "CO_X"
+          ],
+          [
+            "V1",
+            "A1",
+            "CO_Y"
+          ],
+          [
+            "V1",
+            "A1",
+            "CO_X",
+            "Z"
+          ],
+          [
+            "V1",
+            "A1",
+            "CO_Y",
+            "Z"
+          ]
+        ]
+      },
+      {
+        "victim_id": "V2",
+        "loss": 750000,
+        "proposed_share": 304122,
+        "share_pct": 23.39,
+        "loss_recovery_pct": 40.55,
+        "label": "Proposed share, for investigating officer review",
+        "holding_accounts": [
+          {
+            "account_id": "A1",
+            "amount": 24194
+          },
+          {
+            "account_id": "CO_X",
+            "amount": 96774
+          },
+          {
+            "account_id": "CO_Y",
+            "amount": 71685
+          },
+          {
+            "account_id": "Z",
+            "amount": 111469
+          }
+        ],
+        "paths": [
+          [
+            "V2",
+            "A1"
+          ],
+          [
+            "V2",
+            "A1",
+            "CO_X"
+          ],
+          [
+            "V2",
+            "A1",
+            "CO_Y"
+          ],
+          [
+            "V2",
+            "A1",
+            "CO_X",
+            "Z"
+          ],
+          [
+            "V2",
+            "A1",
+            "CO_Y",
+            "Z"
+          ]
+        ]
+      },
+      {
+        "victim_id": "V3",
+        "loss": 600000,
+        "proposed_share": 200000,
+        "share_pct": 15.38,
+        "loss_recovery_pct": 33.33,
+        "label": "Proposed share, for investigating officer review",
+        "holding_accounts": [
+          {
+            "account_id": "CO_X",
+            "amount": 100000
+          },
+          {
+            "account_id": "Z",
+            "amount": 100000
+          }
+        ],
+        "paths": [
+          [
+            "V3",
+            "A2",
+            "CO_X"
+          ],
+          [
+            "V3",
+            "A2",
+            "Z"
+          ],
+          [
+            "V3",
+            "A2",
+            "CO_X",
+            "Z"
+          ]
+        ]
+      },
+      {
+        "victim_id": "V4",
+        "loss": 550000,
+        "proposed_share": 268518,
+        "share_pct": 20.66,
+        "loss_recovery_pct": 48.82,
+        "label": "Proposed share, for investigating officer review",
+        "holding_accounts": [
+          {
+            "account_id": "A3",
+            "amount": 50000
+          },
+          {
+            "account_id": "CO_Y",
+            "amount": 148148
+          },
+          {
+            "account_id": "Z",
+            "amount": 70370
+          }
+        ],
+        "paths": [
+          [
+            "V4",
+            "A3"
+          ],
+          [
+            "V4",
+            "A3",
+            "CO_Y"
+          ],
+          [
+            "V4",
+            "A3",
+            "CO_Y",
+            "Z"
+          ]
+        ]
+      },
+      {
+        "victim_id": "V5",
+        "loss": 400000,
+        "proposed_share": 202963,
+        "share_pct": 15.61,
+        "loss_recovery_pct": 50.74,
+        "label": "Proposed share, for investigating officer review",
+        "holding_accounts": [
+          {
+            "account_id": "A4",
+            "amount": 50000
+          },
+          {
+            "account_id": "CO_Y",
+            "amount": 103704
+          },
+          {
+            "account_id": "Z",
+            "amount": 49259
+          }
+        ],
+        "paths": [
+          [
+            "V5",
+            "A4"
+          ],
+          [
+            "V5",
+            "A4",
+            "CO_Y"
+          ],
+          [
+            "V5",
+            "A4",
+            "CO_Y",
+            "Z"
+          ]
+        ]
+      }
+    ]
+  },
+  "replay": {
+    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "total_steps": 14,
+    "steps": [
+      {
+        "step": 1,
+        "txn_id": "T01",
+        "from_account": "V1",
+        "to_account": "A1",
+        "amount": 800000,
+        "timestamp": "2024-01-15T10:05:00",
+        "channel": "UPI",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 800000
+        },
+        "active_accounts": [
+          "A1",
+          "V1"
+        ]
+      },
+      {
+        "step": 2,
+        "txn_id": "T02",
+        "from_account": "V2",
+        "to_account": "A1",
+        "amount": 750000,
+        "timestamp": "2024-01-15T10:05:00",
+        "channel": "UPI",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 1550000,
+          "V2": -750000
+        },
+        "active_accounts": [
+          "A1",
+          "V1",
+          "V2"
+        ]
+      },
+      {
+        "step": 3,
+        "txn_id": "T03",
+        "from_account": "V3",
+        "to_account": "A2",
+        "amount": 600000,
+        "timestamp": "2024-01-15T10:05:00",
+        "channel": "UPI",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 1550000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 600000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "V1",
+          "V2",
+          "V3"
+        ]
+      },
+      {
+        "step": 4,
+        "txn_id": "T04",
+        "from_account": "V4",
+        "to_account": "A3",
+        "amount": 550000,
+        "timestamp": "2024-01-15T10:05:00",
+        "channel": "UPI",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 1550000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 600000,
+          "V4": -550000,
+          "A3": 550000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "V1",
+          "V2",
+          "V3",
+          "V4"
+        ]
+      },
+      {
+        "step": 5,
+        "txn_id": "T05",
+        "from_account": "V5",
+        "to_account": "A4",
+        "amount": 400000,
+        "timestamp": "2024-01-15T10:05:00",
+        "channel": "UPI",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 1550000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 600000,
+          "V4": -550000,
+          "A3": 550000,
+          "V5": -400000,
+          "A4": 400000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5"
+        ]
+      },
+      {
+        "step": 6,
+        "txn_id": "T06",
+        "from_account": "A1",
+        "to_account": "CO_X",
+        "amount": 1000000,
+        "timestamp": "2024-01-15T10:40:00",
+        "channel": "NEFT",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 550000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 600000,
+          "V4": -550000,
+          "A3": 550000,
+          "V5": -400000,
+          "A4": 400000,
+          "CO_X": 1000000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "CO_X",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5"
+        ]
+      },
+      {
+        "step": 7,
+        "txn_id": "T07",
+        "from_account": "A1",
+        "to_account": "CO_Y",
+        "amount": 500000,
+        "timestamp": "2024-01-15T10:40:00",
+        "channel": "NEFT",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 50000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 600000,
+          "V4": -550000,
+          "A3": 550000,
+          "V5": -400000,
+          "A4": 400000,
+          "CO_X": 1000000,
+          "CO_Y": 500000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "CO_X",
+          "CO_Y",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5"
+        ]
+      },
+      {
+        "step": 8,
+        "txn_id": "T08",
+        "from_account": "A2",
+        "to_account": "CO_X",
+        "amount": 500000,
+        "timestamp": "2024-01-15T11:15:00",
+        "channel": "NEFT",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 50000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 100000,
+          "V4": -550000,
+          "A3": 550000,
+          "V5": -400000,
+          "A4": 400000,
+          "CO_X": 1500000,
+          "CO_Y": 500000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "CO_X",
+          "CO_Y",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5"
+        ]
+      },
+      {
+        "step": 9,
+        "txn_id": "T09",
+        "from_account": "A2",
+        "to_account": "Z",
+        "amount": 100000,
+        "timestamp": "2024-01-15T11:15:00",
+        "channel": "NEFT",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 50000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 0,
+          "V4": -550000,
+          "A3": 550000,
+          "V5": -400000,
+          "A4": 400000,
+          "CO_X": 1500000,
+          "CO_Y": 500000,
+          "Z": 100000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "CO_X",
+          "CO_Y",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5",
+          "Z"
+        ]
+      },
+      {
+        "step": 10,
+        "txn_id": "T10",
+        "from_account": "A3",
+        "to_account": "CO_Y",
+        "amount": 500000,
+        "timestamp": "2024-01-15T11:15:00",
+        "channel": "NEFT",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 50000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 0,
+          "V4": -550000,
+          "A3": 50000,
+          "V5": -400000,
+          "A4": 400000,
+          "CO_X": 1500000,
+          "CO_Y": 1000000,
+          "Z": 100000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "CO_X",
+          "CO_Y",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5",
+          "Z"
+        ]
+      },
+      {
+        "step": 11,
+        "txn_id": "T11",
+        "from_account": "A4",
+        "to_account": "CO_Y",
+        "amount": 350000,
+        "timestamp": "2024-01-15T11:15:00",
+        "channel": "NEFT",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 50000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 0,
+          "V4": -550000,
+          "A3": 50000,
+          "V5": -400000,
+          "A4": 50000,
+          "CO_X": 1500000,
+          "CO_Y": 1350000,
+          "Z": 100000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "CO_X",
+          "CO_Y",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5",
+          "Z"
+        ]
+      },
+      {
+        "step": 12,
+        "txn_id": "T12",
+        "from_account": "CO_X",
+        "to_account": "Z",
+        "amount": 1200000,
+        "timestamp": "2024-01-15T14:00:00",
+        "channel": "RTGS",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 50000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 0,
+          "V4": -550000,
+          "A3": 50000,
+          "V5": -400000,
+          "A4": 50000,
+          "CO_X": 300000,
+          "CO_Y": 1350000,
+          "Z": 1300000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "CO_X",
+          "CO_Y",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5",
+          "Z"
+        ]
+      },
+      {
+        "step": 13,
+        "txn_id": "T13",
+        "from_account": "CO_Y",
+        "to_account": "Z",
+        "amount": 950000,
+        "timestamp": "2024-01-15T14:00:00",
+        "channel": "RTGS",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 50000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 0,
+          "V4": -550000,
+          "A3": 50000,
+          "V5": -400000,
+          "A4": 50000,
+          "CO_X": 300000,
+          "CO_Y": 400000,
+          "Z": 2250000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "CO_X",
+          "CO_Y",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5",
+          "Z"
+        ]
+      },
+      {
+        "step": 14,
+        "txn_id": "T14",
+        "from_account": "Z",
+        "to_account": "OFFRAMP",
+        "amount": 1800000,
+        "timestamp": "2024-01-15T16:30:00",
+        "channel": "RTGS",
+        "cumulative_balances": {
+          "V1": -800000,
+          "A1": 50000,
+          "V2": -750000,
+          "V3": -600000,
+          "A2": 0,
+          "V4": -550000,
+          "A3": 50000,
+          "V5": -400000,
+          "A4": 50000,
+          "CO_X": 300000,
+          "CO_Y": 400000,
+          "Z": 450000,
+          "OFFRAMP": 1800000
+        },
+        "active_accounts": [
+          "A1",
+          "A2",
+          "A3",
+          "A4",
+          "CO_X",
+          "CO_Y",
+          "OFFRAMP",
+          "V1",
+          "V2",
+          "V3",
+          "V4",
+          "V5",
+          "Z"
+        ]
+      }
+    ]
+  },
+  "agents": {
+    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "case_status": "AWAITING_APPROVAL",
+    "approval_granted": false,
+    "approved_by": null,
+    "approval_timestamp": null,
+    "approved_accounts": [],
+    "agents": [
+      {
+        "order": 1,
+        "name": "TriageAgent",
+        "role": "Data validation and conservation verification",
+        "status": "COMPLETED",
+        "summary": "Case triaged: money conservation True (Outflow: Rs 3,100,000)",
+        "output_data": {
+          "conserved": true
+        }
+      },
+      {
+        "order": 2,
+        "name": "TracerAgent",
+        "role": "Fund-trail path routing and network topology graph analysis",
+        "status": "COMPLETED",
+        "summary": "Traced 8 victim-to-offramp paths; Top collector identified as Z",
+        "output_data": {
+          "top_collector": "Z",
+          "paths_found": 8
+        }
+      },
+      {
+        "order": 3,
+        "name": "AnalystAgent",
+        "role": "Behavioural feature engineering and risk scoring",
+        "status": "COMPLETED",
+        "summary": "Analyzed 13 accounts: 7 flagged by rules",
+        "output_data": {
+          "scores": {
+            "A1": 80.28681871660334,
+            "A2": 69.3192636350803,
+            "A3": 62.812438300369244,
+            "A4": 60.23072235275364,
+            "CO_X": 40.90483086320943,
+            "CO_Y": 38.79234906992681,
+            "OFFRAMP": 2.231343869903224,
+            "V1": 1.798620996209156,
+            "V2": 1.798620996209156,
+            "V3": 1.798620996209156,
+            "V4": 1.798620996209156,
+            "V5": 1.798620996209156,
+            "Z": 48.40708903844982
+          }
+        }
+      },
+      {
+        "order": 4,
+        "name": "EntityResolverAgent",
+        "role": "Hardware and corporate entity resolution",
+        "status": "COMPLETED",
+        "summary": "Resolved 0 linked entity syndicates; 3 shell companies flagged",
+        "output_data": {
+          "clusters": []
+        }
+      },
+      {
+        "order": 5,
+        "name": "RecoveryAgent",
+        "role": "Recovery computation and freeze list prioritization (Approval Gate)",
+        "status": "AWAITING_APPROVAL",
+        "summary": "Recovery plan prepared: Rs 1,300,000 recoverable. Awaiting human investigator approval for 6 accounts.",
+        "output_data": {
+          "freeze_recommendations": [
+            "Z",
+            "CO_Y",
+            "CO_X",
+            "A1",
+            "A3",
+            "A4"
+          ]
+        }
+      },
+      {
+        "order": 6,
+        "name": "LegalAgent",
+        "role": "BNSS 2023 (§106 & §94) freeze requisitions and FIU STR legal drafting",
+        "status": "BLOCKED_AT_GATE",
+        "summary": "Locked behind mandatory Human Approval Gate — awaiting supervisor approval.",
+        "output_data": {}
+      },
+      {
+        "order": 7,
+        "name": "ReportAgent",
+        "role": "Forensic case dossier compilation and cryptographic sealing",
+        "status": "BLOCKED_AT_GATE",
+        "summary": "Waiting for LegalAgent completion after supervisor sign-off.",
+        "output_data": {}
+      }
+    ],
+    "step_logs": [
+      {
+        "agent": "TriageAgent",
+        "role": "Data validation and conservation verification",
+        "action": "triage_start",
+        "status": "INTAKE",
+        "timestamp": "2026-12-11T04:04:37.709095+00:00",
+        "details": {
+          "txns_count": 14
+        }
+      },
+      {
+        "agent": "TriageAgent",
+        "role": "Data validation and conservation verification",
+        "action": "triage_complete",
+        "status": "TRIAGED",
+        "timestamp": "2026-12-11T04:04:37.737947+00:00",
+        "details": {
+          "conserved": true,
+          "victim_outflow": 3100000,
+          "offramp_inflow": 1800000,
+          "held_balances": 1300000
+        }
+      },
+      {
+        "agent": "TracerAgent",
+        "role": "Fund-trail path routing and network topology graph analysis",
+        "action": "trace_start",
+        "status": "TRIAGED",
+        "timestamp": "2026-12-11T04:04:37.775191+00:00",
+        "details": {
+          "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9"
+        }
+      },
+      {
+        "agent": "TracerAgent",
+        "role": "Fund-trail path routing and network topology graph analysis",
+        "action": "trace_complete",
+        "status": "TRACED",
+        "timestamp": "2026-12-11T04:04:37.821646+00:00",
+        "details": {
+          "nodes": 13,
+          "edges": 14,
+          "top_collector": "Z"
+        }
+      },
+      {
+        "agent": "AnalystAgent",
+        "role": "Behavioural feature engineering and risk scoring",
+        "action": "analysis_start",
+        "status": "TRACED",
+        "timestamp": "2026-12-11T04:04:37.861378+00:00",
+        "details": {
+          "accounts": 13
+        }
+      },
+      {
+        "agent": "AnalystAgent",
+        "role": "Behavioural feature engineering and risk scoring",
+        "action": "analysis_complete",
+        "status": "SCORED",
+        "timestamp": "2026-12-11T04:04:37.896847+00:00",
+        "details": {
+          "flagged_accounts": 7,
+          "high_risk_accounts": 1
+        }
+      },
+      {
+        "agent": "EntityResolverAgent",
+        "role": "Hardware and corporate entity resolution",
+        "action": "entity_resolution_start",
+        "status": "SCORED",
+        "timestamp": "2026-12-11T04:04:37.928242+00:00",
+        "details": {
+          "accounts": 13
+        }
+      },
+      {
+        "agent": "EntityResolverAgent",
+        "role": "Hardware and corporate entity resolution",
+        "action": "entity_resolution_complete",
+        "status": "ENTITIES_RESOLVED",
+        "timestamp": "2026-12-11T04:04:37.958580+00:00",
+        "details": {
+          "syndicate_clusters": 0,
+          "shell_companies_flagged": 3
+        }
+      },
+      {
+        "agent": "RecoveryAgent",
+        "role": "Recovery computation and freeze list prioritization (Approval Gate)",
+        "action": "recovery_start",
+        "status": "ENTITIES_RESOLVED",
+        "timestamp": "2026-12-11T04:04:37.985653+00:00",
+        "details": {
+          "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9"
+        }
+      },
+      {
+        "agent": "RecoveryAgent",
+        "role": "Recovery computation and freeze list prioritization (Approval Gate)",
+        "action": "awaiting_human_approval",
+        "status": "AWAITING_APPROVAL",
+        "timestamp": "2026-12-11T04:04:38.011507+00:00",
+        "details": {
+          "total_recoverable": 1300000,
+          "recovery_share": 0.41935483870967744,
+          "recommended_accounts": [
+            "Z",
+            "CO_Y",
+            "CO_X",
+            "A1",
+            "A3",
+            "A4"
+          ]
+        }
+      }
+    ],
+    "legal_notices": [],
+    "final_report": null
+  },
+  "legal": {
+    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "account_id": null,
+    "query_used": "money laundering layering attachment suspicious transaction STR freeze",
+    "total_chunks_indexed": 32,
+    "citations": [
+      {
+        "rank": 1,
+        "document": "fiu_ind_guidance",
+        "section": "2. SUSPICIOUS TRANSACTION REPORTING (STR)",
+        "chunk_id": "fiu_ind_guidance::2. SUSPICIOUS TRANSACTION REPORTING (STR)::10",
+        "score": 0.2441,
+        "text": "2.1 Definition of suspicious transaction.\nA transaction whether or not made in cash which, to a person acting in good faith—\n(a) gives rise to a reasonable ground of suspicion that it may involve proceeds of an offence specified in the Schedule to the PMLA, regardless of the value involved; or\n(b) appears to be made in circumstances of unusual or unjustified complexity; or\n(c) appears to have no economic rationale or bona fide purpose; or\n(d) gives rise to a reasonable ground of suspicion that it may involve financing of the activities relating to terrorism.\n\n2.2 Reporting obligation.\nEvery reporting entity shall furnish Suspicious Transaction Reports (STRs) to FIU-IND within 7 days of arriving at a conclusion of suspicion. The Principal Officer designated for this purpose shall be responsible for timely filing.\n\n2.3 Content of STR.\nThe STR shall contain: (a) details of the person(s) involved; (b) details of the transaction(s); (c) the reason(s) for suspicion; (d) summary of action taken.",
+        "act": "FIU-IND Reporting Guidelines",
+        "section_number": "2",
+        "heading": "SUSPICIOUS TRANSACTION REPORTING (STR)",
+        "source_file": "fiu_ind_guidance.txt",
+        "amended_up_to": "Reference overview — verify against latest PMLA Maintenance of Records Rules",
+        "sha256": "d70a386a0894797c0d8801e0e91fc9a9606d131008e456a4432d0f7a83948db8",
+        "matched_terms": [
+          "suspicious",
+          "transaction",
+          "str"
+        ]
+      },
+      {
+        "rank": 2,
+        "document": "pmla_2002",
+        "section": "Section 4. Punishment for money-laundering.",
+        "chunk_id": "pmla_2002::Section 4. Punishment for money-laundering.::19",
+        "score": 0.22,
+        "text": "Whoever commits the offence of money-laundering shall be punishable with rigorous imprisonment for a term which shall not be less than three years but which may extend to seven years and shall also be liable to fine: Provided that where the proceeds of crime involved in money-laundering relates to any offence specified under paragraph 2 of Part A of the Schedule, the maximum term of imprisonment may extend to ten years.",
+        "act": "Prevention of Money-Laundering Act, 2002",
+        "section_number": "4",
+        "heading": "Punishment for money-laundering",
+        "source_file": "pmla_2002.txt",
+        "amended_up_to": "As amended by Finance Act, 2023",
+        "sha256": "3ed908014083e6235882dd321cdb567b801da9c925c41e95ae18b51be518d200",
+        "matched_terms": [
+          "money",
+          "laundering"
+        ]
+      },
+      {
+        "rank": 3,
+        "document": "pmla_2002",
+        "section": "Section 3. Offence of money-laundering.",
+        "chunk_id": "pmla_2002::Section 3. Offence of money-laundering.::16",
+        "score": 0.1705,
+        "text": "Whosoever directly or indirectly attempts to indulge or knowingly assists or knowingly is a party or is actually involved in any process or activity connected with the proceeds of crime including its concealment, possession, acquisition or use and projecting or claiming it as untainted property shall be guilty of offence of money-laundering.",
+        "act": "Prevention of Money-Laundering Act, 2002",
+        "section_number": "3",
+        "heading": "Offence of money-laundering",
+        "source_file": "pmla_2002.txt",
+        "amended_up_to": "As amended by Finance Act, 2023",
+        "sha256": "5ca4815579040aabe2707cd69b1aa33529200750c008386616bfe0a807b52ce2",
+        "matched_terms": [
+          "money",
+          "laundering"
+        ]
+      },
+      {
+        "rank": 4,
+        "document": "pmla_2002",
+        "section": "Section 5. Attachment of property involved in money-laundering.",
+        "chunk_id": "pmla_2002::Section 5. Attachment of property involved in money-laundering.::22",
+        "score": 0.1073,
+        "text": "(1) Where the Director or any other officer not below the rank of Deputy Director authorised by the Director for the purposes of this section has reason to believe (the reason for such belief to be recorded in writing), on the basis of material in his possession, that—\n(a) any person is in possession of any proceeds of crime; and\n(b) such proceeds of crime are likely to be concealed, transferred or dealt with in any manner which may result in frustrating any proceedings relating to confiscation of such proceeds of crime under this Act,\nhe may, by order in writing, provisionally attach such property for a period not exceeding one hundred and eighty days from the date of the order.",
+        "act": "Prevention of Money-Laundering Act, 2002",
+        "section_number": "5",
+        "heading": "Attachment of property involved in money-laundering",
+        "source_file": "pmla_2002.txt",
+        "amended_up_to": "As amended by Finance Act, 2023",
+        "sha256": "7078ed4bd554993446c11bc9be3caf6dfdf62e0a1c754c0f00450e3ebfb833bf",
+        "matched_terms": [
+          "money",
+          "laundering",
+          "attachment"
+        ]
+      },
+      {
+        "rank": 5,
+        "document": "bns_2023",
+        "section": "Section 107. Attachment, forfeiture or restoration of property.",
+        "chunk_id": "bns_2023::Section 107. Attachment, forfeiture or restoration of property.::24",
+        "score": 0.0509,
+        "text": "Where a police officer making an investigation has reason to believe that any property is derived or obtained, directly or indirectly, as a result of a criminal activity or from the commission of any offence, he may, with the approval of the Superintendent of Police or Commissioner of Police, make an application to the Court or the Magistrate exercising jurisdiction to take cognizance of the offence or commit for trial or try the case, for the attachment of such property. After a 14-day show-cause notice (or an interim ex parte order where notice would defeat the object of attachment), confirmed proceeds of crime may be directed to be distributed rateably to affected persons by the District Magistrate within sixty days, and any unclaimed or surplus proceeds shall stand forfeited to the Government.",
+        "act": "Bharatiya Nyaya Sanhita, 2023",
+        "section_number": "107",
+        "heading": "Attachment, forfeiture or restoration of property",
+        "source_file": "bns_2023.txt",
+        "amended_up_to": "Act No. 45 of 2023 (in force 2024-07-01)",
+        "sha256": "232a4fb4cec7a15e01d66fcff6516cffbf8bdb2fab07af8777f63802ca0dd507",
+        "matched_terms": [
+          "attachment"
+        ]
+      }
+    ],
+    "indexed_acts": [
+      {
+        "document": "bns_2023",
+        "act": "Bharatiya Nyaya Sanhita, 2023",
+        "chunk_count": 6
+      },
+      {
+        "document": "bnss_2023",
+        "act": "Bharatiya Nagarik Suraksha Sanhita, 2023",
+        "chunk_count": 8
+      },
+      {
+        "document": "fiu_ind_guidance",
+        "act": "FIU-IND Reporting Guidelines",
+        "chunk_count": 5
+      },
+      {
+        "document": "it_act_2000",
+        "act": "Information Technology Act, 2000",
+        "chunk_count": 7
+      },
+      {
+        "document": "pmla_2002",
+        "act": "Prevention of Money-Laundering Act, 2002",
+        "chunk_count": 6
+      }
+    ],
+    "saved_citations": []
+  }
+}

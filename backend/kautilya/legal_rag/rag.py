@@ -1,19 +1,26 @@
 """Legal RAG: TF-IDF retrieval over Indian statute and regulatory texts.
 
 Chunks source texts by section markers, indexes with scikit-learn TF-IDF,
-and returns top-k results with citations (document, section, chunk id,
-act, section_number, heading, source_file, amended_up_to, sha256, matched_terms).
+and returns top-k results with full provenance citations (document, section,
+chunk id, act, section_number, heading, source_file, amended_up_to, sha256,
+source_url, publication_date, locator, original_document_sha256,
+extraction_version, content_type, is_verbatim, summary, reviewer_status,
+verified_for_drafting, verification_warning, matched_terms).
+
 If no chunk scores above the threshold, returns an empty list — the
-LegalAgent must NOT make claims without supporting text.
+LegalAgent must NOT make claims without supporting text. Unverified files
+(missing from manifest.json or marked reviewer_status='unverified') are
+flagged clearly and excluded from authoritative drafting via verified_only=True.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -33,12 +40,14 @@ _SECTION_PARSE_RE = re.compile(
 )
 
 _ACT_TITLES: Dict[str, str] = {
-    "pmla_2002": "Prevention of Money Laundering Act, 2002",
+    "pmla_2002": "Prevention of Money-Laundering Act, 2002",
     "bns_2023": "Bharatiya Nyaya Sanhita, 2023",
     "bnss_2023": "Bharatiya Nagarik Suraksha Sanhita, 2023",
     "it_act_2000": "Information Technology Act, 2000",
     "fiu_ind_guidance": "FIU-IND Reporting Guidelines",
 }
+
+_VERIFIED_STATUSES = frozenset({"verified_index", "verified_verbatim"})
 
 
 def _parse_file_metadata(text: str, doc_name: str) -> tuple[str, str]:
@@ -47,7 +56,7 @@ def _parse_file_metadata(text: str, doc_name: str) -> tuple[str, str]:
     act = _ACT_TITLES.get(doc_name, lines[0].title() if lines else doc_name)
     amended_up_to = ""
     for ln in lines:
-        if ln.startswith("[") and ln.endswith("]"):
+        if ln.startswith("[") and ln.endswith("]") and not ln.lower().startswith("[content-type:"):
             amended_up_to = ln[1:-1].strip()
             break
     if not amended_up_to:
@@ -66,21 +75,46 @@ def _parse_section_parts(header: str) -> tuple[str, str]:
     return "", header.strip()
 
 
+def _load_manifest(legal_dir: Path) -> Dict[str, Dict[str, Any]]:
+    """Load optional data/legal/manifest.json keyed by document stem."""
+    manifest_path = legal_dir / "manifest.json"
+    if not manifest_path.exists():
+        return {}
+    try:
+        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+        docs = raw.get("documents", {})
+        return docs if isinstance(docs, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 @dataclass
 class LegalChunk:
-    """A single retrievable chunk of legal text."""
+    """A single retrievable chunk of legal text with provenance metadata."""
 
     chunk_id: str
-    document: str       # filename without extension
-    section: str        # section heading / title
-    text: str           # full chunk body (without repeated heading)
+    document: str                   # filename without extension
+    section: str                    # section heading / title
+    text: str                       # chunk body (without repeated heading)
     start_line: int = 0
+    end_line: int = 0
     act: str = ""
     section_number: str = ""
     heading: str = ""
     source_file: str = ""
     amended_up_to: str = ""
     sha256: str = ""
+    source_url: str = ""
+    publication_date: str = ""
+    locator: str = ""
+    original_document_sha256: str = ""
+    extraction_version: str = ""
+    content_type: str = "unverified_text"  # 'verbatim_extract' | 'reference_summary' | 'unverified_text'
+    is_verbatim: bool = False
+    summary: str = ""               # separate plain-language summary, distinct from text
+    reviewer_status: str = "unverified"    # 'verified_verbatim' | 'verified_index' | 'unverified'
+    verified_for_drafting: bool = False
+    verification_warning: str = ""
 
 
 @dataclass
@@ -94,17 +128,18 @@ class RetrievalResult:
 
 
 class LegalRAG:
-    """TF-IDF based legal text retrieval engine.
+    """TF-IDF based legal text retrieval engine with source provenance tracking.
 
     Workflow:
-        1. load_texts() — read .txt files from data/legal/
+        1. load_texts() — read .txt files and manifest.json from data/legal/
         2. build_index() — chunk and index with TF-IDF
-        3. query() — return top-k chunks above threshold
+        3. query() / query_for_drafting() — return top-k chunks above threshold
     """
 
     def __init__(self, legal_dir: Optional[Path] = None) -> None:
         self.legal_dir = legal_dir or LEGAL_DIR
         self.chunks: List[LegalChunk] = []
+        self._manifest: Dict[str, Dict[str, Any]] = {}
         self._vectorizer: Optional[TfidfVectorizer] = None
         self._tfidf_matrix = None
 
@@ -114,27 +149,65 @@ class LegalRAG:
         if not self.legal_dir.exists():
             return 0
 
+        self._manifest = _load_manifest(self.legal_dir)
+
         for txt_path in sorted(self.legal_dir.glob("*.txt")):
             doc_name = txt_path.stem
-            text = txt_path.read_text(encoding="utf-8")
-            doc_chunks = self._chunk_by_section(text, doc_name, txt_path.name)
+            raw_bytes = txt_path.read_bytes()
+            file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+            text = raw_bytes.decode("utf-8")
+            doc_meta = self._manifest.get(doc_name, {})
+            doc_chunks = self._chunk_by_section(
+                text, doc_name, txt_path.name, file_sha256=file_sha256, doc_meta=doc_meta
+            )
             self.chunks.extend(doc_chunks)
 
         return len(self.chunks)
 
     def _chunk_by_section(
-        self, text: str, doc_name: str, source_file: str = ""
+        self,
+        text: str,
+        doc_name: str,
+        source_file: str = "",
+        file_sha256: str = "",
+        doc_meta: Optional[Dict[str, Any]] = None,
     ) -> List[LegalChunk]:
         """Split text into chunks at section boundaries without repeating headings."""
         lines = text.split("\n")
-        act, amended_up_to = _parse_file_metadata(text, doc_name)
-        src_name = source_file or f"{doc_name}.txt"
+        parsed_act, parsed_amended = _parse_file_metadata(text, doc_name)
+        meta = doc_meta or {}
+        act = str(meta.get("act") or parsed_act)
+        amended_up_to = str(meta.get("amended_up_to") or parsed_amended)
+        src_name = str(meta.get("source_file") or source_file or f"{doc_name}.txt")
+        source_url = str(meta.get("source_url") or "")
+        publication_date = str(meta.get("publication_date") or "")
+        extraction_version = str(meta.get("extraction_version") or "unversioned")
+        content_type = str(meta.get("content_type") or "unverified_text")
+        is_verbatim = bool(meta.get("is_verbatim", False))
+        reviewer_status = str(meta.get("reviewer_status") or "unverified")
+        verified_for_drafting = reviewer_status in _VERIFIED_STATUSES
+        section_summaries = meta.get("section_summaries") or {}
+        orig_sha = file_sha256 or hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+        if not verified_for_drafting:
+            warning = (
+                "Unverified source — excluded from authoritative drafting until reviewed "
+                "against the official publication."
+            )
+        elif not is_verbatim:
+            warning = (
+                "Reference extract audited against official section index — not a full "
+                "verbatim Gazette reprint. Verify exact wording before filing."
+            )
+        else:
+            warning = ""
+
         chunks: List[LegalChunk] = []
         current_section = "PREAMBLE"
         current_lines: List[str] = []
         current_start = 0
 
-        def _flush(section_hdr: str, body_lines: List[str], start_ln: int) -> None:
+        def _flush(section_hdr: str, body_lines: List[str], start_ln: int, end_ln: int) -> None:
             if section_hdr == "PREAMBLE" or section_hdr.upper().startswith("CHAPTER "):
                 return
             body = "\n".join(body_lines).strip()
@@ -143,6 +216,10 @@ class LegalRAG:
             sec_num, heading = _parse_section_parts(section_hdr)
             chunk_id = f"{doc_name}::{section_hdr}::{start_ln}"
             digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+            sec_label = f" (Section {sec_num})" if sec_num else ""
+            locator = f"{src_name}#L{start_ln + 1}-L{end_ln}{sec_label}"
+            summary = str(section_summaries.get(sec_num, "")) if isinstance(section_summaries, dict) else ""
+
             chunks.append(
                 LegalChunk(
                     chunk_id=chunk_id,
@@ -150,12 +227,24 @@ class LegalRAG:
                     section=section_hdr,
                     text=body,
                     start_line=start_ln,
+                    end_line=end_ln,
                     act=act,
                     section_number=sec_num,
                     heading=heading,
                     source_file=src_name,
                     amended_up_to=amended_up_to,
                     sha256=digest,
+                    source_url=source_url,
+                    publication_date=publication_date,
+                    locator=locator,
+                    original_document_sha256=orig_sha,
+                    extraction_version=extraction_version,
+                    content_type=content_type,
+                    is_verbatim=is_verbatim,
+                    summary=summary,
+                    reviewer_status=reviewer_status,
+                    verified_for_drafting=verified_for_drafting,
+                    verification_warning=warning,
                 )
             )
 
@@ -163,7 +252,7 @@ class LegalRAG:
             stripped = line.strip()
             if _SECTION_RE.match(stripped):
                 if current_lines:
-                    _flush(current_section, current_lines, current_start)
+                    _flush(current_section, current_lines, current_start, i)
                 current_section = stripped
                 current_lines = []
                 current_start = i
@@ -171,7 +260,7 @@ class LegalRAG:
                 current_lines.append(line)
 
         if current_lines:
-            _flush(current_section, current_lines, current_start)
+            _flush(current_section, current_lines, current_start, len(lines))
 
         return chunks
 
@@ -211,8 +300,12 @@ class LegalRAG:
         query_text: str,
         top_k: int = 5,
         threshold: float = 0.1,
+        verified_only: bool = False,
     ) -> List[RetrievalResult]:
-        """Retrieve top-k legal chunks matching the query."""
+        """Retrieve top-k legal chunks matching the query.
+
+        Set verified_only=True to exclude unverified sources from authoritative drafting.
+        """
         if self._vectorizer is None or self._tfidf_matrix is None:
             raise ValueError("Index not built. Call build_index() first.")
 
@@ -224,6 +317,11 @@ class LegalRAG:
             return []
 
         sorted_indices = above_threshold[np.argsort(-similarities[above_threshold])]
+        if verified_only:
+            sorted_indices = [
+                idx for idx in sorted_indices if self.chunks[idx].verified_for_drafting
+            ]
+
         top_indices = sorted_indices[:top_k]
 
         results: List[RetrievalResult] = []
@@ -245,9 +343,12 @@ class LegalRAG:
         query_text: str,
         top_k: int = 5,
         threshold: float = 0.1,
-    ) -> List[Dict]:
-        """Return query results as plain dicts with full citation metadata."""
-        results = self.query(query_text, top_k=top_k, threshold=threshold)
+        verified_only: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Return query results as plain dicts with full citation and provenance metadata."""
+        results = self.query(
+            query_text, top_k=top_k, threshold=threshold, verified_only=verified_only
+        )
         return [
             {
                 "rank": r.rank,
@@ -256,16 +357,38 @@ class LegalRAG:
                 "chunk_id": r.chunk.chunk_id,
                 "score": round(r.score, 4),
                 "text": r.chunk.text,
+                "summary": r.chunk.summary,
                 "act": r.chunk.act,
                 "section_number": r.chunk.section_number,
                 "heading": r.chunk.heading,
                 "source_file": r.chunk.source_file,
+                "source_url": r.chunk.source_url,
+                "publication_date": r.chunk.publication_date,
+                "locator": r.chunk.locator,
                 "amended_up_to": r.chunk.amended_up_to,
                 "sha256": r.chunk.sha256,
+                "original_document_sha256": r.chunk.original_document_sha256,
+                "extraction_version": r.chunk.extraction_version,
+                "content_type": r.chunk.content_type,
+                "is_verbatim": r.chunk.is_verbatim,
+                "reviewer_status": r.chunk.reviewer_status,
+                "verified_for_drafting": r.chunk.verified_for_drafting,
+                "verification_warning": r.chunk.verification_warning,
                 "matched_terms": r.matched_terms,
             }
             for r in results
         ]
+
+    def query_for_drafting(
+        self,
+        query_text: str,
+        top_k: int = 5,
+        threshold: float = 0.1,
+    ) -> List[Dict[str, Any]]:
+        """Retrieve only reviewer-verified citations suitable for drafting notices."""
+        return self.query_with_citations(
+            query_text, top_k=top_k, threshold=threshold, verified_only=True
+        )
 
 
 # Module-level singleton

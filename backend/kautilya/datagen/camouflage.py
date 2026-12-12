@@ -29,7 +29,7 @@ def add_camouflage_noise(
 
     Returns a new CaseResult with modified transactions and additional accounts.
     """
-    mule_ids = {l["account_id"] for l in case.labels if l["is_mule"] == 1}
+    mule_ids = {label_row["account_id"] for label_row in case.labels if label_row["is_mule"] == 1}
 
     new_txns = list(case.transactions)
     new_accounts = list(case.accounts)

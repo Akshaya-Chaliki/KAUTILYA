@@ -79,13 +79,15 @@ def _find_simple_paths(
 
     found: List[List[str]] = []
     queue: deque[List[str]] = deque([[start]])
-    while queue and len(found) < max_paths:
+    expanded = 0
+    while queue and len(found) < max_paths and expanded < 10000:
+        expanded += 1
         path = queue.popleft()
         curr = path[-1]
         if curr in targets and len(path) > 1:
             found.append(path)
         for nxt in adj.get(curr, []):
-            if nxt not in path:
+            if nxt not in path and len(path) < 12 and len(queue) < 10000:
                 queue.append(path + [nxt])
     return found
 
@@ -106,16 +108,18 @@ def attribute_victim_funds(
     warnings: List[str] = []
 
     for t in sorted_txns:
-        amt = Fraction(t.amount)
-        if t.from_account in victims:
-            victim_losses[t.from_account] = victim_losses.get(t.from_account, 0) + t.amount
-            dst = shares.setdefault(t.to_account, {})
-            dst[t.from_account] = dst.get(t.from_account, Fraction(0)) + amt
-            edges_by_victim.setdefault(t.from_account, set()).add((t.from_account, t.to_account))
+        if t.from_account == t.to_account:
             continue
-
+        amt = Fraction(t.amount)
         src = shares.setdefault(t.from_account, {})
         total_bal = sum(src.values(), Fraction(0))
+        if t.from_account in victims and total_bal < amt:
+            # Returned proceeds retain their original provenance when sent again.
+            # Only genuinely new victim funds increase the loss pool.
+            fresh = amt - total_bal
+            src[t.from_account] = src.get(t.from_account, Fraction(0)) + fresh
+            victim_losses[t.from_account] += int(fresh)
+            total_bal += fresh
         dst = shares.setdefault(t.to_account, {})
 
         if total_bal <= 0:
@@ -258,17 +262,22 @@ def attribute_victim_funds(
             warnings=warnings,
         )
 
+    attributable_by_account = {
+        acct: sum((value for owner, value in shares[acct].items() if owner in victims), Fraction(0))
+        for acct in held_accounts
+    }
+    allocatable = min(total_victim_loss, int(sum(attributable_by_account.values(), Fraction(0))))
     exact_loss_shares = {
-        v: Fraction(total_held * victim_losses[v], total_victim_loss)
+        v: Fraction(allocatable * victim_losses[v], total_victim_loss)
         for v in sorted(victim_losses.keys())
     }
-    rounded_loss = largest_remainder_round(exact_loss_shares, target_total=total_held)
+    rounded_loss = largest_remainder_round(exact_loss_shares, target_total=allocatable)
     rows = []
     for v in sorted(victim_losses.keys()):
         proposed = rounded_loss.get(v, 0)
         per_acct_exact = (
             {
-                acct: Fraction(proposed) * acct_totals[acct] / Fraction(total_held)
+                acct: Fraction(proposed) * attributable_by_account[acct] / sum(attributable_by_account.values(), Fraction(0))
                 for acct in held_accounts
             }
             if proposed > 0
@@ -302,7 +311,7 @@ def attribute_victim_funds(
         method=method,
         total_victim_loss=total_victim_loss,
         total_held=total_held,
-        unattributed_amount=0,
+        unattributed_amount=total_held - allocatable,
         victims=rows,
         warnings=warnings,
     )

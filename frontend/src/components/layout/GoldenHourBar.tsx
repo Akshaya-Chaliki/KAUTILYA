@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2 } from "lucide-react";
 import type {
   CaseLoadResponse,
   FreezeListResponse,
@@ -15,12 +15,13 @@ import { HashChip, Money } from "../forensic/primitives";
 
 const SESSION_DRAW_KEY = "kautilya_gh_bar_drawn";
 
-function extractClockHm(isoOrRaw?: string | null): string | null {
+function extractMarkerTime(isoOrRaw?: string | null): string | null {
   if (!isoOrRaw) return null;
-  const match = isoOrRaw.match(/T(\d{2}:\d{2})/);
+  const match =
+    isoOrRaw.match(/T(\d{2}:\d{2})/) ?? isoOrRaw.match(/\b(\d{2}:\d{2})\b/);
   if (match) return match[1];
-  const plain = isoOrRaw.match(/\b(\d{2}:\d{2})\b/);
-  return plain ? plain[1] : null;
+  const day = isoOrRaw.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+  return day ? day[1] : null;
 }
 
 export interface MiniMoneyLineProps {
@@ -68,8 +69,8 @@ export const MiniMoneyLine: React.FC<MiniMoneyLineProps> = ({
         }`}
     >
       <span className="text-[var(--ink)]">
-        <Money amount={recoverableAmount} className="font-medium" /> still in
-        bank accounts ({formatSharePercent(shareFraction)})
+        <Money amount={recoverableAmount} className="font-medium" /> estimated
+        funds remaining ({formatSharePercent(shareFraction)})
       </span>
       <span className="text-[var(--ink-muted)]">
         <Money amount={exitedAmount} /> exited
@@ -83,7 +84,7 @@ export const MiniMoneyLine: React.FC<MiniMoneyLineProps> = ({
 
       <div
         role="img"
-        aria-label={`${formatSharePercent(shareFraction)} still in bank accounts, remainder exited`}
+        aria-label={`${formatSharePercent(shareFraction)} estimated funds remaining (ledger-derived), remainder exited`}
         className="relative flex h-[6px] w-full overflow-hidden rounded-[2px] bg-[var(--surface-subtle)]"
       >
         <div
@@ -144,7 +145,6 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
     typeof window !== "undefined" &&
     Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
-  // Expanding on focus unmounts the focused collapsed button; keep focus in the bar.
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || collapsed || !focusedWithin) return;
@@ -153,28 +153,33 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
     }
   }, [collapsed, focusedWithin]);
 
-  const recoverable = freezeList?.total_recoverable ?? 0;
+  const estimatedRemaining = freezeList?.total_recoverable ?? 0;
   const share = freezeList?.recovery_share ?? 0;
+  const confirmedHoldCount = freezeList?.holds?.length ?? 0;
+  const approvedCount = freezeList?.approved_accounts.length ?? 0;
+  const awaitingBankCount = Math.max(0, approvedCount - confirmedHoldCount);
 
   const totalVictimOutflow = useMemo(() => {
     if (graph && graph.nodes.length > 0) {
       const victimSum = graph.nodes
         .filter((n) => n.data.type === "victim")
         .reduce((sum, n) => sum + (n.data.outflow ?? 0), 0);
-      if (victimSum >= recoverable && victimSum > 0) {
+      if (victimSum >= estimatedRemaining && victimSum > 0) {
         return Math.round(victimSum);
       }
     }
     if (share > 0) {
-      return Math.max(recoverable, Math.round(recoverable / share));
+      return Math.max(
+        estimatedRemaining,
+        Math.round(estimatedRemaining / share)
+      );
     }
-    return recoverable;
-  }, [graph, recoverable, share]);
+    return estimatedRemaining;
+  }, [graph, estimatedRemaining, share]);
 
-  const exitedAmount = Math.max(0, totalVictimOutflow - recoverable);
+  const exitedAmount = Math.max(0, totalVictimOutflow - estimatedRemaining);
   const pct = Math.max(0, Math.min(100, share * 100));
 
-  // Derive stage clock times from replay / graph edges
   const stageMarkers = useMemo(() => {
     const timestamps = (
       replay?.steps.map((s) => s.timestamp) ??
@@ -184,23 +189,28 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
       .filter(Boolean)
       .sort();
 
-    // No timestamps means no markers; never show another case's clock times.
     if (timestamps.length === 0) return [];
 
-    const firstHm = extractClockHm(timestamps[0]) ?? "10:05";
-    const secondHm =
-      extractClockHm(timestamps[Math.min(5, Math.floor(timestamps.length * 0.35))]) ??
-      "10:40";
-    const thirdHm =
-      extractClockHm(timestamps[Math.max(0, timestamps.length - 2)]) ?? "14:00";
-    const lastHm =
-      extractClockHm(timestamps[timestamps.length - 1]) ?? "16:30";
+    const firstLabel = extractMarkerTime(timestamps[0]);
+    const secondLabel = extractMarkerTime(
+      timestamps[Math.min(5, Math.floor(timestamps.length * 0.35))]
+    );
+    const thirdLabel = extractMarkerTime(
+      timestamps[Math.max(0, timestamps.length - 2)]
+    );
+    const lastLabel = extractMarkerTime(timestamps[timestamps.length - 1]);
+
+    if (!firstLabel || !lastLabel) return [];
 
     return [
-      { label: "Victim theft", time: firstHm, pos: "0%" },
-      { label: "Mule hop", time: secondHm, pos: "28%" },
-      { label: "Shell consolidation", time: thirdHm, pos: "68%" },
-      { label: "Off-ramp", time: lastHm, pos: "100%" },
+      { label: "Victim theft", time: firstLabel, pos: "0%" },
+      { label: "Mule hop", time: secondLabel ?? firstLabel, pos: "28%" },
+      {
+        label: "Shell consolidation",
+        time: thirdLabel ?? lastLabel,
+        pos: "68%",
+      },
+      { label: "Off-ramp", time: lastLabel, pos: "100%" },
     ];
   }, [replay, graph]);
 
@@ -211,7 +221,6 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
     ? maskAccountId(graph.top_collector, role)
     : "—";
 
-  // Constraint 7: preserve Playwright selectors without colliding with AlertQueue's own kpi-row or Evidence's hidden check
   const emitCompatTestIds =
     activeTab !== "alerts" && activeTab !== "evidence";
   const outerCompatTestId =
@@ -257,12 +266,8 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
       }}
       className="sticky top-0 z-20 border-b border-[var(--hairline)] bg-[var(--surface)] transition-colors duration-150 ease-out"
     >
-      <div
-        data-testid={outerCompatTestId}
-        className="w-full px-6"
-      >
+      <div data-testid={outerCompatTestId} className="w-full px-6">
         {collapsed ? (
-          /* 28px single-line collapsed bar on scroll */
           <div className="flex h-7 items-center justify-between gap-4 text-[12px]">
             <div className="flex min-w-0 items-center gap-2">
               <span className="truncate font-semibold text-[var(--ink)]">
@@ -274,7 +279,11 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
             </div>
 
             <div className="flex flex-1 max-w-md items-center gap-3">
-              <div className="flex h-1.5 flex-1 overflow-hidden rounded-[2px] border border-[var(--hairline)] bg-[var(--surface-subtle)]">
+              <div
+                role="img"
+                aria-label={`${formatSharePercent(share)} estimated funds remaining (ledger-derived), remainder exited`}
+                className="flex h-1.5 flex-1 overflow-hidden rounded-[2px] border border-[var(--hairline)] bg-[var(--surface-subtle)]"
+              >
                 <div
                   style={{ width: `${pct}%` }}
                   className="h-full bg-[var(--violet)]"
@@ -292,7 +301,10 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
                 <span
                   data-testid={emitCompatTestIds ? "kpi-recoverable" : undefined}
                 >
-                  {freezeList ? <Money amount={recoverable} /> : "—"}
+                  {freezeList ? <Money amount={estimatedRemaining} /> : "—"}
+                </span>{" "}
+                <span className="hidden font-normal text-[var(--ink-muted)] md:inline">
+                  est.
                 </span>{" "}
                 (
                 <span data-testid={emitCompatTestIds ? "kpi-share" : undefined}>
@@ -326,7 +338,6 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
             </div>
           </div>
         ) : (
-          /* Expanded Golden Hour Money-Line Instrument */
           <div className="grid grid-cols-1 items-center gap-3 py-2.5 lg:grid-cols-[minmax(220px,280px)_minmax(0,1fr)_auto]">
             {/* Left: Case Name + Copyable ID + Collector */}
             <div className="min-w-0 space-y-1">
@@ -377,7 +388,7 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
               </div>
             </div>
 
-            {/* Centre: Horizontal Money Line (10:05 theft -> 16:30 off-ramp) */}
+            {/* Centre: Horizontal Ledger Money Line */}
             <div className="min-w-0 lg:px-3">
               <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2 text-[12px]">
                 <span className="text-[var(--ink)]">
@@ -387,9 +398,9 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
                     }
                     className="font-semibold tabular-nums text-[var(--violet)]"
                   >
-                    {freezeList ? <Money amount={recoverable} /> : "—"}
+                    {freezeList ? <Money amount={estimatedRemaining} /> : "—"}
                   </strong>{" "}
-                  still in bank accounts (
+                  estimated funds remaining (
                   <span
                     data-testid={emitCompatTestIds ? "kpi-share" : undefined}
                     className="font-medium tabular-nums"
@@ -397,19 +408,26 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
                     {freezeList ? formatSharePercent(share) : "—"}
                   </span>
                   )
+                  <span className="hidden text-[11px] text-[var(--ink-muted)] xl:inline">
+                    {" "}
+                    · ledger estimate
+                  </span>
                 </span>
                 <span className="text-[var(--ink-muted)]">
                   <Money
                     amount={exitedAmount}
                     className="font-medium text-[var(--ink)]"
                   />{" "}
-                  already exited
+                  exited
                 </span>
               </div>
 
-              {/* Money Line Track */}
               <div className="relative">
-                <div className="flex h-2.5 w-full overflow-hidden rounded-[2px] border border-[var(--hairline)] bg-[var(--surface-subtle)]">
+                <div
+                  role="img"
+                  aria-label={`${formatSharePercent(share)} estimated funds remaining (ledger-derived), remainder exited`}
+                  className="flex h-2.5 w-full overflow-hidden rounded-[2px] border border-[var(--hairline)] bg-[var(--surface-subtle)]"
+                >
                   <div
                     style={{
                       width: drawn ? `${pct}%` : "0%",
@@ -429,49 +447,80 @@ export const GoldenHourBar: React.FC<GoldenHourBarProps> = ({
                   />
                 </div>
 
-                {/* Stage Ticks & Plain Timestamps */}
-                <div className="mt-1 grid grid-cols-4 text-[11px] text-[var(--ink-muted)]">
-                  {stageMarkers.map((m, i) => (
-                    <div
-                      key={m.label}
-                      className={
-                        i === 0
-                          ? "text-left"
-                          : i === stageMarkers.length - 1
-                            ? "text-right"
-                            : "text-center"
-                      }
-                    >
-                      <span className="tabular-nums text-[var(--ink)]">
-                        {m.time}
-                      </span>{" "}
-                      <span className="hidden sm:inline">{m.label}</span>
-                    </div>
-                  ))}
-                </div>
+                {stageMarkers.length > 0 && (
+                  <div
+                    data-testid="gh-stage-markers"
+                    className="mt-1 grid grid-cols-4 text-[11px] text-[var(--ink-muted)]"
+                  >
+                    {stageMarkers.map((m, i) => (
+                      <div
+                        key={m.label}
+                        className={
+                          i === 0
+                            ? "text-left"
+                            : i === stageMarkers.length - 1
+                              ? "text-right"
+                              : "text-center"
+                        }
+                      >
+                        <span className="tabular-nums text-[var(--ink)]">
+                          {m.time}
+                        </span>{" "}
+                        <span className="hidden sm:inline">{m.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
-            {/* Right: Pending Approvals & Primary Freeze CTA */}
+            {/* Right: Distinct Hold Confirmation State & Primary Freeze CTA */}
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={onOpenFreeze}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border px-2.5 text-[12px] font-medium transition-colors ${pendingApprovalsCount > 0
-                  ? "border-[var(--gate-rule)] bg-[var(--gate-tint)] text-[var(--gate-text)] hover:border-[var(--gate-text)]"
-                  : "border-[var(--hairline)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                  }`}
-              >
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                <span className="font-semibold tabular-nums">
-                  {pendingApprovalsCount}
+              {confirmedHoldCount > 0 && (
+                <span
+                  data-testid="gh-confirmed-holds-badge"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--verified-rule)] bg-[var(--verified-tint)] px-2.5 text-[12px] font-medium text-[var(--verified-text)]"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                  <span className="font-semibold tabular-nums">
+                    {confirmedHoldCount}
+                  </span>
+                  <span>
+                    {confirmedHoldCount === 1
+                      ? "bank-confirmed hold"
+                      : "bank-confirmed holds"}
+                  </span>
                 </span>
-                <span>
-                  {pendingApprovalsCount === 1
-                    ? "account unapproved"
-                    : "accounts unapproved"}
+              )}
+
+              {awaitingBankCount > 0 && (
+                <span
+                  data-testid="gh-awaiting-bank-badge"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--info-rule)] bg-[var(--info-tint)] px-2.5 text-[12px] font-medium text-[var(--info-text)]"
+                >
+                  <span className="font-semibold tabular-nums">
+                    {awaitingBankCount}
+                  </span>
+                  <span>awaiting bank</span>
                 </span>
-              </button>
+              )}
+
+              {(pendingApprovalsCount > 0 || confirmedHoldCount === 0) && (
+                <button
+                  type="button"
+                  onClick={onOpenFreeze}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border px-2.5 text-[12px] font-medium transition-colors ${pendingApprovalsCount > 0
+                    ? "border-[var(--gate-rule)] bg-[var(--gate-tint)] text-[var(--gate-text)] hover:border-[var(--gate-text)]"
+                    : "border-[var(--hairline)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                    }`}
+                >
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="font-semibold tabular-nums">
+                    {pendingApprovalsCount}
+                  </span>
+                  <span>not bank-confirmed</span>
+                </button>
+              )}
 
               {pendingApprovalsCount > 0 && activeTab !== "freeze" && (
                 <button

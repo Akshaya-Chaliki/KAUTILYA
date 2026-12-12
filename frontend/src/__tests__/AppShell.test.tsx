@@ -123,7 +123,7 @@ describe("Screen 1 — Global Layout (Header, Stepper, KPI Cards, Collapsible Si
     );
     expect(screen.queryByLabelText("Active Role")).not.toBeInTheDocument();
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     // Case dropdown menu triggers Open Demo Case and Reset Case
     await user.click(screen.getByRole("button", { name: /^Case$/i }));

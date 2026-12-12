@@ -382,6 +382,7 @@ export function resolveAccountGeo(
   accountType: string,
   role: Role,
   opts?: {
+    illustrative?: boolean;
     balance?: number;
     inflow?: number;
     outflow?: number;
@@ -400,7 +401,10 @@ export function resolveAccountGeo(
   let geo: GeoLocationSpec;
   let isInferred = false;
 
-  if (accountType === "offramp") {
+  if (!opts?.illustrative) {
+    geo = { key: "unknown", city: "Unknown location", stateId: "unknown", stateName: "Unknown", countryCode: "", countryName: "Unknown", isDomestic: true, svgX: 0, svgY: 0, lon: 0, lat: 0 };
+    isInferred = true;
+  } else if (accountType === "offramp") {
     geo = GLOBAL_EXIT_POOL[idx % GLOBAL_EXIT_POOL.length];
     isInferred = true;
   } else if (fullInfo.city && INDIA_CITIES[fullInfo.city]) {
@@ -456,6 +460,7 @@ export interface BuiltGeoCaseModel {
 }
 
 export function buildGeoCaseModel(params: {
+  illustrative?: boolean;
   graph: GraphResponse;
   role: Role;
   alerts?: AlertItem[];
@@ -469,7 +474,9 @@ export function buildGeoCaseModel(params: {
   const freezeMap = new Map(
     (freezeList?.freeze_list ?? []).map((f) => [f.account_id, f])
   );
-  const approvedSet = new Set(freezeList?.approved_accounts ?? []);
+  const confirmedHoldSet = new Set(
+    (freezeList?.holds ?? []).map((h) => h.account_id)
+  );
 
   const inflowByAcc: Record<string, number> = {};
   const outflowByAcc: Record<string, number> = {};
@@ -502,11 +509,12 @@ export function buildGeoCaseModel(params: {
         ? "control"
         : node.data.type;
     return resolveAccountGeo(id, effectiveType, role, {
+      illustrative: params.illustrative,
       balance: node.data.balance,
       inflow: alert?.inflow ?? inflowByAcc[id] ?? 0,
       outflow: alert?.outflow ?? outflowByAcc[id] ?? 0,
       riskScore: alert?.risk_score ?? node.data.risk_score ?? 0,
-      isApprovedHold: approvedSet.has(id),
+      isApprovedHold: confirmedHoldSet.has(id),
       freezableBalance: freeze?.balance ?? 0,
     });
   });
@@ -521,7 +529,7 @@ export function buildGeoCaseModel(params: {
   for (const edge of activeEdges) {
     const src = accountById[edge.source];
     const dst = accountById[edge.target];
-    if (!src || !dst) continue;
+    if (!src || !dst || src.geo.key === "unknown" || dst.geo.key === "unknown") continue;
 
     const key = `${edge.source}->${edge.target}`;
     const existing = arcBuckets.get(key);

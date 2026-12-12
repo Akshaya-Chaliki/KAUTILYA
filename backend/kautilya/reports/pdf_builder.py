@@ -787,6 +787,7 @@ def render_pdf_bytes(payload: PdfReportPayload) -> bytes:
     )
 
     if is_freeze_letter:
+        story.append(Paragraph(_esc(payload.issuer_subtitle), st["small"]))
         from_to_rows = [
             [
                 Paragraph("<b>From:</b>", st["label"]),
@@ -1091,7 +1092,9 @@ def render_pdf_bytes(payload: PdfReportPayload) -> bytes:
     signature_context_block = KeepTogether(
         [
             Spacer(1, 3.5 * mm),
-            Paragraph("Official Authorization, Cyber Cell Seal &amp; Cryptographic Verification", st["h2"]),
+            Paragraph("Authorization &amp; Cryptographic Signature Block", st["h2"]),
+            Paragraph("Verification &amp; Evidence Seal", st["h2"]),
+            Spacer(1, 3 * mm),
             verify_table,
         ]
     )

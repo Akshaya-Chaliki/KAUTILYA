@@ -7,7 +7,7 @@ across seemingly unrelated fraud cases.
 from __future__ import annotations
 
 from collections import defaultdict
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Set
 
 from kautilya.ingestion.validator import Account
 

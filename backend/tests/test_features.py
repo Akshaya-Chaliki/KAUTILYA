@@ -42,7 +42,7 @@ def test_a1_fan_in(demo_transactions, account_types):
 def test_a1_new_counterparty(demo_transactions, account_types):
     """A1 is a mule → new_counterparty = 1."""
     a1 = compute_all_features(demo_transactions, account_types)["A1"]
-    assert a1.new_counterparty == 1
+    assert a1.new_counterparty == 0  # No historical counterparty window supplied
 
 
 def test_all_accounts_have_features(demo_transactions, account_types):

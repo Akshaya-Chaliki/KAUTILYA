@@ -1,6 +1,7 @@
 INFORMATION TECHNOLOGY ACT, 2000
 (Act No. 21 of 2000)
 [As amended by Information Technology (Amendment) Act, 2008]
+[Content-Type: curated_reference_extract — verify full text against official Gazette / India Code]
 
 CHAPTER I — PRELIMINARY
 
@@ -9,11 +10,16 @@ Section 1. Short title, extent, commencement and application.
 
 Section 2. Definitions.
 (1) In this Act, unless the context otherwise requires,—
-(d) "computer" means any electronic, magnetic, optical or other high-speed data processing device or system which performs logical, arithmetic and memory functions by manipulations of electronic, magnetic or optical impulses;
+(i) "computer" means any electronic, magnetic, optical or other high-speed data processing device or system which performs logical, arithmetic, and memory functions by manipulations of electronic, magnetic or optical impulses;
 (ha) "communication device" means cell phones, personal digital assistance or combination of both or any other device used to communicate, send or transmit any text, video, audio or image;
 (o) "data" means a representation of information, knowledge, facts, concepts or instructions which are being prepared or have been prepared in a formalised manner;
-(r) "electronic record" means data, record or data generated, image or sound stored, received or sent in an electronic form or micro film or computer generated micro fiche;
-(t) "electronic signature" means authentication of any electronic record by a subscriber by means of the electronic technique specified in the second schedule;
+(t) "electronic record" means data, record or data generated, image or sound stored, received or sent in an electronic form or micro film or computer generated micro fiche;
+(ta) "electronic signature" means authentication of any electronic record by a subscriber by means of the electronic technique specified in the Second Schedule.
+
+CHAPTER IX — PENALTIES, COMPENSATION AND ADJUDICATION
+
+Section 43A. Compensation for failure to protect data.
+Where a body corporate, possessing, dealing or handling any sensitive personal data or information in a computer resource which it owns, controls or operates, is negligent in implementing and maintaining reasonable security practices and procedures and thereby causes wrongful loss or wrongful gain to any person, such body corporate shall be liable to pay damages by way of compensation to the person so affected. (Note: Omission provided under the Digital Personal Data Protection Act, 2023, subject to notified commencement dates.)
 
 CHAPTER XI — OFFENCES
 
@@ -28,6 +34,3 @@ Whoever, by means of any communication device or computer resource cheats by per
 
 Section 72. Penalty for breach of confidentiality and privacy.
 Save as otherwise provided in this Act or any other law for the time being in force, if any person who, in pursuance of any of the powers conferred under this Act, rules or regulations made thereunder, has secured access to any electronic record, book, register, correspondence, information, document or other material without the consent of the person concerned discloses such electronic record, book, register, correspondence, information, document or other material to any other person shall be punished with imprisonment for a term which may extend to two years, or with fine which may extend to one lakh rupees, or with both.
-
-Section 43A. Compensation for failure to protect data.
-Where a body corporate, possessing, dealing or handling any sensitive personal data or information in a computer resource which it owns, controls or operates, is negligent in implementing and maintaining reasonable security practices and procedures and thereby causes wrongful loss or wrongful gain to any person, such body corporate shall be liable to pay damages by way of compensation to the person so affected.

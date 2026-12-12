@@ -11,7 +11,7 @@ communication occurs. All data stays in memory.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression

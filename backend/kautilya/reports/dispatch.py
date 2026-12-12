@@ -312,6 +312,7 @@ def prepare_freeze_dispatch_packet(
         f"{bank_name} — {pdf_res.report_number} ({case_id[:8]})"
     )
 
+    holds_map = case.get("holds", {})
     lines = [
         f"To: Nodal Compliance Officer, {nodal['desk']}",
         f"Subject: Urgent Debit Freeze Requisition under BNSS §106 & §94 / PMLA ({status_label})",
@@ -323,16 +324,28 @@ def prepare_freeze_dispatch_packet(
         f"Signing Status     : {'PKCS#7 Cryptographically Signed by ' + (pdf_res.signed_by or actor_name) if pdf_res.signed else 'Draft Unsigned Preview'}",
         f"PDF SHA-256 Digest : {pdf_res.pdf_sha256}",
         f"Custody Chain Hash : {pdf_res.evidence_hash}",
-        f"Total Held Pool    : {format_inr(total_held)}",
-        f"Approved Accounts  : {', '.join(approved_for_bank) if approved_for_bank else 'Pending supervisor hold approval'}",
+        f"Requested Freeze Pool : {format_inr(total_held)}",
+        f"Target Accounts    : {', '.join(approved_for_bank) if approved_for_bank else 'Pending supervisor hold approval'}",
         "",
         "Suspected Accounts Identified for Debit Freeze:",
     ]
     for item, ent in selected:
-        status = "APPROVED" if item.account_id in approved_for_bank else "PENDING APPROVAL"
+        hold_meta = holds_map.get(item.account_id)
+        is_confirmed = (
+            isinstance(hold_meta, dict)
+            and hold_meta.get("status") == "confirmed"
+            and bool(hold_meta.get("bank_confirmation_reference"))
+        )
+        status = (
+            "HOLD CONFIRMED"
+            if is_confirmed
+            else "BANK CONFIRMATION PENDING"
+            if item.account_id in approved_for_bank
+            else "PENDING APPROVAL"
+        )
         lines.append(
             f"  - {ent['display_name']} ({ent['account_id']}) | A/C {ent['masked_account']} | "
-            f"IFSC {ent['ifsc_code']} | Held {format_inr(int(item.balance))} | Risk {item.risk:.1f} [{status}]"
+            f"IFSC {ent['ifsc_code']} | Traced Balance {format_inr(int(item.balance))} | Risk {item.risk:.1f} [{status}]"
         )
     if note.strip():
         lines.extend(["", f"Supervisor Dispatch Note: {note.strip()}"])

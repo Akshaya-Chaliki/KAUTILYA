@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Dict, List, Optional, Set, Union
 
-from kautilya.formulas import balance_at
+from kautilya.recovery.balances import recovery_summary
 from kautilya.ingestion.validator import Transaction
 
 
@@ -132,6 +132,7 @@ def what_if(
 
     # 3. Simulate Transaction Execution using balance_at
     executed_txns: List[Transaction] = []
+    balances: Dict[str, int] = {}
 
     for t in sorted_txns:
         t_time = datetime.fromisoformat(t.timestamp)
@@ -143,12 +144,15 @@ def what_if(
 
         # Check available balance at t_time using balance_at
         if t.from_account not in victims:
-            avail = balance_at(t.from_account, t_time, executed_txns)
+            avail = balances.get(t.from_account, 0)
             if avail <= 0:
                 continue
             debit_amt = min(t.amount, avail)
         else:
             debit_amt = t.amount
+
+        balances[t.from_account] = balances.get(t.from_account, 0) - debit_amt
+        balances[t.to_account] = balances.get(t.to_account, 0) + debit_amt
 
         executed_txns.append(
             Transaction(
@@ -162,13 +166,4 @@ def what_if(
         )
 
     # 4. Compute Recoverable Funds across Intermediaries using balance_at at end
-    excluded = victims | offramps
-    all_accts = {t.from_account for t in txns} | {t.to_account for t in txns}
-    end_time = datetime.fromisoformat(sorted_txns[-1].timestamp)
-    recoverable = sum(
-        max(0, balance_at(acct, end_time, executed_txns))
-        for acct in all_accts
-        if acct not in excluded
-    )
-
-    return int(recoverable)
+    return recovery_summary(executed_txns, victims, offramps).total_recoverable

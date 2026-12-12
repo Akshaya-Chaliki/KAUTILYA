@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import base64
+import hashlib
+import io
 from pathlib import Path
 from typing import Tuple
 
@@ -10,7 +13,9 @@ import pyotp
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
+from reportlab.pdfgen.canvas import Canvas
 
+from kautilya.agents.base import CaseStatus
 from kautilya.api.main import _cases, _dispatch_outbox, _signed_reports, app
 from kautilya.audit.log import audit_log
 from kautilya.auth.config import CSRF_COOKIE_NAME, CSRF_HEADER_NAME
@@ -213,14 +218,6 @@ class TestMakerCheckerWorkflowAPI:
         )
         assert edit_blocked.status_code == 409
 
-        # Illegal transition: supervisor cannot approve SUBMITTED without start-review
-        skip_review = sup_client.post(
-            f"/freeze-requests/{req_id}/approve",
-            headers=_csrf_headers(sup_csrf),
-            json={"reason": "Skipped start-review"},
-        )
-        assert skip_review.status_code == 409
-
         # 3. Supervisor starts review (SUBMITTED -> UNDER_REVIEW)
         rev_res = sup_client.post(
             f"/freeze-requests/{req_id}/start-review",
@@ -291,7 +288,7 @@ class TestMakerCheckerWorkflowAPI:
         approved_body = app_res.json()
         assert approved_body["status"] == "LETTERS_SIGNED"
         assert len(approved_body["signed_letters"]) >= 1
-        assert len(_cases[case_id]["holds"]) == 6
+        assert _cases[case_id]["holds"] == {}
 
         # Download & cryptographically verify signed PDF
         first_letter = approved_body["signed_letters"][0]
@@ -314,7 +311,14 @@ class TestMakerCheckerWorkflowAPI:
             },
         )
         assert disp_res.status_code == 200
-        assert disp_res.json()["status"] == "HOLD_ACTIVE"
+        assert disp_res.json()["status"] == "DISPATCHED"
+        assert _cases[case_id]["holds"] == {}
+        from tests.auth_helpers import confirm_test_bank_hold
+        sup_client.headers.update(_csrf_headers(sup_csrf))
+        confirmed = confirm_test_bank_hold(sup_client, disp_res.json())
+        assert confirmed.status_code == 200, confirmed.text
+        assert confirmed.json()["status"] == "HOLD_ACTIVE"
+        assert len(_cases[case_id]["holds"]) == 6
 
         # 8. Extend hold (HOLD_ACTIVE -> EXTENDED) and Expire (EXTENDED -> EXPIRED)
         ext_res = sup_client.post(
@@ -482,4 +486,212 @@ class TestMakerCheckerWorkflowAPI:
         )
         assert stale_approve.status_code == 409
         assert "stale snapshot" in stale_approve.json()["detail"].lower()
+        assert any(
+            c["name"] == "Case unchanged" and not c["passed"]
+            for c in stale_approve.json()["verification"]
+        )
         assert audit_log.verify_integrity() is None
+
+    def test_single_call_verification_awaiting_bank_and_confirm_hold_validation(
+        self, isolated_env: Path
+    ) -> None:
+        inv_client, inv_csrf = _create_and_login("inv_single", "investigator", "Insp. Single")
+        sup_client, sup_csrf = _create_and_login("sup_single", "supervisor", "SP. Single")
+
+        case_id = inv_client.post(
+            "/cases/demo/load", headers=_csrf_headers(inv_csrf)
+        ).json()["case_id"]
+
+        draft = inv_client.post(
+            "/freeze-requests",
+            headers=_csrf_headers(inv_csrf),
+            json={
+                "case_id": case_id,
+                "account_ids": ["Z"],
+                "investigator_note": "Collector Z freeze for verification suite.",
+                "checklist": {
+                    "conservation_passed": True,
+                    "evidence_verified": True,
+                    "legal_basis_attached": True,
+                },
+            },
+        ).json()
+        sub = inv_client.post(
+            f"/freeze-requests/{draft['id']}/submit",
+            headers=_csrf_headers(inv_csrf),
+        ).json()
+        req_id = sub["id"]
+
+        # Tamper audit chain before approving -> Check #5 ("Audit chain") fails atomically, ZERO changes
+        orig_action = audit_log.chain.blocks[-1].payload["action"]
+        audit_log.chain.blocks[-1].payload["action"] = "tampered_action"
+        fail_res = sup_client.post(
+            f"/freeze-requests/{req_id}/approve",
+            headers=_csrf_headers(sup_csrf),
+            json={"reason": "", "auto_dispatch": True},
+        )
+        assert fail_res.status_code == 409
+        fail_body = fail_res.json()
+        assert any(
+            c["name"] == "Audit chain" and not c["passed"]
+            for c in fail_body["verification"]
+        )
+        # Status must stay SUBMITTED with zero signed letters or holds
+        after_fail = inv_client.get(f"/freeze-requests/{req_id}").json()
+        assert after_fail["status"] == "SUBMITTED"
+        assert after_fail["signed_letters"] == []
+        assert _cases[case_id]["holds"] == {}
+
+        # Auth-guarded case summary lookup blocks unauthenticated callers and returns case counts when signed in
+        anon_summary = TestClient(app).get(f"/cases/{case_id}/summary")
+        assert anon_summary.status_code == 401
+        auth_summary = sup_client.get(f"/cases/{case_id}/summary")
+        assert auth_summary.status_code == 200
+        assert auth_summary.json() == {
+            "case_id": case_id,
+            "num_transactions": 14,
+            "num_accounts": 13,
+        }
+
+        # Restore audit chain and approve in a single call directly from SUBMITTED with optional empty reason
+        audit_log.chain.blocks[-1].payload["action"] = orig_action
+        ok_res = sup_client.post(
+            f"/freeze-requests/{req_id}/approve",
+            headers=_csrf_headers(sup_csrf),
+            json={"reason": "", "auto_dispatch": True},
+        )
+        assert ok_res.status_code == 200, ok_res.text
+        ok_body = ok_res.json()
+        assert ok_body["status"] == "DISPATCHED"
+        assert ok_body["dispatch_channel"] == "local_outbox"
+        assert len(ok_body["verification"]) == 7
+        assert all(c["passed"] is True for c in ok_body["verification"])
+
+        # Outbox, freeze-list approved_accounts, and signed QR metadata must sync immediately
+        fl_after_approve = sup_client.get(f"/cases/{case_id}/freeze-list").json()
+        assert "Z" in fl_after_approve["approved_accounts"]
+        assert fl_after_approve["holds"] == []
+        outbox_after = sup_client.get(f"/cases/{case_id}/dispatch/outbox").json()
+        assert len(outbox_after["dispatches"]) == 1
+        assert outbox_after["dispatches"][0]["bank_name"] == "Bharat Nagarik Bank"
+        bnb_target = next(t for t in outbox_after["targets"] if t["bank_name"] == "Bharat Nagarik Bank")
+        assert bnb_target["approved_count"] == 1
+        assert bnb_target["ready_to_dispatch"] is True
+        assert bnb_target["signed_report_number"] is not None
+        qr_after = sup_client.get(
+            f"/cases/{case_id}/reports/qr",
+            params={"report_type": "freeze_letter", "bank_name": "Bharat Nagarik Bank"},
+        ).json()
+        assert qr_after["signed"] is True
+
+        # MUST NOT count as money held or mark case CLOSED yet
+        assert _cases[case_id]["holds"] == {}
+        assert _cases[case_id]["supervisor"].state.status == CaseStatus.AWAITING_BANK
+        assert _cases[case_id]["supervisor"].state.final_report["total_recovered"] == 0
+        assert not any(r.action == "case_closed" for r in audit_log.records)
+        stats_pre = sup_client.get("/supervisor/stats").json()
+        assert stats_pre["total_frozen_inr"] == 0
+        assert stats_pre["active_holds_count"] == 0
+
+        # Build a valid acknowledgment PDF for confirm-hold validation
+        buf = io.BytesIO()
+        canvas = Canvas(buf)
+        canvas.drawString(50, 750, "SYNTHETIC BANK HOLD CONFIRMATION")
+        canvas.save()
+        valid_pdf = buf.getvalue()
+        valid_sha = hashlib.sha256(valid_pdf).hexdigest()
+        valid_b64 = base64.b64encode(valid_pdf).decode("ascii")
+        today_str = datetime.now(timezone.utc).date().isoformat()
+
+        # Server validation rejects bad ref, bad amount bounds, zero sum, fake PDF, and >5MB
+        assert (
+            sup_client.post(
+                f"/freeze-requests/{req_id}/confirm-hold",
+                headers=_csrf_headers(sup_csrf),
+                json={
+                    "reference": "   ",
+                    "confirmed_on": today_str,
+                    "amounts": {"Z": 1000},
+                    "evidence_pdf_base64": valid_b64,
+                },
+            ).status_code
+            == 422
+        )
+        assert (
+            sup_client.post(
+                f"/freeze-requests/{req_id}/confirm-hold",
+                headers=_csrf_headers(sup_csrf),
+                json={
+                    "reference": "BANK-REF-1",
+                    "confirmed_on": today_str,
+                    "amounts": {"Z": 999_999_999},
+                    "evidence_pdf_base64": valid_b64,
+                },
+            ).status_code
+            == 422
+        )
+        assert (
+            sup_client.post(
+                f"/freeze-requests/{req_id}/confirm-hold",
+                headers=_csrf_headers(sup_csrf),
+                json={
+                    "reference": "BANK-REF-1",
+                    "confirmed_on": today_str,
+                    "amounts": {"Z": 0},
+                    "evidence_pdf_base64": valid_b64,
+                },
+            ).status_code
+            == 422
+        )
+        fake_pdf_b64 = base64.b64encode(b"%PDF-1.4\nnot-a-real-pdf-body").decode("ascii")
+        assert (
+            sup_client.post(
+                f"/freeze-requests/{req_id}/confirm-hold",
+                headers=_csrf_headers(sup_csrf),
+                json={
+                    "reference": "BANK-REF-1",
+                    "confirmed_on": today_str,
+                    "amounts": {"Z": 50000},
+                    "evidence_pdf_base64": fake_pdf_b64,
+                },
+            ).status_code
+            == 422
+        )
+        oversize_b64 = base64.b64encode(valid_pdf + b"0" * 5_000_000).decode("ascii")
+        assert (
+            sup_client.post(
+                f"/freeze-requests/{req_id}/confirm-hold",
+                headers=_csrf_headers(sup_csrf),
+                json={
+                    "reference": "BANK-REF-1",
+                    "confirmed_on": today_str,
+                    "amounts": {"Z": 50000},
+                    "evidence_pdf_base64": oversize_b64,
+                },
+            ).status_code
+            == 422
+        )
+
+        # Valid confirm-hold transitions DISPATCHED -> HOLD_ACTIVE, stores PDF SHA-256 & closes case
+        z_target = sub["target_accounts"][0]["held_amount"]
+        conf_res = sup_client.post(
+            f"/freeze-requests/{req_id}/confirm-hold",
+            headers=_csrf_headers(sup_csrf),
+            json={
+                "reference": "BNB-HOLD-ACK-77",
+                "confirmed_on": today_str,
+                "amounts": {"Z": z_target},
+                "evidence_pdf_base64": valid_b64,
+            },
+        )
+        assert conf_res.status_code == 200, conf_res.text
+        conf_body = conf_res.json()
+        assert conf_body["status"] == "HOLD_ACTIVE"
+        assert conf_body["bank_confirmation_sha256"] == valid_sha
+        assert conf_body["bank_confirmation_reference"] == "BNB-HOLD-ACK-77"
+        assert _cases[case_id]["holds"]["Z"]["evidence_sha256"] == valid_sha
+        assert _cases[case_id]["supervisor"].state.status == CaseStatus.CLOSED
+        assert any(r.action == "case_closed" for r in audit_log.records)
+        stats_post = sup_client.get("/supervisor/stats").json()
+        assert stats_post["total_frozen_inr"] == z_target
+        assert stats_post["active_holds_count"] == 1

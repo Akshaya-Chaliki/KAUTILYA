@@ -31,79 +31,96 @@ interface NavSidebarProps {
   onToggleRail?: () => void;
 }
 
-/** §2: Badges appear ONLY when officer action is required (alerts to review, approvals pending). */
+/** Badges appear ONLY when officer action is required (alerts to review, approvals pending). */
 const ACTION_BADGE_TABS: ReadonlySet<ScreenTab> = new Set<ScreenTab>([
   "alerts",
   "freeze",
 ]);
 
-const NAV_GROUPS: {
-  id: string;
+interface NavItemConfig {
+  id: ScreenTab;
   label: string;
-  items: {
-    id: ScreenTab;
-    label: string;
-    ariaLabel?: string;
-    icon: LucideIcon;
-  }[];
-}[] = [
-    {
-      id: "intake",
-      label: "Intake",
-      items: [{ id: "ingest", label: "Cases & intake", icon: FolderUp }],
-    },
-    {
-      id: "investigate",
-      label: "Investigate",
-      items: [
-        { id: "alerts", label: "Alert queue", icon: AlertTriangle },
-        { id: "graph", label: "Money-flow graph", icon: GitFork },
-        { id: "geomap", label: "Geo-flow map", icon: Globe2 },
-        { id: "nexus", label: "Kautilya Nexus", icon: Network },
-        { id: "replay", label: "Fund-trail replay", icon: PlayCircle },
-        { id: "timeline", label: "Timeline", icon: Clock },
-      ],
-    },
-    {
-      id: "recover",
-      label: "Recover",
-      items: [
-        {
-          id: "freeze",
-          label: "Freeze accounts",
-          ariaLabel: "Freeze accounts (Freeze & What-If)",
-          icon: ShieldBan,
-        },
-        {
-          id: "refunds",
-          label: "Refund shares",
-          ariaLabel: "Refund shares (Victim Refunds)",
-          icon: Banknote,
-        },
-        { id: "crypto", label: "Crypto watchlist", icon: Coins },
-        { id: "copilot", label: "Copilot", icon: MessageSquareCode },
-      ],
-    },
-    {
-      id: "governance",
-      label: "Governance",
-      items: [
-        {
-          id: "agents",
-          label: "Checks & approvals",
-          ariaLabel: "Checks & approvals (Agent Trace)",
-          icon: Bot,
-        },
-        { id: "legal", label: "Legal RAG", icon: BookOpen },
-        {
-          id: "evidence",
-          label: "Evidence & audit",
-          ariaLabel: "Evidence & audit (Evidence & Audit)",
-          icon: ShieldCheck,
-        },
-      ],
-    },
-  ];
+  ariaLabel?: string;
+  icon: LucideIcon;
+}
+
+interface NavGroupConfig {
+  id: string;
+  step?: string;
+  label: string;
+  isAdvanced?: boolean;
+  items: NavItemConfig[];
+}
+
+const NAV_GROUPS: NavGroupConfig[] = [
+  {
+    id: "intake",
+    step: "01",
+    label: "Intake",
+    items: [{ id: "ingest", label: "Cases & intake", icon: FolderUp }],
+  },
+  {
+    id: "trace",
+    step: "02",
+    label: "Trace",
+    items: [
+      { id: "alerts", label: "Alert queue", icon: AlertTriangle },
+      { id: "graph", label: "Money-flow graph", icon: GitFork },
+      { id: "replay", label: "Fund-trail replay", icon: PlayCircle },
+      { id: "timeline", label: "Timeline", icon: Clock },
+    ],
+  },
+  {
+    id: "review-freeze",
+    step: "03",
+    label: "Review & freeze",
+    items: [
+      {
+        id: "freeze",
+        label: "Freeze accounts",
+        ariaLabel: "Freeze accounts (Freeze & What-If)",
+        icon: ShieldBan,
+      },
+      {
+        id: "refunds",
+        label: "Refund shares",
+        ariaLabel: "Refund shares (Victim Refunds)",
+        icon: Banknote,
+      },
+      {
+        id: "agents",
+        label: "Checks & approvals",
+        ariaLabel: "Checks & approvals (Agent Trace)",
+        icon: Bot,
+      },
+    ],
+  },
+  {
+    id: "evidence",
+    step: "04",
+    label: "Evidence",
+    items: [
+      {
+        id: "evidence",
+        label: "Evidence & audit",
+        ariaLabel: "Evidence & audit (Evidence & Audit)",
+        icon: ShieldCheck,
+      },
+      { id: "legal", label: "Legal RAG", icon: BookOpen },
+    ],
+  },
+  {
+    id: "intelligence",
+    label: "Intelligence",
+    isAdvanced: true,
+    items: [
+      { id: "copilot", label: "Copilot", icon: MessageSquareCode },
+      { id: "geomap", label: "Geo-flow map", icon: Globe2 },
+      { id: "nexus", label: "Kautilya Nexus", icon: Network },
+      { id: "crypto", label: "Crypto watchlist", icon: Coins },
+    ],
+  },
+];
 
 export const NavSidebar: React.FC<NavSidebarProps> = ({
   activeTab,
@@ -146,28 +163,52 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
     >
       {NAV_GROUPS.map((group, groupIdx) => {
         const isCollapsed = Boolean(collapsed[group.id]) && !compact;
+        const groupHasActive = group.items.some((item) => item.id === activeTab);
+
         return (
           <div key={group.id} className="space-y-0.5">
             {groupIdx > 0 && (
-              <div className="my-1.5 border-t border-[var(--hairline)]" />
+              <div
+                className={`border-t border-[var(--hairline)] ${group.isAdvanced ? "my-2.5" : "my-1.5"
+                  }`}
+              />
             )}
+
             {!compact && (
               <button
                 type="button"
                 onClick={() => toggleGroup(group.id)}
                 aria-expanded={!isCollapsed}
-                className="flex w-full items-center justify-between rounded-[var(--r-input)] px-2.5 pb-1 pt-2 text-[12px] font-medium text-[var(--ink-muted)] transition-colors duration-140 hover:text-[var(--ink)]"
+                className="flex w-full items-center justify-between rounded-[var(--r-input)] px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)] transition-colors duration-140 hover:text-[var(--ink)]"
               >
-                <span>{group.label}</span>
+                <span className="flex items-center gap-1.5 min-w-0">
+                  {group.step && (
+                    <span
+                      className={`inline-flex h-4 min-w-[18px] items-center justify-center rounded px-1 font-mono text-[10px] font-semibold tabular-nums transition-colors ${groupHasActive
+                        ? "bg-[var(--violet-tint)] text-[var(--violet)] border border-[var(--violet-border-30)]"
+                        : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]"
+                        }`}
+                    >
+                      {group.step}
+                    </span>
+                  )}
+                  <span
+                    className={
+                      groupHasActive ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"
+                    }
+                  >
+                    {group.label}
+                  </span>
+                </span>
                 {isCollapsed ? (
                   <ChevronRight
                     className="h-3.5 w-3.5 text-[var(--ink-muted)]"
-                    strokeWidth={1.5}
+                    strokeWidth={1.6}
                   />
                 ) : (
                   <ChevronDown
                     className="h-3.5 w-3.5 text-[var(--ink-muted)]"
-                    strokeWidth={1.5}
+                    strokeWidth={1.6}
                   />
                 )}
               </button>
@@ -208,16 +249,16 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
                       {active && (
                         <span
                           aria-hidden="true"
-                          className="absolute bottom-1.5 left-0 top-1.5 w-[2px] rounded-full bg-[var(--violet)]"
+                          className="absolute bottom-1.5 left-0 top-1.5 w-[2.5px] rounded-full bg-[var(--violet)]"
                         />
                       )}
-                      <span className="flex min-w-0 items-center gap-2">
+                      <span className="flex min-w-0 items-center gap-2.5">
                         <Icon
-                          className={`h-4 w-4 shrink-0 ${active
+                          className={`h-4 w-4 shrink-0 transition-colors ${active
                             ? "text-[var(--violet)]"
                             : "text-[var(--ink-muted)]"
                             }`}
-                          strokeWidth={1.5}
+                          strokeWidth={active ? 1.8 : 1.5}
                         />
                         {!compact && (
                           <span className="truncate whitespace-nowrap">
@@ -228,7 +269,7 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
                       {showActionBadge && (
                         <span
                           data-testid={`nav-badge-${item.id}`}
-                          className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-[var(--r-input)] border border-[var(--gate-rule)] bg-[var(--gate-tint)] px-1.5 text-[11px] font-semibold tabular-nums text-[var(--gate-text)]"
+                          className="inline-flex h-5 min-w-[20px] shrink-0 items-center justify-center rounded-full border border-[var(--gate-rule)] bg-[var(--gate-tint)] px-1.5 text-[11px] font-semibold tabular-nums text-[var(--gate-text)]"
                         >
                           {count}
                         </span>
@@ -236,7 +277,7 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
                       {needsAction && compact && (
                         <span
                           aria-hidden="true"
-                          className="absolute right-2 top-1 h-2 w-2 rounded-full bg-[var(--gate-text)]"
+                          className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-[var(--gate-text)] ring-2 ring-[var(--sidebar)]"
                         />
                       )}
                     </button>
@@ -254,14 +295,31 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
     <>
       <aside
         aria-label="Investigation navigation"
-        className={`app-sidebar glass-sidebar hidden flex-col justify-between gap-2 py-2 lg:flex z-20 ${railCollapsed ? "px-1.5" : "px-2"
+        className={`app-sidebar glass-sidebar hidden flex-col justify-between gap-2 py-2.5 lg:flex z-20 ${railCollapsed ? "px-1.5" : "px-2.5"
           }`}
       >
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto glass-sidebar-scroll pr-0.5">
           {renderNavContent(railCollapsed)}
         </div>
-        <div className="pt-2">
-          <div className="mb-1.5 border-t border-[var(--hairline)]" />
+
+        <div className="pt-2 space-y-2">
+          <div className="border-t border-[var(--hairline)]" />
+
+          {!railCollapsed && (
+            <div className="flex items-center justify-between rounded-[var(--r-input)] bg-[var(--surface-subtle)] border border-[var(--hairline)] px-2.5 py-1.5 text-[11px] text-[var(--ink-muted)]">
+              <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-[var(--verified-text)]"
+                />
+                Local engine
+              </span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--verified-text)]">
+                Offline
+              </span>
+            </div>
+          )}
+
           <button
             type="button"
             data-testid="sidebar-collapse-btn"
@@ -300,12 +358,14 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="k-float-glass k-drawer-enter flex h-full w-68 max-w-[85vw] flex-col gap-3 overflow-y-auto px-3 py-3.5"
+            className="k-float-glass k-drawer-enter flex h-full w-72 max-w-[85vw] flex-col gap-3 overflow-y-auto px-3 py-3.5"
           >
             <div className="flex items-center justify-between border-b border-[var(--hairline)] pb-2.5">
-              <span className="text-[13px] font-semibold text-[var(--ink)]">
-                Navigation
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-semibold text-[var(--ink)]">
+                  Investigation Workflow
+                </span>
+              </div>
               <button
                 type="button"
                 aria-label="Close navigation menu"

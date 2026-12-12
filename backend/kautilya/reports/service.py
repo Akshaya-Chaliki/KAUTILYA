@@ -121,6 +121,10 @@ def _build_freeze_letter_payload(
     res = case["result"]
     freeze_items = res["freeze_list"]
     approved_set = set(case.get("approved_accounts", []))
+    if not is_draft:
+        freeze_items = [item for item in freeze_items if item.account_id in approved_set]
+        if not freeze_items:
+            raise ValueError("A separately reviewed freeze request is required before signing bank letters")
     holds_map = case.get("holds", {})
 
     grouped: Dict[str, List[tuple[Any, Dict[str, Any]]]] = {}
@@ -146,6 +150,18 @@ def _build_freeze_letter_payload(
 
     for item, ent in selected:
         approved = item.account_id in approved_set
+        confirmed_hold = (
+            isinstance(holds_map.get(item.account_id), dict)
+            and holds_map[item.account_id].get("status") == "confirmed"
+            and bool(holds_map[item.account_id].get("bank_confirmation_reference"))
+        )
+        status_label = (
+            "Hold Confirmed"
+            if confirmed_hold
+            else "Confirmation Pending"
+            if approved
+            else "Pending"
+        )
         rows.append(
             [
                 ent["display_name"],
@@ -154,7 +170,7 @@ def _build_freeze_letter_payload(
                 ent["ifsc_code"],
                 format_inr(int(item.balance)),
                 f"{item.risk:.1f}",
-                "Approved" if approved else "Pending",
+                status_label,
             ]
         )
         if item.account_id in holds_map:

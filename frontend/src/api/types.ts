@@ -5,6 +5,29 @@ export interface HealthResponse {
   version: string;
 }
 
+export interface RiskBand {
+  level: "HIGH" | "MEDIUM" | "LOW" | string;
+  label: string;
+  min_score: number;
+  max_score: number;
+  inclusive_min?: boolean;
+  inclusive_max?: boolean;
+  flagged?: boolean;
+  description?: string;
+}
+
+export interface RiskPolicyResponse {
+  version: string;
+  scale_min: number;
+  scale_max: number;
+  flag_threshold: number;
+  high_threshold: number;
+  medium_threshold: number;
+  is_calibrated_probability: boolean;
+  description?: string;
+  bands: RiskBand[];
+}
+
 export interface CaseLoadResponse {
   case_id: string;
   num_transactions: number;
@@ -16,6 +39,9 @@ export interface ShapReason {
   value: number;
   shap_value: number;
   contribution_pct: number;
+  method?: string;
+  output_space?: string;
+  model_version?: string;
 }
 
 export interface LegalCitation {
@@ -25,12 +51,31 @@ export interface LegalCitation {
   chunk_id: string;
   score: number;
   text: string;
+  summary?: string;
   act?: string;
   section_number?: string;
   heading?: string;
   source_file?: string;
+  source_url?: string;
+  publication_date?: string;
+  locator?: string;
   amended_up_to?: string;
   sha256?: string;
+  original_document_sha256?: string;
+  extraction_version?: string;
+  content_type?:
+  | "verbatim_extract"
+  | "reference_summary"
+  | "unverified_text"
+  | string;
+  is_verbatim?: boolean;
+  reviewer_status?:
+  | "verified_verbatim"
+  | "verified_index"
+  | "unverified"
+  | string;
+  verified_for_drafting?: boolean;
+  verification_warning?: string;
   matched_terms?: string[];
 }
 
@@ -56,6 +101,7 @@ export interface AlertItem {
 export interface AlertsResponse {
   case_id: string;
   alerts: AlertItem[];
+  risk_policy?: RiskPolicyResponse;
 }
 
 export interface CryptoOfframpMatch {
@@ -73,6 +119,7 @@ export interface GraphNodeData {
   id: string;
   type: string;
   risk_score: number;
+  risk_level?: "HIGH" | "MEDIUM" | "LOW" | string;
   inflow: number;
   outflow: number;
   balance?: number;
@@ -107,6 +154,7 @@ export interface GraphResponse {
   edges: CytoscapeEdge[];
   top_collector: string;
   victim_offramp_paths: string[][];
+  risk_policy?: RiskPolicyResponse;
 }
 
 export interface AccountDetailResponse {
@@ -128,6 +176,7 @@ export interface AccountDetailResponse {
   shap_reasons: ShapReason[];
   legal_citations: LegalCitation[];
   crypto_match: CryptoOfframpMatch | null;
+  risk_policy?: RiskPolicyResponse;
 }
 
 export interface ReplayStep {
@@ -153,6 +202,7 @@ export interface FreezeItem {
   balance: number;
   risk: number;
   priority: number;
+  risk_level?: "HIGH" | "MEDIUM" | "LOW" | string;
 }
 
 export interface HoldDeadlineItem {
@@ -168,12 +218,12 @@ export interface HoldDeadlineItem {
   covered_by_legal_direction: boolean;
   legal_direction_ref: string | null;
   status:
-    | "active"
-    | "notice due"
-    | "expired"
-    | "extended"
-    | "covered by legal direction"
-    | string;
+  | "active"
+  | "notice due"
+  | "expired"
+  | "extended"
+  | "covered by legal direction"
+  | string;
 }
 
 export interface FreezeListResponse {
@@ -183,6 +233,7 @@ export interface FreezeListResponse {
   freeze_list: FreezeItem[];
   approved_accounts: string[];
   holds?: HoldDeadlineItem[];
+  risk_policy?: RiskPolicyResponse;
 }
 
 export interface WhatIfResponse {
@@ -194,19 +245,6 @@ export interface WhatIfResponse {
   delayed_recoverable: number;
   leakage: number;
   leakage_pct: number;
-}
-
-export interface FreezeApprovalRequest {
-  case_id: string;
-  account_id: string;
-  investigator: string;
-}
-
-export interface FreezeApprovalResponse {
-  case_id: string;
-  account_id: string;
-  investigator: string;
-  approved_at: string;
 }
 
 export interface AuditVerifyResponse {
@@ -222,7 +260,12 @@ export interface AgentPipelineItem {
   order: number;
   name: string;
   role: string;
-  status: "COMPLETED" | "AWAITING_APPROVAL" | "BLOCKED_AT_GATE" | string;
+  status:
+  | "COMPLETED"
+  | "AWAITING_APPROVAL"
+  | "AWAITING_BANK"
+  | "BLOCKED_AT_GATE"
+  | string;
   summary: string;
   output_data: Record<string, unknown>;
 }
@@ -316,6 +359,10 @@ export interface IndexedActInfo {
   document: string;
   act: string;
   chunk_count: number;
+  reviewer_status?: string;
+  content_type?: string;
+  is_verbatim?: boolean;
+  source_url?: string;
 }
 
 export interface DossierCitationItem {
@@ -328,6 +375,12 @@ export interface DossierCitationItem {
   source_file: string;
   amended_up_to: string;
   sha256: string;
+  source_url?: string;
+  publication_date?: string;
+  locator?: string;
+  content_type?: string;
+  is_verbatim?: boolean;
+  reviewer_status?: string;
   account_id: string | null;
   query_used: string;
   added_by: string;
@@ -362,6 +415,8 @@ export interface ExtractedTransactionOut {
   timestamp: string;
   channel: string;
   confidence: number;
+  flagged_for_human?: boolean;
+  unclear_fields?: string[];
 }
 
 export interface ExtractedComplaintOut {
@@ -763,6 +818,7 @@ export type FreezeRequestStatus =
   | "SUBMITTED"
   | "UNDER_REVIEW"
   | "APPROVED"
+  | "SIGNING_FAILED"
   | "REJECTED"
   | "RETURNED_FOR_CHANGES"
   | "LETTERS_SIGNED"
@@ -770,6 +826,57 @@ export type FreezeRequestStatus =
   | "HOLD_ACTIVE"
   | "EXTENDED"
   | "EXPIRED";
+
+export interface FreezeRequestBankSigningState {
+  status: "pending" | "signed" | "failed" | string;
+  report_number: string | null;
+  pdf_sha256: string | null;
+  filename: string | null;
+  updated_at: string | null;
+  error: string | null;
+}
+
+export interface FreezeRequestSigningProgress {
+  snapshot_hash: string;
+  state: "not_started" | "in_progress" | "failed" | "completed" | string;
+  attempts: number;
+  last_error: string | null;
+  last_attempt_at: string | null;
+  last_actor: string | null;
+  completed_at: string | null;
+  total_banks: number;
+  signed_banks: string[];
+  pending_banks: string[];
+  failed_bank: string | null;
+  banks: Record<string, FreezeRequestBankSigningState>;
+}
+
+export interface FreezeRequestBankDispatchState {
+  status: "pending" | "dispatched" | "failed" | string;
+  channel: string;
+  report_number: string | null;
+  dispatch_id: string | null;
+  updated_at: string | null;
+  error: string | null;
+}
+
+export interface FreezeRequestDispatchStatus {
+  snapshot_hash: string;
+  state:
+  | "not_started"
+  | "in_progress"
+  | "partial_failure"
+  | "completed"
+  | string;
+  attempts: number;
+  last_error: string | null;
+  last_attempt_at: string | null;
+  completed_at: string | null;
+  total_banks: number;
+  dispatched_banks: string[];
+  pending_banks: string[];
+  banks: Record<string, FreezeRequestBankDispatchState>;
+}
 
 export interface FreezeRequestTargetAccount {
   account_id: string;
@@ -797,6 +904,7 @@ export interface FreezeRequestSignedLetter {
   signed_at_ist: string;
   account_ids: string[];
   total_held: number;
+  snapshot_hash?: string;
 }
 
 export interface FreezeRequestEvent {
@@ -879,6 +987,12 @@ export interface FreezeRequestSnapshot {
   statutory_hold_note: string;
 }
 
+export interface VerificationCheckItem {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
 export interface FreezeRequestItem {
   id: string;
   case_id: string;
@@ -892,6 +1006,13 @@ export interface FreezeRequestItem {
   checklist: FreezeRequestChecklist;
   snapshot: FreezeRequestSnapshot | null;
   snapshot_hash: string | null;
+  verification?: VerificationCheckItem[] | null;
+  signing_progress?: FreezeRequestSigningProgress | null;
+  dispatch_status?: FreezeRequestDispatchStatus | null;
+  bank_confirmation_reference?: string | null;
+  bank_confirmation_date?: string | null;
+  bank_confirmation_sha256?: string | null;
+  bank_confirmed_amounts?: Record<string, number> | null;
   submitted_at: string | null;
   review_started_at: string | null;
   reviewed_by: string | null;
@@ -920,3 +1041,47 @@ export interface FreezeRequestListResponse {
   masked: boolean;
 }
 
+/* ── Supervisor Command Center & Single-Click Unified Approval ── */
+
+export interface StaffMemberSummary {
+  username: string;
+  display_name: string;
+  badge_id: string;
+  role: Role | string;
+  totp_enabled: boolean;
+}
+
+export interface StaffCountsSummary {
+  total: number;
+  supervisors: number;
+  investigators: number;
+  viewers: number;
+}
+
+export interface PendingRequestSummary {
+  id: string;
+  case_id: string;
+  status: FreezeRequestStatus;
+  created_by_name: string;
+  total_held_amount: number;
+  account_count: number;
+  pending_age_minutes: number | null;
+  review_alert_exceeded: boolean;
+}
+
+export interface SupervisorStatsResponse {
+  cases_total: number;
+  cases_solved: number;
+  active_holds_count: number;
+  total_recoverable_inr: number;
+  total_frozen_inr: number;
+  pending_approvals_count: number;
+  signed_letters_count: number;
+  dispatched_packets_count: number;
+  audit_records_count: number;
+  audit_chain_valid: boolean;
+  staff_counts: StaffCountsSummary;
+  staff_roster: StaffMemberSummary[];
+  pending_requests: PendingRequestSummary[];
+  masked: boolean;
+}

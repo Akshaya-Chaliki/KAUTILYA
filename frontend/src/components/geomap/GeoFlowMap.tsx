@@ -152,6 +152,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
 }) => {
   const isViewer = shouldMaskPii(role);
   const [scope, setScope] = useState<MapScope>("india");
+  const [illustrative, setIllustrative] = useState(false);
   const [showRegistrations, setShowRegistrations] = useState(true);
   const [selectedStateId, setSelectedStateId] = useState<string | null>(null);
   const [hoveredArc, setHoveredArc] = useState<GeoFlowArc | null>(null);
@@ -183,6 +184,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
   const geoModel = useMemo(
     () =>
       buildGeoCaseModel({
+        illustrative,
         graph,
         role,
         alerts,
@@ -191,7 +193,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
         cryptoWatchlist,
         maxReplayStep: totalSteps > 0 ? replayStep : null,
       }),
-    [graph, role, alerts, freezeList, replay, cryptoWatchlist, totalSteps, replayStep]
+    [graph, role, alerts, freezeList, replay, cryptoWatchlist, totalSteps, replayStep, illustrative]
   );
 
   // Pick a meaningful default selected state when case changes
@@ -280,6 +282,7 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
     >();
 
     for (const acc of geoModel.accounts) {
+      if (acc.geo.key === "unknown") continue;
       const k = `${acc.geo.stateId}:${acc.geo.city}`;
       const prev = map.get(k);
       if (prev) {
@@ -325,6 +328,13 @@ export const GeoFlowMap: React.FC<GeoFlowMapProps> = ({
       data-testid="geo-flow-page"
       className="space-y-6"
     >
+      <div className="rounded-lg border border-[var(--border)] p-3 text-sm" role="note">
+        {illustrative ? "Illustrative geography only: positions and cross-border corridors are synthetic, not investigative evidence." : "Location unknown: this ledger contains no verified geographic evidence. No locations are inferred from account roles."}
+        <label className="mt-2 flex items-center gap-2">
+          <input type="checkbox" checked={illustrative} onChange={(event) => setIllustrative(event.target.checked)} />
+          Show illustrative geography
+        </label>
+      </div>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[20px] font-semibold text-[var(--text)]">Geo-flow map</h1>

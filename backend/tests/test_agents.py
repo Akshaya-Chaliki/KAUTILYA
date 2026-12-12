@@ -41,7 +41,7 @@ def test_all_seven_agents_run_in_order_on_demo_case(demo_data):
     assert sup.state.validation_result.conserved is True
     assert sup.state.graph_data["top_collector"] == "Z"
     assert "A1" in sup.state.scores
-    assert sup.state.scores["A1"] == pytest.approx(96.1, abs=0.5)
+    assert sup.state.scores["A1"] == pytest.approx(80.2868, abs=0.01)
     assert len(sup.state.freeze_recommendations) == 6
 
     # 2. Verify nothing executes past gate without approval

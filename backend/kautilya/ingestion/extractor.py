@@ -7,7 +7,9 @@ dates, times, and channels, flagging unclear or ambiguous fields for human revie
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional
+from decimal import Decimal
+from kautilya.ingestion.parsers import exact_rupees
+from typing import List, Optional
 from pydantic import BaseModel, Field
 
 
@@ -62,7 +64,7 @@ def parse_indian_amount(val_str: str) -> Optional[int]:
     cr_match = re.search(r"([\d\.]+)\s*(?:crores?|cr)\b", cleaned)
     if cr_match:
         try:
-            return int(float(cr_match.group(1)) * 10_000_000)
+            return exact_rupees(str(Decimal(cr_match.group(1)) * 10_000_000))
         except ValueError:
             pass
 
@@ -70,7 +72,7 @@ def parse_indian_amount(val_str: str) -> Optional[int]:
     lakh_match = re.search(r"([\d\.]+)\s*(?:lakhs?|lacs?)\b", cleaned)
     if lakh_match:
         try:
-            return int(float(lakh_match.group(1)) * 100_000)
+            return exact_rupees(str(Decimal(lakh_match.group(1)) * 100_000))
         except ValueError:
             pass
 
@@ -78,7 +80,7 @@ def parse_indian_amount(val_str: str) -> Optional[int]:
     k_match = re.search(r"([\d\.]+)\s*(?:thousand|k)\b", cleaned)
     if k_match:
         try:
-            return int(float(k_match.group(1)) * 1_000)
+            return exact_rupees(str(Decimal(k_match.group(1)) * 1_000))
         except ValueError:
             pass
 
@@ -86,7 +88,7 @@ def parse_indian_amount(val_str: str) -> Optional[int]:
     num_str = re.sub(r"[^\d.]", "", cleaned)
     if num_str:
         try:
-            return int(float(num_str)) if "." in num_str else int(num_str)
+            return exact_rupees(num_str)
         except ValueError:
             return None
 
@@ -152,17 +154,14 @@ def extract_from_complaint(text: str, complaint_id: Optional[str] = None) -> Com
     # 4. Extract Channels
     channel_pattern = re.compile(r"\b(UPI|IMPS|NEFT|RTGS|NetBanking|ATM)\b", re.IGNORECASE)
     channels_found = list(set([c.upper() for c in channel_pattern.findall(complaint_text)]))
-    primary_channel = channels_found[0] if channels_found else "UPI"
+    primary_channel = channels_found[0] if len(channels_found) == 1 else None
 
     # 5. Extract Dates & Times
     iso_date_pattern = re.search(r"\b(\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2})?)?)\b", complaint_text)
-    time_pattern = re.search(r"\b(\d{1,2}:\d{2}(?:\s*(?:AM|PM|am|pm))?)\b", complaint_text)
 
     ts_str = None
     if iso_date_pattern:
         ts_str = iso_date_pattern.group(1).replace(" ", "T")
-    elif time_pattern:
-        ts_str = f"2024-01-01T{time_pattern.group(1)}"
 
     # 6. Build Extracted Transactions
     transactions: List[ExtractedTransaction] = []
@@ -174,7 +173,7 @@ def extract_from_complaint(text: str, complaint_id: Optional[str] = None) -> Com
                     from_account=victim_acct,
                     to_account=dest,
                     amount=amt,
-                    timestamp=ts_str or "2024-01-01T10:05:00",
+                    timestamp=ts_str,
                     channel=primary_channel,
                 )
             )
@@ -185,7 +184,7 @@ def extract_from_complaint(text: str, complaint_id: Optional[str] = None) -> Com
                     from_account=victim_acct,
                     to_account=None,
                     amount=amt,
-                    timestamp=ts_str or "2024-01-01T10:05:00",
+                    timestamp=ts_str,
                     channel=primary_channel,
                     flagged_for_human=True,
                     unclear_fields=["to_account"],
@@ -200,6 +199,13 @@ def extract_from_complaint(text: str, complaint_id: Optional[str] = None) -> Com
     if not extracted_amts:
         flagged.append("No valid currency transaction amount found")
 
+    for txn in transactions:
+        for name in ("from_account", "to_account", "timestamp", "channel"):
+            if getattr(txn, name) is None and name not in txn.unclear_fields:
+                txn.unclear_fields.append(name)
+        txn.flagged_for_human = bool(txn.unclear_fields)
+    if any(t.flagged_for_human for t in transactions):
+        flagged.append("Review missing or ambiguous transaction fields before importing evidence")
     total_amt = sum(extracted_amts) if extracted_amts else None
 
     return ComplaintExtraction(

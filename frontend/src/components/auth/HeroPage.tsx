@@ -1,4 +1,12 @@
 import React, { useCallback, useEffect, useRef } from "react";
+import {
+  ArrowRight,
+  FolderUp,
+  GitFork,
+  Lock,
+  ShieldBan,
+  ShieldCheck,
+} from "lucide-react";
 
 interface HeroPageProps {
   onEnterLogin: () => void;
@@ -26,6 +34,33 @@ const NODES: [number, number][] = [
 ];
 const LOCK_D =
   "M1140 720 L1185 695 L1185 600 Q1195 535 1287 532 Q1380 535 1392 600 L1392 695 L1440 722 L1440 895 L1287 975 L1140 895 Z";
+
+const WORKFLOW_STEPS = [
+  {
+    step: "01",
+    title: "Intake",
+    detail: "Parse CSVs, PDFs & FIRs with flagged review for missing fields.",
+    icon: FolderUp,
+  },
+  {
+    step: "02",
+    title: "Trace",
+    detail: "Map multi-hop mule layers and explainable risk scores.",
+    icon: GitFork,
+  },
+  {
+    step: "03",
+    title: "Freeze & approve",
+    detail: "Dual-control Maker–Checker freeze holds & victim refund shares.",
+    icon: ShieldBan,
+  },
+  {
+    step: "04",
+    title: "Evidence",
+    detail: "SHA-256 custody ledger & PKCS#7 signed dossier export.",
+    icon: ShieldCheck,
+  },
+] as const;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const ease = (v: number) => {
@@ -62,7 +97,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
       if (startRef.current === null) startRef.current = now;
       const t = Math.min(DUR, (now - startRef.current) / 1000);
       renderFnRef.current?.(t);
-      // Draw once, then hold the finished mark.
       if (t < DUR) rafRef.current = requestAnimationFrame(loop);
     };
 
@@ -88,7 +122,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
       return e;
     };
 
-    // shield and map, with the nodes, route and lock cut out
     const map = makeEl("g", {});
     makeEl(
       "rect",
@@ -150,7 +183,6 @@ export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
     const pill = makeEl("rect", { x: 500, y: 1170, width: 920, height: 0, fill: "#fff" });
     const word = makeEl("rect", { x: 640, y: 1172, width: 0, height: 90, fill: "#fff" });
 
-    // whole artwork at the end, minus the two corner labels
     const all = makeEl("g", {});
     makeEl("rect", { width: 1920, height: 1280, fill: "#fff" }, all);
     makeEl("rect", { x: 0, y: 0, width: 340, height: 95, fill: "#000" }, all);
@@ -226,64 +258,184 @@ export const HeroPage: React.FC<HeroPageProps> = ({ onEnterLogin }) => {
   return (
     <div
       data-testid="hero-page"
-      className="min-h-screen w-full bg-[#0f151a] text-[#e6f2f5] flex flex-col items-center justify-center gap-3.5 px-4 py-6 box-border"
+      className="relative min-h-screen w-full overflow-hidden bg-[#080b14] text-[#eef2fa] flex flex-col justify-between box-border"
+      style={{
+        backgroundImage:
+          "radial-gradient(820px 440px at 78% 24%, rgba(34, 230, 242, 0.10), transparent 68%), radial-gradient(760px 440px at 14% 12%, rgba(139, 120, 255, 0.14), transparent 70%)",
+      }}
     >
-      <svg
-        id="s"
-        viewBox="0 0 1920 1280"
-        role="img"
-        aria-label="Kautilya logo"
-        className="w-full max-w-[960px] h-auto max-h-[calc(100vh-200px)] block shrink-0"
-      >
-        <defs>
-          <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="6" />
-          </filter>
-          <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1920" height="1280">
-            <g id="mg" ref={mgRef} />
-          </mask>
-        </defs>
-        <image
-          href="/kautilya-logo-bg.jpg"
-          width="1920"
-          height="1280"
-          mask="url(#m)"
-        />
-        <circle
-          id="pulse"
-          ref={pulseRef}
-          cx="1287"
-          cy="806"
-          r="20"
-          fill="none"
-          stroke="#22e6f2"
-          strokeWidth="6"
-          opacity="0"
-        />
-        <circle
-          id="spark"
-          ref={sparkRef}
-          r="11"
-          fill="#e6feff"
-          opacity="0"
-          filter="url(#soft)"
-        />
-      </svg>
+      {/* Subtle coordinate grid backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-[0.14]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(148, 163, 184, 0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.14) 1px, transparent 1px)",
+          backgroundSize: "48px 48px",
+        }}
+      />
 
-      <p className="m-0 text-center font-medium text-[clamp(14px,1.6vw,18px)] leading-[1.4] tracking-[0.02em] text-[#b7d2dc] max-w-[600px]">
-        Follow the money. Prove every step.
-      </p>
+      {/* Top status bar */}
+      <header className="relative z-10 w-full max-w-[1240px] mx-auto px-5 sm:px-8 pt-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="h-2 w-2 rounded-full bg-[#4ce0a5] shadow-[0_0_10px_rgba(76,224,165,0.8)]"
+          />
+          <span className="font-mono text-[12px] font-semibold uppercase tracking-[0.14em] text-[#eef2fa]">
+            Kautilya War Room
+          </span>
+        </div>
 
-      <div id="cta" className="flex justify-center">
-        <button
-          type="button"
-          data-testid="hero-enter-btn"
-          onClick={onEnterLogin}
-          className="k-btn-primary k-btn-lg"
+        <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#101526]/80 px-3 py-1 text-[11px] font-mono text-[#a9b6d3]">
+          <Lock className="h-3 w-3 text-[#4ce0a5]" aria-hidden="true" />
+          <span>100% Air-Gapped · Local Forensic Engine</span>
+        </div>
+      </header>
+
+      {/* Main Two-Column Hero Stage */}
+      <main className="relative z-10 w-full max-w-[1240px] mx-auto px-5 sm:px-8 py-8 flex-1 flex flex-col justify-center gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] items-center gap-8 lg:gap-12">
+          {/* Left: Problem, Outcome & Primary CTA */}
+          <div className="space-y-5 text-center lg:text-left">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#8b78ff]/35 bg-[#8b78ff]/12 px-3 py-1 text-[12px] font-medium text-[#c5bcff]">
+              <span>Cyber-Financial Forensics &amp; Asset Recovery</span>
+            </div>
+
+            <div className="space-y-3">
+              <h1 className="text-[clamp(28px,3.6vw,44px)] font-semibold leading-[1.12] tracking-[-0.02em] text-white">
+                From a fraud complaint to a reviewable recovery plan.
+              </h1>
+
+              <p className="m-0 font-mono text-[clamp(14px,1.5vw,16px)] font-medium tracking-[0.04em] text-[#7fe6f0]">
+                Follow the money. Prove every step.
+              </p>
+
+              <p className="max-w-[54ch] mx-auto lg:mx-0 text-[15px] leading-relaxed text-[#b2bfd8]">
+                Trace victim funds, explain each risk decision, obtain
+                independent approval, and preserve the evidence. Built for
+                offline investigation.
+              </p>
+            </div>
+
+            <div
+              id="cta"
+              className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-1"
+            >
+              <button
+                type="button"
+                data-testid="hero-enter-btn"
+                onClick={onEnterLogin}
+                className="k-btn-primary k-btn-lg inline-flex items-center gap-2 px-6 shadow-[0_0_0_1px_rgba(139,120,255,0.4),0_10px_28px_rgba(91,63,224,0.38)]"
+              >
+                <span>Sign in</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <span className="text-[12px] text-[#8f9dbb]">
+                Local password + TOTP 2FA · Synthetic demo data
+              </span>
+            </div>
+          </div>
+
+          {/* Right: Animated Forensic Seal Showcase */}
+          <div className="relative rounded-2xl border border-white/10 bg-[#0d1220]/90 p-3 sm:p-4 shadow-[0_24px_64px_rgba(2,6,18,0.72),inset_0_1px_0_rgba(255,255,255,0.06)]">
+            <div className="flex items-center justify-between gap-2 px-2 pb-2.5 text-[11px] font-mono text-[#8f9dbb] border-b border-white/10">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#22e6f2]" />
+                <span>TRAIL &amp; CUSTODY SEAL</span>
+              </span>
+              <span className="text-[#4ce0a5]">SHA-256 · PKCS#7</span>
+            </div>
+
+            <div className="mt-2 overflow-hidden rounded-xl bg-[#0b1016]">
+              <svg
+                id="s"
+                viewBox="0 0 1920 1280"
+                role="img"
+                aria-label="Kautilya logo"
+                className="w-full h-auto max-h-[44vh] block"
+              >
+                <defs>
+                  <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="6" />
+                  </filter>
+                  <mask
+                    id="m"
+                    maskUnits="userSpaceOnUse"
+                    x="0"
+                    y="0"
+                    width="1920"
+                    height="1280"
+                  >
+                    <g id="mg" ref={mgRef} />
+                  </mask>
+                </defs>
+                <image
+                  href="/kautilya-logo-bg.jpg"
+                  width="1920"
+                  height="1280"
+                  mask="url(#m)"
+                />
+                <circle
+                  id="pulse"
+                  ref={pulseRef}
+                  cx="1287"
+                  cy="806"
+                  r="20"
+                  fill="none"
+                  stroke="#22e6f2"
+                  strokeWidth="6"
+                  opacity="0"
+                />
+                <circle
+                  id="spark"
+                  ref={sparkRef}
+                  r="11"
+                  fill="#e6feff"
+                  opacity="0"
+                  filter="url(#soft)"
+                />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        {/* 4-Stage Investigator Workflow Strip */}
+        <section
+          aria-label="Investigation workflow overview"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
         >
-          Sign in
-        </button>
-      </div>
+          {WORKFLOW_STEPS.map(({ step, title, detail, icon: Icon }) => (
+            <div
+              key={step}
+              className="rounded-xl border border-white/10 bg-[#101526]/80 px-4 py-3.5 space-y-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-white">
+                  <Icon
+                    className="h-4 w-4 text-[#8b78ff] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>{title}</span>
+                </span>
+                <span className="font-mono text-[11px] text-[#7f8dad] tabular-nums">
+                  {step}
+                </span>
+              </div>
+              <p className="text-[12px] leading-relaxed text-[#9ca9c6]">
+                {detail}
+              </p>
+            </div>
+          ))}
+        </section>
+      </main>
+
+      {/* Bottom compliance footnote */}
+      <footer className="relative z-10 w-full max-w-[1240px] mx-auto px-5 sm:px-8 pb-5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7c89a6]">
+        <span>Built for Section 94 BNSS / Section 102 CrPC recovery workflows.</span>
+        <span>Offline demonstration environment · Synthetic datasets only.</span>
+      </footer>
     </div>
   );
 };

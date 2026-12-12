@@ -11,16 +11,26 @@
       "fpr_std": 0.1471
     },
     "logistic_hand_set": {
-      "precision_mean": 0.9455,
-      "precision_std": 0.1091,
-      "recall_mean": 0.9376,
-      "recall_std": 0.0281,
-      "f1_mean": 0.9393,
-      "f1_std": 0.0701,
+      "precision_mean": 0.9429,
+      "precision_std": 0.1143,
+      "recall_mean": 0.8134,
+      "recall_std": 0.0115,
+      "f1_mean": 0.8691,
+      "f1_std": 0.0501,
       "fpr_mean": 0.0021,
       "fpr_std": 0.0042
     },
     "logistic_fitted": {
+      "precision_mean": 0.9259,
+      "precision_std": 0.0931,
+      "recall_mean": 1.0,
+      "recall_std": 0.0,
+      "f1_mean": 0.9589,
+      "f1_std": 0.0534,
+      "fpr_mean": 0.004,
+      "fpr_std": 0.004
+    },
+    "xgboost_only": {
       "precision_mean": 0.95,
       "precision_std": 0.1,
       "recall_mean": 1.0,
@@ -30,41 +40,31 @@
       "fpr_mean": 0.0021,
       "fpr_std": 0.0042
     },
-    "xgboost_only": {
-      "precision_mean": 0.9565,
-      "precision_std": 0.087,
-      "recall_mean": 1.0,
-      "recall_std": 0.0,
-      "f1_mean": 0.9756,
-      "f1_std": 0.0488,
-      "fpr_mean": 0.0017,
-      "fpr_std": 0.0035
-    },
     "isolation_forest_only": {
-      "precision_mean": 0.7964,
-      "precision_std": 0.1008,
-      "recall_mean": 0.4871,
-      "recall_std": 0.0967,
-      "f1_mean": 0.5942,
-      "f1_std": 0.0776,
-      "fpr_mean": 0.0076,
-      "fpr_std": 0.0033
+      "precision_mean": 0.781,
+      "precision_std": 0.1067,
+      "recall_mean": 0.4317,
+      "recall_std": 0.0816,
+      "f1_mean": 0.5502,
+      "f1_std": 0.0851,
+      "fpr_mean": 0.0072,
+      "fpr_std": 0.003
     },
     "blend": {
-      "precision_mean": 0.9821,
-      "precision_std": 0.0225,
+      "precision_mean": 0.9714,
+      "precision_std": 0.0572,
       "recall_mean": 1.0,
       "recall_std": 0.0,
-      "f1_mean": 0.9908,
-      "f1_std": 0.0115,
+      "f1_mean": 0.9846,
+      "f1_std": 0.0308,
       "fpr_mean": 0.001,
-      "fpr_std": 0.0013
+      "fpr_std": 0.0021
     }
   },
   "targets": {
     "precision_target_gt_85": {
       "target": "> 85.0%",
-      "achieved": "98.21%",
+      "achieved": "97.14%",
       "status": "PASS"
     },
     "recall_target_gt_90": {
@@ -95,20 +95,20 @@
         "beta": 0.35,
         "gamma": 0.65
       },
-      "best_threshold": 52.0,
+      "best_threshold": 55.0,
       "blend_metrics": {
-        "precision": 0.9474,
+        "precision": 0.8571,
         "recall": 1.0,
-        "f1": 0.973,
-        "fpr": 0.0017,
+        "f1": 0.9231,
+        "fpr": 0.0052,
         "tp": 18,
-        "fp": 1,
-        "tn": 571,
+        "fp": 3,
+        "tn": 569,
         "fn": 0
       },
       "bootstrap_ci": {
         "precision_ci": [
-          0.8333,
+          0.6999,
           1.0
         ],
         "recall_ci": [
@@ -116,12 +116,12 @@
           1.0
         ],
         "f1_ci": [
-          0.9091,
+          0.8234,
           1.0
         ],
         "fpr_ci": [
           0.0,
-          0.0052
+          0.0106
         ]
       }
     },
@@ -173,20 +173,20 @@
         "beta": 0.3,
         "gamma": 0.7
       },
-      "best_threshold": 52.0,
+      "best_threshold": 55.0,
       "blend_metrics": {
-        "precision": 0.963,
+        "precision": 1.0,
         "recall": 1.0,
-        "f1": 0.9811,
-        "fpr": 0.0031,
+        "f1": 1.0,
+        "fpr": 0.0,
         "tp": 26,
-        "fp": 1,
-        "tn": 323,
+        "fp": 0,
+        "tn": 324,
         "fn": 0
       },
       "bootstrap_ci": {
         "precision_ci": [
-          0.8747,
+          1.0,
           1.0
         ],
         "recall_ci": [
@@ -194,12 +194,12 @@
           1.0
         ],
         "f1_ci": [
-          0.9332,
+          1.0,
           1.0
         ],
         "fpr_ci": [
           0.0,
-          0.0123
+          0.0
         ]
       }
     },
@@ -208,8 +208,8 @@
       "n_test": 347,
       "n_pos_test": 22,
       "best_weights": {
-        "alpha": 0.3,
-        "beta": 0.15,
+        "alpha": 0.1,
+        "beta": 0.35,
         "gamma": 0.55
       },
       "best_threshold": 60.0,
@@ -248,10 +248,10 @@
       "n_pos_test": 26,
       "best_weights": {
         "alpha": 0.0,
-        "beta": 0.3,
-        "gamma": 0.7
+        "beta": 0.35,
+        "gamma": 0.65
       },
-      "best_threshold": 55.0,
+      "best_threshold": 58.0,
       "blend_metrics": {
         "precision": 1.0,
         "recall": 1.0,
@@ -359,83 +359,88 @@
   "feature_importances": [
     [
       "retention",
-      0.3794
-    ],
-    [
-      "new_counterparty",
-      0.2429
+      0.4308
     ],
     [
       "ptr",
-      0.224
-    ],
-    [
-      "in_degree",
-      0.0373
+      0.342
     ],
     [
       "unrelated_senders",
-      0.0299
+      0.0533
     ],
     [
       "outflow",
-      0.0287
-    ],
-    [
-      "inflow",
-      0.0201
+      0.0507
     ],
     [
       "betweenness",
-      0.0182
+      0.0369
     ],
     [
-      "dwell_minutes",
-      0.0099
-    ],
-    [
-      "pagerank",
-      0.0051
+      "in_degree",
+      0.031
     ],
     [
       "out_degree",
-      0.0031
+      0.0189
     ],
     [
-      "fan_in",
-      0.0013
+      "inflow",
+      0.0172
+    ],
+    [
+      "dwell_minutes",
+      0.0119
+    ],
+    [
+      "pagerank",
+      0.0072
     ],
     [
       "speed",
+      0.0
+    ],
+    [
+      "fan_in",
+      0.0
+    ],
+    [
+      "new_counterparty",
       0.0
     ]
   ],
   "error_analysis": {
     "false_positives": [
-      "HN_AGG_1"
+      "HN_AGG_1",
+      "HN_AGG_4",
+      "HN_AGG_6"
     ],
     "false_negatives": []
   },
   "layering_checks": [
     {
       "true_held": 922942,
-      "predicted_held": 2802789,
-      "absolute_error": 1879847,
-      "percentage_error": 203.68,
+      "predicted_held": 922942,
+      "absolute_error": 0,
+      "percentage_error": 0.0,
+      "outside_population_amount": 1879847,
       "case_id": "case_layering_002"
     },
     {
       "true_held": 781079,
-      "predicted_held": 2914886,
-      "absolute_error": 2133807,
-      "percentage_error": 273.19,
+      "predicted_held": 781079,
+      "absolute_error": 0,
+      "percentage_error": 0.0,
+      "outside_population_amount": 2133807,
       "case_id": "case_layering_007"
     },
     {
       "true_held": 960491,
-      "predicted_held": 2666875,
-      "absolute_error": 1706384,
-      "percentage_error": 177.66,
+      "predicted_held": 960491,
+      "absolute_error": 0,
+      "percentage_error": 0.0,
+      "outside_population_amount": 1706384,
       "case_id": "case_layering_008"
     }
   ]

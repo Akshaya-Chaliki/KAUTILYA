@@ -94,7 +94,7 @@ describe("Screen 2 — AlertQueue", () => {
   });
 
   it("translates XAI rules and SHAP features into plain English and toggles Technical ML mode", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(
       <AlertQueue
         alerts={[
@@ -127,12 +127,12 @@ describe("Screen 2 — AlertQueue", () => {
     expect(spotlight).toHaveTextContent("3.2% kept");
     expect(spotlight).toHaveTextContent("₹15,00,000");
     expect(spotlight).not.toHaveTextContent("1500000.000");
-    expect(spotlight).not.toHaveTextContent("SHAP +2.869");
+    expect(spotlight).not.toHaveTextContent("logistic contribution +2.869");
 
     await user.click(screen.getByTestId("xai-mode-technical"));
     expect(spotlight).toHaveTextContent("high_pass_through");
     expect(spotlight).toHaveTextContent("retention=0.032");
-    expect(spotlight).toHaveTextContent("SHAP +2.869");
+    expect(spotlight).toHaveTextContent("logistic contribution +2.869");
   });
 });
 
@@ -146,9 +146,6 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
         delayHours={6}
         onDelayChange={vi.fn()}
         role="viewer"
-        approving={false}
-        lastApproval={null}
-        onApproveFreeze={vi.fn()}
       />
     );
 
@@ -157,8 +154,14 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
     ).toBeInTheDocument();
     expect(screen.getByText("************1122")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Approve All Freezes/i })
-    ).toBeDisabled();
+      screen.queryByTestId("approve-all-unified-btn")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("freeze-approval-confirmation")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Actions for/i })
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText(/Supervisor role required/i)
     ).toBeInTheDocument();
@@ -173,15 +176,12 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
         delayHours={6}
         onDelayChange={vi.fn()}
         role="investigator"
-        approving={false}
-        lastApproval={null}
-        onApproveFreeze={vi.fn()}
       />
     );
 
     expect(
-      screen.getByRole("button", { name: /Approve All Freezes/i })
-    ).toBeDisabled();
+      screen.queryByTestId("approve-all-unified-btn")
+    ).not.toBeInTheDocument();
 
     // Baseline never exceeds Total Recoverable ₹13,00,000
     expect(screen.getByTestId("whatif-immediate")).toHaveTextContent(
@@ -206,7 +206,7 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
   });
 
   it("groups freeze table by bank and opens printable freeze request letter modal", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     render(
       <FreezeListPanel
         freezeList={MOCK_FREEZE}
@@ -215,15 +215,12 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
         delayHours={6}
         onDelayChange={vi.fn()}
         role="supervisor"
-        approving={false}
-        lastApproval={null}
-        onApproveFreeze={vi.fn()}
       />
     );
 
     await user.click(screen.getByRole("switch", { name: /Group by bank/i }));
     const bankRow = screen.getByTestId("bank-row-Kaveri Co-operative Bank");
-    expect(bankRow).toHaveTextContent("1 account");
+    expect(bankRow).toHaveTextContent("CO_Y");
     expect(bankRow).toHaveTextContent("₹4,00,000");
 
     const letterButtons = screen.getAllByRole("button", {
@@ -237,45 +234,46 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
     expect(modal).toHaveTextContent("Nexora Global Solutions Pvt Ltd");
     expect(modal).toHaveTextContent("₹4,00,000");
     expect(modal).toHaveTextContent("Section 106");
-    expect(modal).toHaveTextContent("Draft request prepared with KAUTILYA");
+    expect(modal).toHaveTextContent("Draft bank requisition prepared with Kautilya");
     expect(modal).not.toHaveTextContent("RBI / CERT-In");
     expect(screen.getByTestId("download-freeze-letter-pdf-btn")).toBeEnabled();
-    expect(screen.getByTestId("approve-sign-pdf-freeze_letter")).toBeEnabled();
+    expect(
+      screen.queryByTestId("approve-sign-pdf-freeze_letter")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId("signature-awaiting-placeholder")
+    ).toHaveTextContent("Awaiting Supervisor PKCS#7 signature");
+    expect(
+      screen.queryByLabelText("Supervisor PKCS#7 signature")
+    ).not.toBeInTheDocument();
   });
 
-  it("disables Approve & Sign PDF button for viewer and investigator roles", async () => {
-    const user = userEvent.setup();
+  it("does not count dispatched approved_accounts as confirmed holds until holds exist", () => {
     render(
       <FreezeListPanel
-        freezeList={MOCK_FREEZE}
+        freezeList={{
+          ...MOCK_FREEZE,
+          approved_accounts: ["CO_Y"],
+          holds: [],
+        }}
         whatIf={MOCK_WHATIF}
         whatIfCurve={MOCK_CURVE}
         delayHours={6}
         onDelayChange={vi.fn()}
-        role="investigator"
-        approving={false}
-        lastApproval={null}
-        onApproveFreeze={vi.fn()}
+        role="supervisor"
       />
     );
 
-    await user.click(screen.getByRole("switch", { name: /Group by bank/i }));
-    const letterButtons = screen.getAllByRole("button", {
-      name: /Generate freeze request letter/i,
-    });
-    await user.click(letterButtons[0]);
-    expect(screen.getByTestId("approve-sign-pdf-freeze_letter")).toBeDisabled();
+    expect(screen.getByTestId("freeze-row-CO_Y")).toHaveTextContent(
+      "Confirmation pending"
+    );
+    expect(screen.getByTestId("freeze-row-CO_Y")).not.toHaveTextContent(
+      "Hold active"
+    );
+    expect(screen.getByText(/of 2 bank holds confirmed/i)).toBeInTheDocument();
   });
 
-  it("allows supervisor to open confirmation dialog and call onApproveFreeze", async () => {
-    const user = userEvent.setup();
-    const onApprove = vi.fn().mockResolvedValue({
-      case_id: "case-123",
-      account_id: "ACCOUNT_99001122",
-      investigator: "Inspector_Sharma",
-      approved_at: "2026-11-25T10:00:00Z",
-    });
-
+  it("renders no duplicate standalone Approve buttons in FreezeListPanel header or footer", () => {
     render(
       <FreezeListPanel
         freezeList={MOCK_FREEZE}
@@ -284,33 +282,19 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
         delayHours={6}
         onDelayChange={vi.fn()}
         role="supervisor"
-        approving={false}
-        lastApproval={null}
-        onApproveFreeze={onApprove}
       />
     );
 
-    const approveBtn = screen.getByRole("button", {
-      name: /Approve All Freezes/i,
-    });
-    expect(approveBtn).toBeEnabled();
-    await user.click(approveBtn);
-
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    await user.click(
-      screen.getByRole("button", { name: /Confirm & Record Approval/i })
-    );
-
-    await waitFor(() => {
-      expect(onApprove).toHaveBeenCalledWith(
-        "ACCOUNT_99001122",
-        "Inspector_Sharma"
-      );
-    });
+    expect(
+      screen.queryByTestId("approve-all-unified-btn")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Approve All Freezes/i })
+    ).not.toBeInTheDocument();
   });
 
   it("renders Hold Deadline Clock statuses and triggers Extend +90d / Legal Direction", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onExtendHold = vi.fn().mockResolvedValue(undefined);
     const onCoverHoldLegal = vi.fn().mockResolvedValue(undefined);
 
@@ -354,11 +338,9 @@ describe("Screen 5 — FreezeListPanel, Role Gating & Simulator Cap Fix", () => 
         delayHours={6}
         onDelayChange={vi.fn()}
         role="supervisor"
-        approving={false}
-        lastApproval={null}
-        onApproveFreeze={vi.fn()}
         onExtendHold={onExtendHold}
         onCoverHoldLegal={onCoverHoldLegal}
+        actorName="Inspector_Sharma"
       />
     );
 
@@ -387,7 +369,7 @@ describe("Screen 5 — Supervisor-Gated Bank Dispatch Outbox", () => {
   });
 
   it("opens Letter & Dispatch modal, gates official dispatch until approved, and records receipt", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     vi.spyOn(apiClient, "getReportQrMetadata").mockResolvedValue({
       report_number: "KT-FRZ-2026-001",
       report_type: "freeze_letter",
@@ -472,9 +454,6 @@ describe("Screen 5 — Supervisor-Gated Bank Dispatch Outbox", () => {
         delayHours={6}
         onDelayChange={vi.fn()}
         role="supervisor"
-        approving={false}
-        lastApproval={null}
-        onApproveFreeze={vi.fn()}
         actorName="Inspector_Sharma"
       />
     );
@@ -505,5 +484,233 @@ describe("Screen 5 — Supervisor-Gated Bank Dispatch Outbox", () => {
     expect(screen.getByTestId("modal-dispatch-receipt")).toHaveTextContent(
       "DSP-ABC1234567"
     );
+  });
+
+  it("refreshes outbox & FreezeLetterModal with PKCS#7 seal and signature immediately after Verify & approve", async () => {
+    const user = userEvent.setup({ delay: null });
+    const submittedReq = {
+      id: "FRQ-SYNC001",
+      case_id: "case-123",
+      created_by: "inv_1",
+      created_by_name: "Insp. Kavita",
+      created_by_role: "investigator",
+      status: "SUBMITTED" as const,
+      target_accounts: [
+        {
+          account_id: "CO_Y",
+          display_name: "Nexora Global Solutions Pvt Ltd",
+          bank_name: "Kaveri Co-operative Bank",
+          held_amount: 400_000,
+          risk_score: 82.0,
+          priority: 328_000,
+        },
+      ],
+      total_held_amount: 400_000,
+      investigator_note: "Consolidated into CO_Y",
+      checklist: {
+        conservation_passed: true,
+        evidence_verified: true,
+        legal_basis_attached: true,
+      },
+      snapshot: null,
+      snapshot_hash: "a".repeat(64),
+      submitted_at: "2026-12-10T10:00:00Z",
+      review_started_at: null,
+      reviewed_by: null,
+      reviewed_by_name: null,
+      reviewed_at: null,
+      review_reason: null,
+      signed_letters: [],
+      dispatched_by: null,
+      dispatched_at: null,
+      dispatch_channel: null,
+      dispatch_reference: null,
+      created_at: "2026-12-10T09:59:00Z",
+      updated_at: "2026-12-10T10:00:00Z",
+      pending_age_minutes: 5,
+      review_alert_threshold_minutes: 30,
+      review_alert_exceeded: false,
+      statutory_hold_note: "VERIFY WITH A LEGAL SOURCE",
+      masked: false,
+      events: [],
+    };
+    const dispatchedReq = {
+      ...submittedReq,
+      status: "DISPATCHED" as const,
+      reviewed_by: "sup_1",
+      reviewed_by_name: "SP Arjun",
+      signed_letters: [
+        {
+          bank_name: "Kaveri Co-operative Bank",
+          report_number: "KTY-FRL-SYNC01",
+          filename: "kautilya_freeze_kaveri_signed.pdf",
+          pdf_sha256: "d".repeat(64),
+          cert_fingerprint: "e".repeat(40),
+          signed_by: "SP Arjun",
+          signed_at_ist: "10 Dec 2026, 15:30 IST",
+          account_ids: ["CO_Y"],
+          total_held: 400_000,
+        },
+      ],
+    };
+
+    vi.spyOn(apiClient, "listFreezeRequests")
+      .mockResolvedValueOnce({
+        items: [submittedReq],
+        review_alert_threshold_minutes: 30,
+        statutory_hold_note: "VERIFY WITH A LEGAL SOURCE",
+        masked: false,
+      })
+      .mockResolvedValue({
+        items: [dispatchedReq],
+        review_alert_threshold_minutes: 30,
+        statutory_hold_note: "VERIFY WITH A LEGAL SOURCE",
+        masked: false,
+      });
+    vi.spyOn(apiClient, "getFreezeRequestDetail")
+      .mockResolvedValueOnce(submittedReq)
+      .mockResolvedValue(dispatchedReq);
+    vi.spyOn(apiClient, "approveFreezeRequest").mockResolvedValue(dispatchedReq);
+    vi.spyOn(apiClient, "getReportQrMetadata").mockResolvedValue({
+      report_number: "KTY-FRL-SYNC01",
+      report_type: "freeze_letter",
+      case_id: "case-123",
+      filename: "kautilya_freeze.pdf",
+      generated_at_utc: "2026-12-10T10:00:00Z",
+      generated_at_ist: "10 Dec 2026, 15:30 IST",
+      prepared_by: "SP Arjun",
+      role: "supervisor",
+      masked: false,
+      signed: true,
+      signed_by: "SP Arjun",
+      signed_at_ist: "10 Dec 2026, 15:30 IST",
+      cert_fingerprint: "e".repeat(40),
+      evidence_hash: "a".repeat(64),
+      content_hash: "b".repeat(64),
+      pdf_sha256: "d".repeat(64),
+      qr_payload: "KAUTILYA|case-123",
+      qr_svg: "<svg />",
+    });
+
+    const outboxBefore = {
+      case_id: "case-123",
+      smtp_configured: false,
+      smtp_host: null,
+      smtp_port: null,
+      from_address: "cybercell-dispatch@kautilya.local.example",
+      masked: false,
+      targets: [
+        {
+          bank_name: "Kaveri Co-operative Bank",
+          nodal_email: "nodal.cyber@kavericob.example",
+          nodal_desk: "Kaveri Co-op Bank Nodal Unit",
+          account_count: 1,
+          approved_count: 0,
+          total_held: 400_000,
+          account_ids: ["CO_Y"],
+          signed_report_number: null,
+          signed_pdf_sha256: null,
+          ready_to_dispatch: false,
+        },
+      ],
+      dispatches: [],
+    };
+    const outboxAfter = {
+      ...outboxBefore,
+      targets: [
+        {
+          ...outboxBefore.targets[0],
+          approved_count: 1,
+          signed_report_number: "KTY-FRL-SYNC01",
+          signed_pdf_sha256: "d".repeat(64),
+          ready_to_dispatch: true,
+        },
+      ],
+      dispatches: [
+        {
+          dispatch_id: "DSP-AUTO001",
+          case_id: "case-123",
+          bank_name: "Kaveri Co-operative Bank",
+          nodal_desk: "Kaveri Co-op Bank Nodal Unit",
+          recipient_email: "nodal.cyber@kavericob.example",
+          from_address: "cybercell-dispatch@kautilya.local.example",
+          subject: "[KAUTILYA SIGNED ORDER] Urgent Debit Freeze",
+          message_id: "<auto@kautilya.local.example>",
+          report_number: "KTY-FRL-SYNC01",
+          pdf_filename: "kautilya_freeze_kaveri_signed.pdf",
+          pdf_sha256: "d".repeat(64),
+          eml_filename: "kautilya_dispatch_kaveri.eml",
+          eml_sha256: "f".repeat(64),
+          cert_fingerprint: "e".repeat(40),
+          total_held: 400_000,
+          approved_accounts: ["CO_Y"],
+          dispatched_by: "SP Arjun",
+          dispatched_at_utc: "2026-12-10T10:01:00Z",
+          dispatched_at_ist: "10 Dec 2026, 15:31 IST",
+          delivery_mode: "local_outbox" as const,
+          delivery_status: "Dispatched to Air-Gapped Outbox (Offline)",
+          note: null,
+          evidence_hash: "a".repeat(64),
+        },
+      ],
+    };
+
+    const outboxSpy = vi
+      .spyOn(apiClient, "fetchDispatchOutbox")
+      .mockResolvedValueOnce(outboxBefore)
+      .mockResolvedValue(outboxAfter);
+
+    const onAuditUpdated = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = render(
+      <FreezeListPanel
+        freezeList={MOCK_FREEZE}
+        whatIf={MOCK_WHATIF}
+        whatIfCurve={MOCK_CURVE}
+        delayHours={6}
+        onDelayChange={vi.fn()}
+        role="supervisor"
+        actorName="SP Arjun"
+        currentUsername="sup_1"
+        onAuditUpdated={onAuditUpdated}
+      />
+    );
+
+    const approveBtn = await screen.findByTestId("mc-approve-btn");
+    await user.click(approveBtn);
+    await waitFor(() => expect(onAuditUpdated).toHaveBeenCalledTimes(1));
+
+    rerender(
+      <FreezeListPanel
+        freezeList={{ ...MOCK_FREEZE, approved_accounts: ["CO_Y"] }}
+        whatIf={MOCK_WHATIF}
+        whatIfCurve={MOCK_CURVE}
+        delayHours={6}
+        onDelayChange={vi.fn()}
+        role="supervisor"
+        actorName="SP Arjun"
+        currentUsername="sup_1"
+        onAuditUpdated={onAuditUpdated}
+      />
+    );
+
+    await waitFor(() =>
+      expect(outboxSpy.mock.calls.length).toBeGreaterThanOrEqual(2)
+    );
+    expect(
+      screen.getByTestId("bank-dispatch-outbox-card")
+    ).toHaveTextContent("1 dispatched");
+    expect(
+      screen.getByTestId("bank-dispatch-outbox-card")
+    ).toHaveTextContent("1/1 confirmation pending");
+
+    await user.click(screen.getByTestId("open-dispatch-Kaveri Co-operative Bank"));
+    const modal = await screen.findByTestId("freeze-letter-modal");
+    await waitFor(() =>
+      expect(modal).toHaveTextContent("PKCS#7 Digital Seal Attached")
+    );
+    expect(
+      screen.getByLabelText("Supervisor PKCS#7 signature")
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("dispatch-freeze-email-btn")).toBeEnabled();
   });
 });

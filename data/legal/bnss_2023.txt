@@ -1,24 +1,31 @@
 BHARATIYA NAGARIK SURAKSHA SANHITA, 2023
 (Act No. 46 of 2023)
-[Gazette of India, 25th December 2023]
+[Gazette of India, 25th December 2023; in force 1st July 2024]
+[Content-Type: curated_reference_extract — verify full text against official Gazette / India Code]
 
 CHAPTER I — PRELIMINARY
 
-Section 1. Short title, commencement and application.
+Section 1. Short title, extent and commencement.
 (1) This Sanhita may be called the Bharatiya Nagarik Suraksha Sanhita, 2023.
+(2) It extends to the whole of India and came into force on 1st July, 2024 by Central Government notification in the Official Gazette.
 
 CHAPTER VII — PROCESSES TO COMPEL THE PRODUCTION OF THINGS
 
 Section 94. Summons to produce document or other thing.
-(1) Whenever any Court or any officer in charge of a police station considers that the production of any document or other thing is necessary or desirable for the purposes of any investigation, inquiry, trial or other proceeding under this Sanhita by or before such Court or officer, such Court may issue a summons, or such officer a written order, to the person in whose possession or power such document or thing is believed to be, requiring him to attend and produce it, or to produce it, at the time and place stated in the summons or order.
+(1) Whenever any Court or any officer in charge of a police station considers that the production of any document, electronic communication, including communication devices, which is likely to contain digital evidence or other thing is necessary or desirable for the purposes of any investigation, inquiry, trial or other proceeding under this Sanhita by or before such Court or officer, such Court may issue a summons or such officer may, by a written order, either in physical form or in electronic form, require the person in whose possession or power such document or thing is believed to be, to attend and produce it, or to produce it, at the time and place stated in the summons or order.
 
-Section 105. Search by police officer.
-(1) Whenever an officer in charge of a police station or a police officer making an investigation has reasonable ground for believing that anything necessary for the purposes of an investigation into any offence which he is authorised to investigate may be found in any place within the limits of the police station of which he is in charge, or to which he is attached, and that such thing cannot in his opinion be otherwise obtained without undue delay, such officer may, after recording in writing the grounds of his belief and specifying in such writing, so far as possible, the thing for which search is to be made, search, or cause search to be made, for such thing in any place within the limits of such station.
+Section 105. Recording of search and seizure through audio-video electronic means.
+The process of conducting search of a place or taking possession of any property, article or thing under Chapter VII or under section 185, including preparation of the list of all things seized in the course of such search and seizure and signing of such list by witnesses, shall be recorded through any audio-video electronic means preferably mobile phone and the police officer shall without delay forward such recording to the District Magistrate, Sub-divisional Magistrate or Judicial Magistrate of the first class.
 
-Section 106. When search warrant may be issued.
-(1) Where any Court has reason to believe that a person to whom a summons or order under section 94 or a requisition under section 95 has been, or might be, addressed, will not or would not produce the document or thing as required by such summons or requisition, or where such document or thing is not known to the Court to be in the possession of any person, or where the Court considers that the purposes of any inquiry, trial or other proceeding under this Sanhita will be served by a general search or inspection, it may issue a search warrant.
+Section 106. Power of police officer to seize certain property.
+(1) Any police officer may seize any property which may be alleged or suspected to have been stolen, or which may be found under circumstances which create suspicion of the commission of any offence.
+(2) Such police officer, if subordinate to the officer in charge of a police station, shall forthwith report the seizure to that officer.
+(3) Every police officer acting under sub-section (1) shall forthwith report the seizure to the Magistrate having jurisdiction. (Corresponds to section 102 of the repealed CrPC, 1973.)
 
-CHAPTER XXXVIII — ATTACHMENT AND FORFEITURE OF PROPERTY
+Section 107. Attachment, forfeiture or restoration of property.
+Where a police officer making an investigation has reason to believe that any property is derived or obtained, directly or indirectly, as a result of a criminal activity or from the commission of any offence, he may, with the approval of the Superintendent of Police or Commissioner of Police, make an application to the Court or the Magistrate exercising jurisdiction to take cognizance of the offence or commit for trial or try the case, for the attachment of such property. After a 14-day show-cause notice (or an interim ex parte order where notice would defeat the object of attachment), confirmed proceeds of crime may be directed to be distributed rateably to affected persons by the District Magistrate within sixty days, and any unclaimed or surplus proceeds shall stand forfeited to the Government.
 
-Section 490. Attachment of property.
-Where a person has been declared as a proclaimed offender under section 84 and the Court is satisfied that the said person is in possession of any property, such Court may order attachment of the whole or any part of such property.
+CHAPTER XXXV — PROVISIONS AS TO BAIL AND BONDS
+
+Section 490. Deposit instead of recognizance.
+When any person is required by any Court or officer to execute a bond or bail bond, such Court or officer may, except in the case of a bond for good behaviour, permit him to deposit a sum of money or Government promissory notes to such amount as the Court or officer may fix in lieu of executing such bond. (Corresponds to section 445 of the repealed CrPC, 1973.)

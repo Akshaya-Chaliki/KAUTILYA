@@ -1,0 +1,168 @@
+{
+  "captured_at": "2026-12-11T04:03:22.670Z",
+  "viewport": {
+    "width": 1440,
+    "height": 1000
+  },
+  "data": "Synthetic documentation session; isolated temporary databases",
+  "images": [
+    {
+      "file": "01-landing.png",
+      "role": "public",
+      "captured_at": "2026-12-11T04:03:59.021Z"
+    },
+    {
+      "file": "02-login.png",
+      "role": "public",
+      "captured_at": "2026-12-11T04:04:15.625Z"
+    },
+    {
+      "file": "03-two-factor-enrollment.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:33.853Z"
+    },
+    {
+      "file": "04-cases-intake.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:35.816Z"
+    },
+    {
+      "file": "05-import-records.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:37.316Z"
+    },
+    {
+      "file": "06-alert-queue.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:39.921Z"
+    },
+    {
+      "file": "07-money-flow.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:42.617Z"
+    },
+    {
+      "file": "08-fund-replay.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:44.571Z"
+    },
+    {
+      "file": "09-network-timeline.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:46.397Z"
+    },
+    {
+      "file": "10-geographic-view.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:48.232Z"
+    },
+    {
+      "file": "11-nexus-correlation.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:51.838Z"
+    },
+    {
+      "file": "12-nexus-advisory.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:53.262Z"
+    },
+    {
+      "file": "13-copilot.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:55.271Z"
+    },
+    {
+      "file": "14-legal-references.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:57.186Z"
+    },
+    {
+      "file": "15-crypto-watchlist.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:04:59.022Z"
+    },
+    {
+      "file": "16-refund-attribution.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:05:00.900Z"
+    },
+    {
+      "file": "17-agent-workflow.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:05:02.744Z"
+    },
+    {
+      "file": "18-evidence-audit.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:05:04.625Z"
+    },
+    {
+      "file": "19-freeze-proposal.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:05:06.878Z"
+    },
+    {
+      "file": "20-submitted-request.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:05:09.194Z"
+    },
+    {
+      "file": "21-supervisor-dashboard.png",
+      "role": "supervisor",
+      "captured_at": "2026-12-11T04:05:12.664Z"
+    },
+    {
+      "file": "22-supervisor-review.png",
+      "role": "supervisor",
+      "captured_at": "2026-12-11T04:05:16.308Z"
+    },
+    {
+      "file": "23-signed-dispatched.png",
+      "role": "supervisor",
+      "captured_at": "2026-12-11T04:05:25.915Z"
+    },
+    {
+      "file": "24-signed-letter-preview.png",
+      "role": "supervisor",
+      "captured_at": "2026-12-11T04:05:27.626Z"
+    },
+    {
+      "file": "25-bank-confirmation.png",
+      "role": "supervisor",
+      "captured_at": "2026-12-11T04:05:29.586Z"
+    },
+    {
+      "file": "26-confirmed-hold.png",
+      "role": "supervisor",
+      "captured_at": "2026-12-11T04:05:31.879Z"
+    },
+    {
+      "file": "27-what-if.png",
+      "role": "supervisor",
+      "captured_at": "2026-12-11T04:05:33.979Z"
+    },
+    {
+      "file": "28-original-sources.png",
+      "role": "supervisor",
+      "captured_at": "2026-12-11T04:05:36.469Z"
+    },
+    {
+      "file": "29-dark-theme.png",
+      "role": "supervisor",
+      "captured_at": "2026-12-11T04:05:38.057Z"
+    },
+    {
+      "file": "30-viewer-role.png",
+      "role": "viewer",
+      "captured_at": "2026-12-11T04:05:43.197Z"
+    },
+    {
+      "file": "31-command-palette.png",
+      "role": "investigator",
+      "captured_at": "2026-12-11T04:05:44.692Z"
+    }
+  ],
+  "errors": [],
+  "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+  "request_id": "FRQ-ADB5D2CD"
+}

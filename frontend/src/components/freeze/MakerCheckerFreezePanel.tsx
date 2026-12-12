@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { BankConfirmationForm } from "./BankConfirmationForm";
 import {
   Activity,
   AlertTriangle,
-  ArrowDown,
   ArrowRight,
   Building2,
   CheckCircle2,
@@ -33,9 +33,11 @@ import {
   dispatchFreezeRequest,
   downloadFreezeRequestLetterPdf,
   extractApiError,
+  extractVerificationChecks,
   getFreezeRequestDetail,
   listFreezeRequests,
   rejectFreezeRequest,
+  resumeFreezeRequestSigning,
   returnFreezeRequest,
   startFreezeRequestReview,
   submitFreezeRequest,
@@ -47,6 +49,7 @@ import type {
   FreezeRequestItem,
   FreezeRequestStatus,
   Role,
+  VerificationCheckItem,
 } from "../../api/types";
 import {
   formatIstTimestamp,
@@ -65,9 +68,99 @@ import {
 interface MakerCheckerFreezePanelProps {
   caseId: string;
   candidates: FreezeItem[];
+  approvedAccounts?: string[];
   role: Role;
+  actorName?: string;
   currentUsername?: string;
-  onWorkflowUpdated?: () => Promise<void> | void;
+  onWorkflowUpdated?: (updatedCaseId?: string) => Promise<void> | void;
+  onSwitchToCase?: (caseId: string) => Promise<void> | void;
+  onAwaitingReviewCountChange?: (count: number) => void;
+}
+
+const VERIFICATION_CHECK_DEFS: { name: string; defaultDetail: string }[] = [
+  {
+    name: "Different maker and checker",
+    defaultDetail: "Ensures an independent supervisor signs off on submissions.",
+  },
+  {
+    name: "Sealed snapshot hash",
+    defaultDetail: "Verifies SHA-256 integrity of the submission snapshot.",
+  },
+  {
+    name: "Case unchanged",
+    defaultDetail: "Confirms live case state matches submission fingerprint.",
+  },
+  {
+    name: "Money conservation",
+    defaultDetail: "Verifies victim outflow equals exited plus held balances.",
+  },
+  {
+    name: "Audit chain",
+    defaultDetail: "Confirms tamper-evident SHA-256 hash chain integrity.",
+  },
+  {
+    name: "Merkle root",
+    defaultDetail: "Recomputes Merkle tree root across case evidence leaves.",
+  },
+  {
+    name: "Investigator checklist",
+    defaultDetail: "Confirms all 3 investigator custody attestations.",
+  },
+];
+
+type VerificationUiRow = {
+  name: string;
+  state: "pass" | "fail" | "pending";
+  detail: string;
+};
+
+function buildVerificationRows(
+  req: FreezeRequestItem,
+  isOwnSubmission: boolean,
+  serverChecks?: VerificationCheckItem[] | null
+): VerificationUiRow[] {
+  const effectiveServer = serverChecks ?? req.verification ?? null;
+  if (effectiveServer && effectiveServer.length > 0) {
+    return effectiveServer.map((chk) => ({
+      name: chk.name,
+      state: chk.passed ? "pass" : "fail",
+      detail: chk.detail,
+    }));
+  }
+  return VERIFICATION_CHECK_DEFS.map((def) => {
+    if (def.name === "Different maker and checker" && isOwnSubmission) {
+      return {
+        name: def.name,
+        state: "fail",
+        detail: `Maker '${req.created_by}' cannot approve own submission.`,
+      };
+    }
+    if (def.name === "Sealed snapshot hash" && req.snapshot_hash) {
+      return {
+        name: def.name,
+        state: "pending",
+        detail: `Sealed SHA-256 ${req.snapshot_hash.slice(0, 12)}… awaiting check.`,
+      };
+    }
+    if (def.name === "Investigator checklist") {
+      const ok =
+        req.checklist.conservation_passed &&
+        req.checklist.evidence_verified &&
+        req.checklist.legal_basis_attached;
+      return {
+        name: def.name,
+        state: ok ? "pending" : "fail",
+        detail: ok
+          ? "3 of 3 investigator custody checks attested."
+          : "One or more investigator custody checks are unchecked.",
+      };
+    }
+    return {
+      name: def.name,
+      state: "pending",
+      detail: def.defaultDetail,
+    };
+  });
 }
 
 const NOTE_TEMPLATES = [
@@ -95,9 +188,10 @@ const QUEUE_FILTERS: {
     },
     {
       key: "signed",
-      label: "Signed or sent",
+      label: "Signed / sent",
       statuses: [
         "APPROVED",
+        "SIGNING_FAILED",
         "LETTERS_SIGNED",
         "DISPATCHED",
         "HOLD_ACTIVE",
@@ -106,7 +200,7 @@ const QUEUE_FILTERS: {
     },
     {
       key: "closed",
-      label: "Closed or returned",
+      label: "Closed",
       statuses: ["REJECTED", "EXPIRED", "RETURNED_FOR_CHANGES", "DRAFT"],
     },
   ];
@@ -120,6 +214,8 @@ function statusChipClass(status: FreezeRequestStatus): string {
     case "DISPATCHED":
     case "EXTENDED":
       return "k-chip-accent";
+    case "SIGNING_FAILED":
+      return "k-chip-danger";
     case "SUBMITTED":
     case "UNDER_REVIEW":
     case "RETURNED_FOR_CHANGES":
@@ -143,9 +239,6 @@ function triggerPdfDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/**
- * Compact 0h -> 24h recovery decay sparkline embedded inside the sealed snapshot.
- */
 const SnapshotWhatIfSparkline: React.FC<{
   curve: {
     delay_hours: number;
@@ -155,10 +248,10 @@ const SnapshotWhatIfSparkline: React.FC<{
   }[];
 }> = ({ curve }) => {
   if (!curve || curve.length < 2) return null;
-  const width = 360;
-  const height = 56;
-  const padX = 8;
-  const padY = 8;
+  const width = 340;
+  const height = 48;
+  const padX = 6;
+  const padY = 6;
   const maxRec = Math.max(...curve.map((c) => c.recoverable), 1);
   const maxHours = Math.max(...curve.map((c) => c.delay_hours), 24);
 
@@ -186,9 +279,9 @@ const SnapshotWhatIfSparkline: React.FC<{
             className="w-3.5 h-3.5 text-[var(--violet)]"
             aria-hidden="true"
           />
-          <span>Golden-hour decay snapshot (0h → 24h)</span>
+          <span>Delay decay (0h → 24h)</span>
         </span>
-        <span className="tabular-nums text-[var(--ink-muted)]">
+        <span className="tabular-nums text-[var(--ink-muted)] font-mono text-[10px]">
           0h:{" "}
           <strong className="text-[var(--verified-text)]">
             {formatINR(startRec)}
@@ -201,13 +294,13 @@ const SnapshotWhatIfSparkline: React.FC<{
       </div>
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full h-12 overflow-visible"
+        className="w-full h-11 overflow-visible"
         role="img"
         aria-label="Snapshot What-If recovery decay curve"
       >
         <defs>
           <linearGradient id="mcDecayFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--violet)" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="var(--violet)" stopOpacity="0.24" />
             <stop offset="100%" stopColor="var(--violet)" stopOpacity="0.02" />
           </linearGradient>
         </defs>
@@ -244,11 +337,6 @@ const SnapshotWhatIfSparkline: React.FC<{
           />
         ))}
       </svg>
-      <div className="flex justify-between text-[10px] tabular-nums text-[var(--ink-muted)] px-0.5">
-        {curve.map((pt) => (
-          <span key={pt.delay_hours}>{pt.delay_hours}h</span>
-        ))}
-      </div>
     </div>
   );
 };
@@ -261,12 +349,15 @@ export const MakerCheckerFreezePanel: React.FC<
   role,
   currentUsername = "",
   onWorkflowUpdated,
+  onSwitchToCase,
+  onAwaitingReviewCountChange,
 }) => {
     const isViewer = role === "viewer";
     const isInvestigator = role === "investigator";
     const isSupervisor = role === "supervisor";
 
     const [requests, setRequests] = useState<FreezeRequestItem[]>([]);
+    const [showOtherHistory, setShowOtherHistory] = useState(false);
     const [alertThresholdMin, setAlertThresholdMin] = useState<number>(30);
     const [statutoryNote, setStatutoryNote] = useState<string>(
       "90-day hold window with 15-day prior SHO notice — verify with a legal source."
@@ -274,11 +365,13 @@ export const MakerCheckerFreezePanel: React.FC<
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [selectedDetail, setSelectedDetail] =
       useState<FreezeRequestItem | null>(null);
+    const [verificationByReqId, setVerificationByReqId] = useState<
+      Record<string, VerificationCheckItem[]>
+    >({});
     const [loading, setLoading] = useState(false);
     const [busyAction, setBusyAction] = useState<string | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    // Investigator / Draft form state
     const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
     const [showSupervisorCreateForm, setShowSupervisorCreateForm] =
       useState(false);
@@ -292,12 +385,8 @@ export const MakerCheckerFreezePanel: React.FC<
       legal_basis_attached: true,
     });
 
-    // Supervisor review & dispatch inputs
     const [reviewReason, setReviewReason] = useState("");
-    const [autoDispatchOnApprove, setAutoDispatchOnApprove] = useState(false);
-    const [dispatchChannel, setDispatchChannel] = useState(
-      "official_nodal_portal"
-    );
+    const [dispatchChannel, setDispatchChannel] = useState("local_outbox");
     const [dispatchRef, setDispatchRef] = useState("");
 
     useEffect(() => {
@@ -310,28 +399,48 @@ export const MakerCheckerFreezePanel: React.FC<
         try {
           const res = await listFreezeRequests();
           const sorted = [...res.items].sort((a, b) => {
+            const aMatch = a.case_id === caseId ? 0 : 1;
+            const bMatch = b.case_id === caseId ? 0 : 1;
+            if (aMatch !== bMatch) return aMatch - bMatch;
             const aPending =
               a.status === "SUBMITTED" || a.status === "UNDER_REVIEW" ? 0 : 1;
             const bPending =
               b.status === "SUBMITTED" || b.status === "UNDER_REVIEW" ? 0 : 1;
             if (aPending !== bPending) return aPending - bPending;
-            const aMatch = a.case_id === caseId ? 0 : 1;
-            const bMatch = b.case_id === caseId ? 0 : 1;
-            if (aMatch !== bMatch) return aMatch - bMatch;
             return b.updated_at.localeCompare(a.updated_at);
           });
           setRequests(sorted);
           setAlertThresholdMin(res.review_alert_threshold_minutes);
           setStatutoryNote(res.statutory_hold_note);
+
+          const hasCurrentCaseItem = sorted.some((i) => i.case_id === caseId);
+          const keepSelected =
+            selectedId && sorted.some((i) => i.id === selectedId);
+
+          const firstPendingCrossCase = sorted.find(
+            (i) =>
+              i.status === "SUBMITTED" ||
+              i.status === "UNDER_REVIEW" ||
+              i.status === "LETTERS_SIGNED"
+          );
           const targetId =
             preferId ??
-            (selectedId && sorted.some((i) => i.id === selectedId)
+            (keepSelected
               ? selectedId
-              : sorted[0]?.id ?? null);
+              : hasCurrentCaseItem
+                ? sorted.find((i) => i.case_id === caseId)?.id ?? null
+                : firstPendingCrossCase?.id ?? sorted[0]?.id ?? null);
+
           setSelectedId(targetId);
           if (targetId) {
             const detail = await getFreezeRequestDetail(targetId);
             setSelectedDetail(detail);
+            if (detail.verification && detail.verification.length > 0) {
+              setVerificationByReqId((prev) => ({
+                ...prev,
+                [detail.id]: detail.verification!,
+              }));
+            }
           } else {
             setSelectedDetail(null);
           }
@@ -382,7 +491,7 @@ export const MakerCheckerFreezePanel: React.FC<
       for (const c of chosen) {
         total += c.balance;
         const ent = getEntityDisplay(c.account_id, role);
-        banks.add(ent.bankName ?? "Financial Institution");
+        banks.add(ent.bankName ?? "Unmapped Institution");
       }
       return {
         accountCount: chosen.length,
@@ -418,7 +527,7 @@ export const MakerCheckerFreezePanel: React.FC<
           tone: "info",
         });
         await loadList(saved.id);
-        await onWorkflowUpdated?.();
+        await onWorkflowUpdated?.(saved.case_id);
       } catch (err) {
         setErrorMsg(extractApiError(err));
       } finally {
@@ -466,7 +575,7 @@ export const MakerCheckerFreezePanel: React.FC<
           tone: "success",
         });
         await loadList(submitted.id);
-        await onWorkflowUpdated?.();
+        await onWorkflowUpdated?.(submitted.case_id);
       } catch (err) {
         setErrorMsg(extractApiError(err));
       } finally {
@@ -489,7 +598,7 @@ export const MakerCheckerFreezePanel: React.FC<
         const updated = await startFreezeRequestReview(reqId);
         setSelectedDetail(updated);
         await loadList(updated.id);
-        await onWorkflowUpdated?.();
+        await onWorkflowUpdated?.(updated.case_id);
       } catch (err) {
         setErrorMsg(extractApiError(err));
       } finally {
@@ -502,42 +611,38 @@ export const MakerCheckerFreezePanel: React.FC<
     ) => {
       if (!selectedDetail) return;
       const trimmed = reviewReason.trim();
-      if (!trimmed) {
+      if (decision !== "approve" && !trimmed) {
         setErrorMsg(
-          "Enter a brief verification reason before recording Approve, Return, or Reject."
+          "Enter a brief reason before returning or rejecting a freeze request."
         );
         return;
       }
       setBusyAction(decision);
       setErrorMsg(null);
       try {
-        let current = selectedDetail;
-        if (current.status === "SUBMITTED") {
-          current = await startFreezeRequestReview(current.id);
-        }
-        let updated =
-          decision === "approve"
-            ? await approveFreezeRequest(current.id, trimmed)
-            : decision === "return"
+        let updated: FreezeRequestItem;
+        if (decision === "approve") {
+          updated = await approveFreezeRequest(selectedDetail.id, trimmed, {
+            autoDispatch: true,
+            dispatchChannel: "local_outbox",
+            dispatchReference:
+              dispatchRef.trim() || `AUTO-${selectedDetail.id}`,
+          });
+          if (updated.verification && updated.verification.length > 0) {
+            setVerificationByReqId((prev) => ({
+              ...prev,
+              [updated.id]: updated.verification!,
+            }));
+          }
+        } else {
+          let current = selectedDetail;
+          if (current.status === "SUBMITTED") {
+            current = await startFreezeRequestReview(current.id);
+          }
+          updated =
+            decision === "return"
               ? await returnFreezeRequest(current.id, trimmed)
               : await rejectFreezeRequest(current.id, trimmed);
-
-        let dispatchedImmediately = false;
-        if (
-          decision === "approve" &&
-          autoDispatchOnApprove &&
-          updated.status === "LETTERS_SIGNED"
-        ) {
-          try {
-            updated = await dispatchFreezeRequest(updated.id, {
-              channel: dispatchChannel,
-              reference: dispatchRef.trim() || "SUPERVISED-NODAL-OUTBOX",
-              reason: `${trimmed} (Staged to Nodal Outbox upon sign-off)`,
-            });
-            dispatchedImmediately = true;
-          } catch {
-            // Keep the approval intact even if immediate dispatch fails
-          }
         }
 
         setReviewReason("");
@@ -546,9 +651,9 @@ export const MakerCheckerFreezePanel: React.FC<
         emitToast({
           title:
             decision === "approve"
-              ? dispatchedImmediately
-                ? "Approved, signed & dispatched to Nodal Outbox"
-                : "Freeze request approved & letters signed"
+              ? updated.status === "DISPATCHED"
+                ? "Dispatched to local outbox, bank confirmation pending"
+                : "Approved & letters signed; dispatch retry needed"
               : decision === "return"
                 ? "Returned to Investigator for changes"
                 : "Freeze request rejected",
@@ -556,9 +661,42 @@ export const MakerCheckerFreezePanel: React.FC<
           tone: decision === "approve" ? "success" : "info",
         });
         await loadList(updated.id);
-        await onWorkflowUpdated?.();
+        await onWorkflowUpdated?.(updated.case_id);
+      } catch (err) {
+        const failedChecks = extractVerificationChecks(err);
+        if (failedChecks && selectedDetail) {
+          setVerificationByReqId((prev) => ({
+            ...prev,
+            [selectedDetail.id]: failedChecks,
+          }));
+        }
+        setErrorMsg(extractApiError(err));
+      } finally {
+        setBusyAction(null);
+      }
+    };
+
+    const handleResumeSigning = async () => {
+      if (!selectedDetail || role !== "supervisor" || isOwnSubmission) return;
+      setBusyAction("resume-signing");
+      setErrorMsg(null);
+      try {
+        const updated = await resumeFreezeRequestSigning(selectedDetail.id, reviewReason.trim(), {
+          autoDispatch: true,
+          dispatchChannel: "local_outbox",
+          dispatchReference: dispatchRef.trim() || `AUTO-${selectedDetail.id}`,
+        });
+        setSelectedDetail(updated);
+        emitToast({
+          title: updated.status === "DISPATCHED" ? "Signing resumed; local outbox ready" : "Signing resumed",
+          detail: `${updated.id} → ${updated.status}`,
+          tone: "info",
+        });
+        await loadList(updated.id);
+        await onWorkflowUpdated?.(updated.case_id);
       } catch (err) {
         setErrorMsg(extractApiError(err));
+        await loadList(selectedDetail.id);
       } finally {
         setBusyAction(null);
       }
@@ -582,7 +720,7 @@ export const MakerCheckerFreezePanel: React.FC<
           tone: "success",
         });
         await loadList(updated.id);
-        await onWorkflowUpdated?.();
+        await onWorkflowUpdated?.(updated.case_id);
       } catch (err) {
         setErrorMsg(extractApiError(err));
       } finally {
@@ -639,16 +777,35 @@ export const MakerCheckerFreezePanel: React.FC<
     const visibleRequests = filterStatuses
       ? requests.filter((r) => filterStatuses.includes(r.status))
       : requests;
+    const isPendingStatus = (st: string) =>
+      st === "SUBMITTED" || st === "UNDER_REVIEW" || st === "LETTERS_SIGNED";
+    const displayedRequests = showOtherHistory
+      ? visibleRequests
+      : visibleRequests.filter(
+        (r) =>
+          r.case_id === caseId ||
+          isPendingStatus(r.status) ||
+          (selectedDetail !== null && r.id === selectedDetail.id)
+      );
+    const displayedIds = new Set(displayedRequests.map((r) => r.id));
+    const otherClosedRequests = visibleRequests.filter(
+      (r) => !displayedIds.has(r.id)
+    );
 
     const awaitingReviewCount = useMemo(
       () =>
         requests.filter(
-          (r) => r.status === "SUBMITTED" || r.status === "UNDER_REVIEW"
+          (r) =>
+            r.case_id === caseId &&
+            (r.status === "SUBMITTED" || r.status === "UNDER_REVIEW")
         ).length,
-      [requests]
+      [requests, caseId]
     );
 
-    // Horizontal 4-step custody tracker derived strictly from recorded events
+    useEffect(() => {
+      onAwaitingReviewCountChange?.(awaitingReviewCount);
+    }, [awaitingReviewCount, onAwaitingReviewCountChange]);
+
     const custodySteps: StatusStepItem[] = (() => {
       const d = selectedDetail;
       if (!d) return [];
@@ -660,8 +817,8 @@ export const MakerCheckerFreezePanel: React.FC<
         "EXPIRED",
       ].includes(status);
       const approved =
-        dispatched || ["APPROVED", "LETTERS_SIGNED"].includes(status);
-      const signed = d.signed_letters.length > 0;
+        dispatched || ["APPROVED", "SIGNING_FAILED", "LETTERS_SIGNED"].includes(status);
+      const signed = dispatched || status === "LETTERS_SIGNED";
       const submitted = !["DRAFT", "RETURNED_FOR_CHANGES"].includes(status);
       const step = (
         id: string,
@@ -689,7 +846,7 @@ export const MakerCheckerFreezePanel: React.FC<
           "Maker",
           submitted ? "done" : "active",
           "SUBMITTED",
-          submitted ? "Snapshot sealed" : "Draft in progress"
+          submitted ? "Snapshot sealed" : "Drafting"
         ),
         status === "REJECTED"
           ? step("checker", "Checker", "blocked", "REJECTED", "Rejected")
@@ -698,54 +855,90 @@ export const MakerCheckerFreezePanel: React.FC<
             "Checker",
             approved ? "done" : submitted ? "gate" : "pending",
             "APPROVED",
-            approved ? "Verified & approved" : "Awaiting second officer"
+            approved ? "Review approved" : "Awaiting supervisor"
           ),
         step(
           "pkcs7",
-          "PKCS#7 sign",
-          signed ? "done" : "pending",
+          "PKCS#7",
+          status === "SIGNING_FAILED" ? "blocked" : signed ? "done" : "pending",
           "LETTERS_SIGNED",
-          signed ? `${d.signed_letters.length} letter(s) signed` : "After approval"
+          status === "SIGNING_FAILED" ? "Interrupted; resume required" : signed ? `${d.signed_letters.length} letter(s)` : "After approval"
         ),
         step(
           "dispatch",
-          "Dispatch",
+          "Outbox",
           dispatched ? "done" : "pending",
           "DISPATCHED",
-          dispatched ? "Sent to bank nodal" : "Not dispatched"
+          dispatched ? "Queued locally" : "Not dispatched"
+        ),
+        step(
+          "confirm",
+          "Bank Ack",
+          ["HOLD_ACTIVE", "EXTENDED", "EXPIRED"].includes(status)
+            ? "done"
+            : status === "DISPATCHED"
+              ? "gate"
+              : "pending",
+          "HOLD_ACTIVE",
+          ["HOLD_ACTIVE", "EXTENDED", "EXPIRED"].includes(status)
+            ? "Hold active"
+            : status === "DISPATCHED"
+              ? "Confirmation pending"
+              : "After dispatch"
         ),
       ];
     })();
 
+    const verificationRows = selectedDetail
+      ? buildVerificationRows(
+        selectedDetail,
+        isOwnSubmission,
+        verificationByReqId[selectedDetail.id]
+      )
+      : [];
+    const passedChecksCount = verificationRows.filter(
+      (c) => c.state === "pass"
+    ).length;
+
     return (
       <div
         data-testid="maker-checker-panel"
-        className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] overflow-hidden tabular-nums"
+        className="rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)] overflow-hidden tabular-nums"
       >
-        {/* 1. Two-Key Separation Header & Role Authority Bar */}
-        <div className="border-b border-[var(--hairline)] px-4 py-4 space-y-3.5">
+        {/* 1. Compact Dual-Control Governance Header */}
+        <div className="border-b border-[var(--hairline)] px-4 py-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5">
+            <div className="space-y-0.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-[15px] font-semibold text-[var(--ink)]">
                   Two-person freeze governance
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-[var(--r-input)] bg-[var(--violet-tint)] px-2 py-0.5 text-[11px] font-medium text-[var(--violet)]">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--violet-border-30)] bg-[var(--violet-tint)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--violet)]">
                   <Fingerprint className="w-3 h-3" aria-hidden="true" />
-                  <span>Dual-key cryptographic sign-off</span>
+                  <span>Dual-key Maker–Checker</span>
                 </span>
+                {isInvestigator && (
+                  <span className="rounded-full border border-[var(--info-rule)] bg-[var(--info-tint)] px-2 py-0.5 text-[11px] font-medium text-[var(--info-text)]">
+                    Your desk: Key 1 (Maker)
+                  </span>
+                )}
+                {isSupervisor && (
+                  <span className="rounded-full border border-[var(--verified-rule)] bg-[var(--verified-tint)] px-2 py-0.5 text-[11px] font-medium text-[var(--verified-text)]">
+                    Your desk: Key 2 (Checker)
+                  </span>
+                )}
               </div>
               <p className="text-[12px] text-[var(--ink-muted)]">
-                Strict separation of duties: an Investigator seals the forensic
-                evidence; an independent Supervisor verifies and signs bank
-                letters. {statutoryNote}
+                Investigator seals the evidence snapshot; an independent
+                Supervisor runs 7 cryptographic checks, signs PKCS#7 letters, and
+                records bank acknowledgment. {statutoryNote}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1 text-[12px] text-[var(--ink-muted)]">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1 text-[11px] font-mono text-[var(--ink-muted)]">
                 <Clock className="w-3.5 h-3.5 text-[var(--violet)]" />
-                <span>Review SLA: {alertThresholdMin}m</span>
+                <span>SLA {alertThresholdMin}m</span>
               </span>
               {isSupervisor && (
                 <button
@@ -763,109 +956,82 @@ export const MakerCheckerFreezePanel: React.FC<
             </div>
           </div>
 
-          {/* Unmistakable Role-Wall Diagram: Key 1 (Investigator) -> SHA-256 Seal -> Key 2 (Supervisor) */}
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-stretch gap-2.5">
-            {/* KEY 1: INVESTIGATOR (MAKER) */}
+          {/* Clean 4-Step Governance Flow Rail */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
             <div
-              className={`rounded-[var(--r-panel)] border px-3.5 py-2.5 flex items-start justify-between gap-3 transition-colors ${isInvestigator
-                ? "border-[var(--violet)] bg-[var(--violet-tint)]/45"
+              className={`rounded-[var(--r-input)] border px-3 py-2 flex items-center gap-2.5 ${isInvestigator
+                ? "border-[var(--violet-border-30)] bg-[var(--violet-tint)]/60"
                 : "border-[var(--hairline)] bg-[var(--paper)]"
                 }`}
             >
-              <div className="flex items-start gap-2.5 min-w-0">
-                <span
-                  className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${isInvestigator
-                    ? "bg-[var(--violet)] text-[var(--on-violet)]"
-                    : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] border border-[var(--hairline)]"
-                    }`}
-                >
-                  1
-                </span>
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                    <span className="font-semibold text-[var(--ink)]">
-                      Key 1 · Investigator (Maker)
-                    </span>
-                    {isInvestigator ? (
-                      <span className="rounded-[var(--r-input)] bg-[var(--violet)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--on-violet)]">
-                        Active desk
-                      </span>
-                    ) : (
-                      <span className="rounded-[var(--r-input)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--ink-muted)]">
-                        Prepares warrant
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 text-[11px] text-[var(--ink-muted)]">
-                    <span>• Select accounts</span>
-                    <span>• Confirm 3 checks</span>
-                    <span>• Seal SHA-256 snapshot</span>
-                  </div>
-                </div>
-              </div>
-              {!isInvestigator && (
-                <span className="shrink-0 inline-flex items-center gap-1 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-medium text-[var(--ink-muted)]">
-                  <UserCheck className="w-3 h-3" aria-hidden="true" />
-                  <span>Maker step</span>
-                </span>
-              )}
-            </div>
-
-            {/* CRYPTOGRAPHIC HANDOFF CONNECTOR */}
-            <div
-              aria-hidden="true"
-              className="hidden lg:flex flex-col items-center justify-center px-1 text-[10px] font-mono text-[var(--ink-muted)]"
-            >
-              <span className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2 py-1 text-[var(--violet)] font-semibold">
-                SHA-256 Lock
+              <span
+                className={`h-5 w-5 rounded-full flex items-center justify-center font-mono text-[10px] font-bold shrink-0 ${isInvestigator
+                  ? "bg-[var(--violet)] text-[var(--on-violet)]"
+                  : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]"
+                  }`}
+              >
+                1
               </span>
-              <ArrowRight className="w-3.5 h-3.5 mt-1 text-[var(--ink-muted)]" />
+              <div className="min-w-0">
+                <div className="font-semibold text-[var(--ink)] truncate">
+                  Investigator seals
+                </div>
+                <div className="text-[10px] text-[var(--ink-muted)] truncate">
+                  Accounts + 3 checks + SHA-256
+                </div>
+              </div>
             </div>
 
-            {/* KEY 2: SUPERVISOR (CHECKER) */}
             <div
-              className={`rounded-[var(--r-panel)] border px-3.5 py-2.5 flex items-start justify-between gap-3 transition-colors ${isSupervisor
-                ? "border-[var(--violet)] bg-[var(--violet-tint)]/45"
+              className={`rounded-[var(--r-input)] border px-3 py-2 flex items-center gap-2.5 ${isSupervisor
+                ? "border-[var(--violet-border-30)] bg-[var(--violet-tint)]/60"
                 : "border-[var(--hairline)] bg-[var(--paper)]"
                 }`}
             >
-              <div className="flex items-start gap-2.5 min-w-0">
-                <span
-                  className={`mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${isSupervisor
-                    ? "bg-[var(--violet)] text-[var(--on-violet)]"
-                    : "bg-[var(--surface-subtle)] text-[var(--ink-muted)] border border-[var(--hairline)]"
-                    }`}
-                >
-                  2
-                </span>
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                    <span className="font-semibold text-[var(--ink)]">
-                      Key 2 · Supervisor (Checker)
-                    </span>
-                    {isSupervisor ? (
-                      <span className="rounded-[var(--r-input)] bg-[var(--violet)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--on-violet)]">
-                        Active desk
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-[var(--r-input)] bg-[var(--gate-tint)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--gate-text)]">
-                        <Lock className="w-2.5 h-2.5" aria-hidden="true" />
-                        <span>Locked for Investigator</span>
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 text-[11px] text-[var(--ink-muted)]">
-                    <span>• Verify snapshot</span>
-                    <span>• Sign PKCS#7 letters</span>
-                    <span>• Dispatch to bank</span>
-                  </div>
+              <span
+                className={`h-5 w-5 rounded-full flex items-center justify-center font-mono text-[10px] font-bold shrink-0 ${isSupervisor
+                  ? "bg-[var(--violet)] text-[var(--on-violet)]"
+                  : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]"
+                  }`}
+              >
+                2
+              </span>
+              <div className="min-w-0">
+                <div className="font-semibold text-[var(--ink)] truncate">
+                  Peer Supervisor checks
+                </div>
+                <div className="text-[10px] text-[var(--ink-muted)] truncate">
+                  7 integrity &amp; SoD gates
                 </div>
               </div>
-              {isSupervisor && awaitingReviewCount > 0 && (
-                <span className="shrink-0 inline-flex items-center gap-1 rounded-[var(--r-input)] bg-[var(--gate-tint)] border border-[var(--gate-rule)] px-2 py-0.5 text-[10px] font-semibold text-[var(--gate-text)]">
-                  {awaitingReviewCount} awaiting sign-off
-                </span>
-              )}
+            </div>
+
+            <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-3 py-2 flex items-center gap-2.5">
+              <span className="h-5 w-5 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-muted)] flex items-center justify-center font-mono text-[10px] font-bold shrink-0">
+                3
+              </span>
+              <div className="min-w-0">
+                <div className="font-semibold text-[var(--ink)] truncate">
+                  PKCS#7 sign &amp; outbox
+                </div>
+                <div className="text-[10px] text-[var(--ink-muted)] truncate">
+                  Bank letters queued locally
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-3 py-2 flex items-center gap-2.5">
+              <span className="h-5 w-5 rounded-full bg-[var(--surface-subtle)] text-[var(--ink-muted)] flex items-center justify-center font-mono text-[10px] font-bold shrink-0">
+                4
+              </span>
+              <div className="min-w-0">
+                <div className="font-semibold text-[var(--ink)] truncate">
+                  Bank ack activates hold
+                </div>
+                <div className="text-[10px] text-[var(--ink-muted)] truncate">
+                  Upload PDF ref → HOLD_ACTIVE
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -881,278 +1047,273 @@ export const MakerCheckerFreezePanel: React.FC<
           </div>
         )}
 
-        {/* 2. INVESTIGATOR WARRANT BUILDER (front-and-center for Maker, optional toggle for Supervisor) */}
+        {/* 2. Compact 2-Column Investigator Warrant Composer */}
         {(isInvestigator || (isSupervisor && showSupervisorCreateForm)) &&
           candidates.length > 0 && (
             <form
               data-testid="mc-submit-form"
               onSubmit={(e) => void handleSubmitForApproval(e)}
-              className="border-b border-[var(--hairline)] bg-[var(--paper)]/70 p-4 space-y-3.5"
+              className="border-b border-[var(--hairline)] bg-[var(--paper)]/75 p-4 space-y-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink)]">
-                    <span>
-                      {editingDraftId
-                        ? `Revising returned request ${editingDraftId}`
-                        : "Step 1 · Assemble freeze warrant package"}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13px] font-semibold text-[var(--ink)]">
+                    {editingDraftId
+                      ? `Revising returned request ${editingDraftId}`
+                      : "Step 1 · Assemble freeze warrant package"}
+                  </span>
+                  {editingDraftId && (
+                    <span className="rounded-[4px] px-2 py-0.5 text-[11px] font-medium k-chip-warning">
+                      Revision
                     </span>
-                    {editingDraftId && (
-                      <span className="rounded-[var(--r-input)] px-2 py-0.5 text-[11px] font-medium k-chip-warning">
-                        Revision
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[12px] text-[var(--ink-muted)]">
-                    Pick target accounts, add a brief justification, and confirm
-                    all 3 checks before sending to a Supervisor.
-                  </p>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                  <span className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-1 text-[var(--ink)]">
-                    {selectedPreviewStats.accountCount}/{candidates.length}{" "}
-                    accounts
+                  <span className="rounded-[4px] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5 text-[var(--ink-muted)]">
+                    <strong className="text-[var(--ink)]">
+                      {selectedPreviewStats.accountCount}/{candidates.length}
+                    </strong>{" "}
+                    accts · {selectedPreviewStats.bankCount} banks
                   </span>
-                  <span className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-1 text-[var(--ink)]">
-                    {selectedPreviewStats.bankCount} bank letters
-                  </span>
-                  <span className="rounded-[var(--r-input)] border border-[var(--violet-border-30,var(--violet))] bg-[var(--violet-tint)] px-2.5 py-1 font-semibold text-[var(--violet)]">
+                  <span className="rounded-[4px] border border-[var(--violet-border-30)] bg-[var(--violet-tint)] px-2.5 py-0.5 font-mono font-semibold text-[var(--violet)]">
                     <Money amount={selectedPreviewStats.totalHeld} />
                   </span>
                 </div>
               </div>
 
-              {/* Compact Candidate Account Selection Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2">
-                {candidates.map((c) => {
-                  const checked = selectedAccounts.includes(c.account_id);
-                  const ent = getEntityDisplay(c.account_id, role);
-                  return (
-                    <label
-                      key={c.account_id}
-                      className={`rounded-[var(--r-input)] border px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${checked
-                        ? "bg-[var(--violet-tint)]/50 border-[var(--violet)]"
-                        : "bg-[var(--surface)] border-[var(--hairline)] opacity-75 hover:opacity-100"
-                        }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleAccount(c.account_id)}
-                          className="accent-[var(--violet)]"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-[12px] font-medium text-[var(--ink)] truncate">
-                            {ent.displayName}{" "}
-                            <code className="font-mono text-[11px] text-[var(--ink-muted)]">
-                              ({ent.idTag})
-                            </code>
-                          </div>
-                          <div className="text-[11px] text-[var(--ink-muted)] truncate">
-                            {ent.bankName ?? "Mapped institution"}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-[12px] font-semibold text-[var(--ink)]">
-                          {formatINR(c.balance)}
-                        </div>
-                        <div className="text-[10px] text-[var(--critical-text)]">
-                          Risk {formatScore(c.risk)}
-                        </div>
-                      </div>
-                    </label>
-                  );
-                })}
-              </div>
-
-              {/* Justification Note + Quick Templates */}
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="mc-investigator-note"
-                    className="text-[12px] font-medium text-[var(--ink)]"
-                  >
-                    Investigator justification note
-                  </label>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {NOTE_TEMPLATES.map((tpl, i) => (
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5">
+                {/* Left: Compact scrollable candidate selector */}
+                <div className="xl:col-span-6 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+                    <span className="font-medium">Target accounts</span>
+                    <div className="flex items-center gap-2">
                       <button
-                        key={i}
                         type="button"
                         onClick={() =>
-                          setNote((prev) =>
-                            prev.trim() ? `${prev.trim()} ${tpl}` : tpl
-                          )
+                          setSelectedAccounts(candidates.map((c) => c.account_id))
                         }
-                        className="inline-flex items-center gap-1 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5 text-[11px] text-[var(--violet)] hover:bg-[var(--violet-tint)] transition-colors"
+                        className="text-[var(--violet)] hover:underline"
                       >
-                        <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
-                        <span>
-                          {i === 0
-                            ? "+ Layering verified"
-                            : i === 1
-                              ? "+ Rapid pass-through"
-                              : "+ Golden-hour risk"}
-                        </span>
+                        Select all
                       </button>
-                    ))}
+                      <span>·</span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedAccounts([])}
+                        className="hover:text-[var(--ink)]"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="max-h-44 overflow-y-auto divide-y divide-[var(--hairline)] rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)]">
+                    {candidates.map((c) => {
+                      const checked = selectedAccounts.includes(c.account_id);
+                      const ent = getEntityDisplay(c.account_id, role);
+                      return (
+                        <label
+                          key={c.account_id}
+                          className={`px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${checked
+                            ? "bg-[var(--violet-tint)]/35"
+                            : "opacity-70 hover:opacity-100"
+                            }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleAccount(c.account_id)}
+                              className="accent-[var(--violet)]"
+                            />
+                            <div className="min-w-0">
+                              <div className="text-[12px] font-medium text-[var(--ink)] truncate">
+                                {ent.displayName}{" "}
+                                <code className="font-mono text-[11px] text-[var(--ink-muted)]">
+                                  ({ent.idTag})
+                                </code>
+                              </div>
+                              <div className="text-[10px] text-[var(--ink-muted)] truncate">
+                                {ent.bankName ?? "Mapped institution"} · Risk{" "}
+                                {formatScore(c.risk)}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="font-mono text-[12px] font-semibold text-[var(--ink)] shrink-0">
+                            {formatINR(c.balance)}
+                          </span>
+                        </label>
+                      );
+                    })}
                   </div>
                 </div>
-                <textarea
-                  id="mc-investigator-note"
-                  data-testid="mc-note-input"
-                  rows={2}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder="Briefly state why these accounts must be frozen for the Supervisor..."
-                  className="w-full rounded-[var(--r-input)] bg-[var(--surface)] px-3 py-2 text-[12px]"
-                />
-              </div>
 
-              {/* 3 Custody Checks + Submit Row */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label
-                    className={`inline-flex items-center gap-1.5 rounded-[var(--r-input)] border px-2.5 py-1.5 text-[12px] cursor-pointer ${checklist.conservation_passed
-                      ? "border-[var(--verified-rule)] bg-[var(--verified-tint)] text-[var(--ink)]"
-                      : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
-                      }`}
-                  >
-                    <input
-                      type="checkbox"
-                      data-testid="mc-check-conservation"
-                      checked={checklist.conservation_passed}
-                      onChange={(e) =>
-                        setChecklist((prev) => ({
-                          ...prev,
-                          conservation_passed: e.target.checked,
-                        }))
-                      }
-                      className="accent-[var(--violet)]"
+                {/* Right: Justification + 3 Checks + Submit */}
+                <div className="xl:col-span-6 flex flex-col justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
+                      <label
+                        htmlFor="mc-investigator-note"
+                        className="text-[11px] font-medium text-[var(--ink-muted)]"
+                      >
+                        Investigator justification note
+                      </label>
+                      <div className="flex flex-wrap items-center gap-1">
+                        {NOTE_TEMPLATES.map((tpl, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() =>
+                              setNote((prev) =>
+                                prev.trim() ? `${prev.trim()} ${tpl}` : tpl
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--hairline)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--violet)] hover:border-[var(--violet)]"
+                          >
+                            <Sparkles className="w-2.5 h-2.5" aria-hidden="true" />
+                            <span>
+                              {i === 0
+                                ? "+ Layering"
+                                : i === 1
+                                  ? "+ Fast dwell"
+                                  : "+ Golden hour"}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <textarea
+                      id="mc-investigator-note"
+                      data-testid="mc-note-input"
+                      rows={2}
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="Briefly state why these accounts must be frozen for the Supervisor..."
+                      className="w-full rounded-[var(--r-input)] bg-[var(--surface)] px-3 py-2 text-[12px]"
                     />
-                    <span>Conservation passed</span>
-                  </label>
+                  </div>
 
-                  <label
-                    className={`inline-flex items-center gap-1.5 rounded-[var(--r-input)] border px-2.5 py-1.5 text-[12px] cursor-pointer ${checklist.evidence_verified
-                      ? "border-[var(--verified-rule)] bg-[var(--verified-tint)] text-[var(--ink)]"
-                      : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
-                      }`}
-                  >
-                    <input
-                      type="checkbox"
-                      data-testid="mc-check-evidence"
-                      checked={checklist.evidence_verified}
-                      onChange={(e) =>
-                        setChecklist((prev) => ({
-                          ...prev,
-                          evidence_verified: e.target.checked,
-                        }))
-                      }
-                      className="accent-[var(--violet)]"
-                    />
-                    <span>Evidence verified</span>
-                  </label>
-
-                  <label
-                    className={`inline-flex items-center gap-1.5 rounded-[var(--r-input)] border px-2.5 py-1.5 text-[12px] cursor-pointer ${checklist.legal_basis_attached
-                      ? "border-[var(--verified-rule)] bg-[var(--verified-tint)] text-[var(--ink)]"
-                      : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
-                      }`}
-                  >
-                    <input
-                      type="checkbox"
-                      data-testid="mc-check-legal"
-                      checked={checklist.legal_basis_attached}
-                      onChange={(e) =>
-                        setChecklist((prev) => ({
-                          ...prev,
-                          legal_basis_attached: e.target.checked,
-                        }))
-                      }
-                      className="accent-[var(--violet)]"
-                    />
-                    <span>Legal basis attached</span>
-                  </label>
-
-                  <span
-                    className={`text-[11px] font-medium ${allChecklistChecked
-                      ? "text-[var(--verified-text)]"
-                      : "text-[var(--high-text)]"
-                      }`}
-                  >
-                    ({checkedCount}/3)
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {editingDraftId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingDraftId(null);
-                        setNote("");
-                      }}
-                      className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)]"
+                  {/* 3 Custody Checks */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        {
+                          key: "conservation_passed",
+                          testId: "mc-check-conservation",
+                          label: "Conservation passed",
+                        },
+                        {
+                          key: "evidence_verified",
+                          testId: "mc-check-evidence",
+                          label: "Evidence verified",
+                        },
+                        {
+                          key: "legal_basis_attached",
+                          testId: "mc-check-legal",
+                          label: "Legal basis attached",
+                        },
+                      ] as const
+                    ).map((chk) => {
+                      const isChecked = checklist[chk.key];
+                      return (
+                        <label
+                          key={chk.key}
+                          className={`inline-flex items-center gap-1.5 rounded-[var(--r-input)] border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${isChecked
+                            ? "border-[var(--verified-rule)] bg-[var(--verified-tint)] text-[var(--ink)]"
+                            : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
+                            }`}
+                        >
+                          <input
+                            type="checkbox"
+                            data-testid={chk.testId}
+                            checked={isChecked}
+                            onChange={(e) =>
+                              setChecklist((prev) => ({
+                                ...prev,
+                                [chk.key]: e.target.checked,
+                              }))
+                            }
+                            className="accent-[var(--violet)]"
+                          />
+                          <span>{chk.label}</span>
+                        </label>
+                      );
+                    })}
+                    <span
+                      className={`font-mono text-[11px] font-semibold ${allChecklistChecked
+                        ? "text-[var(--verified-text)]"
+                        : "text-[var(--high-text)]"
+                        }`}
                     >
-                      Cancel edit
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    data-testid="mc-save-draft-btn"
-                    disabled={busyAction !== null}
-                    onClick={() => void handleSaveDraft()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
-                  >
-                    {busyAction === "draft" && (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    )}
-                    <span>Save draft</span>
-                  </button>
-                  <button
-                    type="submit"
-                    data-testid="mc-submit-btn"
-                    disabled={busyAction !== null || !allChecklistChecked}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-3.5 text-[12px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
-                  >
-                    {busyAction === "submit" ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ({checkedCount}/3)
+                    </span>
+                  </div>
+
+                  {/* Submit Buttons */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    {isInvestigator ? (
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
+                        <Lock className="w-3 h-3 text-[var(--gate-text)] shrink-0" />
+                        <span>Routes to independent Supervisor checker</span>
+                      </span>
                     ) : (
-                      <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span />
                     )}
-                    <span>Submit for approval</span>
-                  </button>
+
+                    <div className="flex items-center gap-2">
+                      {editingDraftId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingDraftId(null);
+                            setNote("");
+                          }}
+                          className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)]"
+                        >
+                          Cancel edit
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="mc-save-draft-btn"
+                        disabled={busyAction !== null}
+                        onClick={() => void handleSaveDraft()}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
+                      >
+                        {busyAction === "draft" && (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        )}
+                        <span>Save draft</span>
+                      </button>
+                      <button
+                        type="submit"
+                        data-testid="mc-submit-btn"
+                        disabled={busyAction !== null || !allChecklistChecked}
+                        className="btn-glass-primary inline-flex h-8 items-center gap-1.5 px-3.5 text-[12px] font-semibold disabled:opacity-50"
+                      >
+                        {busyAction === "submit" ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        <span>Submit for approval</span>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              {isInvestigator && (
-                <div className="flex items-center gap-2 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-3 py-2 text-[11px] text-[var(--ink-muted)]">
-                  <Lock className="w-3.5 h-3.5 text-[var(--gate-text)] shrink-0" />
-                  <span>
-                    <strong className="text-[var(--ink)]">
-                      Checker gate locked:
-                    </strong>{" "}
-                    Submitting seals this snapshot and routes it to an independent
-                    Supervisor. Bank letters are generated and PKCS#7-signed only
-                    after Supervisor approval.
-                  </span>
-                </div>
-              )}
             </form>
           )}
 
-        {/* 3. MASTER-DETAIL WORKBENCH: Left Scrollable Queue + Right Focused Dossier */}
+        {/* 3. ACTION-FIRST MASTER-DETAIL WORKBENCH */}
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[var(--hairline)]">
-          {/* LEFT (4 cols): Compact Scrollable Approval Queue */}
+          {/* LEFT (4 cols): Compact Warrant Queue */}
           <div
             data-testid={isSupervisor ? "mc-approval-queue" : "mc-my-requests"}
             className="lg:col-span-4 flex flex-col"
           >
-            <div className="p-3 border-b border-[var(--hairline)] bg-[var(--paper)] space-y-2">
+            <div className="p-3 border-b border-[var(--hairline)] bg-[var(--surface-subtle)]/50 space-y-2">
               <div className="flex items-center justify-between text-[12px]">
                 <span className="font-semibold text-[var(--ink)]">
                   {isSupervisor
@@ -1163,8 +1324,8 @@ export const MakerCheckerFreezePanel: React.FC<
                 </span>
                 <div className="flex items-center gap-2">
                   {awaitingReviewCount > 0 && (
-                    <span className="rounded-[var(--r-input)] bg-[var(--gate-tint)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--gate-text)]">
-                      {awaitingReviewCount} awaiting review
+                    <span className="rounded-full border border-[var(--gate-rule)] bg-[var(--gate-tint)] px-2 py-0.5 text-[10px] font-semibold text-[var(--gate-text)]">
+                      {awaitingReviewCount} awaiting
                     </span>
                   )}
                   {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
@@ -1183,8 +1344,8 @@ export const MakerCheckerFreezePanel: React.FC<
                       type="button"
                       aria-pressed={queueFilter === f.key}
                       onClick={() => setQueueFilter(f.key)}
-                      className={`h-6 rounded-[var(--r-input)] border px-2 text-[11px] font-medium transition-colors ${queueFilter === f.key
-                        ? "border-[var(--violet)] bg-[var(--violet-tint)] text-[var(--violet)]"
+                      className={`h-6 rounded-full border px-2.5 text-[11px] font-medium transition-colors ${queueFilter === f.key
+                        ? "border-[var(--violet-border-30)] bg-[var(--violet-tint)] text-[var(--violet)]"
                         : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
                         }`}
                     >
@@ -1196,9 +1357,9 @@ export const MakerCheckerFreezePanel: React.FC<
             </div>
 
             {requests.length === 0 ? (
-              <div className="p-6 text-center space-y-1.5">
-                <FileSignature className="w-5 h-5 mx-auto text-[var(--ink-muted)]" />
-                <div className="text-[13px] font-medium text-[var(--ink)]">
+              <div className="p-8 text-center space-y-2">
+                <FileSignature className="w-6 h-6 mx-auto text-[var(--ink-muted)]" />
+                <div className="text-[13px] font-semibold text-[var(--ink)]">
                   {isSupervisor
                     ? "Approval queue is clear"
                     : "No freeze requests submitted yet"}
@@ -1210,14 +1371,15 @@ export const MakerCheckerFreezePanel: React.FC<
                 </p>
               </div>
             ) : (
-              <div className="max-h-[620px] overflow-y-auto divide-y divide-[var(--hairline)]">
-                {visibleRequests.length === 0 && (
-                  <p className="p-4 text-center text-[12px] text-[var(--ink-muted)]">
-                    No requests match this status. Select All to view every
-                    request.
+              <div className="max-h-[680px] overflow-y-auto divide-y divide-[var(--hairline)] glass-sidebar-scroll">
+                {displayedRequests.length === 0 && (
+                  <p className="p-5 text-center text-[12px] text-[var(--ink-muted)]">
+                    No active requests for this case.
+                    {otherClosedRequests.length > 0 &&
+                      " Show past cases below if needed."}
                   </p>
                 )}
-                {visibleRequests.map((item) => {
+                {displayedRequests.map((item) => {
                   const active = selectedDetail?.id === item.id;
                   const banksCount = new Set(
                     item.target_accounts.map((t) => t.bank_name)
@@ -1229,25 +1391,25 @@ export const MakerCheckerFreezePanel: React.FC<
                       type="button"
                       data-testid={`mc-request-card-${item.id}`}
                       onClick={() => void handleSelectRequest(item)}
-                      className={`w-full px-3.5 py-2.5 text-left transition-colors space-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--violet)] ${active
-                        ? "bg-[var(--violet-tint)]/60"
-                        : "hover:bg-[var(--violet-hover-4)]"
+                      className={`relative w-full px-3.5 py-2.5 text-left transition-colors space-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--violet)] ${active
+                        ? "bg-[var(--violet-tint)]/65 shadow-[inset_3px_0_0_var(--violet)]"
+                        : "hover:bg-[var(--surface-subtle)]/65"
                         }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span
-                            aria-hidden="true"
-                            className={`w-1 h-4 rounded-full shrink-0 ${active ? "bg-[var(--violet)]" : "bg-transparent"
-                              }`}
-                          />
                           <code className="font-mono text-[12px] font-semibold text-[var(--violet)] truncate">
                             {item.id}
                           </code>
+                          {!isOtherCase && (
+                            <span className="rounded bg-[var(--violet-tint)] px-1.5 py-0.2 text-[9px] font-semibold text-[var(--violet)] shrink-0">
+                              Current
+                            </span>
+                          )}
                         </div>
                         <span
                           data-testid={`mc-status-badge-${item.id}`}
-                          className={`px-2 py-0.5 rounded-[var(--r-input)] text-[10px] font-semibold shrink-0 ${statusChipClass(
+                          className={`px-2 py-0.5 rounded-[4px] text-[10px] font-semibold shrink-0 ${statusChipClass(
                             item.status
                           )}`}
                         >
@@ -1255,11 +1417,11 @@ export const MakerCheckerFreezePanel: React.FC<
                         </span>
                       </div>
 
-                      <div className="flex items-baseline justify-between gap-2 pl-2.5">
+                      <div className="flex items-baseline justify-between gap-2">
                         <span className="text-[12px] text-[var(--ink-muted)] truncate">
                           {item.target_accounts.length} accts · {banksCount}{" "}
                           {banksCount === 1 ? "bank" : "banks"}
-                          {isOtherCase && " · other case"}
+                          {isOtherCase && ` · case ${item.case_id.slice(0, 6)}`}
                         </span>
                         <Money
                           amount={item.total_held_amount}
@@ -1267,7 +1429,7 @@ export const MakerCheckerFreezePanel: React.FC<
                         />
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pl-2.5 text-[11px] text-[var(--ink-muted)]">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
                         <span className="truncate">
                           {item.created_by_name}
                           {item.reviewed_by_name
@@ -1276,7 +1438,7 @@ export const MakerCheckerFreezePanel: React.FC<
                         </span>
                         {item.pending_age_minutes !== null && (
                           <span
-                            className={`shrink-0 rounded-[var(--r-input)] px-1.5 py-0.5 text-[10px] tabular-nums ${item.review_alert_exceeded
+                            className={`shrink-0 rounded px-1.5 py-0.2 font-mono text-[10px] tabular-nums ${item.review_alert_exceeded
                               ? "bg-[var(--critical-tint)] text-[var(--critical-text)] font-semibold"
                               : "bg-[var(--paper)] text-[var(--ink-muted)]"
                               }`}
@@ -1289,38 +1451,78 @@ export const MakerCheckerFreezePanel: React.FC<
                     </button>
                   );
                 })}
+                {otherClosedRequests.length > 0 && (
+                  <div className="px-3.5 py-2 bg-[var(--paper)]">
+                    <button
+                      type="button"
+                      onClick={() => setShowOtherHistory((v) => !v)}
+                      className="text-[11px] font-medium text-[var(--ink-muted)] hover:text-[var(--violet)]"
+                    >
+                      {showOtherHistory
+                        ? `Hide past cases (${otherClosedRequests.length})`
+                        : `Show past cases (${otherClosedRequests.length})`}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* RIGHT (8 cols): Focused Warrant Dossier */}
+          {/* RIGHT (8 cols): ACTION-FIRST WARRANT DOSSIER */}
           <div
             data-testid="mc-review-panel"
             className="lg:col-span-8 p-4 space-y-4"
           >
             {!selectedDetail ? (
-              <div className="py-12 text-center space-y-2">
-                <FileCheck2 className="w-6 h-6 mx-auto text-[var(--ink-muted)]" />
-                <div className="text-[13px] font-semibold text-[var(--ink)]">
+              <div className="py-14 text-center space-y-2">
+                <FileCheck2 className="w-7 h-7 mx-auto text-[var(--ink-muted)]" />
+                <div className="text-[14px] font-semibold text-[var(--ink)]">
                   Select a freeze request to inspect
                 </div>
                 <p className="text-[12px] text-[var(--ink-muted)] max-w-sm mx-auto">
-                  Review the sealed SHA-256 snapshot, approve or return as
-                  Supervisor, and download PKCS#7 signed bank letters.
+                  Review the sealed SHA-256 snapshot, run the 7-check Supervisor
+                  approval gate, and download PKCS#7 signed bank letters.
                 </p>
               </div>
             ) : (
               <>
-                {/* Dossier Header */}
+                {selectedDetail.case_id !== caseId && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--r-input)] border border-[var(--high-rule)] bg-[var(--high-tint)]/40 px-3 py-2 text-[12px] text-[var(--ink)]">
+                    <div>
+                      <span className="font-semibold text-[var(--high-text)]">
+                        Cross-case warrant ({selectedDetail.case_id.slice(0, 8)}…):
+                      </span>{" "}
+                      Actions apply to case{" "}
+                      <code className="font-mono">
+                        {selectedDetail.case_id.slice(0, 8)}…
+                      </code>
+                      . Priority accounts and Outbox below reflect your active case{" "}
+                      <code className="font-mono">{caseId.slice(0, 8)}…</code>.
+                    </div>
+                    {onSwitchToCase && (
+                      <button
+                        type="button"
+                        data-testid="mc-switch-case-btn"
+                        onClick={() => void onSwitchToCase(selectedDetail.case_id)}
+                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                      >
+                        <span>Load warrant case</span>
+                        <ArrowRight className="w-3 h-3 text-[var(--violet)]" />
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* A. Dossier Header */}
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--hairline)] pb-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <code className="font-mono text-[15px] font-semibold text-[var(--ink)]">
+                      <code className="font-mono text-[16px] font-semibold text-[var(--ink)]">
                         {selectedDetail.id}
                       </code>
                       <span
                         data-testid="mc-selected-status"
-                        className={`px-2 py-0.5 rounded-[var(--r-input)] text-[11px] font-semibold ${statusChipClass(
+                        className={`px-2 py-0.5 rounded-[4px] text-[11px] font-semibold ${statusChipClass(
                           selectedDetail.status
                         )}`}
                       >
@@ -1338,11 +1540,16 @@ export const MakerCheckerFreezePanel: React.FC<
                         </span>
                       </span>
                       <span>
-                        Target pool:{" "}
+                        Requested freeze pool:{" "}
                         <Money
                           amount={selectedDetail.total_held_amount}
                           className="font-semibold text-[var(--ink)]"
                         />
+                        {selectedDetail.status === "DISPATCHED" && (
+                          <span className="ml-1.5 text-[var(--high-text)] font-medium">
+                            (₹0 confirmed held yet)
+                          </span>
+                        )}
                       </span>
                     </div>
                   </div>
@@ -1355,46 +1562,394 @@ export const MakerCheckerFreezePanel: React.FC<
                         type="button"
                         data-testid="mc-edit-returned-btn"
                         onClick={() => handleBeginEditReturned(selectedDetail)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--violet-border-30)] bg-[var(--violet-tint)] px-3 text-[12px] font-semibold text-[var(--violet)] hover:border-[var(--violet)]"
                       >
                         <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Edit &amp; resubmit</span>
                       </button>
                     )}
-
-                  {isSupervisor &&
-                    !isOwnSubmission &&
-                    (selectedDetail.status === "SUBMITTED" ||
-                      selectedDetail.status === "UNDER_REVIEW") && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          document
-                            .getElementById("mc-signoff-gate")
-                            ?.scrollIntoView({ behavior: "smooth", block: "center" })
-                        }
-                        className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--violet-border-30,var(--violet))] bg-[var(--violet-tint)]/50 px-3 text-[12px] font-medium text-[var(--violet)] hover:bg-[var(--violet-tint)]"
-                      >
-                        <span>Jump to sign-off</span>
-                        <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
-                    )}
                 </div>
 
-                {/* Horizontal 4-step Custody Bar (compact, 1 row instead of 220px vertical stack) */}
+                {/* B. Compact 5-Step Lifecycle Stepper */}
                 <div
                   aria-label="Freeze warrant lifecycle progress"
                   role="group"
-                  className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] p-3"
+                  className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-3 py-2.5"
                 >
                   <StatusStepList steps={custodySteps} orientation="horizontal" />
+                  {selectedDetail.status === "SIGNING_FAILED" && (
+                    <div className="rounded-[var(--r-panel)] border border-[var(--critical-rule)] bg-[var(--critical-tint)] p-3 space-y-2" role="alert">
+                      <p className="text-[12px] font-semibold text-[var(--critical-text)]">Bank-letter signing was interrupted.</p>
+                      <p className="text-[12px] text-[var(--ink-muted)]">
+                        {selectedDetail.signing_progress?.signed_banks.length ?? selectedDetail.signed_letters.length} signed; {selectedDetail.signing_progress?.pending_banks.length ?? 0} pending. Completed letters are retained for retry.
+                      </p>
+                      {selectedDetail.signing_progress?.last_error && <p className="text-[11px] text-[var(--critical-text)]">{selectedDetail.signing_progress.last_error}</p>}
+                      {role === "supervisor" && !isOwnSubmission && (
+                        <button type="button" data-testid="mc-resume-signing-btn" disabled={busyAction !== null} onClick={() => void handleResumeSigning()} className="btn-glass-primary inline-flex h-8 items-center gap-1.5 px-3 text-[12px] font-semibold disabled:opacity-50">
+                          {busyAction === "resume-signing" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />}
+                          Resume signing
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Investigator Note + Bank Grouping side-by-side */}
+                {selectedDetail.review_reason && (
+                  <div className="rounded-[var(--r-input)] border border-[var(--high-rule)] bg-[var(--high-tint)]/35 px-3 py-2 text-[12px] text-[var(--ink)]">
+                    <span className="font-semibold text-[var(--high-text)]">
+                      Supervisor comment:{" "}
+                    </span>
+                    <span>{selectedDetail.review_reason}</span>
+                  </div>
+                )}
+
+                {/* C. NEXT ACTION ZONE — IMMEDIATELY VISIBLE ABOVE THE FOLD */}
+
+                {/* C1. Supervisor Decision Gate (when SUBMITTED or UNDER_REVIEW) */}
+                {isSupervisor &&
+                  (selectedDetail.status === "SUBMITTED" ||
+                    selectedDetail.status === "UNDER_REVIEW") && (
+                    <div
+                      id="mc-signoff-gate"
+                      data-testid="mc-supervisor-actions"
+                      className="rounded-[var(--r-panel)] border border-[var(--violet)] bg-[var(--violet-tint)]/30 p-4 space-y-3"
+                    >
+                      {isOwnSubmission ? (
+                        <div
+                          data-testid="mc-sod-warning"
+                          className="flex items-start gap-2.5 text-[12px] text-[var(--high-text)] bg-[var(--high-tint)] border border-[var(--high-rule)] rounded-[var(--r-input)] p-3"
+                        >
+                          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                          <div>
+                            <div className="font-semibold">
+                              Separation-of-duties lock active
+                            </div>
+                            <p className="mt-0.5">
+                              You submitted this freeze request and cannot review
+                              or approve it yourself. Assign an independent
+                              Supervisor checker.
+                            </p>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <label
+                                htmlFor="mc-review-reason"
+                                className="text-[13px] font-semibold text-[var(--ink)] flex items-center gap-1.5"
+                              >
+                                <ShieldCheck className="w-4 h-4 text-[var(--violet)]" />
+                                <span>
+                                  Next step · Supervisor sign-off gate
+                                </span>
+                              </label>
+                              <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                                Runs all 7 verification checks below, signs PKCS#7
+                                bank letters, and queues local outbox dispatch.
+                              </p>
+                            </div>
+                            {selectedDetail.status === "SUBMITTED" && (
+                              <button
+                                type="button"
+                                data-testid="mc-start-review-btn"
+                                disabled={busyAction !== null}
+                                onClick={() =>
+                                  void handleStartReview(selectedDetail.id)
+                                }
+                                className="inline-flex h-7 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                              >
+                                Start review
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="space-y-2">
+                            <input
+                              id="mc-review-reason"
+                              data-testid="mc-review-reason-input"
+                              type="text"
+                              value={reviewReason}
+                              onChange={(e) => setReviewReason(e.target.value)}
+                              placeholder="Optional approval note (Return or Reject require a reason)..."
+                              className="w-full h-9 px-3 text-[12px] rounded-[var(--r-input)] bg-[var(--surface)]"
+                            />
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-[11px] text-[var(--ink-muted)]">
+                                Quick note:
+                              </span>
+                              {SUPERVISOR_REASON_CHIPS.map((chip, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => setReviewReason(chip)}
+                                  className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)] hover:border-[var(--violet)] hover:text-[var(--violet)] transition-colors"
+                                >
+                                  <Sparkles
+                                    className="w-2.5 h-2.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>
+                                    {idx === 0
+                                      ? "Hash & conservation verified"
+                                      : idx === 1
+                                        ? "Approve BNSS §106 hold"
+                                        : "Return for more detail"}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              data-testid="mc-approve-btn"
+                              disabled={busyAction !== null}
+                              onClick={() =>
+                                void handleSupervisorDecision("approve")
+                              }
+                              className="btn-glass-primary inline-flex h-9 items-center gap-1.5 px-4 text-[12px] font-semibold disabled:opacity-50"
+                            >
+                              {busyAction === "approve" ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <FileSignature className="w-3.5 h-3.5" />
+                              )}
+                              <span>Verify &amp; approve</span>
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="mc-return-btn"
+                              disabled={busyAction !== null}
+                              onClick={() =>
+                                void handleSupervisorDecision("return")
+                              }
+                              className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Return for changes</span>
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="mc-reject-btn"
+                              disabled={busyAction !== null}
+                              onClick={() =>
+                                void handleSupervisorDecision("reject")
+                              }
+                              className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--critical-rule)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--critical-text)] hover:bg-[var(--critical-tint)] disabled:opacity-50"
+                            >
+                              <XCircle className="w-3.5 h-3.5" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                {/* C2. Signed PKCS#7 Bank Letters */}
+                {selectedDetail.signed_letters.length > 0 && (
+                  <div
+                    data-testid="mc-signed-letters-list"
+                    className="rounded-[var(--r-panel)] border border-[var(--verified-rule)] bg-[var(--verified-tint)]/30 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[13px] font-semibold text-[var(--ink)] flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-[var(--verified-text)]" />
+                        <span>
+                          PKCS#7 signed bank letters (
+                          {selectedDetail.signed_letters.length})
+                        </span>
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(selectedDetail.status === "DISPATCHED" ||
+                          selectedDetail.status === "HOLD_ACTIVE" ||
+                          selectedDetail.status === "EXTENDED") && (
+                            <span
+                              data-testid="mc-dispatched-badge"
+                              className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-medium ${selectedDetail.status === "DISPATCHED"
+                                ? "bg-[var(--info-tint)] border-[var(--info-rule)] text-[var(--info-text)]"
+                                : "bg-[var(--verified-tint)] border-[var(--verified-rule)] text-[var(--verified-text)]"
+                                }`}
+                            >
+                              <Mail className="w-3 h-3" aria-hidden="true" />
+                              <span>
+                                {selectedDetail.status === "DISPATCHED"
+                                  ? "Queued in local outbox"
+                                  : `Hold confirmed · Ref ${selectedDetail.bank_confirmation_reference || "Recorded"}`}
+                              </span>
+                            </span>
+                          )}
+                        {isViewer && (
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--ink-muted)]">
+                            <Lock className="w-3 h-3" />
+                            <span>Masked for Viewer</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {selectedDetail.signed_letters.map((lt) => (
+                        <div
+                          key={lt.report_number}
+                          className="flex items-center justify-between gap-2 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-3 py-2 text-[12px]"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="font-medium text-[var(--ink)] truncate">
+                              {lt.bank_name}{" "}
+                              <Money
+                                amount={lt.total_held}
+                                className="text-[var(--verified-text)] font-semibold"
+                              />
+                            </div>
+                            <div className="font-mono text-[10px] text-[var(--ink-muted)] truncate">
+                              {lt.report_number} · {lt.pdf_sha256.slice(0, 10)}…
+                            </div>
+                          </div>
+                          {!isViewer && (
+                            <button
+                              type="button"
+                              data-testid={`mc-download-letter-${lt.report_number}`}
+                              onClick={() =>
+                                void handleDownloadLetter(
+                                  selectedDetail.id,
+                                  lt.report_number
+                                )
+                              }
+                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                            >
+                              <Download className="w-3 h-3 text-[var(--violet)]" />
+                              <span>PDF</span>
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {isSupervisor &&
+                      !isOwnSubmission &&
+                      selectedDetail.status === "LETTERS_SIGNED" && (
+                        <div
+                          data-testid="mc-retry-dispatch-bar"
+                          className="pt-2 border-t border-[var(--hairline)] flex flex-wrap items-center gap-2"
+                        >
+                          <input
+                            type="text"
+                            value={dispatchChannel}
+                            onChange={(e) => setDispatchChannel(e.target.value)}
+                            aria-label="Dispatch channel"
+                            placeholder="local_outbox"
+                            className="h-8 px-2.5 text-[12px] rounded-[var(--r-input)] flex-1 min-w-[140px] bg-[var(--surface)]"
+                          />
+                          <input
+                            type="text"
+                            value={dispatchRef}
+                            onChange={(e) => setDispatchRef(e.target.value)}
+                            aria-label="Dispatch reference"
+                            placeholder="Dispatch ref (optional)"
+                            className="h-8 px-2.5 text-[12px] rounded-[var(--r-input)] flex-1 min-w-[140px] bg-[var(--surface)]"
+                          />
+                          <button
+                            type="button"
+                            data-testid="mc-retry-dispatch-btn"
+                            disabled={busyAction !== null}
+                            onClick={() => void handleMarkDispatched()}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
+                          >
+                            {busyAction === "dispatch" ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Send className="w-3.5 h-3.5 text-[var(--violet)]" />
+                            )}
+                            <span>Retry dispatch</span>
+                          </button>
+                        </div>
+                      )}
+                  </div>
+                )}
+
+                {/* C3. Dispatched Pending Bank Confirmation + Form */}
+                {selectedDetail.status === "DISPATCHED" && (
+                  <div
+                    data-testid="mc-dispatched-pending-banner"
+                    className="rounded-[var(--r-panel)] border border-[var(--gate-rule)] bg-[var(--gate-tint)]/45 px-3.5 py-2.5 text-[12px] text-[var(--ink)]"
+                  >
+                    <div className="font-semibold text-[var(--gate-text)]">
+                      Dispatched to local outbox, bank confirmation pending
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                      Signed bank letters are queued locally. Funds are{" "}
+                      <strong>not</strong> counted as held or recovered until a
+                      verified bank acknowledgment is recorded below.
+                    </p>
+                  </div>
+                )}
+
+                {selectedDetail.status === "DISPATCHED" &&
+                  (isSupervisor && !isOwnSubmission ? (
+                    <BankConfirmationForm
+                      key={selectedDetail.id}
+                      request={selectedDetail}
+                      onConfirmed={async (updated) => {
+                        setSelectedDetail(updated);
+                        await loadList(updated.id);
+                        await onWorkflowUpdated?.(updated.case_id);
+                      }}
+                    />
+                  ) : (
+                    <p className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-3 py-2 text-[12px] text-[var(--ink-muted)]">
+                      A peer Supervisor must upload the verified bank
+                      acknowledgment PDF to record an active hold (`HOLD_ACTIVE`).
+                    </p>
+                  ))}
+
+                {/* C4. Confirmed Active Hold Banner */}
+                {(selectedDetail.status === "HOLD_ACTIVE" ||
+                  selectedDetail.status === "EXTENDED") &&
+                  selectedDetail.bank_confirmation_reference && (
+                    <div
+                      data-testid="mc-hold-confirmed-banner"
+                      className="rounded-[var(--r-panel)] border border-[var(--verified-rule)] bg-[var(--verified-tint)]/35 px-3.5 py-2.5 text-[12px] space-y-1"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--verified-text)] inline-flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>
+                            Bank confirmation recorded · Ref{" "}
+                            <code className="font-mono">
+                              {selectedDetail.bank_confirmation_reference}
+                            </code>
+                          </span>
+                        </span>
+                        {selectedDetail.bank_confirmation_date && (
+                          <span className="text-[11px] text-[var(--ink-muted)] tabular-nums">
+                            Confirmed on {selectedDetail.bank_confirmation_date}
+                          </span>
+                        )}
+                      </div>
+                      {selectedDetail.bank_confirmation_sha256 && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--ink-muted)]">
+                          <span>Acknowledgment PDF:</span>
+                          <HashChip
+                            hash={selectedDetail.bank_confirmation_sha256}
+                            prefixChars={10}
+                            suffixChars={6}
+                            verified
+                            label="SHA-256"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                {/* D. Investigator Note + Target Banks Compact Row */}
                 <div className="grid grid-cols-1 xl:grid-cols-12 gap-3">
                   {selectedDetail.investigator_note && (
                     <div className="xl:col-span-5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] p-3 space-y-1">
-                      <div className="text-[11px] font-medium text-[var(--violet)]">
+                      <div className="text-[11px] font-semibold text-[var(--violet)]">
                         Investigator justification
                       </div>
                       <p className="text-[12px] text-[var(--ink)] leading-relaxed">
@@ -1427,7 +1982,7 @@ export const MakerCheckerFreezePanel: React.FC<
                             <div className="font-medium text-[var(--ink)] truncate">
                               {bg.bankName}
                             </div>
-                            <code className="block font-mono text-[11px] text-[var(--ink-muted)] truncate">
+                            <code className="block font-mono text-[10px] text-[var(--ink-muted)] truncate">
                               {bg.accounts
                                 .map((a) => maskAccountId(a, role))
                                 .join(", ")}
@@ -1443,440 +1998,244 @@ export const MakerCheckerFreezePanel: React.FC<
                   </div>
                 </div>
 
-                {/* PKCS#7 SIGNED BANK LETTERS (Generated ONLY after Supervisor approval) */}
-                {selectedDetail.signed_letters.length > 0 && (
-                  <div
-                    data-testid="mc-signed-letters-list"
-                    className="rounded-[var(--r-panel)] border border-[var(--verified-rule)] bg-[var(--verified-tint)]/30 p-3.5 space-y-2.5"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-[var(--ink)] flex items-center gap-1.5">
-                        <CheckCircle2 className="w-4 h-4 text-[var(--verified-text)]" />
-                        <span>
-                          PKCS#7 signed bank letters (
-                          {selectedDetail.signed_letters.length})
+                {/* E. SIDE-BY-SIDE EVIDENCE GRID: Sealed Forensic Snapshot + 7-Check Gate */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-3.5 items-start">
+                  {selectedDetail.snapshot && selectedDetail.snapshot_hash && (
+                    <div
+                      data-testid="mc-snapshot-box"
+                      className="xl:col-span-7 rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)]/35 p-3.5 space-y-3 text-[12px]"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--hairline)]">
+                        <span className="font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
+                          <FileCheck2 className="w-4 h-4 text-[var(--verified-text)]" />
+                          <span>Sealed forensic snapshot</span>
                         </span>
-                      </span>
-                      {isViewer && (
-                        <span className="inline-flex items-center gap-1 text-[11px] text-[var(--ink-muted)]">
-                          <Lock className="w-3 h-3" />
-                          <span>Masked for Viewer</span>
-                        </span>
-                      )}
-                    </div>
+                        <HashChip
+                          hash={selectedDetail.snapshot_hash}
+                          prefixChars={8}
+                          suffixChars={6}
+                          verified
+                          label="SHA-256"
+                          data-testid="mc-snapshot-hash"
+                        />
+                      </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {selectedDetail.signed_letters.map((lt) => (
-                        <div
-                          key={lt.report_number}
-                          className="flex items-center justify-between gap-2 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-3 py-2 text-[12px]"
-                        >
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="font-medium text-[var(--ink)] truncate">
-                              {lt.bank_name}{" "}
+                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                        <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-1.5">
+                          <div className="flex items-center gap-1 text-[var(--ink-muted)]">
+                            <GitBranch className="w-3 h-3 text-[var(--violet)]" />
+                            <span>Topology</span>
+                          </div>
+                          <div className="font-medium text-[var(--ink)] mt-0.5">
+                            {selectedDetail.snapshot.graph_summary.num_nodes}{" "}
+                            accts ·{" "}
+                            {selectedDetail.snapshot.graph_summary.num_edges} txns
+                          </div>
+                        </div>
+
+                        <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-1.5">
+                          <div className="flex items-center gap-1 text-[var(--ink-muted)]">
+                            <Activity className="w-3 h-3 text-[var(--violet)]" />
+                            <span>Top collector</span>
+                          </div>
+                          <code className="block font-mono font-medium text-[var(--ink)] mt-0.5 truncate">
+                            {selectedDetail.snapshot.graph_summary.top_collector
+                              ? maskAccountId(
+                                selectedDetail.snapshot.graph_summary
+                                  .top_collector,
+                                role
+                              )
+                              : "—"}
+                          </code>
+                        </div>
+
+                        <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-1.5">
+                          <div className="flex items-center gap-1 text-[var(--ink-muted)]">
+                            <Fingerprint className="w-3 h-3 text-[var(--verified-text)]" />
+                            <span>Merkle root</span>
+                          </div>
+                          <code className="block font-mono font-medium text-[var(--ink)] mt-0.5 truncate">
+                            {selectedDetail.snapshot.evidence.merkle_root.slice(
+                              0,
+                              10
+                            )}
+                            …
+                          </code>
+                        </div>
+
+                        <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 py-1.5">
+                          <div className="flex items-center gap-1 text-[var(--ink-muted)]">
+                            <TrendingDown className="w-3 h-3 text-[var(--critical-text)]" />
+                            <span>6h delay leak</span>
+                          </div>
+                          <div className="font-semibold text-[var(--critical-text)] mt-0.5">
+                            {(() => {
+                              const six =
+                                selectedDetail.snapshot.what_if_curve.find(
+                                  (w) => w.delay_hours === 6
+                                );
+                              return six
+                                ? formatINR(six.leakage)
+                                : "Not recorded";
+                            })()}
+                          </div>
+                        </div>
+                      </div>
+
+                      <SnapshotWhatIfSparkline
+                        curve={selectedDetail.snapshot.what_if_curve}
+                      />
+
+                      <div className="max-h-32 overflow-y-auto divide-y divide-[var(--hairline)] rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5">
+                        {selectedDetail.snapshot.account_reasons.map((ar) => (
+                          <div
+                            key={ar.account_id}
+                            className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                              <span className="font-medium text-[var(--ink)]">
+                                {ar.display_name}
+                              </span>
+                              <code className="font-mono text-[var(--ink-muted)]">
+                                ({maskAccountId(ar.account_id, role)})
+                              </code>
+                              {ar.rules.slice(0, 1).map((r) => (
+                                <span
+                                  key={r.name}
+                                  className="rounded bg-[var(--violet-tint)] px-1.5 py-0.2 text-[10px] text-[var(--violet)]"
+                                >
+                                  {r.name.replace(/_/g, " ")}
+                                </span>
+                              ))}
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                              <span className="text-[var(--ink-muted)]">
+                                {formatScore(ar.risk_score)}
+                              </span>
                               <Money
-                                amount={lt.total_held}
-                                className="text-[var(--verified-text)] font-semibold"
+                                amount={ar.held_amount}
+                                className="font-semibold text-[var(--ink)]"
                               />
                             </div>
-                            <div className="font-mono text-[10px] text-[var(--ink-muted)] truncate">
-                              {lt.report_number} · {lt.pdf_sha256.slice(0, 10)}…
-                            </div>
                           </div>
-                          {!isViewer && (
-                            <button
-                              type="button"
-                              data-testid={`mc-download-letter-${lt.report_number}`}
-                              onClick={() =>
-                                void handleDownloadLetter(
-                                  selectedDetail.id,
-                                  lt.report_number
-                                )
-                              }
-                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2 text-[11px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
-                            >
-                              <Download className="w-3 h-3 text-[var(--violet)]" />
-                              <span>PDF</span>
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-
-                    {isSupervisor &&
-                      !isOwnSubmission &&
-                      selectedDetail.status === "LETTERS_SIGNED" && (
-                        <div className="pt-2 border-t border-[var(--hairline)] flex flex-wrap items-center gap-2">
-                          <input
-                            type="text"
-                            value={dispatchChannel}
-                            onChange={(e) => setDispatchChannel(e.target.value)}
-                            aria-label="Official dispatch channel"
-                            placeholder="Official channel (e.g. NCRP / Nodal Portal)"
-                            className="h-8 px-2.5 text-[12px] rounded-[var(--r-input)] flex-1 min-w-[150px] bg-[var(--surface)]"
-                          />
-                          <input
-                            type="text"
-                            value={dispatchRef}
-                            onChange={(e) => setDispatchRef(e.target.value)}
-                            aria-label="Dispatch reference"
-                            placeholder="Acknowledgement ref (optional)"
-                            className="h-8 px-2.5 text-[12px] rounded-[var(--r-input)] flex-1 min-w-[140px] bg-[var(--surface)]"
-                          />
-                          <button
-                            type="button"
-                            data-testid="mc-dispatch-btn"
-                            disabled={busyAction !== null}
-                            onClick={() => void handleMarkDispatched()}
-                            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-3.5 text-[12px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
-                          >
-                            {busyAction === "dispatch" ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <Send className="w-3.5 h-3.5" />
-                            )}
-                            <span>Mark dispatched</span>
-                          </button>
-                        </div>
-                      )}
-                  </div>
-                )}
-
-                {/* SEALED FORENSIC SNAPSHOT (Compact, always mounted for Playwright) */}
-                {selectedDetail.snapshot && selectedDetail.snapshot_hash && (
-                  <div
-                    data-testid="mc-snapshot-box"
-                    className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] p-3.5 space-y-3 text-[12px]"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--hairline)]">
-                      <span className="font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
-                        <FileCheck2 className="w-4 h-4 text-[var(--verified-text)]" />
-                        <span>Sealed forensic snapshot</span>
-                      </span>
-                      <HashChip
-                        hash={selectedDetail.snapshot_hash}
-                        prefixChars={10}
-                        suffixChars={6}
-                        verified
-                        label="SHA-256"
-                        data-testid="mc-snapshot-hash"
-                      />
-                    </div>
-
-                    {/* 4 Compact Telemetry Metrics */}
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                      <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5">
-                        <div className="flex items-center gap-1 text-[var(--ink-muted)]">
-                          <GitBranch className="w-3 h-3 text-[var(--violet)]" />
-                          <span>Topology</span>
-                        </div>
-                        <div className="font-medium text-[var(--ink)] mt-0.5">
-                          {selectedDetail.snapshot.graph_summary.num_nodes} accts ·{" "}
-                          {selectedDetail.snapshot.graph_summary.num_edges} txns
-                        </div>
-                      </div>
-
-                      <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5">
-                        <div className="flex items-center gap-1 text-[var(--ink-muted)]">
-                          <Activity className="w-3 h-3 text-[var(--violet)]" />
-                          <span>Top collector</span>
-                        </div>
-                        <code className="block font-mono font-medium text-[var(--ink)] mt-0.5 truncate">
-                          {selectedDetail.snapshot.graph_summary.top_collector
-                            ? maskAccountId(
-                              selectedDetail.snapshot.graph_summary
-                                .top_collector,
-                              role
-                            )
-                            : "—"}
-                        </code>
-                      </div>
-
-                      <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5">
-                        <div className="flex items-center gap-1 text-[var(--ink-muted)]">
-                          <Fingerprint className="w-3 h-3 text-[var(--verified-text)]" />
-                          <span>Merkle root</span>
-                        </div>
-                        <code className="block font-mono font-medium text-[var(--ink)] mt-0.5 truncate">
-                          {selectedDetail.snapshot.evidence.merkle_root.slice(
-                            0,
-                            10
-                          )}
-                          …
-                        </code>
-                      </div>
-
-                      <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1.5">
-                        <div className="flex items-center gap-1 text-[var(--ink-muted)]">
-                          <TrendingDown className="w-3 h-3 text-[var(--critical-text)]" />
-                          <span>6h delay leak</span>
-                        </div>
-                        <div className="font-semibold text-[var(--critical-text)] mt-0.5">
-                          {(() => {
-                            const six = selectedDetail.snapshot.what_if_curve.find(
-                              (w) => w.delay_hours === 6
-                            );
-                            return six ? formatINR(six.leakage) : "Not recorded";
-                          })()}
-                        </div>
-                      </div>
-                    </div>
-
-                    <SnapshotWhatIfSparkline
-                      curve={selectedDetail.snapshot.what_if_curve}
-                    />
-
-                    {/* Compact Targeted Accounts Table */}
-                    <div className="max-h-36 overflow-y-auto divide-y divide-[var(--hairline)] rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5">
-                      {selectedDetail.snapshot.account_reasons.map((ar) => (
-                        <div
-                          key={ar.account_id}
-                          className="py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px]"
-                        >
-                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                            <span className="font-medium text-[var(--ink)]">
-                              {ar.display_name}
-                            </span>
-                            <code className="font-mono text-[var(--ink-muted)]">
-                              ({maskAccountId(ar.account_id, role)})
-                            </code>
-                            {ar.rules.slice(0, 2).map((r) => (
-                              <span
-                                key={r.name}
-                                className="rounded-[3px] bg-[var(--violet-tint)] px-1.5 py-0.5 text-[10px] text-[var(--violet)]"
-                              >
-                                {r.name.replace(/_/g, " ")}
-                              </span>
-                            ))}
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0 tabular-nums">
-                            <span className="text-[var(--ink-muted)]">
-                              Risk{" "}
-                              <strong className="text-[var(--ink)]">
-                                {formatScore(ar.risk_score)}
-                              </strong>
-                            </span>
-                            <Money
-                              amount={ar.held_amount}
-                              className="font-semibold text-[var(--ink)]"
-                            />
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {selectedDetail.snapshot.legal_references.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Scale className="w-3.5 h-3.5 text-[var(--violet)] shrink-0" />
-                        <span className="text-[11px] text-[var(--ink-muted)]">
-                          Statutory basis:
-                        </span>
-                        {selectedDetail.snapshot.legal_references.map((lr, i) => (
-                          <span
-                            key={`${lr.chunk_id ?? i}`}
-                            className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2 py-0.5 text-[10px] text-[var(--ink)]"
-                          >
-                            {lr.act || "Statute"}
-                            {lr.section_number ? ` §${lr.section_number}` : ""}
-                          </span>
                         ))}
                       </div>
-                    )}
-                  </div>
-                )}
 
-                {/* SUPERVISOR CHECKER DECISION CONSOLE — placed AFTER reading the full evidence dossier */}
-                {isSupervisor &&
-                  (selectedDetail.status === "SUBMITTED" ||
-                    selectedDetail.status === "UNDER_REVIEW") && (
-                    <div
-                      id="mc-signoff-gate"
-                      data-testid="mc-supervisor-actions"
-                      className="rounded-[var(--r-panel)] border-2 border-[var(--violet)] bg-[var(--violet-tint)]/30 p-4 space-y-3"
-                    >
-                      {isOwnSubmission ? (
-                        <div
-                          data-testid="mc-sod-warning"
-                          className="flex items-start gap-2.5 text-[12px] text-[var(--high-text)] bg-[var(--high-tint)] border border-[var(--high-rule)] rounded-[var(--r-input)] p-3"
-                        >
-                          <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                          <div>
-                            <div className="font-semibold">
-                              Separation-of-duties lock active
-                            </div>
-                            <p className="mt-0.5">
-                              You submitted this freeze request and cannot review
-                              or approve it yourself. Assign an independent
-                              Supervisor checker.
-                            </p>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <label
-                                htmlFor="mc-review-reason"
-                                className="text-[13px] font-semibold text-[var(--ink)] flex items-center gap-1.5"
+                      {selectedDetail.snapshot.legal_references.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Scale className="w-3.5 h-3.5 text-[var(--violet)] shrink-0" />
+                          {selectedDetail.snapshot.legal_references.map(
+                            (lr, i) => (
+                              <span
+                                key={`${lr.chunk_id ?? i}`}
+                                className="rounded-[4px] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5 text-[10px] text-[var(--ink)]"
                               >
-                                <ShieldCheck className="w-4 h-4 text-[var(--violet)]" />
-                                <span>
-                                  Supervisor sign-off gate (after reviewing
-                                  evidence above)
-                                </span>
-                              </label>
-                              <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-                                Your verification note is permanently sealed to
-                                the SHA-256 audit chain before bank letters are
-                                signed.
-                              </p>
-                            </div>
-                            {selectedDetail.status === "SUBMITTED" && (
-                              <button
-                                type="button"
-                                data-testid="mc-start-review-btn"
-                                disabled={busyAction !== null}
-                                onClick={() =>
-                                  void handleStartReview(selectedDetail.id)
-                                }
-                                className="inline-flex h-7 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 text-[11px] font-medium text-[var(--ink)]"
-                              >
-                                Start review
-                              </button>
-                            )}
-                          </div>
-
-                          <input
-                            id="mc-review-reason"
-                            data-testid="mc-review-reason-input"
-                            type="text"
-                            value={reviewReason}
-                            onChange={(e) => setReviewReason(e.target.value)}
-                            placeholder="Enter verification note (e.g. Snapshot hash, conservation, and Merkle root verified)..."
-                            className="w-full h-8 px-3 text-[12px] rounded-[var(--r-input)] bg-[var(--surface)]"
-                          />
-
-                          {/* 1-click Supervisor verification templates */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] text-[var(--ink-muted)]">
-                              Quick note:
-                            </span>
-                            {SUPERVISOR_REASON_CHIPS.map((chip, idx) => (
-                              <button
-                                key={idx}
-                                type="button"
-                                onClick={() => setReviewReason(chip)}
-                                className="inline-flex items-center gap-1 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)] hover:border-[var(--violet)] hover:text-[var(--violet)] transition-colors"
-                              >
-                                <Sparkles
-                                  className="w-2.5 h-2.5"
-                                  aria-hidden="true"
-                                />
-                                <span>
-                                  {idx === 0
-                                    ? "Hash & conservation verified"
-                                    : idx === 1
-                                      ? "Approve BNSS §106 hold"
-                                      : "Return for more detail"}
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-
-                          {/* One-click Supervised Bank Dispatch Toggle */}
-                          <label className="flex items-start gap-2 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-3 py-2 text-[12px] cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={autoDispatchOnApprove}
-                              onChange={(e) =>
-                                setAutoDispatchOnApprove(e.target.checked)
-                              }
-                              className="mt-0.5 accent-[var(--violet)]"
-                            />
-                            <div className="min-w-0">
-                              <div className="font-medium text-[var(--ink)] inline-flex items-center gap-1.5">
-                                <Mail
-                                  className="w-3.5 h-3.5 text-[var(--violet)]"
-                                  aria-hidden="true"
-                                />
-                                <span>
-                                  Immediately stage &amp; dispatch bank-wise
-                                  packets ({selectedBankGroups.length}{" "}
-                                  {selectedBankGroups.length === 1
-                                    ? "bank"
-                                    : "banks"}
-                                  ) to Nodal Officers upon signing
-                                </span>
-                              </div>
-                              <p className="text-[11px] text-[var(--ink-muted)]">
-                                Splits accounts by bank, attaches each bank&apos;s
-                                PKCS#7 signed letter + traced proof, and queues
-                                them in the air-gapped Nodal Outbox.
-                              </p>
-                            </div>
-                          </label>
-
-                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                            <button
-                              type="button"
-                              data-testid="mc-approve-btn"
-                              disabled={busyAction !== null}
-                              onClick={() =>
-                                void handleSupervisorDecision("approve")
-                              }
-                              className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-4 text-[12px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
-                            >
-                              {busyAction === "approve" ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <FileSignature className="w-3.5 h-3.5" />
-                              )}
-                              <span>
-                                {autoDispatchOnApprove
-                                  ? "Approve, sign & dispatch to banks"
-                                  : "Approve & sign letters"}
+                                {lr.act || "Statute"}
+                                {lr.section_number
+                                  ? ` §${lr.section_number}`
+                                  : ""}
                               </span>
-                            </button>
-                            <button
-                              type="button"
-                              data-testid="mc-return-btn"
-                              disabled={busyAction !== null}
-                              onClick={() =>
-                                void handleSupervisorDecision("return")
-                              }
-                              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                              <span>Return for changes</span>
-                            </button>
-                            <button
-                              type="button"
-                              data-testid="mc-reject-btn"
-                              disabled={busyAction !== null}
-                              onClick={() =>
-                                void handleSupervisorDecision("reject")
-                              }
-                              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--critical-rule)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--critical-text)] hover:bg-[var(--critical-tint)] disabled:opacity-50"
-                            >
-                              <XCircle className="w-3.5 h-3.5" />
-                              <span>Reject</span>
-                            </button>
-                          </div>
-                        </>
+                            )
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
 
-                {/* COMPACT AUDIT TIMELINE (1-line rows in a scrollable box) */}
+                  {/* 7-Check Verification Gate */}
+                  <div
+                    data-testid="mc-verification-list"
+                    className={`${selectedDetail.snapshot && selectedDetail.snapshot_hash
+                      ? "xl:col-span-5"
+                      : "xl:col-span-12"
+                      } rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)]/35 p-3.5 space-y-2.5 text-[12px]`}
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--hairline)]">
+                      <span className="font-semibold text-[var(--ink)] inline-flex items-center gap-1.5">
+                        <ShieldCheck className="w-4 h-4 text-[var(--violet)]" />
+                        <span>7-check approval gate</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-[var(--ink-muted)]">
+                        {passedChecksCount}/7 verified
+                      </span>
+                    </div>
+
+                    <ul className="divide-y divide-[var(--hairline)] rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] overflow-hidden">
+                      {verificationRows.map((chk, idx) => (
+                        <li
+                          key={chk.name}
+                          data-testid={`mc-verification-check-${idx}`}
+                          data-state={chk.state}
+                          className={`px-2.5 py-2 flex items-start justify-between gap-2 ${chk.state === "pass"
+                            ? "bg-[var(--verified-tint)]/35"
+                            : chk.state === "fail"
+                              ? "bg-[var(--critical-tint)]/45"
+                              : ""
+                            }`}
+                        >
+                          <div className="flex items-start gap-2 min-w-0">
+                            {chk.state === "pass" ? (
+                              <CheckCircle2
+                                className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--verified-text)]"
+                                aria-hidden="true"
+                              />
+                            ) : chk.state === "fail" ? (
+                              <XCircle
+                                className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--critical-text)]"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Clock
+                                className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[var(--ink-muted)]"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <div
+                                className={`text-[11px] font-semibold leading-tight ${chk.state === "pass"
+                                  ? "text-[var(--verified-text)]"
+                                  : chk.state === "fail"
+                                    ? "text-[var(--critical-text)]"
+                                    : "text-[var(--ink)]"
+                                  }`}
+                              >
+                                {chk.name}
+                              </div>
+                              <div className="text-[10px] text-[var(--ink-muted)] leading-snug mt-0.5">
+                                {chk.detail}
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-semibold ${chk.state === "pass"
+                              ? "k-chip-success"
+                              : chk.state === "fail"
+                                ? "k-chip-danger"
+                                : "k-chip-neutral"
+                              }`}
+                          >
+                            {chk.state === "pass"
+                              ? "Passed"
+                              : chk.state === "fail"
+                                ? "Failed"
+                                : "Pending"}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                {/* F. Compact SHA-256 Audit Log */}
                 <div
                   data-testid="mc-status-timeline"
                   className="space-y-1.5 pt-1"
                 >
-                  <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+                  <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)]">
                     SHA-256 custody audit log ({selectedDetail.events.length}{" "}
                     blocks)
                   </div>
-                  <ol className="max-h-40 overflow-y-auto divide-y divide-[var(--hairline)] rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)]">
+                  <ol className="max-h-32 overflow-y-auto divide-y divide-[var(--hairline)] rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] glass-sidebar-scroll">
                     {selectedDetail.events.map((ev) => (
                       <li
                         key={ev.id}

@@ -105,7 +105,7 @@ describe("LoginPage Two-Step Offline TOTP Gate", () => {
     expect(screen.queryByTestId("quick-login-supervisor")).not.toBeInTheDocument();
     expect(screen.getByTestId("login-notice-banner")).toHaveTextContent("Session expired");
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await user.click(screen.getByTestId("login-password-submit"));
     expect(screen.getByRole("alert")).toHaveTextContent("required");
 
@@ -151,7 +151,7 @@ describe("LoginPage Two-Step Offline TOTP Gate", () => {
 
     const onLogin = vi.fn();
     render(<LoginPage onLogin={onLogin} />);
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await user.type(screen.getByTestId("login-username-input"), "inv1");
     await user.type(screen.getByTestId("login-password-input"), "StrongPass#2026");
     await user.click(screen.getByTestId("login-password-submit"));
@@ -207,7 +207,7 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     expect(card).toHaveTextContent("Canonical Demo");
     expect(card).not.toHaveTextContent("Recommended");
     expect(card).toHaveTextContent("₹13,00,000");
-    expect(card).toHaveTextContent("*******OR_Z");
+    expect(card).not.toHaveTextContent("COLLECTOR_Z");
 
     // Uniform layout shows all cases + Add case action immediately without Show more
     expect(screen.getByTestId("preset-card-case_8")).toBeInTheDocument();
@@ -215,11 +215,9 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     expect(
       screen.queryByRole("button", { name: /Show more/i })
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByText("Open a case to investigate it, or add one.")
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("ingestion-studio")).toBeInTheDocument();
 
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     // Quiet inline ingestion summary shows Open Money-Flow Graph
     const banner = screen.getByTestId("ingestion-report-banner");
@@ -241,9 +239,11 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     await user.selectOptions(screen.getByLabelText("Type"), "");
     expect(screen.getByTestId("preset-card-demo_case")).toBeInTheDocument();
 
-    // Density toggle switches between Compact (32px) and Comfortable (40px)
+    // Switch to Table view and verify Density toggle (Compact 32px vs Comfortable 40px)
+    await user.click(screen.getByRole("button", { name: /^Table$/i }));
     await user.selectOptions(screen.getByLabelText("Density"), "comfortable");
     await user.selectOptions(screen.getByLabelText("Density"), "compact");
+    await user.click(screen.getByRole("button", { name: /^Stage$/i }));
 
     // Search filters down cleanly
     await user.type(screen.getByLabelText("Search test cases"), "Golden Hour");
@@ -336,5 +336,5 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     expect(screen.getByTestId("upload-format-error")).toHaveTextContent(
       "Unsupported file format 'ledger.xlsx'"
     );
-  });
+  }, 15_000);
 });

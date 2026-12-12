@@ -13,8 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
 
@@ -107,8 +106,8 @@ class MerkleTree:
             "root_hash": self.root_hash,
             "leaf_count": len(self.leaves),
             "leaves": [
-                {"index": l.index, "item_id": l.item_id, "data_hash": l.data_hash}
-                for l in self.leaves
+                {"index": label_row.index, "item_id": label_row.item_id, "data_hash": label_row.data_hash}
+                for label_row in self.leaves
             ],
         }
 

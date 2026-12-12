@@ -91,7 +91,7 @@ def test_demo_case_ml_scoring(demo_transactions, account_types):
     """Demo case can run with ML scoring without breaking."""
     # Check fallback / logistic baseline
     res_base = run_case(demo_transactions, account_types, use_ml=False)
-    assert res_base["scores"]["A1"] == pytest.approx(96.1, abs=0.5)
+    assert res_base["scores"]["A1"] == pytest.approx(80.2868, abs=0.01)
 
     # Check ML run (uses trained models if available or fallback gracefully)
     res_ml = run_case(demo_transactions, account_types, use_ml=True)

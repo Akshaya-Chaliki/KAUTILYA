@@ -125,7 +125,7 @@ class TestRoles:
             "/freeze/approve",
             json={"case_id": case_id, "account_id": "Z", "investigator": "sup1"},
         )
-        assert r.status_code == 200
+        assert r.status_code == 410
 
     def test_investigator_gets_403(self, case_id):
         inv = create_and_login_client(role="investigator")

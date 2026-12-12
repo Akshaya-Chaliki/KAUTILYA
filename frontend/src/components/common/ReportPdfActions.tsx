@@ -126,7 +126,9 @@ interface ReportPdfActionsProps {
   accountId?: string;
   primaryLabel?: string;
   primaryTestId?: string;
+  primaryVariant?: "primary" | "secondary";
   compact?: boolean;
+  hideApproveSign?: boolean;
   onAuditUpdated?: () => Promise<void> | void;
 }
 
@@ -141,7 +143,9 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
   accountId,
   primaryLabel = "Download Draft A4 PDF",
   primaryTestId,
+  primaryVariant = "primary",
   compact = false,
+  hideApproveSign = false,
   onAuditUpdated,
 }) => {
   const [downloading, setDownloading] = useState(false);
@@ -246,7 +250,11 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
           data-testid={primaryTestId}
           disabled={downloading || signing}
           onClick={() => void handleDraftPdf(true)}
-          className="k-btn-primary px-3 text-label"
+          className={
+            primaryVariant === "secondary"
+              ? "k-btn-secondary px-3 text-label"
+              : "k-btn-primary px-3 text-label"
+          }
         >
           {downloading ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -268,32 +276,34 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
           </button>
         )}
 
-        <button
-          type="button"
-          data-testid={`approve-sign-pdf-${reportType}`}
-          disabled={!isSupervisor || signing || downloading}
-          title={
-            isSupervisor
-              ? "Cryptographically approve and sign A4 PDF using pyHanko PKCS#7"
-              : "Supervisor role required to approve and sign PDFs"
-          }
-          onClick={() => void handleSignPdf()}
-          className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-label font-semibold ${isSupervisor
-            ? "border-2 border-[var(--violet,var(--primary))] bg-[var(--gate-tint,var(--surface-muted))] text-[var(--gate-text,var(--text))] hover:opacity-90"
-            : "bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)] opacity-55 cursor-not-allowed"
-            }`}
-        >
-          {signing ? (
-            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-          ) : isSupervisor ? (
-            <ShieldCheck className="w-3.5 h-3.5" />
-          ) : (
-            <Lock className="w-3.5 h-3.5" />
-          )}
-          <span>{signedMeta ? "Re-sign PDF" : "Approve & Sign PDF"}</span>
-        </button>
+        {!hideApproveSign && (
+          <button
+            type="button"
+            data-testid={`approve-sign-pdf-${reportType}`}
+            disabled={!isSupervisor || signing || downloading}
+            title={
+              isSupervisor
+                ? "Cryptographically approve and sign A4 PDF using pyHanko PKCS#7"
+                : "Supervisor role required to approve and sign PDFs"
+            }
+            onClick={() => void handleSignPdf()}
+            className={`inline-flex h-8 items-center gap-1.5 rounded px-3 text-label font-semibold ${isSupervisor
+              ? "border-2 border-[var(--violet,var(--primary))] bg-[var(--gate-tint,var(--surface-muted))] text-[var(--gate-text,var(--text))] hover:opacity-90"
+              : "bg-[var(--surface-muted)] border border-[var(--border)] text-[var(--text-secondary)] opacity-55 cursor-not-allowed"
+              }`}
+          >
+            {signing ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : isSupervisor ? (
+              <ShieldCheck className="w-3.5 h-3.5" />
+            ) : (
+              <Lock className="w-3.5 h-3.5" />
+            )}
+            <span>{signedMeta ? "Re-sign PDF" : "Approve & Sign PDF"}</span>
+          </button>
+        )}
 
-        {signedMeta && isSupervisor && (
+        {!hideApproveSign && signedMeta && isSupervisor && (
           <button
             type="button"
             data-testid={`download-signed-pdf-${reportType}`}
@@ -307,7 +317,7 @@ export const ReportPdfActions: React.FC<ReportPdfActionsProps> = ({
         )}
       </div>
 
-      {!isSupervisor && (
+      {!hideApproveSign && !isSupervisor && (
         <p className="text-label text-[var(--text-secondary)]">
           A supervisor must approve and sign before this report is final.
         </p>

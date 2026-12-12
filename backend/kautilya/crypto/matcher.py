@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 import networkx as nx
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 DEFAULT_WATCHLIST_PATH = Path(__file__).resolve().parent / "watchlist.json"
 

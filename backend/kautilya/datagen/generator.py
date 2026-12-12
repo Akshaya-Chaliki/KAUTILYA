@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 import numpy as np
 
-from kautilya.config import DATA_DIR
 from kautilya.datagen.typologies import (
     CaseResult,
     generate_circular_case,
@@ -176,10 +175,10 @@ def generate_dataset(
     all_accounts = sorted(all_accounts_dict.items(), key=lambda x: x[0])
 
     all_labels_dict: Dict[str, Dict[str, Any]] = {}
-    for l in norm_labels:
-        all_labels_dict[l["account_id"]] = l
-    for l in fraud_labels:
-        all_labels_dict[l["account_id"]] = l
+    for label_row in norm_labels:
+        all_labels_dict[label_row["account_id"]] = label_row
+    for label_row in fraud_labels:
+        all_labels_dict[label_row["account_id"]] = label_row
 
     # Ensure any implicitly created account has a label
     for aid, atype in all_accounts:

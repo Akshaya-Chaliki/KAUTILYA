@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import math
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Dict, List, Union
 import networkx as nx
 import numpy as np
 
@@ -27,7 +27,6 @@ from kautilya.config import (
     HAND_SET_LOGISTIC_W_PTR,
     HAND_SET_LOGISTIC_W_SPEED,
 )
-from kautilya.features.behaviour import AccountFeatures
 from kautilya.ingestion.validator import Transaction
 
 EULER_MASCHERONI: float = 0.5772156649

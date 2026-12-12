@@ -32,7 +32,28 @@ import { Logo } from "../common/Logo";
 import { ReportPdfActions, ServerQrPreview } from "../common/ReportPdfActions";
 import { emitToast } from "../common/Toast";
 import { Money } from "../forensic/primitives";
-import { DialogFooter } from "../ui/Dialog";
+
+function splitBankLabelLines(name: string, maxCharsPerLine = 20): string[] {
+  const clean = name.trim();
+  if (clean.length <= maxCharsPerLine) return [clean];
+  const words = clean.split(/\s+/);
+  const lines: string[] = [];
+  let current = "";
+  for (const w of words) {
+    const candidate = current ? `${current} ${w}` : w;
+    if (candidate.length <= maxCharsPerLine || !current) {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = w;
+    }
+  }
+  if (current) lines.push(current);
+  if (lines.length > 2) {
+    return [lines[0], lines.slice(1).join(" ")];
+  }
+  return lines;
+}
 
 const FALLBACK_NODAL_MAP: Record<string, string> = {
   "Deccan Union Bank": "nodal.cyber@deccanunion.example",
@@ -68,13 +89,7 @@ function triggerBlobDownload(blob: Blob, filename: string) {
  * why each account requires an immediate BNSS §106 debit freeze.
  */
 function buildAccountFreezeRationale(item: FreezeItem): string {
-  if (item.risk >= 85) {
-    return `Critical risk (${item.risk.toFixed(1)}/100): rapid mule pass-through holding traced victim funds.`;
-  }
-  if (item.risk >= 50) {
-    return `High risk (${item.risk.toFixed(1)}/100): shell/collector hub consolidating victim proceeds.`;
-  }
-  return `Risk ${item.risk.toFixed(1)}/100: downstream beneficiary holding traced complaint funds.`;
+  return `${item.risk_level || (item.risk >= 50 ? "HIGH" : item.risk >= 30 ? "MEDIUM" : "LOW")} priority (${item.risk.toFixed(1)}/100): ledger-attributed funds require review against the supplied transactions and bank confirmation.`;
 }
 
 interface FreezeLetterModalProps {
@@ -144,10 +159,11 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [caseId, bankName]);
+  }, [caseId, bankName, approvedCount]);
 
   const effectiveApprovedCount = bankTarget?.approved_count ?? approvedCount;
   const canDispatchOfficial = isSupervisor && effectiveApprovedCount > 0;
+  const bankLabelLines = useMemo(() => splitBankLabelLines(bankName), [bankName]);
 
   const handleDownloadEml = async () => {
     setDispatchErr(null);
@@ -249,7 +265,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
         ref={panelRef}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-2xl max-h-[calc(100vh-2rem)] flex-col overflow-hidden rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--shadow-float)] focus:outline-none tabular-nums"
+        className="flex w-full max-w-3xl max-h-[90vh] flex-col overflow-hidden rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--shadow-float)] focus:outline-none tabular-nums"
       >
         {/* Modal Header */}
         <div className="flex items-center justify-between gap-4 border-b border-[var(--hairline)] px-5 py-3.5 shrink-0">
@@ -258,7 +274,9 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
             <div className="h-7 w-px bg-[var(--hairline)] shrink-0" />
             <div className="min-w-0">
               <div className="text-[11px] font-medium text-[var(--violet)]">
-                Draft bank requisition prepared with Kautilya
+                {effectiveApprovedCount > 0
+                  ? "PKCS#7 signed bank freeze order"
+                  : "Draft bank requisition prepared with Kautilya"}
               </div>
               <h3
                 id="freeze-letter-title"
@@ -279,7 +297,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
         </div>
 
         {/* Scrollable A4 Preview + Dispatch Form */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
           {/* A4 Document Hero */}
           <div className="rounded-[var(--r-panel)] border border-[var(--hairline-strong)] bg-[var(--paper)] p-5 space-y-4 text-[13px] text-[var(--ink)]">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-3.5">
@@ -347,49 +365,49 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
               </div>
 
               <svg
-                viewBox="0 0 640 76"
-                className="w-full h-[76px]"
+                viewBox="0 0 680 86"
+                className="w-full h-[86px]"
                 role="img"
                 aria-label={`Traced money flow from victim complaints through mule hops into ${bankName}`}
               >
                 {/* Connecting flow arrows */}
                 <line
-                  x1="138"
-                  y1="38"
-                  x2="176"
-                  y2="38"
+                  x1="126"
+                  y1="43"
+                  x2="158"
+                  y2="43"
                   stroke="var(--hairline-strong)"
                   strokeWidth="1.5"
                 />
                 <polygon
-                  points="176,34 184,38 176,42"
+                  points="158,39 166,43 158,47"
                   fill="var(--hairline-strong)"
                 />
 
                 <line
-                  x1="312"
-                  y1="38"
-                  x2="350"
-                  y2="38"
+                  x1="290"
+                  y1="43"
+                  x2="322"
+                  y2="43"
                   stroke="var(--violet)"
                   strokeWidth="2"
                 />
                 <polygon
-                  points="350,34 358,38 350,42"
+                  points="322,39 330,43 322,47"
                   fill="var(--violet)"
                 />
 
                 <line
-                  x1="504"
-                  y1="38"
-                  x2="532"
-                  y2="38"
+                  x1="536"
+                  y1="43"
+                  x2="564"
+                  y2="43"
                   stroke="var(--critical-text)"
                   strokeWidth="1.5"
                   strokeDasharray="4 3"
                 />
                 <polygon
-                  points="532,34 540,38 532,42"
+                  points="564,39 572,43 564,47"
                   fill="var(--critical-text)"
                 />
 
@@ -397,16 +415,16 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                 <rect
                   x="4"
                   y="14"
-                  width="134"
-                  height="48"
+                  width="122"
+                  height="58"
                   rx="6"
                   fill="var(--paper)"
                   stroke="var(--hairline-strong)"
                   strokeWidth="1"
                 />
                 <text
-                  x="71"
-                  y="34"
+                  x="65"
+                  y="38"
                   textAnchor="middle"
                   fill="var(--ink)"
                   fontSize="11"
@@ -415,8 +433,8 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                   Victim complaints
                 </text>
                 <text
-                  x="71"
-                  y="50"
+                  x="65"
+                  y="54"
                   textAnchor="middle"
                   fill="var(--ink-muted)"
                   fontSize="10"
@@ -426,18 +444,18 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
 
                 {/* Stage 2: Mule & Shell Hops */}
                 <rect
-                  x="184"
+                  x="166"
                   y="14"
-                  width="128"
-                  height="48"
+                  width="124"
+                  height="58"
                   rx="6"
                   fill="var(--paper)"
                   stroke="var(--hairline-strong)"
                   strokeWidth="1"
                 />
                 <text
-                  x="248"
-                  y="34"
+                  x="228"
+                  y="38"
                   textAnchor="middle"
                   fill="var(--ink)"
                   fontSize="11"
@@ -446,8 +464,8 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                   Mule &amp; shell hops
                 </text>
                 <text
-                  x="248"
-                  y="50"
+                  x="228"
+                  y="54"
                   textAnchor="middle"
                   fill="var(--ink-muted)"
                   fontSize="10"
@@ -457,18 +475,18 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
 
                 {/* Stage 3: This Bank (Freeze Target) */}
                 <rect
-                  x="358"
-                  y="10"
-                  width="146"
-                  height="56"
+                  x="330"
+                  y="6"
+                  width="206"
+                  height="74"
                   rx="6"
                   fill="var(--violet-tint)"
                   stroke="var(--violet)"
                   strokeWidth="1.75"
                 />
                 <text
-                  x="431"
-                  y="30"
+                  x="433"
+                  y="24"
                   textAnchor="middle"
                   fill="var(--violet)"
                   fontSize="10"
@@ -476,42 +494,58 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                 >
                   FREEZE TARGET
                 </text>
+                {bankLabelLines.length === 1 ? (
+                  <text
+                    x="433"
+                    y="44"
+                    textAnchor="middle"
+                    fill="var(--ink)"
+                    fontSize="11"
+                    fontWeight="600"
+                  >
+                    {bankLabelLines[0]}
+                  </text>
+                ) : (
+                  <text
+                    x="433"
+                    y="38"
+                    textAnchor="middle"
+                    fill="var(--ink)"
+                    fontSize="10.5"
+                    fontWeight="600"
+                  >
+                    <tspan x="433" dy="0">
+                      {bankLabelLines[0]}
+                    </tspan>
+                    <tspan x="433" dy="13">
+                      {bankLabelLines[1]}
+                    </tspan>
+                  </text>
+                )}
                 <text
-                  x="431"
-                  y="45"
-                  textAnchor="middle"
-                  fill="var(--ink)"
-                  fontSize="11"
-                  fontWeight="600"
-                >
-                  {bankName.length > 18
-                    ? `${bankName.slice(0, 17)}…`
-                    : bankName}
-                </text>
-                <text
-                  x="431"
-                  y="58"
+                  x="433"
+                  y="68"
                   textAnchor="middle"
                   fill="var(--ink-muted)"
                   fontSize="10"
                 >
-                  {items.length} acct(s) held now
+                  {items.length} acct(s) targeted
                 </text>
 
                 {/* Stage 4: Exit Risk */}
                 <rect
-                  x="540"
+                  x="572"
                   y="14"
-                  width="96"
-                  height="48"
+                  width="104"
+                  height="58"
                   rx="6"
                   fill="var(--critical-tint)"
                   stroke="var(--critical-rule)"
                   strokeWidth="1"
                 />
                 <text
-                  x="588"
-                  y="34"
+                  x="624"
+                  y="38"
                   textAnchor="middle"
                   fill="var(--critical-text)"
                   fontSize="10.5"
@@ -520,8 +554,8 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                   Off-ramp risk
                 </text>
                 <text
-                  x="588"
-                  y="50"
+                  x="624"
+                  y="54"
                   textAnchor="middle"
                   fill="var(--ink-muted)"
                   fontSize="9.5"
@@ -541,7 +575,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                       Why freeze this account
                     </th>
                     <th className="py-2 px-3 text-right font-medium">
-                      Held balance
+                      Traced balance
                     </th>
                   </tr>
                 </thead>
@@ -604,31 +638,42 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                 </div>
               </div>
 
-              <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-3.5 py-2.5 min-w-[220px] space-y-1">
-                <svg
-                  viewBox="0 0 180 34"
-                  className="w-36 h-7 text-[var(--violet)]"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M8 26 C 22 6, 32 28, 46 16 C 58 6, 66 26, 82 18 C 96 11, 108 24, 126 14 C 140 8, 154 22, 172 15"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                  <line
-                    x1="8"
-                    y1="30"
-                    x2="172"
-                    y2="30"
-                    stroke="var(--hairline-strong)"
-                    strokeWidth="0.8"
-                    strokeDasharray="2 2"
-                  />
-                </svg>
+              <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-3.5 py-2.5 min-w-[230px] space-y-1.5">
+                {effectiveApprovedCount > 0 ? (
+                  <svg
+                    viewBox="0 0 180 34"
+                    className="w-36 h-7 text-[var(--violet)]"
+                    aria-label="Supervisor PKCS#7 signature"
+                  >
+                    <path
+                      d="M8 26 C 22 6, 32 28, 46 16 C 58 6, 66 26, 82 18 C 96 11, 108 24, 126 14 C 140 8, 154 22, 172 15"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="8"
+                      y1="30"
+                      x2="172"
+                      y2="30"
+                      stroke="var(--hairline-strong)"
+                      strokeWidth="0.8"
+                      strokeDasharray="2 2"
+                    />
+                  </svg>
+                ) : (
+                  <div
+                    data-testid="signature-awaiting-placeholder"
+                    className="rounded-[4px] border border-dashed border-[var(--hairline-strong)] bg-[var(--paper)] px-2.5 py-2 text-center text-[11px] font-medium text-[var(--ink-muted)]"
+                  >
+                    Awaiting Supervisor PKCS#7 signature
+                  </div>
+                )}
                 <div className="text-[12px] font-semibold text-[var(--ink)]">
-                  {actorName}
+                  {effectiveApprovedCount > 0
+                    ? actorName
+                    : "Pending Supervisor Sign-off"}
                 </div>
                 <div className="text-[10px] text-[var(--ink-muted)]">
                   Authorising Supervisor · Cyber Crime Cell
@@ -660,13 +705,13 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                 }
               >
                 {effectiveApprovedCount > 0
-                  ? `${effectiveApprovedCount}/${items.length} approved`
-                  : "Approve freeze hold first to unlock dispatch"}
+                  ? `${effectiveApprovedCount}/${items.length} dispatched`
+                  : "Verify & approve request first to unlock dispatch"}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12px]">
-              <div className="space-y-1">
+            <div className="grid grid-cols-1 sm:grid-cols-[1.35fr_1fr] gap-3 text-[12px]">
+              <div className="space-y-1 min-w-0">
                 <label
                   htmlFor="nodal-recipient-input"
                   className="block text-[11px] font-medium text-[var(--ink-muted)]"
@@ -683,7 +728,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <label
                   htmlFor="dispatch-mode-select"
                   className="block text-[11px] font-medium text-[var(--ink-muted)]"
@@ -697,15 +742,13 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                     setDeliveryMode(e.target.value as "local_outbox" | "smtp")
                   }
                   disabled={!isSupervisor}
-                  className="w-full h-8 px-2.5 text-[12px] disabled:opacity-60"
+                  className="w-full h-8 px-2.5 pr-8 text-[12px] truncate disabled:opacity-60"
                 >
-                  <option value="local_outbox">
-                    Air-gapped local outbox (zero network)
-                  </option>
+                  <option value="local_outbox">Air-gapped local outbox</option>
                   <option value="smtp" disabled={!smtpConfigured}>
                     {smtpConfigured
-                      ? `Configured SMTP relay (${smtpHost})`
-                      : "Configured SMTP relay (set KAUTILYA_SMTP_HOST)"}
+                      ? `SMTP relay (${smtpHost})`
+                      : "SMTP relay (configure KAUTILYA_SMTP_HOST)"}
                   </option>
                 </select>
               </div>
@@ -752,8 +795,8 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
           </div>
         </div>
 
-        {/* Sticky Footer */}
-        <DialogFooter className="!justify-between border-t border-[var(--hairline)] px-5 py-3 shrink-0 bg-[var(--surface)]">
+        {/* Sticky Modal Footer */}
+        <footer className="shrink-0 border-t border-[var(--hairline)] bg-[var(--surface)] px-5 py-3.5 space-y-2.5">
           {dispatchErr && (
             <div
               role="alert"
@@ -762,83 +805,95 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
               {dispatchErr}
             </div>
           )}
-          <ReportPdfActions
-            caseId={caseId}
-            role={role}
-            actor={actorName}
-            reportType="freeze_letter"
-            bankName={bankName}
-            primaryLabel="Download draft A4 PDF"
-            primaryTestId="download-freeze-letter-pdf-btn"
-            onAuditUpdated={onAuditUpdated}
-          />
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {blockedReason && (
-              <span
-                id="dispatch-blocked-reason"
-                className="inline-flex items-center gap-1 text-[12px] text-[var(--gate-text)]"
-              >
-                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                {blockedReason}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)]"
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              data-testid="download-dispatch-eml-btn"
-              disabled={isViewer || downloadingEml}
-              title={
-                isViewer
-                  ? "Viewer role cannot export bank dispatch packets"
-                  : "Download RFC 5322 .eml packet with attached A4 PDF"
-              }
-              onClick={() => void handleDownloadEml()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
-            >
-              {downloadingEml ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Download className="w-3.5 h-3.5 text-[var(--violet)]" />
-              )}
-              <span>Download .eml</span>
-            </button>
 
-            <button
-              type="button"
-              data-testid="dispatch-freeze-email-btn"
-              disabled={!canDispatchOfficial || sendingDispatch}
-              aria-describedby={
-                blockedReason ? "dispatch-blocked-reason" : undefined
-              }
-              title={
-                !isSupervisor
-                  ? "Supervisor role required to dispatch official freeze orders"
-                  : effectiveApprovedCount === 0
-                    ? "Approve at least one freeze hold for this bank first"
-                    : "Sign and dispatch freeze order to Nodal Officer"
-              }
-              onClick={() => void handleDispatchOrder()}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-3.5 text-[12px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
-            >
-              {sendingDispatch ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : isSupervisor ? (
-                <Send className="w-3.5 h-3.5" />
-              ) : (
-                <Lock className="w-3.5 h-3.5" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+              >
+                Close
+              </button>
+              {blockedReason && (
+                <span
+                  id="dispatch-blocked-reason"
+                  className="inline-flex items-center gap-1 text-[12px] text-[var(--gate-text)]"
+                >
+                  <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{blockedReason}</span>
+                </span>
               )}
-              <span>
-                {sendingDispatch ? "Dispatching..." : "Dispatch signed order"}
-              </span>
-            </button>
+            </div>
+
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              <ReportPdfActions
+                caseId={caseId}
+                role={role}
+                actor={actorName}
+                reportType="freeze_letter"
+                bankName={bankName}
+                primaryLabel="Download draft A4 PDF"
+                primaryTestId="download-freeze-letter-pdf-btn"
+                primaryVariant={canDispatchOfficial ? "secondary" : "primary"}
+                hideApproveSign
+                onAuditUpdated={onAuditUpdated}
+              />
+
+              <button
+                type="button"
+                data-testid="download-dispatch-eml-btn"
+                disabled={isViewer || downloadingEml}
+                title={
+                  isViewer
+                    ? "Viewer role cannot export bank dispatch packets"
+                    : "Download RFC 5322 .eml packet with attached A4 PDF"
+                }
+                onClick={() => void handleDownloadEml()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
+              >
+                {downloadingEml ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 text-[var(--violet)]" />
+                )}
+                <span>Download .eml</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="dispatch-freeze-email-btn"
+                disabled={!canDispatchOfficial || sendingDispatch}
+                aria-describedby={
+                  blockedReason ? "dispatch-blocked-reason" : undefined
+                }
+                title={
+                  !isSupervisor
+                    ? "Supervisor role required to dispatch official freeze orders"
+                    : effectiveApprovedCount === 0
+                      ? "Approve at least one freeze hold for this bank first"
+                      : "Sign and dispatch freeze order to Nodal Officer"
+                }
+                onClick={() => void handleDispatchOrder()}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] px-3.5 text-[12px] font-medium transition-colors ${canDispatchOfficial
+                  ? "bg-[var(--violet)] text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
+                  : "border border-[var(--hairline)] bg-[var(--surface-subtle)] text-[var(--ink-muted)] cursor-not-allowed opacity-75"
+                  }`}
+              >
+                {sendingDispatch ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : isSupervisor ? (
+                  <Send className="w-3.5 h-3.5" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {sendingDispatch ? "Dispatching..." : "Dispatch signed order"}
+                </span>
+              </button>
+            </div>
           </div>
-        </DialogFooter>
+        </footer>
       </div>
     </div>
   );

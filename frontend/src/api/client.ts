@@ -19,9 +19,10 @@ import type {
   DossierCitationItem,
   EnrollmentStartResponse,
   EvidenceAuditResponse,
-  FreezeApprovalRequest,
-  FreezeApprovalResponse,
   FreezeListResponse,
+  FreezeRequestChecklist,
+  FreezeRequestItem,
+  FreezeRequestListResponse,
   GenerateCaseRequest,
   GraphResponse,
   HealthResponse,
@@ -36,8 +37,15 @@ import type {
   ReportMetadataResponse,
   ReportSignRequest,
   ReportType,
+  RiskPolicyResponse,
+  SupervisorStatsResponse,
+  VerificationCheckItem,
   WhatIfResponse,
 } from "./types";
+
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
 
 const API_BASE =
   (import.meta as unknown as { env?: Record<string, string> }).env
@@ -74,6 +82,18 @@ export function getCsrfToken(): string | null {
 
 export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedCallback = handler;
+}
+
+export function isRequestCanceled(err: unknown): boolean {
+  if (axios.isCancel(err)) return true;
+  if (err instanceof AxiosError && err.code === "ERR_CANCELED") return true;
+  if (
+    err instanceof Error &&
+    (err.name === "AbortError" || err.name === "CanceledError")
+  ) {
+    return true;
+  }
+  return false;
 }
 
 apiHttp.interceptors.request.use((config) => {
@@ -120,6 +140,26 @@ export function extractApiError(err: unknown): string {
     return err.message;
   }
   return "Unknown API error";
+}
+
+export function extractVerificationChecks(
+  err: unknown
+): VerificationCheckItem[] | null {
+  if (err instanceof AxiosError) {
+    const raw = (
+      err.response?.data as
+      | { verification?: VerificationCheckItem[] }
+      | undefined
+    )?.verification;
+    if (Array.isArray(raw)) {
+      return raw;
+    }
+  }
+  return null;
+}
+
+function signalConfig(options?: RequestOptions): { signal: AbortSignal } | undefined {
+  return options?.signal ? { signal: options.signal } : undefined;
 }
 
 export async function loginWithPassword(
@@ -181,55 +221,104 @@ export async function logoutSession(): Promise<void> {
   }
 }
 
-export async function getHealth(): Promise<HealthResponse> {
-  const { data } = await apiHttp.get<HealthResponse>("/health");
-  return data;
-}
-
-export async function loadDemoCase(): Promise<CaseLoadResponse> {
-  const { data } = await apiHttp.post<CaseLoadResponse>("/cases/demo/load", {});
-  return data;
-}
-
-export async function getAlerts(caseId: string): Promise<AlertsResponse> {
-  const { data } = await apiHttp.get<AlertsResponse>(
-    `/cases/${encodeURIComponent(caseId)}/alerts`
+export async function getHealth(
+  options?: RequestOptions
+): Promise<HealthResponse> {
+  const { data } = await apiHttp.get<HealthResponse>(
+    "/health",
+    signalConfig(options)
   );
   return data;
 }
 
-export async function getGraph(caseId: string): Promise<GraphResponse> {
+export async function getRiskPolicy(
+  options?: RequestOptions
+): Promise<RiskPolicyResponse> {
+  const { data } = await apiHttp.get<RiskPolicyResponse>(
+    "/risk-policy",
+    signalConfig(options)
+  );
+  return data;
+}
+
+export async function loadDemoCase(
+  options?: RequestOptions
+): Promise<CaseLoadResponse> {
+  const { data } = await apiHttp.post<CaseLoadResponse>(
+    "/cases/demo/load",
+    {},
+    signalConfig(options)
+  );
+  return data;
+}
+
+export async function getCaseSummary(
+  caseId: string,
+  options?: RequestOptions
+): Promise<CaseLoadResponse> {
+  const { data } = await apiHttp.get<CaseLoadResponse>(
+    `/cases/${encodeURIComponent(caseId)}/summary`,
+    signalConfig(options)
+  );
+  return data;
+}
+
+export async function getAlerts(
+  caseId: string,
+  options?: RequestOptions
+): Promise<AlertsResponse> {
+  const { data } = await apiHttp.get<AlertsResponse>(
+    `/cases/${encodeURIComponent(caseId)}/alerts`,
+    signalConfig(options)
+  );
+  return data;
+}
+
+export async function getGraph(
+  caseId: string,
+  options?: RequestOptions
+): Promise<GraphResponse> {
   const { data } = await apiHttp.get<GraphResponse>(
-    `/cases/${encodeURIComponent(caseId)}/graph`
+    `/cases/${encodeURIComponent(caseId)}/graph`,
+    signalConfig(options)
   );
   return data;
 }
 
 export async function getAccountDetail(
   caseId: string,
-  accountId: string
+  accountId: string,
+  options?: RequestOptions
 ): Promise<AccountDetailResponse> {
   const { data } = await apiHttp.get<AccountDetailResponse>(
-    `/cases/${encodeURIComponent(caseId)}/accounts/${encodeURIComponent(accountId)}`
+    `/cases/${encodeURIComponent(caseId)}/accounts/${encodeURIComponent(accountId)}`,
+    signalConfig(options)
   );
   return data;
 }
 
-export async function getReplay(caseId: string): Promise<ReplayResponse> {
+export async function getReplay(
+  caseId: string,
+  options?: RequestOptions
+): Promise<ReplayResponse> {
   const { data } = await apiHttp.get<ReplayResponse>(
-    `/cases/${encodeURIComponent(caseId)}/replay`
+    `/cases/${encodeURIComponent(caseId)}/replay`,
+    signalConfig(options)
   );
   return data;
 }
 
 export async function getFreezeList(
   caseId: string,
-  asOf?: string
+  asOf?: string,
+  options?: RequestOptions
 ): Promise<FreezeListResponse> {
-  const params = asOf ? { as_of: asOf } : undefined;
+  const config: { params?: { as_of: string }; signal?: AbortSignal } = {};
+  if (asOf) config.params = { as_of: asOf };
+  if (options?.signal) config.signal = options.signal;
   const { data } = await apiHttp.get<FreezeListResponse>(
     `/cases/${encodeURIComponent(caseId)}/freeze-list`,
-    { params }
+    Object.keys(config).length > 0 ? config : undefined
   );
   return data;
 }
@@ -264,11 +353,12 @@ export async function coverHoldLegalDirection(
 
 export async function getAttribution(
   caseId: string,
-  method: AttributionMethod
+  method: AttributionMethod,
+  options?: RequestOptions
 ): Promise<AttributionResponse> {
   const { data } = await apiHttp.get<AttributionResponse>(
     `/cases/${encodeURIComponent(caseId)}/attribution`,
-    { params: { method } }
+    { params: { method }, ...(options?.signal ? { signal: options.signal } : {}) }
   );
   return data;
 }
@@ -289,7 +379,8 @@ export async function generateAttributionReport(
 export async function getWhatIf(
   caseId: string,
   delayHours: number,
-  accounts?: string[]
+  accounts?: string[],
+  options?: RequestOptions
 ): Promise<WhatIfResponse> {
   const params: Record<string, string | number> = { delay_hours: delayHours };
   if (accounts && accounts.length > 0) {
@@ -297,67 +388,75 @@ export async function getWhatIf(
   }
   const { data } = await apiHttp.get<WhatIfResponse>(
     `/cases/${encodeURIComponent(caseId)}/what-if`,
-    { params }
+    { params, ...(options?.signal ? { signal: options.signal } : {}) }
   );
   return data;
 }
 
-export async function approveFreeze(
-  req: FreezeApprovalRequest
-): Promise<FreezeApprovalResponse> {
-  const { data } = await apiHttp.post<FreezeApprovalResponse>(
-    "/freeze/approve",
-    req
+export async function verifyAudit(
+  options?: RequestOptions
+): Promise<AuditVerifyResponse> {
+  const { data } = await apiHttp.get<AuditVerifyResponse>(
+    "/audit/verify",
+    signalConfig(options)
   );
-  return data;
-}
-
-export async function verifyAudit(): Promise<AuditVerifyResponse> {
-  const { data } = await apiHttp.get<AuditVerifyResponse>("/audit/verify");
   return data;
 }
 
 export async function getAgentsTrace(
-  caseId: string
+  caseId: string,
+  options?: RequestOptions
 ): Promise<AgentsTraceResponse> {
   const { data } = await apiHttp.get<AgentsTraceResponse>(
-    `/cases/${encodeURIComponent(caseId)}/agents`
+    `/cases/${encodeURIComponent(caseId)}/agents`,
+    signalConfig(options)
   );
   return data;
 }
 
 export async function getEvidenceAudit(
-  caseId: string
+  caseId: string,
+  options?: RequestOptions
 ): Promise<EvidenceAuditResponse> {
   const { data } = await apiHttp.get<EvidenceAuditResponse>(
-    `/cases/${encodeURIComponent(caseId)}/evidence`
+    `/cases/${encodeURIComponent(caseId)}/evidence`,
+    signalConfig(options)
   );
   return data;
 }
 
 export async function getCryptoWatchlist(
-  caseId: string
+  caseId: string,
+  options?: RequestOptions
 ): Promise<CryptoWatchlistResponse> {
   const { data } = await apiHttp.get<CryptoWatchlistResponse>(
-    `/cases/${encodeURIComponent(caseId)}/crypto`
+    `/cases/${encodeURIComponent(caseId)}/crypto`,
+    signalConfig(options)
   );
   return data;
 }
 
 export async function runCopilotQuery(
   caseId: string,
-  query: string
+  query: string,
+  options?: RequestOptions
 ): Promise<CopilotQueryResponse> {
   const { data } = await apiHttp.post<CopilotQueryResponse>(
     `/cases/${encodeURIComponent(caseId)}/copilot`,
-    { query }
+    { query },
+    signalConfig(options)
   );
   return data;
 }
 
 export async function getLegalRag(
   caseId: string,
-  options?: { accountId?: string; query?: string; topK?: number }
+  options?: {
+    accountId?: string;
+    query?: string;
+    topK?: number;
+    signal?: AbortSignal;
+  }
 ): Promise<LegalRagResponse> {
   const params: Record<string, string | number> = {};
   if (options?.accountId) params.account_id = options.accountId;
@@ -365,7 +464,7 @@ export async function getLegalRag(
   if (options?.topK) params.top_k = options.topK;
   const { data } = await apiHttp.get<LegalRagResponse>(
     `/cases/${encodeURIComponent(caseId)}/legal`,
-    { params }
+    { params, ...(options?.signal ? { signal: options.signal } : {}) }
   );
   return data;
 }
@@ -386,48 +485,59 @@ export async function addLegalCitationToDossier(
   return data;
 }
 
-export async function listPresets(): Promise<PresetsListResponse> {
-  const { data } = await apiHttp.get<PresetsListResponse>("/cases/presets");
+export async function listPresets(
+  options?: RequestOptions
+): Promise<PresetsListResponse> {
+  const { data } = await apiHttp.get<PresetsListResponse>(
+    "/cases/presets",
+    signalConfig(options)
+  );
   return data;
 }
 
 export async function getPresetFiles(
-  presetId: string
+  presetId: string,
+  options?: RequestOptions
 ): Promise<PresetFilesResponse> {
   const { data } = await apiHttp.get<PresetFilesResponse>(
-    `/cases/presets/${encodeURIComponent(presetId)}/files`
+    `/cases/presets/${encodeURIComponent(presetId)}/files`,
+    signalConfig(options)
   );
   return data;
 }
 
 export async function loadPresetCase(
-  presetId: string
+  presetId: string,
+  options?: RequestOptions
 ): Promise<CustomUploadResponse> {
   const { data } = await apiHttp.post<CustomUploadResponse>(
     `/cases/presets/${encodeURIComponent(presetId)}/load`,
-    {}
+    {},
+    signalConfig(options)
   );
   return data;
 }
 
 export async function uploadCustomCase(
-  payload: CustomUploadRequest
+  payload: CustomUploadRequest,
+  options?: RequestOptions
 ): Promise<CustomUploadResponse> {
   const { data } = await apiHttp.post<CustomUploadResponse>(
     "/cases/upload",
     payload,
-    { timeout: 30000 }
+    { timeout: 30000, ...(options?.signal ? { signal: options.signal } : {}) }
   );
   return data;
 }
 
 export async function generateSyntheticCase(
-  payload: GenerateCaseRequest
+  payload: GenerateCaseRequest,
+  options?: RequestOptions
 ): Promise<PresetFilesResponse> {
   const { data } = await apiHttp.post<PresetFilesResponse>(
     "/cases/generate",
     payload,
-    { timeout: 30000 }
+    { timeout: 30000, ...(options?.signal ? { signal: options.signal } : {}) }
   );
   return data;
 }
@@ -442,7 +552,9 @@ export interface ReportQueryParams {
   download?: boolean;
 }
 
-function buildReportParams(opts: ReportQueryParams): Record<string, string | boolean> {
+function buildReportParams(
+  opts: ReportQueryParams
+): Record<string, string | boolean> {
   const params: Record<string, string | boolean> = {
     report_type: opts.reportType,
   };
@@ -521,10 +633,12 @@ export async function fetchSignedReportPdfBlob(
 }
 
 export async function fetchDispatchOutbox(
-  caseId: string
+  caseId: string,
+  options?: RequestOptions
 ): Promise<DispatchOutboxListResponse> {
   const { data } = await apiHttp.get<DispatchOutboxListResponse>(
-    `/cases/${encodeURIComponent(caseId)}/dispatch/outbox`
+    `/cases/${encodeURIComponent(caseId)}/dispatch/outbox`,
+    signalConfig(options)
   );
   return data;
 }
@@ -579,8 +693,13 @@ export async function downloadArchivedDispatchEml(
   };
 }
 
-export async function getNexusPresets(): Promise<NexusPresetsResponse> {
-  const { data } = await apiHttp.get<NexusPresetsResponse>("/nexus/presets");
+export async function getNexusPresets(
+  options?: RequestOptions
+): Promise<NexusPresetsResponse> {
+  const { data } = await apiHttp.get<NexusPresetsResponse>(
+    "/nexus/presets",
+    signalConfig(options)
+  );
   return data;
 }
 
@@ -599,20 +718,26 @@ export async function runNexusScan(
 // ── Maker-Checker Freeze Requests ────────────────────────────────────
 
 export async function listFreezeRequests(
-  caseId?: string
-): Promise<import("./types").FreezeRequestListResponse> {
-  const { data } = await apiHttp.get<import("./types").FreezeRequestListResponse>(
+  caseId?: string,
+  options?: RequestOptions
+): Promise<FreezeRequestListResponse> {
+  const config: { params?: { case_id: string }; signal?: AbortSignal } = {};
+  if (caseId) config.params = { case_id: caseId };
+  if (options?.signal) config.signal = options.signal;
+  const { data } = await apiHttp.get<FreezeRequestListResponse>(
     "/freeze-requests",
-    { params: caseId ? { case_id: caseId } : undefined }
+    Object.keys(config).length > 0 ? config : undefined
   );
   return data;
 }
 
 export async function getFreezeRequestDetail(
-  requestId: string
-): Promise<import("./types").FreezeRequestItem> {
-  const { data } = await apiHttp.get<import("./types").FreezeRequestItem>(
-    `/freeze-requests/${encodeURIComponent(requestId)}`
+  requestId: string,
+  options?: RequestOptions
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.get<FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}`,
+    signalConfig(options)
   );
   return data;
 }
@@ -621,9 +746,9 @@ export async function createFreezeRequestDraft(body: {
   case_id: string;
   account_ids?: string[];
   investigator_note: string;
-  checklist: import("./types").FreezeRequestChecklist;
-}): Promise<import("./types").FreezeRequestItem> {
-  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+  checklist: FreezeRequestChecklist;
+}): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.post<FreezeRequestItem>(
     "/freeze-requests",
     body
   );
@@ -635,10 +760,10 @@ export async function updateFreezeRequestDraft(
   body: {
     account_ids?: string[];
     investigator_note: string;
-    checklist: import("./types").FreezeRequestChecklist;
+    checklist: FreezeRequestChecklist;
   }
-): Promise<import("./types").FreezeRequestItem> {
-  const { data } = await apiHttp.put<import("./types").FreezeRequestItem>(
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.put<FreezeRequestItem>(
     `/freeze-requests/${encodeURIComponent(requestId)}`,
     body
   );
@@ -649,10 +774,10 @@ export async function submitFreezeRequest(
   requestId: string,
   body?: {
     investigator_note?: string;
-    checklist?: import("./types").FreezeRequestChecklist;
+    checklist?: FreezeRequestChecklist;
   }
-): Promise<import("./types").FreezeRequestItem> {
-  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.post<FreezeRequestItem>(
     `/freeze-requests/${encodeURIComponent(requestId)}/submit`,
     body ?? {}
   );
@@ -661,8 +786,8 @@ export async function submitFreezeRequest(
 
 export async function startFreezeRequestReview(
   requestId: string
-): Promise<import("./types").FreezeRequestItem> {
-  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.post<FreezeRequestItem>(
     `/freeze-requests/${encodeURIComponent(requestId)}/start-review`,
     {}
   );
@@ -671,11 +796,45 @@ export async function startFreezeRequestReview(
 
 export async function approveFreezeRequest(
   requestId: string,
-  reason: string
-): Promise<import("./types").FreezeRequestItem> {
-  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+  reason: string = "",
+  options?: {
+    autoDispatch?: boolean;
+    dispatchChannel?: string;
+    dispatchReference?: string;
+  }
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.post<FreezeRequestItem>(
     `/freeze-requests/${encodeURIComponent(requestId)}/approve`,
-    { reason },
+    {
+      reason,
+      auto_dispatch: options?.autoDispatch ?? true,
+      dispatch_channel: options?.dispatchChannel ?? "local_outbox",
+      dispatch_reference:
+        options?.dispatchReference ?? "SUPERVISED-NODAL-OUTBOX",
+    },
+    { timeout: 60000 }
+  );
+  return data;
+}
+
+export async function resumeFreezeRequestSigning(
+  requestId: string,
+  reason: string = "",
+  options?: {
+    autoDispatch?: boolean;
+    dispatchChannel?: string;
+    dispatchReference?: string;
+  }
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.post<FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}/resume-signing`,
+    {
+      reason,
+      auto_dispatch: options?.autoDispatch ?? true,
+      dispatch_channel: options?.dispatchChannel ?? "local_outbox",
+      dispatch_reference:
+        options?.dispatchReference ?? "SUPERVISED-NODAL-OUTBOX",
+    },
     { timeout: 60000 }
   );
   return data;
@@ -684,8 +843,8 @@ export async function approveFreezeRequest(
 export async function rejectFreezeRequest(
   requestId: string,
   reason: string
-): Promise<import("./types").FreezeRequestItem> {
-  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.post<FreezeRequestItem>(
     `/freeze-requests/${encodeURIComponent(requestId)}/reject`,
     { reason }
   );
@@ -695,8 +854,8 @@ export async function rejectFreezeRequest(
 export async function returnFreezeRequest(
   requestId: string,
   reason: string
-): Promise<import("./types").FreezeRequestItem> {
-  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.post<FreezeRequestItem>(
     `/freeze-requests/${encodeURIComponent(requestId)}/return`,
     { reason }
   );
@@ -706,10 +865,53 @@ export async function returnFreezeRequest(
 export async function dispatchFreezeRequest(
   requestId: string,
   body: { channel?: string; reference?: string; reason?: string }
-): Promise<import("./types").FreezeRequestItem> {
-  const { data } = await apiHttp.post<import("./types").FreezeRequestItem>(
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.post<FreezeRequestItem>(
     `/freeze-requests/${encodeURIComponent(requestId)}/dispatch`,
     body
+  );
+  return data;
+}
+
+export async function confirmBankHold(
+  requestId: string,
+  body: {
+    reference: string;
+    evidence_pdf_base64: string;
+    confirmed_on: string;
+    amounts: Record<string, number>;
+  }
+): Promise<FreezeRequestItem> {
+  const { data } = await apiHttp.post<FreezeRequestItem>(
+    `/freeze-requests/${encodeURIComponent(requestId)}/confirm-hold`,
+    body
+  );
+  return data;
+}
+
+export interface SourceDocument {
+  filename: string;
+  sha256: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+export async function getSourceDocuments(
+  caseId: string
+): Promise<SourceDocument[]> {
+  const { data } = await apiHttp.get<{ sources: SourceDocument[] }>(
+    `/cases/${encodeURIComponent(caseId)}/sources`
+  );
+  return data.sources;
+}
+
+export async function downloadSourceDocument(
+  caseId: string,
+  filename: string
+): Promise<Blob> {
+  const { data } = await apiHttp.get<Blob>(
+    `/cases/${encodeURIComponent(caseId)}/sources/${encodeURIComponent(filename)}`,
+    { responseType: "blob" }
   );
   return data;
 }
@@ -732,3 +934,12 @@ export async function downloadFreezeRequestLetterPdf(
   };
 }
 
+export async function fetchSupervisorStats(
+  options?: RequestOptions
+): Promise<SupervisorStatsResponse> {
+  const { data } = await apiHttp.get<SupervisorStatsResponse>(
+    "/supervisor/stats",
+    signalConfig(options)
+  );
+  return data;
+}

@@ -1,6 +1,6 @@
 """FastAPI app entry point; CORS allows local dev/prod origins.
 
-All case data is kept **in memory** — no database in this step.
+Case state is persisted in SQLite with an on-demand, revision-checked cache.
 """
 
 from __future__ import annotations
@@ -9,10 +9,11 @@ import csv
 import uuid
 from datetime import date, datetime, timezone
 from functools import lru_cache
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set, Tuple
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from kautilya.agents.base import CaseStatus
 from kautilya.agents.supervisor import Supervisor
@@ -23,7 +24,6 @@ from kautilya.api.roles import (
     require_csrf,
     require_supervisor,
 )
-from kautilya.auth.service import AuthenticatedUser
 from kautilya.api.schemas import (
     AccountDetailResponse,
     AgentPipelineItem,
@@ -31,6 +31,8 @@ from kautilya.api.schemas import (
     AgentsTraceResponse,
     AlertItem,
     AlertsResponse,
+    ApproveAllFreezesRequest,
+    ApproveAllFreezesResponse,
     AttributionReportRequest,
     AttributionReportResponse,
     AttributionResponse,
@@ -62,21 +64,38 @@ from kautilya.api.schemas import (
     MerkleLeafItem,
     ReplayResponse,
     ReplayStep,
+    RiskPolicyResponse,
     ShapReason,
+    SupervisorStatsResponse,
     VictimAttributionOut,
     WhatIfResponse,
 )
 from kautilya.audit.log import audit_log
+from kautilya.auth.service import AuthenticatedUser
 from kautilya.config import (
     FLAG_THRESHOLD,
     LOGISTIC_W_FAN_IN,
     LOGISTIC_W_NEW_CP,
     LOGISTIC_W_PTR,
     LOGISTIC_W_SPEED,
+    MEDIUM_RISK_THRESHOLD,
     SAMPLE_DIR,
+    classify_risk,
+    get_risk_policy,
+    round_risk_score,
 )
 from kautilya.copilot.query_engine import build_query_plan, execute_query
 from kautilya.crypto.matcher import crypto_watchlist
+from kautilya.db.sqlite_store import (
+    SQLiteApprovalList,
+    SQLiteCaseStore,
+    SQLiteDispatchOutboxStore,
+    SQLiteSignedReportStore,
+    StaleCaseRevisionError,
+    ensure_schema,
+    get_database_sync_status,
+    get_supervisor_command_stats,
+)
 from kautilya.evidence.merkle import (
     build_merkle_tree,
     generate_qr_data,
@@ -90,10 +109,17 @@ from kautilya.pipeline import run_case
 from kautilya.recovery.attribution import attribute_victim_funds
 from kautilya.recovery.deadlines import evaluate_hold_deadline
 from kautilya.recovery.freeze_list import what_if
-from kautilya.scoring.explain import explain_account
-from kautilya.scoring.ml_models import extract_features, load_models
+from kautilya.scoring.ml_models import load_models
 
 app = FastAPI(title="Kautilya", version="0.1.0")
+
+
+@app.exception_handler(StaleCaseRevisionError)
+def _handle_stale_case_revision(
+    request: Request, exc: StaleCaseRevisionError
+) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -118,12 +144,13 @@ app.add_middleware(
     ],
 )
 
-# ── In-memory stores ────────────────────────────────────────────────
+# ── SQLite-backed synchronized stores ───────────────────────────────
 
-_cases: Dict[str, Dict[str, Any]] = {}
-_approvals: List[FreezeApprovalResponse] = []
-_signed_reports: Dict[str, Any] = {}
-_dispatch_outbox: Dict[str, List[Dict[str, Any]]] = {}
+_cases = SQLiteCaseStore()
+_approvals = SQLiteApprovalList(lambda **kw: FreezeApprovalResponse(**kw))
+_signed_reports = SQLiteSignedReportStore()
+_dispatch_outbox = SQLiteDispatchOutboxStore()
+ensure_schema()
 
 
 # ── Helpers ──────────────────────────────────────────────────────────
@@ -174,12 +201,21 @@ def _load_sample_data() -> tuple[
     return accounts, transactions, account_types, victims, offramps
 
 
+def _current_risk_policy() -> RiskPolicyResponse:
+    return RiskPolicyResponse(
+        **get_risk_policy(
+            flag_threshold=FLAG_THRESHOLD,
+            medium_threshold=MEDIUM_RISK_THRESHOLD,
+        )
+    )
+
+
 def _risk_level(score: float) -> str:
-    if score >= FLAG_THRESHOLD:
-        return "HIGH"
-    if score >= 30.0:
-        return "MEDIUM"
-    return "LOW"
+    return classify_risk(
+        score,
+        flag_threshold=FLAG_THRESHOLD,
+        medium_threshold=MEDIUM_RISK_THRESHOLD,
+    )
 
 
 def _compute_shap_for_case(
@@ -187,21 +223,12 @@ def _compute_shap_for_case(
     acct_types: Dict[str, str],
     features: Dict[str, Any],
 ) -> Dict[str, List[ShapReason]]:
-    """Compute SHAP reasons using XGBoost model or deterministic logistic terms."""
-    xgb_model = _get_cached_xgb_model()
-    out: Dict[str, List[ShapReason]] = {}
+    """Explain the deployed logistic score in log-odds, not a different model.
 
-    if xgb_model is not None:
-        try:
-            _, aids, feat_by_acct = extract_features(txns, acct_types)
-            for aid in aids:
-                raw = explain_account(
-                    xgb_model, feat_by_acct[aid], account_id=aid, top_k=5
-                )
-                out[aid] = [ShapReason(**item) for item in raw]
-            return out
-        except Exception:
-            pass
+    ``shap_value`` is retained as a wire-format compatibility alias for the
+    weighted term. These are exact logistic contributions, not SHAP values.
+    """
+    out: Dict[str, List[ShapReason]] = {}
 
     for aid, feat in features.items():
         terms = [
@@ -286,16 +313,81 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok", version="0.1.0")
 
 
-def _register_loaded_case(
+@app.get("/risk-policy", response_model=RiskPolicyResponse)
+def risk_policy() -> RiskPolicyResponse:
+    """Return the versioned, non-sensitive behavioral priority classification policy."""
+    return _current_risk_policy()
+
+
+@app.get("/cases/{case_id}/sources")
+def case_source_manifest(case_id: str, user: AuthenticatedUser = Depends(get_current_user)):
+    from kautilya.ingestion.evidence import list_sources
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    return {"case_id": case_id, "sources": list_sources(case_id)}
+
+
+@app.get("/cases/{case_id}/sources/{filename}")
+def download_case_source(case_id: str, filename: str, user: AuthenticatedUser = Depends(get_current_user)):
+    from fastapi.responses import Response
+    from kautilya.ingestion.evidence import read_source
+    if Role(user.role) == Role.VIEWER:
+        raise HTTPException(403, "Original evidence contains unmasked data")
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    try:
+        content = read_source(case_id, filename)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    if content is None:
+        raise HTTPException(404, "Source not found")
+    return Response(
+        content,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/db/status")
+def database_sync_status() -> Dict[str, Any]:
+    """Return SQLite database engine status, integrity, and live synchronized row counts."""
+    return get_database_sync_status()
+
+
+@app.get("/supervisor/stats", response_model=SupervisorStatsResponse)
+def supervisor_command_stats(
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> SupervisorStatsResponse:
+    """Return real SQLite-backed operational telemetry for the Supervisor Command Center."""
+    is_viewer = Role(user.role) == Role.VIEWER
+    data = get_supervisor_command_stats(
+        cases_store=_cases,
+        signed_store=_signed_reports,
+        outbox_store=_dispatch_outbox,
+        audit_log=audit_log,
+        is_viewer=is_viewer,
+    )
+    return SupervisorStatsResponse(**data)
+
+
+def _build_case_entry_from_inputs(
+    case_id: str,
     accounts: List[Account],
     txns: List[Transaction],
     acct_types: Dict[str, str],
     victims: Set[str],
     offramps: Set[str],
-) -> Tuple[str, Dict[str, Any]]:
-    """Run scoring, graph, and agent pipeline and store the case in memory."""
+    approved_accounts: Optional[List[str]] = None,
+    holds: Optional[Dict[str, Any]] = None,
+    dossier_citations: Optional[List[Dict[str, Any]]] = None,
+    state_revision: int = 0,
+    agent_state: Optional[Dict[str, Any]] = None,
+    restore_only: bool = False,
+    resolution_status: Optional[str] = None,
+    refund_reference: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Build deterministic case state; when ``restore_only=True``, emit no new audit events."""
     result = run_case(txns, acct_types, victims, offramps)
-    case_id = str(uuid.uuid4())
     shap_map = _compute_shap_for_case(txns, acct_types, result["features"])
 
     nx_graph = build_graph(txns, acct_types, result["features"])
@@ -305,8 +397,35 @@ def _register_loaded_case(
             if v in nx_graph and off in nx_graph:
                 paths.extend(trace_paths(nx_graph, v, off))
 
-    supervisor = Supervisor.create_case(case_id, accounts, txns)
-    pre_gate_results = supervisor.run_until_gate()
+    restored_approved = list(approved_accounts or [])
+    holds_dict = dict(holds or {})
+    has_confirmed_hold = any(
+        isinstance(h, dict)
+        and h.get("status") == "confirmed"
+        and bool(h.get("bank_confirmation_reference"))
+        for h in holds_dict.values()
+    )
+
+    if restore_only:
+        supervisor, pre_gate_map = Supervisor.restore_case(
+            case_id,
+            accounts,
+            txns,
+            pipeline_result=result,
+            agent_state=agent_state,
+            approved_accounts=restored_approved,
+            has_confirmed_hold=has_confirmed_hold,
+        )
+    else:
+        supervisor = Supervisor.create_case(case_id, accounts, txns)
+        pre_gate_results = supervisor.run_until_gate()
+        pre_gate_map = {r.agent_name: r for r in pre_gate_results}
+        if restored_approved:
+            supervisor.state.approval_granted = True
+            supervisor.state.approved_accounts = restored_approved
+            supervisor.state.status = (
+                CaseStatus.CLOSED if has_confirmed_hold else CaseStatus.AWAITING_BANK
+            )
 
     entry: Dict[str, Any] = {
         "result": result,
@@ -318,11 +437,63 @@ def _register_loaded_case(
         "nx_graph": nx_graph,
         "shap_map": shap_map,
         "victim_offramp_paths": paths,
-        "approved_accounts": [],
-        "holds": {},
+        "approved_accounts": restored_approved,
+        "holds": holds_dict,
+        "dossier_citations": list(dossier_citations or []),
+        "state_revision": int(state_revision),
         "supervisor": supervisor,
-        "pre_gate_results": {r.agent_name: r for r in pre_gate_results},
+        "pre_gate_results": pre_gate_map,
     }
+    if resolution_status is not None:
+        entry["resolution_status"] = resolution_status
+    if refund_reference is not None:
+        entry["refund_reference"] = refund_reference
+    return entry
+
+
+def _reconstruct_case_entry(
+    case_id: str, raw_payload: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Side-effect-free reconstructor used when hydrating persisted or snapshotted cases."""
+    return _build_case_entry_from_inputs(
+        case_id=case_id,
+        accounts=raw_payload["accounts"],
+        txns=raw_payload["transactions"],
+        acct_types=raw_payload["account_types"],
+        victims=raw_payload["victims"],
+        offramps=raw_payload["offramps"],
+        approved_accounts=raw_payload.get("approved_accounts"),
+        holds=raw_payload.get("holds"),
+        dossier_citations=raw_payload.get("dossier_citations"),
+        state_revision=raw_payload.get("state_revision", 0),
+        agent_state=raw_payload.get("agent_state"),
+        restore_only=True,
+        resolution_status=raw_payload.get("resolution_status"),
+        refund_reference=raw_payload.get("refund_reference"),
+    )
+
+
+_cases.set_reconstructor(_reconstruct_case_entry)
+
+
+def _register_loaded_case(
+    accounts: List[Account],
+    txns: List[Transaction],
+    acct_types: Dict[str, str],
+    victims: Set[str],
+    offramps: Set[str],
+) -> Tuple[str, Dict[str, Any]]:
+    """Run scoring, graph, and initial pre-gate agent pipeline and persist in SQLite."""
+    case_id = str(uuid.uuid4())
+    entry = _build_case_entry_from_inputs(
+        case_id=case_id,
+        accounts=accounts,
+        txns=txns,
+        acct_types=acct_types,
+        victims=victims,
+        offramps=offramps,
+        restore_only=False,
+    )
     _cases[case_id] = entry
     return case_id, entry
 
@@ -368,6 +539,21 @@ def load_demo(user: AuthenticatedUser = Depends(require_csrf)) -> CaseLoadRespon
     )
 
 
+@app.get("/cases/{case_id}/summary", response_model=CaseLoadResponse)
+def get_case_summary(
+    case_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> CaseLoadResponse:
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    case = _cases[case_id]
+    return CaseLoadResponse(
+        case_id=case_id,
+        num_transactions=len(case["transactions"]),
+        num_accounts=len(case["account_types"]),
+    )
+
+
 @app.get("/cases/{case_id}/alerts", response_model=AlertsResponse)
 def get_alerts(
     case_id: str,
@@ -397,7 +583,7 @@ def get_alerts(
         ]
         role = acct_types.get(aid, "unknown")
         feat = features.get(aid)
-        rounded_score = round(score, 2)
+        rounded_score = round_risk_score(score)
         raw_alert_text = _build_alert_text(aid, role, rounded_score, rules_dicts)
         alerts.append(
             AlertItem(
@@ -416,7 +602,11 @@ def get_alerts(
                 shap_reasons=shap_map.get(aid, []),
             )
         )
-    return AlertsResponse(case_id=case_id, alerts=alerts)
+    return AlertsResponse(
+        case_id=case_id,
+        alerts=alerts,
+        risk_policy=_current_risk_policy(),
+    )
 
 
 @app.get("/cases/{case_id}/graph", response_model=GraphResponse)
@@ -456,12 +646,14 @@ def get_graph(
             cm_dump["account_id"] = mask_account(aid)
             if cm_dump.get("wallet_address"):
                 cm_dump["wallet_address"] = mask_account(str(cm_dump["wallet_address"]))
+        rounded_score = round_risk_score(scores.get(aid, 0.0))
         nodes.append(
             CytoscapeNode(
                 data={
                     "id": id_map[aid],
                     "type": acct_types.get(aid, "unknown"),
-                    "risk_score": round(scores.get(aid, 0.0), 2),
+                    "risk_score": rounded_score,
+                    "risk_level": _risk_level(rounded_score),
                     "inflow": feat.inflow if feat else 0,
                     "outflow": feat.outflow if feat else 0,
                     "balance": balances.get(aid, 0),
@@ -500,6 +692,7 @@ def get_graph(
         edges=edges,
         top_collector=id_map.get(top_col, mask_account(top_col)) if (is_viewer and top_col) else top_col,
         victim_offramp_paths=paths_out,
+        risk_policy=_current_risk_policy(),
     )
 
 
@@ -519,7 +712,7 @@ def get_account_detail(
         raise HTTPException(404, "Account not found in case")
 
     feat = features[account_id]
-    score = round(res["scores"].get(account_id, 0.0), 2)
+    score = round_risk_score(res["scores"].get(account_id, 0.0))
     role = case["account_types"].get(account_id, "unknown")
     masked_id = mask_account(account_id) if is_viewer else account_id
     flags = res["rule_flags"].get(account_id, [])
@@ -559,6 +752,7 @@ def get_account_detail(
         shap_reasons=case["shap_map"].get(account_id, []),
         legal_citations=citations,
         crypto_match=cm_dict,
+        risk_policy=_current_risk_policy(),
     )
 
 
@@ -641,15 +835,18 @@ def get_freeze_list(
         )
         holds_out.append(HoldDeadlineItem(**status.__dict__))
 
-    items = [
-        FreezeItem(
-            account_id=mask_account(e.account_id) if is_viewer else e.account_id,
-            balance=e.balance,
-            risk=round(e.risk, 2),
-            priority=round(e.priority, 2),
+    items = []
+    for e in fl:
+        rounded_risk = round_risk_score(e.risk)
+        items.append(
+            FreezeItem(
+                account_id=mask_account(e.account_id) if is_viewer else e.account_id,
+                balance=e.balance,
+                risk=rounded_risk,
+                priority=round(e.priority, 2),
+                risk_level=_risk_level(rounded_risk),
+            )
         )
-        for e in fl
-    ]
     approved = [
         mask_account(a) if is_viewer else a
         for a in case.get("approved_accounts", [])
@@ -661,6 +858,7 @@ def get_freeze_list(
         freeze_list=items,
         approved_accounts=approved,
         holds=holds_out,
+        risk_policy=_current_risk_policy(),
     )
 
 
@@ -710,123 +908,25 @@ def approve_freeze(
     req: FreezeApprovalRequest,
     user: AuthenticatedUser = Depends(require_supervisor),
 ) -> FreezeApprovalResponse:
-    if req.case_id not in _cases:
-        raise HTTPException(404, "Case not found")
-    actor_name = req.investigator.strip() or user.display_name
-    approval = FreezeApprovalResponse(
-        case_id=req.case_id,
-        account_id=req.account_id,
-        investigator=actor_name,
-        approved_at=datetime.now(timezone.utc).isoformat(),
-    )
-    _approvals.append(approval)
-    case = _cases[req.case_id]
-    approved_list = case.setdefault("approved_accounts", [])
-    if req.account_id not in approved_list:
-        approved_list.append(req.account_id)
-    holds_map = case.setdefault("holds", {})
-    if req.account_id not in holds_map:
-        holds_map[req.account_id] = {
-            "start_date": datetime.fromisoformat(approval.approved_at).date(),
-            "extension_days": 0,
-            "covered_by_legal_direction": False,
-            "legal_direction_ref": None,
-        }
-
-    audit_log.log_action(
-        action="approve",
-        actor=actor_name,
-        case_id=req.case_id,
-        account_id=req.account_id,
-        model_version="v1.0.0",
-        details={"approved_at": approval.approved_at, "username": user.username},
-        timestamp=approval.approved_at,
+    raise HTTPException(
+        410,
+        "Direct approval is retired. Submit a freeze request and have a different supervisor review it via /freeze-requests/{id}/approve.",
     )
 
-    sup: Optional[Supervisor] = case.get("supervisor")
-    if sup is not None:
-        sup.state.approval_granted = True
-        sup.state.approved_by = actor_name
-        sup.state.approval_timestamp = approval.approved_at
-        sup.state.approved_accounts = list(approved_list)
-        sup.state.status = CaseStatus.CLOSED
 
-        notices: List[str] = []
-        for aid in sup.state.approved_accounts:
-            match = sup.state.crypto_matches.get(aid)
-            if match and match.matched:
-                amt = case["result"]["features"].get(aid)
-                inflow_amt = amt.inflow if amt else 0
-                snippet = crypto_watchlist.generate_str_snippet(aid, inflow_amt)
-                if snippet:
-                    notices.append(snippet)
-            else:
-                notices.append(
-                    f"Draft requisition under Section 106 & Section 94 BNSS, 2023: Account '{aid}' identified as layering mule with high risk score. Debit freeze and KYC production requested to prevent fund dissipation."
-                )
-
-        sup.state.legal_packet = {
-            "case_id": req.case_id,
-            "approved_by": req.investigator,
-            "approval_timestamp": approval.approved_at,
-            "statutory_notices": notices,
-        }
-        sup.state.final_report = {
-            "case_id": req.case_id,
-            "generated_at": approval.approved_at,
-            "investigator": req.investigator,
-            "total_victim_loss": sup.state.validation_result.victim_outflow
-            if sup.state.validation_result
-            else 0,
-            "total_recovered": sum(
-                e.balance
-                for e in sup.state.freeze_recommendations
-                if e.account_id in sup.state.approved_accounts
-            ),
-            "top_collector": sup.state.graph_data.get("top_collector"),
-            "approved_freezes": sup.state.approved_accounts,
-            "crypto_offramps": [
-                aid
-                for aid, m in sup.state.crypto_matches.items()
-                if getattr(m, "matched", False)
-            ],
-            "audit_trail_events": len(sup.state.agent_trace) + 1,
-        }
-        sup.state.agent_trace.append(
-            {
-                "agent": "HumanInvestigator",
-                "role": "Authorized Enforcement Officer",
-                "action": "approve_freeze",
-                "status": CaseStatus.APPROVED.value,
-                "timestamp": approval.approved_at,
-                "details": {
-                    "approved_accounts": list(approved_list),
-                    "approver": req.investigator,
-                },
-            }
-        )
-        sup.state.agent_trace.append(
-            {
-                "agent": "LegalAgent",
-                "role": "BNSS 2023 (§106 & §94) freeze requisitions and FIU STR legal drafting",
-                "action": "legal_drafting_complete",
-                "status": CaseStatus.LEGAL_DRAFTED.value,
-                "timestamp": approval.approved_at,
-                "details": {"clauses_generated": len(notices)},
-            }
-        )
-        sup.state.agent_trace.append(
-            {
-                "agent": "ReportAgent",
-                "role": "Forensic case dossier compilation and cryptographic sealing",
-                "action": "case_closed",
-                "status": CaseStatus.CLOSED.value,
-                "timestamp": approval.approved_at,
-                "details": {"approved_freezes": list(approved_list)},
-            }
-        )
-
-    return approval
+@app.post(
+    "/cases/{case_id}/freeze/approve-all",
+    response_model=ApproveAllFreezesResponse,
+)
+def approve_all_case_freezes(
+    case_id: str,
+    req: Optional[ApproveAllFreezesRequest] = None,
+    user: AuthenticatedUser = Depends(require_supervisor),
+) -> ApproveAllFreezesResponse:
+    raise HTTPException(
+        410,
+        "Direct approval is retired. Submit a freeze request and have a different supervisor review it via /freeze-requests/{id}/approve.",
+    )
 
 
 @app.post("/cases/{case_id}/holds/{account_id}/extend", response_model=HoldDeadlineItem)
@@ -853,6 +953,7 @@ def extend_case_hold(
         except ValueError as exc:
             raise HTTPException(400, "as_of must be YYYY-MM-DD") from exc
     meta["extension_days"] = new_ext
+    _cases.sync(case_id)
     actor_name = req.actor.strip() or user.display_name
     audit_log.log_action(
         action="hold_extended",
@@ -874,7 +975,10 @@ def extend_case_hold(
     return HoldDeadlineItem(**st.__dict__)
 
 
-@app.post("/cases/{case_id}/holds/{account_id}/legal-direction", response_model=HoldDeadlineItem)
+@app.post(
+    "/cases/{case_id}/holds/{account_id}/legal-direction",
+    response_model=HoldDeadlineItem,
+)
 def cover_hold_legal_direction(
     case_id: str,
     account_id: str,
@@ -896,6 +1000,7 @@ def cover_hold_legal_direction(
             raise HTTPException(400, "as_of must be YYYY-MM-DD") from exc
     meta["covered_by_legal_direction"] = True
     meta["legal_direction_ref"] = req.reference.strip()
+    _cases.sync(case_id)
     actor_name = req.actor.strip() or user.display_name
     audit_log.log_action(
         action="hold_legal_direction",
@@ -1004,7 +1109,7 @@ def get_agents_trace(
                     )
                 )
         else:
-            if state.approval_granted:
+            if state.approval_granted and state.status == CaseStatus.CLOSED:
                 report_data = dict(state.final_report) if state.final_report else {}
                 if is_viewer and report_data:
                     if report_data.get("top_collector"):
@@ -1025,8 +1130,19 @@ def get_agents_trace(
                         name=ag.name,
                         role=ag.role,
                         status="COMPLETED",
-                        summary="Forensic case dossier compiled and sealed with SHA-256 hash chain.",
+                        summary="Forensic case dossier compiled and closed after verified bank hold confirmation.",
                         output_data=report_data,
+                    )
+                )
+            elif state.approval_granted:
+                agents_out.append(
+                    AgentPipelineItem(
+                        order=7,
+                        name=ag.name,
+                        role=ag.role,
+                        status="AWAITING_BANK",
+                        summary="Dispatched to local outbox; awaiting verified bank confirmation before closing case.",
+                        output_data={},
                     )
                 )
             else:
@@ -1274,11 +1390,17 @@ def run_copilot_query(
             error=plan.rejection_reason,
         )
 
-    res = execute_query(plan, case["nx_graph"], case.get("accounts"))
+    res = execute_query(
+        plan,
+        case["nx_graph"],
+        case.get("accounts"),
+        transactions=case.get("transactions"),
+    )
+    resolved_plan = res.plan
 
     highlight: List[str] = []
-    if "node" in plan.parameters:
-        highlight.append(str(plan.parameters["node"]))
+    if "node" in resolved_plan.parameters:
+        highlight.append(str(resolved_plan.parameters["node"]))
     if isinstance(res.data, list):
         for item in res.data:
             if isinstance(item, dict):
@@ -1300,9 +1422,9 @@ def run_copilot_query(
         case_id=case_id,
         query=req.query,
         accepted=True,
-        intent=plan.intent,
-        description=plan.description,
-        parameters=plan.parameters,
+        intent=resolved_plan.intent,
+        description=resolved_plan.description,
+        parameters=resolved_plan.parameters,
         rejection_reason=None,
         data={"masked": True} if is_viewer else res.data,
         highlight_nodes=highlight_unique,
@@ -1351,7 +1473,15 @@ def get_case_legal(
     for ch in rag.chunks:
         entry = act_counts.setdefault(
             ch.document,
-            {"document": ch.document, "act": ch.act or ch.document, "chunk_count": 0},
+            {
+                "document": ch.document,
+                "act": ch.act or ch.document,
+                "chunk_count": 0,
+                "reviewer_status": getattr(ch, "reviewer_status", "unverified"),
+                "content_type": getattr(ch, "content_type", "unverified_text"),
+                "is_verbatim": bool(getattr(ch, "is_verbatim", False)),
+                "source_url": getattr(ch, "source_url", ""),
+            },
         )
         entry["chunk_count"] += 1
 
@@ -1416,6 +1546,7 @@ def add_legal_citation_to_dossier(
             "heading": chunk.heading,
             "source_file": chunk.source_file,
             "chunk_sha256": chunk.sha256,
+            "reviewer_status": getattr(chunk, "reviewer_status", "unverified"),
             "query_used": req.query_used,
             "username": user.username,
         },
@@ -1431,6 +1562,12 @@ def add_legal_citation_to_dossier(
         "source_file": chunk.source_file,
         "amended_up_to": chunk.amended_up_to,
         "sha256": chunk.sha256,
+        "source_url": getattr(chunk, "source_url", ""),
+        "publication_date": getattr(chunk, "publication_date", ""),
+        "locator": getattr(chunk, "locator", ""),
+        "content_type": getattr(chunk, "content_type", "unverified_text"),
+        "is_verbatim": bool(getattr(chunk, "is_verbatim", False)),
+        "reviewer_status": getattr(chunk, "reviewer_status", "unverified"),
         "account_id": req.account_id,
         "query_used": req.query_used,
         "added_by": actor_name,
@@ -1439,6 +1576,7 @@ def add_legal_citation_to_dossier(
         "audit_block_hash": block.hash,
     }
     dossier_list.append(record)
+    _cases.sync(case_id)
     return DossierCitationItem(**record)
 
 
@@ -1487,7 +1625,9 @@ def _build_attribution_response(
         )
 
     warnings_out = (
-        ["One or more transfers exceeded known intermediary balances; shortfall treated as unattributed."]
+        [
+            "One or more transfers exceeded known intermediary balances; shortfall treated as unattributed."
+        ]
         if (is_viewer and result.warnings)
         else result.warnings
     )

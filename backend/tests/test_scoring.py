@@ -15,13 +15,13 @@ class TestLogisticScoring:
         """Expected z ≈ 3.20 (spec says 3.21, difference is rounding)."""
         a1 = compute_all_features(demo_transactions, account_types)["A1"]
         z = logistic_z(a1)
-        assert z == pytest.approx(3.21, abs=0.02)
+        assert z == pytest.approx(1.4043, abs=0.001)
 
     def test_a1_risk(self, demo_transactions, account_types):
         """Expected R ≈ 96.1."""
         a1 = compute_all_features(demo_transactions, account_types)["A1"]
         r = logistic_risk(a1)
-        assert r == pytest.approx(96.1, abs=0.5)
+        assert r == pytest.approx(80.2868, abs=0.01)
 
 
 class TestRules:

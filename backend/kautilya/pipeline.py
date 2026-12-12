@@ -9,19 +9,18 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from kautilya.features.behaviour import AccountFeatures, compute_all_features
+from kautilya.features.behaviour import compute_all_features
 from kautilya.graph.analysis import betweenness, top_collector, weighted_pagerank
 from kautilya.graph.builder import build_graph
 from kautilya.crypto.matcher import crypto_watchlist
 from kautilya.ingestion.validator import (
-    ConservationResult,
     Transaction,
     money_conservation,
     reject_non_positive,
     remove_duplicates,
 )
-from kautilya.recovery.balances import RecoveryResult, recovery_summary
-from kautilya.recovery.freeze_list import FreezeEntry, compute_freeze_list
+from kautilya.recovery.balances import recovery_summary
+from kautilya.recovery.freeze_list import compute_freeze_list
 from kautilya.scoring.logistic_core import logistic_risk
 from kautilya.scoring.ml_models import (
     blend_scores,
@@ -113,7 +112,7 @@ def run_case(
         for aid, sc in all_scores.items()
         if aid not in victims and aid not in offramps
     }
-    freeze_list = compute_freeze_list(recovery.balances, intermediary_scores)
+    freeze_list = compute_freeze_list(recovery.attributed_balances, intermediary_scores)
 
     return {
         "validation": conservation,

@@ -1,16 +1,16 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  Clock,
   Download,
   FileText,
-  Loader2,
   Lock,
   Mail,
-  MoreHorizontal,
   Scale,
-  ShieldCheck,
+  ShieldBan,
+  Timer,
 } from "lucide-react";
 import {
   downloadArchivedDispatchEml,
@@ -18,7 +18,6 @@ import {
 } from "../../api/client";
 import type {
   DispatchOutboxListResponse,
-  FreezeApprovalResponse,
   FreezeItem,
   FreezeListResponse,
   HoldDeadlineItem,
@@ -32,7 +31,6 @@ import { EntityLabel } from "../common/EntityLabel";
 import { emitToast } from "../common/Toast";
 import { Tooltip } from "../common/Tooltip";
 import {
-  Callout,
   formatCanonicalAccountLabel,
   Money,
   RiskPill,
@@ -48,12 +46,6 @@ interface FreezeListPanelProps {
   delayHours: number;
   onDelayChange: (hours: number) => void;
   role: Role;
-  approving: boolean;
-  lastApproval: FreezeApprovalResponse | null;
-  onApproveFreeze: (
-    accountId: string,
-    investigator: string
-  ) => Promise<FreezeApprovalResponse | null>;
   holdAsOfDate?: string;
   onHoldAsOfChange?: (asOf: string) => void;
   onExtendHold?: (
@@ -69,6 +61,7 @@ interface FreezeListPanelProps {
   actorName?: string;
   currentUsername?: string;
   onAuditUpdated?: () => Promise<void> | void;
+  onSwitchToCase?: (caseId: string) => Promise<void> | void;
 }
 
 function getHoldBadgeStyle(status: HoldDeadlineItem["status"]): string {
@@ -87,9 +80,9 @@ function getHoldBadgeStyle(status: HoldDeadlineItem["status"]): string {
 }
 
 const TABS = [
-  { key: "requests", label: "Requests" },
-  { key: "whatif", label: "What-if" },
-  { key: "holds", label: "Hold clock" },
+  { key: "requests", label: "Requests", icon: ShieldBan },
+  { key: "whatif", label: "What-if", icon: Timer },
+  { key: "holds", label: "Hold clock", icon: CalendarClock },
 ] as const;
 
 interface BankGroup {
@@ -97,6 +90,7 @@ interface BankGroup {
   items: FreezeItem[];
   totalHeld: number;
   approvedCount: number;
+  confirmedCount: number;
 }
 
 export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
@@ -106,9 +100,6 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
   delayHours,
   onDelayChange,
   role,
-  approving,
-  lastApproval,
-  onApproveFreeze,
   holdAsOfDate = "",
   onHoldAsOfChange,
   onExtendHold,
@@ -116,22 +107,27 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
   actorName,
   currentUsername,
   onAuditUpdated,
+  onSwitchToCase,
 }) => {
   const isSupervisor = canApproveFreezes(role);
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("requests");
-  const [confirmTargets, setConfirmTargets] = useState<FreezeItem[] | null>(
-    null
-  );
-  const [investigatorName, setInvestigatorName] = useState("Inspector_Sharma");
-  const [openMenuAccountId, setOpenMenuAccountId] = useState<string | null>(
-    null
-  );
   const [groupByBank, setGroupByBank] = useState(false);
   const [letterTarget, setLetterTarget] = useState<BankGroup | null>(null);
   const [outboxData, setOutboxData] =
     useState<DispatchOutboxListResponse | null>(null);
   const [outboxRefreshTick, setOutboxRefreshTick] = useState(0);
-  const tableRef = useRef<HTMLDivElement>(null);
+
+  const confirmedHoldSet = useMemo(
+    () => new Set((freezeList.holds ?? []).map((h) => h.account_id)),
+    [freezeList.holds]
+  );
+
+  const pendingAckCount = useMemo(
+    () =>
+      freezeList.approved_accounts.filter((aid) => !confirmedHoldSet.has(aid))
+        .length,
+    [freezeList.approved_accounts, confirmedHoldSet]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -148,36 +144,9 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
   }, [
     freezeList.case_id,
     freezeList.approved_accounts.length,
+    freezeList.holds?.length ?? 0,
     outboxRefreshTick,
   ]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpenMenuAccountId(null);
-        setConfirmTargets(null);
-      }
-    };
-    const onClickOutside = (e: MouseEvent) => {
-      if (
-        openMenuAccountId &&
-        tableRef.current &&
-        !tableRef.current.contains(e.target as Node)
-      ) {
-        setOpenMenuAccountId(null);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onClickOutside);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onClickOutside);
-    };
-  }, [openMenuAccountId]);
-
-  const pendingItems = freezeList.freeze_list.filter(
-    (item) => !freezeList.approved_accounts.includes(item.account_id)
-  );
 
   const comparison = whatIf
     ? normalizeWhatIfPoint(whatIf, freezeList.total_recoverable)
@@ -187,64 +156,52 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
     const map = new Map<string, BankGroup>();
     for (const item of freezeList.freeze_list) {
       const info = getEntityDisplay(item.account_id, role);
-      const bank = info.bankName ?? "Other Financial Institution";
+      const bank = info.bankName ?? "Unmapped Institution";
       const existing = map.get(bank);
       const isApp = freezeList.approved_accounts.includes(item.account_id);
+      const isConf = confirmedHoldSet.has(item.account_id);
       if (existing) {
         existing.items.push(item);
         existing.totalHeld += item.balance;
         if (isApp) existing.approvedCount += 1;
+        if (isConf) existing.confirmedCount += 1;
       } else {
         map.set(bank, {
           bankName: bank,
           items: [item],
           totalHeld: item.balance,
           approvedCount: isApp ? 1 : 0,
+          confirmedCount: isConf ? 1 : 0,
         });
       }
     }
     return Array.from(map.values()).sort((a, b) => b.totalHeld - a.totalHeld);
-  }, [freezeList.freeze_list, freezeList.approved_accounts, role]);
-
-  const handleConfirmApprove = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!confirmTargets || confirmTargets.length === 0) return;
-    const actor = investigatorName.trim() || "Supervisor";
-    let ok = true;
-    for (const item of confirmTargets) {
-      const res = await onApproveFreeze(item.account_id, actor);
-      if (!res) ok = false;
-    }
-    if (ok) {
-      emitToast({
-        title: "Freeze approval recorded",
-        detail: `${confirmTargets.length} account(s) sealed to audit chain`,
-        tone: "success",
-      });
-      setConfirmTargets(null);
-    }
-  };
+  }, [
+    freezeList.freeze_list,
+    freezeList.approved_accounts,
+    confirmedHoldSet,
+    role,
+  ]);
 
   return (
     <section
       aria-label="Golden hour freeze list and what-if"
-      className="space-y-5 tabular-nums"
+      className="space-y-4 tabular-nums"
     >
       {/* Page Header */}
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-[20px] font-semibold tracking-tight text-[var(--ink)]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--violet-border-30)] bg-[var(--violet-tint)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--violet)]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--violet)]" />
+            <span>Stage 03 · Asset Recovery &amp; Dual Control</span>
+          </div>
+          <h1 className="text-[22px] font-semibold leading-7 tracking-tight text-[var(--ink)]">
             Freeze accounts
           </h1>
           <p className="text-[13px] text-[var(--ink-muted)]">
             {isSupervisor
-              ? "Review investigator freeze requests, sign PKCS#7 bank letters, and dispatch to Nodal Officers."
-              : "Select accounts to freeze and submit a sealed request for Supervisor sign-off."}{" "}
-            <Money
-              amount={freezeList.total_recoverable}
-              className="font-semibold text-[var(--ink)]"
-            />{" "}
-            held across all freezable accounts.
+              ? "Review sealed investigator warrants, sign PKCS#7 bank letters, and record bank-confirmed holds."
+              : "Select target intermediary accounts and submit a sealed request for independent Supervisor sign-off."}
           </p>
         </div>
 
@@ -255,74 +212,124 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
               <span>Supervisor role required to sign</span>
             </span>
           )}
-          <button
-            type="button"
-            disabled={!isSupervisor || pendingItems.length === 0 || approving}
-            title={
-              !isSupervisor
-                ? "Supervisor role required"
-                : pendingItems.length === 0
-                  ? "All candidate accounts are already frozen"
-                  : "Approve prioritized freeze orders"
-            }
-            onClick={() => setConfirmTargets(pendingItems)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-4 text-[13px] font-medium text-[var(--on-violet)] transition-colors hover:bg-[var(--violet-hover)] disabled:opacity-50"
+
+          {/* Modern Segmented View Tabs */}
+          <div
+            role="tablist"
+            aria-label="Freeze views"
+            className="inline-flex h-9 items-center rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-0.5"
+            onKeyDown={(e) => {
+              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+              e.preventDefault();
+              const step = e.key === "ArrowRight" ? 1 : TABS.length - 1;
+              const next =
+                TABS[
+                (TABS.findIndex((t) => t.key === tab) + step) % TABS.length
+                ];
+              setTab(next.key);
+              document.getElementById(`freeze-tab-${next.key}`)?.focus();
+            }}
           >
-            {isSupervisor ? (
-              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Lock className="w-4 h-4" aria-hidden="true" />
-            )}
-            <span>
-              {pendingItems.length === 0
-                ? "All freezes approved"
-                : "Approve all freezes"}
-            </span>
-          </button>
+            {TABS.map((t) => {
+              const TabIcon = t.icon;
+              const isActive = tab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  id={`freeze-tab-${t.key}`}
+                  aria-controls={`freeze-panel-${t.key}`}
+                  aria-selected={isActive}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => setTab(t.key)}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-[4px] px-3 text-[12px] font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] ${isActive
+                    ? "bg-[var(--surface)] text-[var(--violet)] shadow-sm"
+                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                    }`}
+                >
+                  <TabIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.label}</span>
+                  {t.key === "holds" && (freezeList.holds?.length ?? 0) > 0 && (
+                    <span className="rounded-full bg-[var(--verified-tint)] px-1.5 py-0.2 font-mono text-[10px] font-semibold text-[var(--verified-text)]">
+                      {freezeList.holds?.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </header>
 
-      {/* Clean 3-Tab Navigation */}
-      <div
-        role="tablist"
-        aria-label="Freeze views"
-        className="flex gap-5 border-b border-[var(--hairline)]"
-        onKeyDown={(e) => {
-          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-          e.preventDefault();
-          const step = e.key === "ArrowRight" ? 1 : TABS.length - 1;
-          const next =
-            TABS[(TABS.findIndex((t) => t.key === tab) + step) % TABS.length];
-          setTab(next.key);
-          document.getElementById(`freeze-tab-${next.key}`)?.focus();
-        }}
-      >
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            role="tab"
-            id={`freeze-tab-${t.key}`}
-            aria-controls={`freeze-panel-${t.key}`}
-            aria-selected={tab === t.key}
-            tabIndex={tab === t.key ? 0 : -1}
-            onClick={() => setTab(t.key)}
-            className={`-mb-px h-9 border-b-2 px-1 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] ${tab === t.key
-              ? "border-[var(--violet)] text-[var(--ink)]"
-              : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-              }`}
-          >
-            <span>{t.label}</span>
-            {t.key === "holds" && (freezeList.holds?.length ?? 0) > 0 && (
-              <span className="ml-1.5 rounded-[var(--r-input)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--ink-muted)]">
-                {freezeList.holds?.length}
-              </span>
-            )}
-          </button>
-        ))}
+      {/* 4-Metric Recovery Status Ribbon */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--hairline)] rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)]">
+        <div className="px-4 py-2.5">
+          <div className="text-[11px] font-medium text-[var(--ink-muted)]">
+            Traced freezable pool
+          </div>
+          <div className="mt-0.5 font-mono text-[18px] font-semibold text-[var(--violet)]">
+            <Money amount={freezeList.total_recoverable} />
+          </div>
+        </div>
+
+        <div className="px-4 py-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-muted)]">
+            <CheckCircle2
+              className="w-3.5 h-3.5 text-[var(--verified-text)] shrink-0"
+              aria-hidden="true"
+            />
+            <span>Bank-confirmed holds</span>
+          </div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="font-mono text-[18px] font-semibold text-[var(--verified-text)]">
+              {confirmedHoldSet.size}
+            </span>
+            <span className="text-[11px] text-[var(--ink-muted)]">
+              of {freezeList.freeze_list.length} bank hold
+              {confirmedHoldSet.size === 1 ? "" : "s"} confirmed
+            </span>
+          </div>
+        </div>
+
+        <div className="px-4 py-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-muted)]">
+            <Clock
+              className="w-3.5 h-3.5 text-[var(--high-text)] shrink-0"
+              aria-hidden="true"
+            />
+            <span>Awaiting bank ack</span>
+          </div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="font-mono text-[18px] font-semibold text-[var(--ink)]">
+              {pendingAckCount}
+            </span>
+            <span className="text-[11px] text-[var(--ink-muted)]">
+              dispatched locally
+            </span>
+          </div>
+        </div>
+
+        <div className="px-4 py-2.5">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--ink-muted)]">
+            <Building2
+              className="w-3.5 h-3.5 text-[var(--info-text)] shrink-0"
+              aria-hidden="true"
+            />
+            <span>Nodal banks targeted</span>
+          </div>
+          <div className="mt-0.5 flex items-baseline gap-2">
+            <span className="font-mono text-[18px] font-semibold text-[var(--ink)]">
+              {bankGroups.length}
+            </span>
+            <span className="text-[11px] text-[var(--ink-muted)]">
+              {outboxData?.dispatches.length ?? 0} packets sent
+            </span>
+          </div>
+        </div>
       </div>
 
-      {/* TAB 1: REQUESTS (Maker-Checker Governance + Priority Accounts + Bank Outbox) */}
+      {/* TAB 1: REQUESTS (Maker-Checker Command Center + Supporting Account Priority & Outbox) */}
       <div
         role="tabpanel"
         id="freeze-panel-requests"
@@ -333,39 +340,44 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         <MakerCheckerFreezePanel
           caseId={freezeList.case_id}
           candidates={freezeList.freeze_list}
+          approvedAccounts={freezeList.approved_accounts}
           role={role}
+          actorName={actorName}
           currentUsername={currentUsername}
-          onWorkflowUpdated={async () => {
+          onSwitchToCase={onSwitchToCase}
+          onWorkflowUpdated={async (updatedCaseId) => {
+            const targetCaseId =
+              updatedCaseId && updatedCaseId !== freezeList.case_id && onSwitchToCase
+                ? updatedCaseId
+                : freezeList.case_id;
+            if (targetCaseId !== freezeList.case_id && onSwitchToCase) {
+              await onSwitchToCase(targetCaseId);
+            } else {
+              await onAuditUpdated?.();
+            }
             setOutboxRefreshTick((t) => t + 1);
-            await onAuditUpdated?.();
+            try {
+              const latestOutbox = await fetchDispatchOutbox(targetCaseId);
+              setOutboxData(latestOutbox);
+            } catch {
+              // Ignore in isolated component tests
+            }
           }}
         />
 
-        {lastApproval && (
-          <div
-            data-testid="freeze-approval-confirmation"
-            className="rounded-[var(--r-panel)] bg-[var(--verified-tint)] border border-[var(--verified-rule)] px-4 py-2.5 text-[13px] text-[var(--ink)] flex items-center gap-2.5"
-          >
-            <CheckCircle2 className="w-4 h-4 text-[var(--verified-text)] shrink-0" />
-            <span>
-              Freeze approval recorded for{" "}
-              <code className="font-mono font-semibold text-[var(--violet)]">
-                {maskAccountId(lastApproval.account_id, role)}
-              </code>{" "}
-              by <strong>{lastApproval.investigator}</strong> (logged at{" "}
-              <span className="tabular-nums">{lastApproval.approved_at}</span>).
-            </span>
-          </div>
-        )}
+        {/* Supporting Section Header */}
+        <div className="flex items-center gap-3 pt-1">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--ink-muted)]">
+            Candidate Ledger &amp; Nodal Dispatch Outbox
+          </span>
+          <div className="h-px flex-1 bg-[var(--hairline)]" />
+        </div>
 
         {/* Priority-Ranked Accounts OR Grouped By Bank */}
-        <div
-          ref={tableRef}
-          className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] overflow-hidden"
-        >
+        <div className="rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)] overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-[var(--ink)]">
+              <h2 className="text-[14px] font-semibold text-[var(--ink)]">
                 {groupByBank
                   ? `Grouped by bank (${bankGroups.length} institutions)`
                   : `Priority-ranked accounts (${freezeList.freeze_list.length})`}
@@ -383,7 +395,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
               aria-checked={groupByBank}
               onClick={() => setGroupByBank((v) => !v)}
               className={`inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border px-3 text-[12px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] ${groupByBank
-                ? "border-[var(--violet)] bg-[var(--violet-tint)] text-[var(--violet)]"
+                ? "border-[var(--violet-border-30)] bg-[var(--violet-tint)] text-[var(--violet)]"
                 : "border-[var(--hairline-strong)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--violet)]"
                 }`}
             >
@@ -403,24 +415,27 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                 data-testid="freeze-bank-table"
               >
                 <thead>
-                  <tr className="bg-[var(--paper)] border-b border-[var(--hairline)] text-[12px] font-medium text-[var(--ink-muted)]">
-                    <th className="py-2 px-4 font-medium">Bank / institution</th>
-                    <th className="py-2 px-3 font-medium">Accounts</th>
-                    <th className="py-2 px-3 text-right font-medium">
+                  <tr className="bg-[var(--surface-subtle)]/70 border-b border-[var(--hairline)] text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+                    <th className="py-2.5 px-4">Bank / institution</th>
+                    <th className="py-2.5 px-3">Accounts</th>
+                    <th className="py-2.5 px-3 text-right">
                       This bank&apos;s letter
                     </th>
-                    <th className="py-2 px-3 font-medium">Status</th>
-                    <th className="py-2 px-4 text-right font-medium">Action</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-4 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--hairline)]">
                   {bankGroups.map((grp) => {
-                    const allApproved = grp.approvedCount === grp.items.length;
+                    const allConfirmed =
+                      grp.items.length > 0 &&
+                      grp.confirmedCount === grp.items.length;
+                    const anyDispatched = grp.approvedCount > 0;
                     return (
                       <tr
                         key={grp.bankName}
                         data-testid={`bank-row-${grp.bankName}`}
-                        className="hover:bg-[var(--violet-hover-4)] transition-colors"
+                        className="hover:bg-[var(--surface-subtle)]/50 transition-colors"
                       >
                         <td className="py-2.5 px-4 font-medium text-[var(--ink)]">
                           {grp.bankName}
@@ -435,7 +450,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                               return (
                                 <span
                                   key={it.account_id}
-                                  className="rounded-[var(--r-input)] bg-[var(--paper)] border border-[var(--hairline)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)]"
+                                  className="rounded-[4px] bg-[var(--paper)] border border-[var(--hairline)] px-2 py-0.5 text-[11px] text-[var(--ink-muted)]"
                                 >
                                   {info.displayName}{" "}
                                   <code className="font-mono">
@@ -453,12 +468,16 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                           />
                         </td>
                         <td className="py-2.5 px-3">
-                          {allApproved ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--r-input)] text-[11px] font-medium k-chip-success">
-                              Approved
+                          {allConfirmed ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium k-chip-success">
+                              Hold active
+                            </span>
+                          ) : anyDispatched ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium k-chip-accent">
+                              Confirmation pending
                             </span>
                           ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--r-input)] text-[11px] font-medium k-chip-warning">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium k-chip-warning">
                               Pending
                             </span>
                           )}
@@ -486,132 +505,77 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                 data-testid="freeze-list-table"
               >
                 <thead>
-                  <tr className="bg-[var(--paper)] border-b border-[var(--hairline)] text-[12px] font-medium text-[var(--ink-muted)]">
-                    <th className="py-2 px-4 font-medium">Rank</th>
-                    <th className="py-2 px-3 font-medium">Account</th>
-                    <th className="py-2 px-3 text-right font-medium">
-                      Held balance
-                    </th>
-                    <th className="py-2 px-3 font-medium">Risk</th>
-                    <th className="py-2 px-3 text-right font-medium">
+                  <tr className="bg-[var(--surface-subtle)]/70 border-b border-[var(--hairline)] text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+                    <th className="py-2.5 px-4">Rank</th>
+                    <th className="py-2.5 px-3">Account</th>
+                    <th className="py-2.5 px-3 text-right">Held balance</th>
+                    <th className="py-2.5 px-3">Risk</th>
+                    <th className="py-2.5 px-3 text-right">
                       <Tooltip text="Priority = Held Balance × Risk / 100">
                         <span>Priority</span>
                       </Tooltip>
                     </th>
-                    <th className="py-2 px-3 font-medium">Status</th>
-                    <th className="py-2 px-4 text-right font-medium">
-                      Actions
-                    </th>
+                    <th className="py-2.5 px-4">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--hairline)]">
                   {freezeList.freeze_list.map((item, idx) => {
-                    const isApproved = freezeList.approved_accounts.includes(
+                    const isConfirmedHold = confirmedHoldSet.has(
                       item.account_id
                     );
-                    const isNextToFreeze = idx === 0 && !isApproved;
-                    const menuOpen = openMenuAccountId === item.account_id;
+                    const isDispatchedPending =
+                      !isConfirmedHold &&
+                      freezeList.approved_accounts.includes(item.account_id);
+                    const isNextToFreeze =
+                      idx === 0 && !isConfirmedHold && !isDispatchedPending;
 
                     return (
                       <tr
                         key={item.account_id}
                         data-testid={`freeze-row-${item.account_id}`}
                         className={`transition-colors ${isNextToFreeze
-                          ? "bg-[var(--violet-tint)]/35"
-                          : "hover:bg-[var(--violet-hover-4)]"
+                          ? "bg-[var(--violet-tint)]/30"
+                          : "hover:bg-[var(--surface-subtle)]/50"
                           }`}
                       >
-                        <td className="py-2 px-4 text-[var(--ink-muted)] whitespace-nowrap">
+                        <td className="py-2.5 px-4 text-[var(--ink-muted)] whitespace-nowrap font-mono text-[12px]">
                           <div className="flex items-center gap-2">
                             <span>#{idx + 1}</span>
                             {isNextToFreeze && (
-                              <span className="rounded-[var(--r-input)] px-2 py-0.5 text-[11px] font-medium k-chip-accent">
+                              <span className="rounded-[4px] px-2 py-0.5 font-sans text-[10px] font-semibold k-chip-accent">
                                 Next to freeze
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-2.5 px-3">
                           <EntityLabel accountId={item.account_id} role={role} />
                         </td>
-                        <td className="py-2 px-3 text-right">
+                        <td className="py-2.5 px-3 text-right">
                           <Money
                             amount={item.balance}
                             className="font-semibold text-[var(--ink)]"
                           />
                         </td>
-                        <td className="py-2 px-3">
+                        <td className="py-2.5 px-3">
                           <RiskPill score={item.risk} />
                         </td>
-                        <td className="py-2 px-3 text-right text-[var(--ink-muted)]">
+                        <td className="py-2.5 px-3 text-right font-mono text-[12px] text-[var(--ink-muted)]">
                           {Math.round(item.priority).toLocaleString("en-IN")}
                         </td>
-                        <td className="py-2 px-3">
-                          {isApproved ? (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--r-input)] text-[11px] font-medium k-chip-success">
-                              Approved
+                        <td className="py-2.5 px-4">
+                          {isConfirmedHold ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium k-chip-success">
+                              Hold active
+                            </span>
+                          ) : isDispatchedPending ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium k-chip-accent">
+                              Confirmation pending
                             </span>
                           ) : (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-[var(--r-input)] text-[11px] font-medium k-chip-warning">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium k-chip-warning">
                               Pending
                             </span>
-                          )}
-                        </td>
-                        <td className="py-2 px-4 text-right relative">
-                          <button
-                            type="button"
-                            aria-haspopup="menu"
-                            aria-expanded={menuOpen}
-                            aria-label={`Actions for ${maskAccountId(
-                              item.account_id,
-                              role
-                            )}`}
-                            onClick={() =>
-                              setOpenMenuAccountId(
-                                menuOpen ? null : item.account_id
-                              )
-                            }
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--violet)] hover:text-[var(--ink)]"
-                          >
-                            <MoreHorizontal className="w-4 h-4" />
-                          </button>
-
-                          {menuOpen && (
-                            <div
-                              role="menu"
-                              className="absolute right-4 mt-1 w-52 k-float-glass rounded-[var(--r-float)] p-1 z-20 text-left"
-                            >
-                              <button
-                                type="button"
-                                role="menuitem"
-                                disabled={
-                                  !isSupervisor || isApproved || approving
-                                }
-                                title={
-                                  !isSupervisor
-                                    ? "Supervisor role required"
-                                    : undefined
-                                }
-                                onClick={() => {
-                                  setOpenMenuAccountId(null);
-                                  setConfirmTargets([item]);
-                                }}
-                                className="w-full px-2.5 py-1.5 rounded-[var(--r-input)] text-[12px] font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] disabled:opacity-45 disabled:cursor-not-allowed flex items-center gap-2"
-                              >
-                                {isSupervisor ? (
-                                  <ShieldCheck className="w-3.5 h-3.5 text-[var(--violet)]" />
-                                ) : (
-                                  <Lock className="w-3.5 h-3.5 text-[var(--high-text)]" />
-                                )}
-                                <span>
-                                  {isApproved
-                                    ? "Already frozen"
-                                    : isSupervisor
-                                      ? "Approve account freeze"
-                                      : "Supervisor role required"}
-                                </span>
-                              </button>
-                            </div>
                           )}
                         </td>
                       </tr>
@@ -627,11 +591,11 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         {bankGroups.length > 0 && (
           <div
             data-testid="bank-dispatch-outbox-card"
-            className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] overflow-hidden"
+            className="rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)] overflow-hidden"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3">
               <div>
-                <h2 className="text-[15px] font-semibold text-[var(--ink)] flex items-center gap-2">
+                <h2 className="text-[14px] font-semibold text-[var(--ink)] flex items-center gap-2">
                   <Mail className="w-4 h-4 text-[var(--violet)]" />
                   <span>Bank nodal dispatch outbox</span>
                 </h2>
@@ -645,7 +609,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                   .
                 </p>
               </div>
-              <span className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-2.5 py-1 text-[12px] font-medium text-[var(--violet)]">
+              <span className="rounded-full border border-[var(--violet-border-30)] bg-[var(--violet-tint)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--violet)]">
                 {outboxData?.dispatches.length ?? 0} dispatched
               </span>
             </div>
@@ -662,7 +626,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                 return (
                   <div
                     key={grp.bankName}
-                    className="border-b border-[var(--hairline)] px-4 py-3 flex items-center justify-between gap-3"
+                    className="border-b border-[var(--hairline)] px-4 py-3 flex items-center justify-between gap-3 hover:bg-[var(--surface-subtle)]/35 transition-colors"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="text-[13px] font-semibold text-[var(--ink)] truncate">
@@ -674,19 +638,25 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         <span
                           className={
-                            grp.approvedCount > 0
-                              ? "k-chip-success px-2 py-0.5 rounded-[var(--r-input)]"
-                              : "k-chip-warning px-2 py-0.5 rounded-[var(--r-input)]"
+                            grp.confirmedCount > 0
+                              ? "k-chip-success px-2 py-0.5 rounded-[4px]"
+                              : grp.approvedCount > 0
+                                ? "k-chip-accent px-2 py-0.5 rounded-[4px]"
+                                : "k-chip-warning px-2 py-0.5 rounded-[4px]"
                           }
                         >
-                          {grp.approvedCount}/{grp.items.length} approved
+                          {grp.confirmedCount > 0
+                            ? `${grp.confirmedCount}/${grp.items.length} hold active`
+                            : grp.approvedCount > 0
+                              ? `${grp.approvedCount}/${grp.items.length} confirmation pending`
+                              : `0/${grp.items.length} pending`}
                         </span>
                         <span className="text-[var(--ink)]">
                           <Money amount={grp.totalHeld} className="font-medium" />{" "}
                           in this bank&apos;s letter
                         </span>
                         {sentCount > 0 && (
-                          <span className="k-chip-accent px-2 py-0.5 rounded-[var(--r-input)]">
+                          <span className="k-chip-accent px-2 py-0.5 rounded-[4px]">
                             {sentCount} sent
                           </span>
                         )}
@@ -708,7 +678,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
 
             {outboxData && outboxData.dispatches.length > 0 && (
               <div className="overflow-x-auto border-t border-[var(--hairline)]">
-                <div className="bg-[var(--paper)] px-4 py-2 text-[12px] font-medium text-[var(--ink-muted)]">
+                <div className="bg-[var(--surface-subtle)]/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)]">
                   Recorded dispatch log
                 </div>
                 <table
@@ -742,7 +712,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                           </code>
                         </td>
                         <td className="py-2 px-3">
-                          <span className="k-chip-success px-2 py-0.5 rounded-[var(--r-input)] text-[11px]">
+                          <span className="k-chip-success px-2 py-0.5 rounded-[4px] text-[11px]">
                             {d.delivery_mode === "smtp"
                               ? "SMTP relay"
                               : "Local outbox"}
@@ -799,14 +769,14 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
         id="freeze-panel-whatif"
         aria-labelledby="freeze-tab-whatif"
         hidden={tab !== "whatif"}
-        className="space-y-5"
+        className="space-y-4"
       >
         {comparison && (
           <div
             data-testid="manual-vs-kautilya-card"
-            className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] overflow-hidden"
+            className="rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)] overflow-hidden"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-2.5 bg-[var(--paper)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-4 py-2.5 bg-[var(--surface-subtle)]/60">
               <h2 className="text-[13px] font-semibold text-[var(--ink)]">
                 Manual response vs Kautilya
               </h2>
@@ -821,7 +791,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                 <div className="text-[12px] font-medium text-[var(--ink-muted)]">
                   Manual response ({delayHours.toFixed(1)}h delay)
                 </div>
-                <div className="text-[22px] font-semibold text-[var(--ink)]">
+                <div className="text-[24px] font-semibold font-mono text-[var(--ink)]">
                   <Money amount={comparison.recoverableAfterDelay} />
                 </div>
                 <div
@@ -837,11 +807,11 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                 </div>
               </div>
 
-              <div className="p-4 space-y-1">
-                <div className="text-[12px] font-medium text-[var(--violet)]">
+              <div className="p-4 space-y-1 bg-[var(--violet-tint)]/20">
+                <div className="text-[12px] font-semibold text-[var(--violet)]">
                   Kautilya (0h immediate freeze)
                 </div>
-                <div className="text-[22px] font-semibold text-[var(--ink)]">
+                <div className="text-[24px] font-semibold font-mono text-[var(--ink)]">
                   <Money amount={comparison.recoverableNow} />
                 </div>
                 <div
@@ -857,7 +827,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
           </div>
         )}
 
-        <div className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] p-4">
+        <div className="rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)] p-4">
           <WhatIfPanel
             delayHours={delayHours}
             whatIf={whatIf}
@@ -878,9 +848,9 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
       >
         <div
           data-testid="hold-deadline-clock"
-          className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] overflow-hidden"
+          className="rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)] overflow-hidden"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3.5">
             <div>
               <h2 className="flex items-center gap-2 text-[15px] font-semibold text-[var(--ink)]">
                 <CalendarClock className="w-4 h-4 text-[var(--violet)]" />
@@ -908,9 +878,10 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
           </div>
 
           {(freezeList.holds?.length ?? 0) === 0 ? (
-            <div className="p-6 text-center text-[13px] text-[var(--ink-muted)]">
-              No approved holds active yet. Approving a freeze starts the 90-day
-              hold clock with a 15-day prior SHO notice trigger.
+            <div className="p-8 text-center text-[13px] text-[var(--ink-muted)]">
+              No bank-confirmed holds active yet. Recording a bank confirmation
+              starts the 90-day hold clock with a 15-day prior SHO notice
+              trigger.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -919,16 +890,14 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                 className="w-full text-[13px] text-left border-collapse"
               >
                 <thead>
-                  <tr className="bg-[var(--paper)] border-b border-[var(--hairline)] text-[12px] font-medium text-[var(--ink-muted)]">
-                    <th className="py-2 px-4 font-medium">Account</th>
-                    <th className="py-2 px-3 font-medium">Start</th>
-                    <th className="py-2 px-3 font-medium">
-                      SHO notice due (15d prior)
-                    </th>
-                    <th className="py-2 px-3 font-medium">Expiry</th>
-                    <th className="py-2 px-3 font-medium">Remaining</th>
-                    <th className="py-2 px-3 font-medium">Status</th>
-                    <th className="py-2 px-4 text-right font-medium">
+                  <tr className="bg-[var(--surface-subtle)]/70 border-b border-[var(--hairline)] text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
+                    <th className="py-2.5 px-4">Account</th>
+                    <th className="py-2.5 px-3">Start</th>
+                    <th className="py-2.5 px-3">SHO notice due (15d prior)</th>
+                    <th className="py-2.5 px-3">Expiry</th>
+                    <th className="py-2.5 px-3">Remaining</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-4 text-right">
                       Supervisor actions
                     </th>
                   </tr>
@@ -938,18 +907,18 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                     <tr
                       key={`${h.account_id}-${idx}`}
                       data-testid={`hold-row-${h.account_id}`}
-                      className="hover:bg-[var(--violet-hover-4)]"
+                      className="hover:bg-[var(--surface-subtle)]/50"
                     >
-                      <td className="py-2 px-4 font-medium text-[var(--ink)]">
+                      <td className="py-2.5 px-4 font-medium text-[var(--ink)]">
                         {formatCanonicalAccountLabel(h.account_id, role).fullLabel}
                       </td>
-                      <td className="py-2 px-3 text-[var(--ink)]">
+                      <td className="py-2.5 px-3 font-mono text-[12px] text-[var(--ink)]">
                         {h.start_date}
                       </td>
-                      <td className="py-2 px-3 font-medium text-[var(--high-text)]">
+                      <td className="py-2.5 px-3 font-mono text-[12px] font-medium text-[var(--high-text)]">
                         {h.sho_notice_due_date}
                       </td>
-                      <td className="py-2 px-3 text-[var(--ink)]">
+                      <td className="py-2.5 px-3 font-mono text-[12px] text-[var(--ink)]">
                         {h.expiry_date}
                         {h.extension_days > 0 && (
                           <span className="ml-1.5 text-[11px] text-[var(--violet)]">
@@ -957,22 +926,22 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                           </span>
                         )}
                       </td>
-                      <td className="py-2 px-3 text-[var(--ink)]">
+                      <td className="py-2.5 px-3 font-mono text-[12px] text-[var(--ink)]">
                         {h.covered_by_legal_direction
                           ? h.legal_direction_ref || "Legal direction active"
                           : `${h.days_remaining}d`}
                       </td>
-                      <td className="py-2 px-3">
+                      <td className="py-2.5 px-3">
                         <span
                           data-testid={`hold-status-${h.account_id}`}
-                          className={`inline-flex items-center px-2 py-0.5 rounded-[var(--r-input)] text-[11px] font-medium ${getHoldBadgeStyle(
+                          className={`inline-flex items-center px-2 py-0.5 rounded-[4px] text-[11px] font-medium ${getHoldBadgeStyle(
                             h.status
                           )}`}
                         >
                           {h.status}
                         </span>
                       </td>
-                      <td className="py-2 px-4 text-right">
+                      <td className="py-2.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           {onExtendHold && (
                             <button
@@ -987,7 +956,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                                 await onExtendHold(
                                   h.account_id,
                                   90 - h.extension_days,
-                                  investigatorName.trim() || "Supervisor"
+                                  actorName?.trim() || "Supervisor"
                                 );
                                 emitToast({
                                   title: "Statutory hold extended",
@@ -1011,7 +980,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                                 await onCoverHoldLegal(
                                   h.account_id,
                                   "BNSS Sec 106 Order",
-                                  investigatorName.trim() || "Supervisor"
+                                  actorName?.trim() || "Supervisor"
                                 );
                                 emitToast({
                                   title: "Legal direction recorded",
@@ -1037,104 +1006,25 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
       </div>
 
       {/* Printable Freeze Request Letter Modal */}
-      {letterTarget && (
-        <FreezeLetterModal
-          bankName={letterTarget.bankName}
-          caseId={freezeList.case_id}
-          items={letterTarget.items}
-          totalHeld={letterTarget.totalHeld}
-          approvedCount={letterTarget.approvedCount}
-          role={role}
-          actorName={actorName}
-          onAuditUpdated={onAuditUpdated}
-          onDispatched={() => setOutboxRefreshTick((t) => t + 1)}
-          onClose={() => setLetterTarget(null)}
-        />
-      )}
-
-      {/* Human Approval Confirmation Dialog */}
-      {confirmTargets && confirmTargets.length > 0 && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="approve-dialog-title"
-          onClick={() => setConfirmTargets(null)}
-          className="fixed inset-0 z-50 bg-[var(--backdrop-scrim)] backdrop-blur-[6px] flex items-center justify-center p-4"
-        >
-          <form
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={(e) => void handleConfirmApprove(e)}
-            className="w-full max-w-md rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--shadow-float)] p-5 space-y-4"
-          >
-            <h3
-              id="approve-dialog-title"
-              className="text-[15px] font-semibold text-[var(--ink)]"
-            >
-              Confirm supervisor approval gate
-            </h3>
-            <p className="text-[13px] text-[var(--ink)] leading-relaxed">
-              You are authorising debit-freeze orders for{" "}
-              <strong className="text-[var(--violet)]">
-                {confirmTargets
-                  .map(
-                    (t) =>
-                      formatCanonicalAccountLabel(t.account_id, role).fullLabel
-                  )
-                  .join(", ")}
-              </strong>{" "}
-              (Total held:{" "}
-              <Money
-                amount={confirmTargets.reduce(
-                  (sum, item) => sum + item.balance,
-                  0
-                )}
-                className="font-semibold"
-              />
-              ). Every approval is sealed to the SHA-256 audit hash chain.
-            </p>
-            <Callout variant="gate">
-              Nothing is recorded until you confirm.
-            </Callout>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="investigator-input"
-                className="block text-[12px] font-medium text-[var(--ink)]"
-              >
-                Authorising supervisor name
-              </label>
-              <input
-                id="investigator-input"
-                type="text"
-                value={investigatorName}
-                onChange={(e) => setInvestigatorName(e.target.value)}
-                required
-                className="w-full h-9 px-3 text-[13px]"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => setConfirmTargets(null)}
-                className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--ink)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={approving}
-                className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-4 text-[13px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
-              >
-                {approving && <Loader2 className="w-4 h-4 animate-spin" />}
-                <span>
-                  {approving ? "Recording..." : "Confirm & record approval"}
-                </span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {letterTarget && (() => {
+        const liveTarget =
+          bankGroups.find((g) => g.bankName === letterTarget.bankName) ??
+          letterTarget;
+        return (
+          <FreezeLetterModal
+            bankName={liveTarget.bankName}
+            caseId={freezeList.case_id}
+            items={liveTarget.items}
+            totalHeld={liveTarget.totalHeld}
+            approvedCount={liveTarget.approvedCount}
+            role={role}
+            actorName={actorName}
+            onAuditUpdated={onAuditUpdated}
+            onDispatched={() => setOutboxRefreshTick((t) => t + 1)}
+            onClose={() => setLetterTarget(null)}
+          />
+        );
+      })()}
     </section>
   );
 };

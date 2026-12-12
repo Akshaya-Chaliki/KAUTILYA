@@ -21,8 +21,15 @@ CERT_FILENAME = "kautilya_demo_signer.p12"
 PASSPHRASE_FILENAME = ".passphrase"
 
 
+def _effective_cert_dir(cert_dir: Path | None = None) -> Path:
+    if cert_dir is not None:
+        return Path(cert_dir)
+    env_dir = os.environ.get("KAUTILYA_CERT_DIR", "").strip()
+    return Path(env_dir) if env_dir else DEFAULT_CERT_DIR
+
+
 def resolve_cert_paths(cert_dir: Path | None = None) -> Tuple[Path, Path]:
-    base = Path(cert_dir) if cert_dir else DEFAULT_CERT_DIR
+    base = _effective_cert_dir(cert_dir)
     return base / CERT_FILENAME, base / PASSPHRASE_FILENAME
 
 
@@ -41,7 +48,7 @@ def setup_demo_certificate(
     passphrase: str | None = None,
     force: bool = False,
 ) -> Tuple[Path, str]:
-    base = Path(cert_dir) if cert_dir else DEFAULT_CERT_DIR
+    base = _effective_cert_dir(cert_dir)
     base.mkdir(parents=True, exist_ok=True)
     p12_path, pw_path = resolve_cert_paths(base)
 

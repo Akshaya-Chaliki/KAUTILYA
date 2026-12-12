@@ -5,8 +5,11 @@ import {
   History,
   Loader2,
   Lock,
+  MessageSquareCode,
   Send,
   ShieldAlert,
+  Sparkles,
+  Terminal,
 } from "lucide-react";
 import type { CopilotQueryResponse, Role } from "../../api/types";
 import { resolveCopilotQueryAliases } from "../../utils/entityDirectory";
@@ -30,7 +33,8 @@ const SAMPLE_QUESTIONS = [
   "freeze account Z immediately",
 ];
 
-const PANEL = "rounded-md border border-[var(--border)] bg-[var(--surface)] p-4";
+const PANEL =
+  "rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)]";
 
 const MONEY_COLUMNS = new Set(["amount", "total_inflow"]);
 const ACCOUNT_COLUMNS = new Set(["sender", "account"]);
@@ -121,20 +125,33 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
       aria-label="Read-only natural language copilot"
       className="space-y-4"
     >
-      <header className="space-y-1 max-w-3xl">
-        <h2 className="text-title font-semibold text-[var(--text)]">
-          Forensic Copilot
-        </h2>
-        <p className="text-body text-[var(--text-secondary)]">
-          Ask a question about the case graph. Each question is matched to a
-          fixed, read-only query template, and the answer is read from the case
-          data.
-        </p>
+      {/* Header */}
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="space-y-1 max-w-3xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--info-rule)] bg-[var(--info-tint)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--info-text)]">
+            <MessageSquareCode className="w-3 h-3" aria-hidden="true" />
+            <span>Intelligence · Deterministic Graph Query</span>
+          </div>
+          <h2 className="text-[22px] font-semibold leading-7 tracking-tight text-[var(--ink)]">
+            Forensic Copilot
+          </h2>
+          <p className="text-[13px] text-[var(--ink-muted)]">
+            Ask a question about the case graph. Each question is matched to a
+            fixed, read-only query template, and every figure is computed
+            directly from the case data.
+          </p>
+        </div>
+
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--verified-rule)] bg-[var(--verified-tint)] px-3 py-1 font-mono text-[11px] font-medium text-[var(--verified-text)]">
+          <Lock className="w-3 h-3" aria-hidden="true" />
+          <span>Read-Only · Write-Blocked</span>
+        </span>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-4 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
         <div className="space-y-4 min-w-0">
-          <div className={`${PANEL} space-y-3`}>
+          {/* Command Input Box */}
+          <div className={`${PANEL} p-4 space-y-3.5`}>
             <form
               onSubmit={(e) => void handleSubmit(e)}
               className="flex flex-col sm:flex-row gap-2"
@@ -142,18 +159,24 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
               <label htmlFor="copilot-query-input" className="sr-only">
                 Ask a read-only graph question
               </label>
-              <input
-                id="copilot-query-input"
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="e.g. Who sent money to Z in 24 hours?"
-                className="flex-1"
-              />
+              <div className="flex flex-1 items-center gap-2 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface-subtle)]/55 px-3 focus-within:border-[var(--violet)] focus-within:bg-[var(--surface)] focus-within:ring-2 focus-within:ring-[var(--focus-ring-soft)]">
+                <Terminal
+                  className="w-4 h-4 shrink-0 text-[var(--violet)]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="copilot-query-input"
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="e.g. Who sent money to Z in 24 hours?"
+                  className="h-10 w-full flex-1 !border-0 !bg-transparent !p-0 text-[13px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:!outline-none focus:!ring-0"
+                />
+              </div>
               <button
                 type="submit"
                 disabled={loading || !query.trim()}
-                className="k-btn-primary px-4 shrink-0"
+                className="btn-glass-primary inline-flex h-10 items-center justify-center gap-2 px-5 text-[13px] font-semibold shrink-0 disabled:opacity-50"
               >
                 {loading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -164,214 +187,266 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
               </button>
             </form>
 
-            <div className="flex flex-wrap items-center gap-1.5 text-label">
-              <span className="text-[var(--text-secondary)] mr-1">Examples</span>
-              {SAMPLE_QUESTIONS.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    setQuery(q);
-                    void execute(q);
-                  }}
-                  className="px-2.5 h-7 rounded border border-[var(--border)] text-[var(--text)] hover:border-[var(--primary)] hover:text-[var(--link)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
-                >
-                  {q}
-                </button>
-              ))}
+            {/* Quick Prompt Chips */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)] mr-1">
+                <Sparkles className="w-3 h-3 text-[var(--violet)]" />
+                <span>Examples</span>
+              </span>
+              {SAMPLE_QUESTIONS.map((q) => {
+                const isWriteDemo = /^freeze\b/i.test(q);
+                return (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setQuery(q);
+                      void execute(q);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-full border text-[12px] font-medium transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${isWriteDemo
+                      ? "border-[var(--critical-rule)] bg-[var(--critical-tint)]/55 text-[var(--critical-text)] hover:border-[var(--critical-text)]"
+                      : "border-[var(--hairline)] bg-[var(--surface-subtle)]/55 text-[var(--ink)] hover:border-[var(--violet)] hover:text-[var(--violet)]"
+                      }`}
+                  >
+                    {isWriteDemo && (
+                      <ShieldAlert className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    )}
+                    <span>{q}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            <p className="flex items-center gap-1.5 text-label text-[var(--text-secondary)]">
-              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-              Read-only. No numbers are invented: every figure comes from the
-              case data.
+            <p className="flex items-center gap-1.5 text-[12px] text-[var(--ink-muted)] pt-0.5">
+              <Lock
+                className="w-3.5 h-3.5 text-[var(--verified-text)] shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Read-only. No numbers are invented: every figure comes from the
+                case data, and write/freeze commands are blocked automatically.
+              </span>
             </p>
           </div>
 
           {runError && (
             <div
               role="alert"
-              className="rounded-md bg-[var(--critical-soft)] border border-[var(--critical-border)] px-3 py-2 flex items-center gap-2 text-body text-[var(--critical)]"
+              className="rounded-[var(--r-panel)] bg-[var(--critical-tint)] border border-[var(--critical-rule)] px-3.5 py-2.5 flex items-center gap-2 text-[13px] text-[var(--critical-text)]"
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{runError}</span>
             </div>
           )}
 
+          {/* Result Card */}
           {result ? (
             <div
               data-testid="copilot-result-card"
-              className={`${PANEL} space-y-3 ${result.accepted ? "" : "!border-[var(--critical-border)]"
+              className={`${PANEL} overflow-hidden ${result.accepted ? "" : "!border-[var(--critical-rule)]"
                 }`}
             >
               <span className="sr-only" role="status">
                 {result.accepted ? "Query accepted" : "Query rejected"}
               </span>
 
-              {/* Plan row: template, parameters, read-only */}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pb-3 border-b border-[var(--border)] text-label">
-                <span
-                  className={`inline-flex items-center gap-1 font-medium ${result.accepted ? "text-[var(--safe)]" : "text-[var(--critical)]"
-                    }`}
-                >
-                  {result.accepted ? (
-                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                  ) : (
-                    <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
+              {/* Query Execution Plan Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] bg-[var(--surface-subtle)]/60 px-4 py-2.5 text-[12px]">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold ${result.accepted
+                      ? "border-[var(--verified-rule)] bg-[var(--verified-tint)] text-[var(--verified-text)]"
+                      : "border-[var(--critical-rule)] bg-[var(--critical-tint)] text-[var(--critical-text)]"
+                      }`}
+                  >
+                    {result.accepted ? (
+                      <Check className="w-3 h-3" aria-hidden="true" />
+                    ) : (
+                      <ShieldAlert className="w-3 h-3" aria-hidden="true" />
+                    )}
+                    {result.accepted ? "Accepted plan" : "Rejected"}
+                  </span>
+
+                  <span className="text-[var(--ink-muted)]">
+                    Template{" "}
+                    <code className="rounded bg-[var(--surface)] border border-[var(--hairline)] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--violet)]">
+                      {result.intent}
+                    </code>
+                  </span>
+
+                  {params.length > 0 && (
+                    <span className="text-[var(--ink-muted)]">
+                      Parameters{" "}
+                      {params.map(([k, v], i) => (
+                        <span key={k} className="font-mono text-[11px] text-[var(--ink)]">
+                          {i > 0 && ", "}
+                          {columnLabel(k)}: {cellText(v)}
+                        </span>
+                      ))}
+                    </span>
                   )}
-                  {result.accepted ? "Accepted plan" : "Rejected"}
-                </span>
-                <span className="text-[var(--text-secondary)]">
-                  Template{" "}
-                  <span className="font-mono font-semibold text-[var(--text)]">
-                    {result.intent}
-                  </span>
-                </span>
-                {params.length > 0 && (
-                  <span className="text-[var(--text-secondary)]">
-                    Parameters{" "}
-                    {params.map(([k, v], i) => (
-                      <span key={k} className="text-[var(--text)]">
-                        {i > 0 && ", "}
-                        {columnLabel(k)}: {cellText(v)}
-                      </span>
-                    ))}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+                </div>
+
+                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ink-muted)]">
                   <Lock className="w-3 h-3" aria-hidden="true" />
                   Read-only
                 </span>
               </div>
 
-              <p className="text-body text-[var(--text)]">
-                {streamedDesc}
-                {streaming ? (
-                  <span
-                    aria-hidden="true"
-                    className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-[var(--primary)] animate-pulse"
-                  />
-                ) : null}
-              </p>
+              <div className="p-4 space-y-3.5">
+                <p className="text-[13px] leading-relaxed text-[var(--ink)]">
+                  {streamedDesc}
+                  {streaming ? (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-1.5 h-3.5 ml-1 align-middle bg-[var(--violet)] animate-pulse"
+                    />
+                  ) : null}
+                </p>
 
-              {!result.accepted && result.rejection_reason && (
-                <div
-                  data-testid="copilot-rejection-banner"
-                  className="rounded-md bg-[var(--critical-soft)] border border-[var(--critical-border)] px-3 py-2 text-body text-[var(--critical)] flex items-start gap-2"
-                >
-                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{result.rejection_reason}</span>
-                </div>
-              )}
+                {!result.accepted && result.rejection_reason && (
+                  <div
+                    data-testid="copilot-rejection-banner"
+                    className="rounded-[var(--r-input)] bg-[var(--critical-tint)] border border-[var(--critical-rule)] px-3.5 py-2.5 text-[13px] text-[var(--critical-text)] flex items-start gap-2.5"
+                  >
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{result.rejection_reason}</span>
+                  </div>
+                )}
 
-              {result.accepted && result.error && (
-                <div className="rounded-md bg-[var(--high-soft)] border border-[var(--high-border)] px-3 py-2 text-body text-[var(--high)]">
-                  {result.error}
-                </div>
-              )}
+                {result.accepted && result.error && (
+                  <div className="rounded-[var(--r-input)] bg-[var(--high-tint)] border border-[var(--high-rule)] px-3.5 py-2.5 text-[13px] text-[var(--high-text)]">
+                    {result.error}
+                  </div>
+                )}
 
-              {rows && (
-                <div>
-                  {rows.length === 0 ? (
-                    <p className="text-body text-[var(--text-secondary)]">
-                      Query executed cleanly with 0 matching records.
-                    </p>
-                  ) : typeof rows[0] === "object" && rows[0] !== null ? (
-                    (() => {
-                      const records = rows as Record<string, unknown>[];
-                      const columns = Object.keys(records[0]);
-                      return (
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-body text-left tabular-nums">
-                            <thead className="text-label font-medium text-[var(--text-secondary)] border-b border-[var(--border)]">
-                              <tr>
-                                {columns.map((col) => (
-                                  <th
-                                    key={col}
-                                    scope="col"
-                                    className={`h-8 pr-4 ${MONEY_COLUMNS.has(col) ? "text-right" : ""
-                                      }`}
-                                  >
-                                    {columnLabel(col)}
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[var(--border)]">
-                              {records.map((row, i) => (
-                                <tr
-                                  key={i}
-                                  className="text-[var(--text)] hover:bg-[var(--surface-muted)]"
-                                >
+                {rows && (
+                  <div>
+                    {rows.length === 0 ? (
+                      <p className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-3.5 py-3 text-[13px] text-[var(--ink-muted)]">
+                        Query executed cleanly with 0 matching records.
+                      </p>
+                    ) : typeof rows[0] === "object" && rows[0] !== null ? (
+                      (() => {
+                        const records = rows as Record<string, unknown>[];
+                        const columns = Object.keys(records[0]);
+                        return (
+                          <div className="overflow-x-auto rounded-[var(--r-input)] border border-[var(--hairline)]">
+                            <table className="w-full text-[13px] text-left tabular-nums border-collapse">
+                              <thead className="bg-[var(--surface-subtle)]/75 text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted)] border-b border-[var(--hairline)]">
+                                <tr>
                                   {columns.map((col) => (
-                                    <td
+                                    <th
                                       key={col}
-                                      className={`min-h-row py-1.5 pr-4 ${MONEY_COLUMNS.has(col) ? "text-right" : ""
+                                      scope="col"
+                                      className={`h-9 px-3.5 ${MONEY_COLUMNS.has(col)
+                                        ? "text-right"
+                                        : ""
                                         }`}
                                     >
-                                      {MONEY_COLUMNS.has(col) ? (
-                                        <span className="font-semibold whitespace-nowrap">
-                                          {formatINR(Number(row[col]))}
-                                        </span>
-                                      ) : ACCOUNT_COLUMNS.has(col) ? (
-                                        <AccountChip
-                                          accountId={cellText(row[col])}
-                                          role={role}
-                                        />
-                                      ) : (
-                                        <span>{cellText(row[col])}</span>
-                                      )}
-                                    </td>
+                                      {columnLabel(col)}
+                                    </th>
                                   ))}
                                 </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      );
-                    })()
-                  ) : (
-                    <div className="flex flex-wrap gap-1.5">
-                      {(rows as string[]).map((aid) => (
-                        <AccountChip
-                          key={aid}
-                          accountId={aid}
-                          role={role}
-                          onClick={() => onHighlightInGraph(aid)}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {result.accepted &&
-                !Array.isArray(result.data) &&
-                typeof result.data === "object" &&
-                result.data !== null && (
-                  <pre className="rounded bg-[var(--surface-muted)] p-3 text-label font-mono text-[var(--text)] overflow-auto max-h-80">
-                    {Object.keys(result.data as Record<string, unknown>)
-                      .length === 0
-                      ? "No shared hardware or director clusters found."
-                      : JSON.stringify(result.data, null, 2)}
-                  </pre>
+                              </thead>
+                              <tbody className="divide-y divide-[var(--hairline)]">
+                                {records.map((row, i) => (
+                                  <tr
+                                    key={i}
+                                    className="text-[var(--ink)] hover:bg-[var(--surface-subtle)]/50 transition-colors"
+                                  >
+                                    {columns.map((col) => (
+                                      <td
+                                        key={col}
+                                        className={`py-2 px-3.5 ${MONEY_COLUMNS.has(col)
+                                          ? "text-right"
+                                          : ""
+                                          }`}
+                                      >
+                                        {MONEY_COLUMNS.has(col) ? (
+                                          <span className="font-mono font-semibold whitespace-nowrap text-[var(--ink)]">
+                                            {formatINR(Number(row[col]))}
+                                          </span>
+                                        ) : ACCOUNT_COLUMNS.has(col) ? (
+                                          <AccountChip
+                                            accountId={cellText(row[col])}
+                                            role={role}
+                                          />
+                                        ) : (
+                                          <span>{cellText(row[col])}</span>
+                                        )}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        );
+                      })()
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {(rows as string[]).map((aid) => (
+                          <AccountChip
+                            key={aid}
+                            accountId={aid}
+                            role={role}
+                            onClick={() => onHighlightInGraph(aid)}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 )}
+
+                {result.accepted &&
+                  !Array.isArray(result.data) &&
+                  typeof result.data === "object" &&
+                  result.data !== null && (
+                    <pre className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] p-3.5 text-[12px] font-mono text-[var(--ink)] overflow-auto max-h-80">
+                      {Object.keys(result.data as Record<string, unknown>)
+                        .length === 0
+                        ? "No shared hardware or director clusters found."
+                        : JSON.stringify(result.data, null, 2)}
+                    </pre>
+                  )}
+              </div>
             </div>
           ) : (
-            <div className={`${PANEL} text-center py-8 text-body text-[var(--text-secondary)]`}>
-              Run a question or pick an example above to inspect graph matches.
+            <div
+              className={`${PANEL} text-center py-12 px-4 space-y-2 text-[13px] text-[var(--ink-muted)]`}
+            >
+              <MessageSquareCode
+                className="w-6 h-6 mx-auto text-[var(--violet)]"
+                aria-hidden="true"
+              />
+              <p className="font-medium text-[var(--ink)]">
+                Ready to query the active case graph
+              </p>
+              <p className="text-[12px]">
+                Run a question or pick an example above to inspect graph matches
+                and test write-protection guardrails.
+              </p>
             </div>
           )}
         </div>
 
+        {/* Right Sidebar: Matched Nodes & Query History */}
         <aside className="space-y-4" aria-label="Matched nodes and history">
-          <section className={`${PANEL} space-y-2`}>
-            <h3 className="text-section font-semibold text-[var(--text)]">
-              Matched nodes
-            </h3>
+          <section className={`${PANEL} p-4 space-y-2.5`}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-[14px] font-semibold text-[var(--ink)]">
+                Matched nodes
+              </h3>
+              {result?.accepted && result.highlight_nodes.length > 0 && (
+                <span className="rounded-full bg-[var(--violet-tint)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--violet)]">
+                  {result.highlight_nodes.length}
+                </span>
+              )}
+            </div>
             {result?.accepted && result.highlight_nodes.length > 0 ? (
-              <ul className="space-y-1">
+              <ul className="space-y-1.5">
                 {result.highlight_nodes.map((nid) => (
                   <li key={nid}>
                     <AccountChip
@@ -384,24 +459,27 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 ))}
               </ul>
             ) : (
-              <p className="text-label text-[var(--text-secondary)]">
+              <p className="text-[12px] leading-relaxed text-[var(--ink-muted)]">
                 Matched accounts from an accepted query appear here. Select one
-                to inspect it in the graph.
+                to highlight and inspect it in the Money-Flow Graph.
               </p>
             )}
           </section>
 
-          <section className={`${PANEL} space-y-2`}>
-            <h3 className="flex items-center gap-2 text-section font-semibold text-[var(--text)]">
-              <History className="w-4 h-4 text-[var(--link)]" aria-hidden="true" />
-              Query history
+          <section className={`${PANEL} p-4 space-y-2.5`}>
+            <h3 className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)]">
+              <History
+                className="w-4 h-4 text-[var(--violet)]"
+                aria-hidden="true"
+              />
+              <span>Query history</span>
             </h3>
             {history.length === 0 ? (
-              <p className="text-label text-[var(--text-secondary)]">
+              <p className="text-[12px] text-[var(--ink-muted)]">
                 No queries executed in this session yet.
               </p>
             ) : (
-              <ul className="divide-y divide-[var(--border)]">
+              <ul className="divide-y divide-[var(--hairline)]">
                 {history.map((item) => (
                   <li key={item}>
                     <button
@@ -411,7 +489,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                         setQuery(item);
                         void execute(item);
                       }}
-                      className="w-full text-left min-h-row py-1.5 text-label text-[var(--text)] hover:text-[var(--link)] truncate disabled:opacity-50"
+                      className="w-full text-left py-2 text-[12px] text-[var(--ink)] hover:text-[var(--violet)] truncate disabled:opacity-50 transition-colors"
                     >
                       {item}
                     </button>

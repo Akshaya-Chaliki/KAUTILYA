@@ -11,7 +11,7 @@ from kautilya.audit.log import audit_log
 from kautilya.reports.formatting import format_inr, format_ist_timestamp, make_qr_png_bytes
 from kautilya.reports.setup_cert import setup_demo_certificate
 from kautilya.reports.signing import verify_pdf_bytes
-from tests.auth_helpers import create_and_login_client
+from tests.auth_helpers import create_and_login_client, approve_via_maker_checker
 
 try:
     import cv2
@@ -220,6 +220,7 @@ def test_rbac_viewer_masking_and_supervisor_signing_and_tamper(tmp_path):
         )
         assert deny.status_code == 403
 
+    approve_via_maker_checker(client, case_id, ["A1"])
     sign_resp = client.post(
         f"/cases/{case_id}/reports/sign",
         json={
@@ -231,7 +232,7 @@ def test_rbac_viewer_masking_and_supervisor_signing_and_tamper(tmp_path):
     assert sign_resp.status_code == 200
     meta = sign_resp.json()
     assert meta["signed"] is True
-    assert meta["signed_by"] == "SP Ananya Verma"
+    assert meta["signed_by"] == "Test Supervisor"
     assert len(meta["cert_fingerprint"]) == 64
 
     viewer_dl_deny = viewer_client.get(
@@ -261,7 +262,7 @@ def test_rbac_viewer_masking_and_supervisor_signing_and_tamper(tmp_path):
     assert ver["valid"] is True
     assert ver["intact"] is True
     assert ver["trusted"] is True
-    assert ver["signer_name"] == "SP Ananya Verma"
+    assert ver["signer_name"] == "Test Supervisor"
 
     tampered = bytearray(signed_dl.content)
     pos = tampered.find(b"stream")

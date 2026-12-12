@@ -1,28 +1,43 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  Activity,
   AlertTriangle,
   ArrowRight,
+  ArrowUpDown,
+  Building2,
   Check,
   CheckCircle2,
   ChevronDown,
+  Columns2,
   Copy,
+  Database,
   Download,
   FileSpreadsheet,
   FileText,
   FlaskConical,
   FolderOpen,
-  LayoutGrid,
+  GitBranch,
+  Layers,
   List,
   Loader2,
+  Lock,
   MoreHorizontal,
   Plus,
+  RefreshCw,
   RotateCcw,
   Search,
+  ShieldAlert,
   ShieldCheck,
+  Smartphone,
+  Sparkles,
   Upload,
+  Users,
+  Wallet,
   X,
   XCircle,
+  Zap,
+  type LucideIcon,
 } from "lucide-react";
 import type {
   CasePresetSummary,
@@ -31,6 +46,7 @@ import type {
   GenerateCaseRequest,
   PresetFilesResponse,
   Role,
+  SupervisorStatsResponse,
 } from "../../api/types";
 import { formatINR } from "../../utils/format";
 import { maskAccountId } from "../../utils/rbac";
@@ -41,6 +57,7 @@ import {
 } from "../forensic/ForensicTable";
 import { AccountChip, Money } from "../forensic/primitives";
 import { MiniMoneyLine } from "../layout/GoldenHourBar";
+import { SupervisorOverviewBar } from "../layout/SupervisorOverviewBar";
 
 interface IngestionStudioProps {
   role: Role;
@@ -50,6 +67,9 @@ interface IngestionStudioProps {
   generating: boolean;
   ingestionReport: CustomUploadResponse | null;
   generatedBundle: PresetFilesResponse | null;
+  supervisorStats?: SupervisorStatsResponse | null;
+  onRefreshSupervisorStats?: () => void;
+  onOpenFreezeQueue?: (caseId?: string) => void;
   hasCaseLoaded?: boolean;
   onContinueCase?: () => void;
   onLoadPreset: (presetId: string) => Promise<void>;
@@ -58,6 +78,8 @@ interface IngestionStudioProps {
   onFetchPresetFiles: (presetId: string) => Promise<PresetFilesResponse | null>;
   onGoToGraph: () => void;
 }
+
+type SortKey = "featured" | "recoverable_desc" | "txns_desc" | "title_asc";
 
 const TYPOLOGY_OPTIONS = [
   { value: "layering", label: "Shell-company layering" },
@@ -72,7 +94,22 @@ const TYPOLOGY_OPTIONS = [
   { value: "upi_refund_fraud", label: "Fake refund collect fraud" },
 ];
 
-/* Exact canonical sample ledger yielding ₹6,30,000 recoverable into COL_APEX */
+const QUICK_FILTER_CHIPS: {
+  id: string;
+  label: string;
+  typeValue: string;
+  sourceValue: string;
+}[] = [
+    { id: "all", label: "All cases", typeValue: "", sourceValue: "" },
+    { id: "upi", label: "UPI scams", typeValue: "upi", sourceValue: "" },
+    { id: "layering", label: "Layering", typeValue: "layering", sourceValue: "" },
+    { id: "circular", label: "Circular", typeValue: "circular", sourceValue: "" },
+    { id: "structuring", label: "Structuring", typeValue: "structuring", sourceValue: "" },
+    { id: "dormant", label: "Dormant", typeValue: "dormant", sourceValue: "" },
+    { id: "pdf", label: "PDF", typeValue: "", sourceValue: "pdf" },
+    { id: "fir", label: "FIR", typeValue: "", sourceValue: "fir" },
+  ];
+
 const SAMPLE_CUSTOM_TXNS = `txn_id,from_account,to_account,amount,timestamp,channel
 TX_101,VIC_SHARMA,MULE_ALPHA,650000,2025-02-15T10:02:00,UPI
 TX_102,VIC_MEHTA,MULE_BETA,480000,2025-02-15T10:04:00,UPI
@@ -94,6 +131,78 @@ function formatTypeLabel(raw: string): string {
     return "UPI " + clean.slice(4);
   }
   return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+interface TypologyVisual {
+  icon: LucideIcon;
+  badgeClass: string;
+  iconBgClass: string;
+  hopLabel: string;
+}
+
+function getTypologyVisual(typology: string): TypologyVisual {
+  const norm = typology.toLowerCase();
+  if (norm.includes("upi")) {
+    return {
+      icon: Smartphone,
+      badgeClass:
+        "border-[var(--info-rule)] bg-[var(--info-tint)] text-[var(--info-text)]",
+      iconBgClass: "bg-[var(--info-tint)] text-[var(--info-text)]",
+      hopLabel: "VPA Churn & Split",
+    };
+  }
+  if (norm.includes("circular")) {
+    return {
+      icon: RefreshCw,
+      badgeClass:
+        "border-[var(--high-rule)] bg-[var(--high-tint)] text-[var(--high-text)]",
+      iconBgClass: "bg-[var(--high-tint)] text-[var(--high-text)]",
+      hopLabel: "Round-Trip Wash Ring",
+    };
+  }
+  if (norm.includes("structur")) {
+    return {
+      icon: ShieldAlert,
+      badgeClass:
+        "border-[var(--critical-rule)] bg-[var(--critical-tint)] text-[var(--critical-text)]",
+      iconBgClass: "bg-[var(--critical-tint)] text-[var(--critical-text)]",
+      hopLabel: "Sub-Threshold Smurfing",
+    };
+  }
+  if (norm.includes("dormant")) {
+    return {
+      icon: Zap,
+      badgeClass:
+        "border-[var(--verified-rule)] bg-[var(--verified-tint)] text-[var(--verified-text)]",
+      iconBgClass: "bg-[var(--verified-tint)] text-[var(--verified-text)]",
+      hopLabel: "Dormant Spike Relay",
+    };
+  }
+  if (norm.includes("fan")) {
+    return {
+      icon: GitBranch,
+      badgeClass:
+        "border-[var(--gate-rule)] bg-[var(--gate-tint)] text-[var(--gate-text)]",
+      iconBgClass: "bg-[var(--gate-tint)] text-[var(--gate-text)]",
+      hopLabel: "Multi-Source Fan-In",
+    };
+  }
+  if (norm.includes("pdf")) {
+    return {
+      icon: FileText,
+      badgeClass:
+        "border-[var(--info-rule)] bg-[var(--info-tint)] text-[var(--info-text)]",
+      iconBgClass: "bg-[var(--info-tint)] text-[var(--info-text)]",
+      hopLabel: "Extracted Statement Trail",
+    };
+  }
+  return {
+    icon: Layers,
+    badgeClass:
+      "border-[var(--violet-border-30)] bg-[var(--violet-tint)] text-[var(--violet)]",
+    iconBgClass: "bg-[var(--violet-tint)] text-[var(--violet)]",
+    hopLabel: "Multi-Hop Shell Layering",
+  };
 }
 
 function getIncidentDateMeta(p: CasePresetSummary): {
@@ -312,6 +421,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   generating,
   ingestionReport,
   generatedBundle,
+  supervisorStats = null,
+  onRefreshSupervisorStats,
+  onOpenFreezeQueue,
+  hasCaseLoaded = false,
+  onContinueCase,
   onLoadPreset,
   onUploadCustom,
   onGenerateSynthetic,
@@ -321,18 +435,17 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("");
   const [sourceFilter, setSourceFilter] = useState<string>("");
-  const [viewMode, setViewMode] = useState<"cards" | "table">("cards");
+  const [sortBy, setSortBy] = useState<SortKey>("featured");
+  const [viewMode, setViewMode] = useState<"stage" | "table">("stage");
   const [density, setDensity] = useState<TableDensity>("compact");
+  const [selectedPreviewId, setSelectedPreviewId] = useState<string>("demo_case");
 
-  // Header split dropdown ("Add case ▾")
   const [addDropdownOpen, setAddDropdownOpen] = useState(false);
   const addDropdownRef = useRef<HTMLDivElement | null>(null);
-
   const [addModalMode, setAddModalMode] = useState<
     "import" | "generate" | null
   >(null);
 
-  // Portal-rendered row action menu (never clipped by scroll container, auto-flips near bottom)
   const [rowMenuState, setRowMenuState] = useState<PortalRowMenuState | null>(
     null
   );
@@ -357,6 +470,9 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   const [uploadFormatError, setUploadFormatError] = useState<string | null>(
     null
   );
+  const [dragTarget, setDragTarget] = useState<
+    "txns" | "accounts" | "pdf" | null
+  >(null);
 
   const preFlight = useMemo(
     () => analyzeCsvPreFlight(txnsCsv, accountsCsv),
@@ -369,7 +485,6 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
   const [genNoise, setGenNoise] = useState("medium");
   const [genIncludeComplaint, setGenIncludeComplaint] = useState(true);
 
-  // Close Add-case dropdown on outside click or Escape
   useEffect(() => {
     if (!addDropdownOpen) return;
     const onDown = (e: MouseEvent) => {
@@ -391,7 +506,6 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
     };
   }, [addDropdownOpen]);
 
-  // Close portal RowMenu on outside click, Escape, scroll, or resize
   useEffect(() => {
     if (!rowMenuState) return;
     const onPointer = (e: MouseEvent) => {
@@ -443,10 +557,17 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
     };
   }, [dialogOpen]);
 
-  const canonicalCase = useMemo(
-    () => presets.find((p) => p.preset_id === "demo_case") ?? null,
-    [presets]
-  );
+  const vaultMetrics = useMemo(() => {
+    const totalCases = presets.length;
+    const totalRecoverable = presets.reduce(
+      (sum, p) => sum + (p.recoverable_amount || 0),
+      0
+    );
+    const multiModalCount = presets.filter(
+      (p) => p.has_pdf || p.has_complaint
+    ).length;
+    return { totalCases, totalRecoverable, multiModalCount };
+  }, [presets]);
 
   const matchesActiveFilters = useCallback(
     (p: CasePresetSummary): boolean => {
@@ -477,33 +598,64 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
     [sourceFilter, typeFilter, searchQuery]
   );
 
-  const showPinnedCanonical = useMemo(
-    () => Boolean(canonicalCase && matchesActiveFilters(canonicalCase)),
-    [canonicalCase, matchesActiveFilters]
-  );
+  // Unified filtered & sorted list for Split-Stage Navigator
+  const filteredCases = useMemo(() => {
+    const filtered = presets.filter(matchesActiveFilters);
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "featured") {
+        if (a.preset_id === "demo_case") return -1;
+        if (b.preset_id === "demo_case") return 1;
+        return b.recoverable_amount - a.recoverable_amount;
+      }
+      if (sortBy === "txns_desc") {
+        return b.num_transactions - a.num_transactions;
+      }
+      if (sortBy === "title_asc") {
+        return a.title.localeCompare(b.title);
+      }
+      return b.recoverable_amount - a.recoverable_amount;
+    });
+  }, [presets, matchesActiveFilters, sortBy]);
 
+  // Rows for dense Table view (excluding demo_case if pinned, or all filtered)
   const tableRows = useMemo(
-    () =>
-      presets.filter(
-        (p) => p.preset_id !== "demo_case" && matchesActiveFilters(p)
-      ),
-    [presets, matchesActiveFilters]
+    () => filteredCases.filter((p) => p.preset_id !== "demo_case"),
+    [filteredCases]
   );
 
-  const nonCanonicalTotal = useMemo(
-    () => presets.filter((p) => p.preset_id !== "demo_case").length,
-    [presets]
-  );
+  // Active case displayed in the Right Briefing Stage
+  const activeBriefingCase = useMemo(() => {
+    if (filteredCases.length === 0) return null;
+    return (
+      filteredCases.find((p) => p.preset_id === selectedPreviewId) ??
+      filteredCases[0]
+    );
+  }, [filteredCases, selectedPreviewId]);
 
   const hasActiveFilters = Boolean(
     searchQuery.trim() || typeFilter || sourceFilter
   );
 
-  // Max recoverable among table rows for subtle proportion scale bar
-  const maxTableRecoverable = useMemo(
-    () => Math.max(1, ...tableRows.map((r) => r.recoverable_amount)),
-    [tableRows]
+  const maxRecoverable = useMemo(
+    () => Math.max(1, ...presets.map((r) => r.recoverable_amount)),
+    [presets]
   );
+
+  const chipCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const chip of QUICK_FILTER_CHIPS) {
+      map[chip.id] = presets.filter((p) => {
+        if (chip.sourceValue === "pdf" && !p.has_pdf) return false;
+        if (chip.sourceValue === "fir" && !p.has_complaint) return false;
+        if (chip.typeValue) {
+          const norm = p.typology.toLowerCase();
+          if (!norm.includes(chip.typeValue)) return false;
+        }
+        return true;
+      }).length;
+    }
+    return map;
+  }, [presets]);
 
   const handleExportPreset = useCallback(
     async (presetId: string) => {
@@ -536,7 +688,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         return;
       }
       const rect = e.currentTarget.getBoundingClientRect();
-      const estHeight = 80;
+      const estHeight = 84;
       const flipUp = rect.bottom + 4 + estHeight > window.innerHeight;
       setRowMenuState({
         preset,
@@ -548,6 +700,37 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
     },
     [rowMenuState]
   );
+
+  const processCsvFile = useCallback(
+    async (file: File, target: "txns" | "accounts") => {
+      if (!isSupportedCsvFile(file)) {
+        setUploadFormatError(
+          `Unsupported file format '${file.name}'. ${target === "txns" ? "Transactions" : "Accounts registry"
+          } upload requires a UTF-8 .csv file.`
+        );
+        return;
+      }
+      setUploadFormatError(null);
+      const text = await readFileAsText(file);
+      if (target === "txns") setTxnsCsv(text);
+      else setAccountsCsv(text);
+    },
+    []
+  );
+
+  const processPdfFile = useCallback(async (file: File) => {
+    const dataUrl = await readFileAsBase64(file);
+    if (!isSupportedPdfFile(file, dataUrl)) {
+      setUploadFormatError(
+        `Unsupported or corrupt PDF '${file.name}'. Upload a valid .pdf document.`
+      );
+      return;
+    }
+    setUploadFormatError(null);
+    setPdfFileName(file.name);
+    const b64 = dataUrl.includes(",") ? dataUrl.split(",")[1] ?? "" : dataUrl;
+    setPdfBase64(b64);
+  }, []);
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -581,7 +764,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
     return inspectedBundle.complaint_text || "No FIR complaint text attached.";
   }, [inspectedBundle, bundleTab]);
 
-  /* Shared 7-column layout between Pinned Row and ForensicTable */
+  const activeBundleLineCount = useMemo(
+    () => (activeBundleContent ? activeBundleContent.split(/\r?\n/).length : 0),
+    [activeBundleContent]
+  );
+
   const columns: ForensicColumn<CasePresetSummary>[] = useMemo(
     () => [
       {
@@ -595,12 +782,12 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               {r.title}
             </span>
             {r.has_pdf && (
-              <span className="shrink-0 rounded-[var(--r-input)] bg-[var(--info-tint-10)] px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none text-[var(--info-text)]">
+              <span className="shrink-0 rounded-[4px] border border-[var(--info-rule)] bg-[var(--info-tint)] px-1.5 py-0.5 font-sans text-[10px] font-semibold leading-none text-[var(--info-text)]">
                 PDF
               </span>
             )}
             {r.has_complaint && (
-              <span className="shrink-0 rounded-[var(--r-input)] bg-[var(--info-tint-10)] px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none text-[var(--info-text)]">
+              <span className="shrink-0 rounded-[4px] border border-[var(--gate-rule)] bg-[var(--gate-tint)] px-1.5 py-0.5 font-sans text-[10px] font-semibold leading-none text-[var(--gate-text)]">
                 FIR
               </span>
             )}
@@ -612,11 +799,16 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         header: "Type",
         colStyle: { width: "14%" },
         sortValue: (r) => formatTypeLabel(r.typology),
-        render: (r) => (
-          <span className="truncate whitespace-nowrap font-sans text-[13px] text-[var(--ink-muted)]">
-            {formatTypeLabel(r.typology)}
-          </span>
-        ),
+        render: (r) => {
+          const vis = getTypologyVisual(r.typology);
+          return (
+            <span
+              className={`inline-flex items-center rounded-[4px] border px-1.5 py-0.5 font-sans text-[11px] font-medium whitespace-nowrap ${vis.badgeClass}`}
+            >
+              {formatTypeLabel(r.typology)}
+            </span>
+          );
+        },
       },
       {
         key: "topology",
@@ -626,8 +818,10 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         sortValue: (r) => r.num_transactions,
         render: (r) => (
           <span className="font-sans text-[13px] tabular-nums text-[var(--ink-muted)]">
-            <span className="text-[var(--ink)]">{r.num_accounts}</span> /{" "}
-            {r.num_transactions}
+            <span className="font-medium text-[var(--ink)]">
+              {r.num_accounts}
+            </span>{" "}
+            / {r.num_transactions}
           </span>
         ),
       },
@@ -640,14 +834,14 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         render: (r) => {
           const barPct = Math.max(
             4,
-            Math.round((r.recoverable_amount / maxTableRecoverable) * 100)
+            Math.round((r.recoverable_amount / maxRecoverable) * 100)
           );
           const isHighValue = r.recoverable_amount >= 500_000;
           return (
             <div className="inline-flex items-center justify-end gap-2">
               <span
                 aria-hidden="true"
-                className="hidden h-1 w-8 overflow-hidden rounded-full bg-[var(--surface-subtle)] xl:inline-flex"
+                className="hidden h-1.5 w-10 overflow-hidden rounded-full bg-[var(--surface-subtle)] xl:inline-flex"
               >
                 <span
                   style={{ width: `${barPct}%` }}
@@ -660,7 +854,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               <Money
                 amount={r.recoverable_amount}
                 className={`text-[13px] ${isHighValue
-                  ? "font-medium text-[var(--ink)]"
+                  ? "font-semibold text-[var(--ink)]"
                   : "text-[var(--ink)]"
                   }`}
               />
@@ -736,293 +930,342 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         },
       },
     ],
-    [role, rowMenuState, downloadingId, maxTableRecoverable, handleOpenRowMenu]
+    [role, rowMenuState, downloadingId, maxRecoverable, handleOpenRowMenu]
   );
 
+  const complaintReview = ingestionReport
+    ? (
+      ingestionReport as CustomUploadResponse & {
+        extracted_complaint?: {
+          flagged_for_human?: boolean;
+          ambiguity_reasons?: string[];
+        } | null;
+      }
+    ).extracted_complaint
+    : null;
+
   return (
-    <div data-testid="ingestion-studio" className="w-full space-y-5">
-      {/* Page Header: Title + 1-line subtitle + quiet validation status + Split "Add case ▾" */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
+    <div data-testid="ingestion-studio" className="w-full space-y-4">
+      {role === "supervisor" && (
+        <SupervisorOverviewBar
+          stats={supervisorStats}
+          onRefresh={() => onRefreshSupervisorStats?.()}
+          onOpenPendingQueue={(cid) => onOpenFreezeQueue?.(cid)}
+        />
+      )}
+
+      {/* Compact Command Header + Inline Vault Metrics */}
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hairline)] pb-4">
         <div className="min-w-0 space-y-1">
-          <h1 className="font-sans text-[20px] font-semibold leading-7 tracking-tight text-[var(--ink)]">
-            Cases &amp; intake
-          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            {role === "supervisor" ? (
+              <h2 className="font-sans text-[20px] font-semibold leading-7 tracking-tight text-[var(--ink)]">
+                Cases &amp; intake
+              </h2>
+            ) : (
+              <h1 className="font-sans text-[22px] font-semibold leading-7 tracking-tight text-[var(--ink)]">
+                Cases &amp; intake
+              </h1>
+            )}
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--verified-rule)] bg-[var(--verified-tint)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--verified-text)]">
+              <Lock className="h-3 w-3" aria-hidden="true" />
+              <span>Offline Vault</span>
+            </span>
+          </div>
           <p className="font-sans text-[13px] text-[var(--ink-muted)]">
-            Open a case to investigate it, or add one.
+            {presetsLoading ? (
+              "Loading prepared investigation ledgers…"
+            ) : (
+              <>
+                <span className="font-medium text-[var(--ink)]">
+                  {vaultMetrics.totalCases} prepared scenarios
+                </span>{" "}
+                ·{" "}
+                <span className="font-mono font-semibold text-[var(--violet)]">
+                  {formatINR(vaultMetrics.totalRecoverable)}
+                </span>{" "}
+                total traceable pool · {vaultMetrics.multiModalCount} multi-modal
+                PDF/FIR bundles
+              </>
+            )}
           </p>
+        </div>
 
-          {/* Quiet 12px ingestion summary line directly beneath subtitle */}
-          {ingestionReport &&
-            (() => {
-              const errCount = ingestionReport.parse_errors.length;
-              const firstErr = ingestionReport.parse_errors[0]?.reason;
-              const dupCount = ingestionReport.duplicates_removed ?? 0;
-              const dupIds = ingestionReport.duplicate_txn_ids ?? [];
-              const unrec = ingestionReport.unrecognized_accounts ?? [];
-              const conservation = ingestionReport.conservation_check;
+        {/* Action Cluster */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {hasCaseLoaded && onContinueCase && (
+            <button
+              type="button"
+              onClick={onContinueCase}
+              className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--verified-rule)] bg-[var(--verified-tint)] px-3 font-sans text-[13px] font-medium text-[var(--verified-text)] transition-colors hover:border-[var(--verified-text)]"
+            >
+              <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Resume active case</span>
+            </button>
+          )}
 
-              const isClean =
-                errCount === 0 &&
-                dupCount === 0 &&
-                (!conservation || conservation.conserved);
+          <button
+            type="button"
+            onClick={() => setAddModalMode("generate")}
+            className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--violet)] hover:text-[var(--violet)]"
+          >
+            <FlaskConical
+              className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+              aria-hidden="true"
+            />
+            <span>Synthesize</span>
+          </button>
 
-              const errPart =
-                errCount === 0
-                  ? "0 errors"
-                  : `${errCount} flagged${firstErr ? ` (${firstErr})` : ""}`;
-              const dupPart =
-                dupCount === 0
-                  ? "0 duplicates"
-                  : `${dupCount} removed${dupIds.length > 0 ? ` (${dupIds[0]})` : ""
-                  }`;
-              const consPart = !conservation
-                ? "Conservation not checked"
-                : conservation.conserved
-                  ? "Conserved"
-                  : "Inconsistent";
-              const regPart =
-                unrec.length > 0
-                  ? unrec.map((a) => maskAccountId(a, role)).join(", ")
-                  : ingestionReport.account_types_inferred
-                    ? "Auto-inferred"
-                    : "Registry matched";
+          {/* Split "Add case ▾" control (preserves import-case-tile testid) */}
+          <div ref={addDropdownRef} className="relative inline-flex shrink-0">
+            <button
+              type="button"
+              data-testid="import-case-tile"
+              onClick={() => {
+                setAddDropdownOpen(false);
+                setAddModalMode("import");
+              }}
+              className="btn-glass-primary inline-flex h-9 items-center gap-1.5 !rounded-r-none pl-3.5 pr-3 font-sans text-[13px] font-semibold focus:z-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Add case</span>
+            </button>
+            <button
+              type="button"
+              aria-label="More add case options"
+              aria-haspopup="menu"
+              aria-expanded={addDropdownOpen}
+              onClick={() => setAddDropdownOpen((prev) => !prev)}
+              className="btn-glass-primary inline-flex h-9 w-8 items-center justify-center !rounded-l-none border-l border-white/20 focus:z-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
+            >
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
 
-              return (
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 font-sans text-[12px] font-normal text-[var(--ink-muted)]">
+            {addDropdownOpen && (
+              <div
+                role="menu"
+                aria-label="Add case options"
+                className="k-float-glass absolute right-0 top-10 z-40 w-68 p-1.5 text-left"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAddDropdownOpen(false);
+                    setAddModalMode("import");
+                  }}
+                  className="flex w-full items-start gap-2.5 rounded-[var(--r-input)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-subtle)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
+                >
+                  <Upload
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--violet)]"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-sans text-[13px] font-medium text-[var(--ink)]">
+                      Import statements &amp; FIR
+                    </span>
+                    <span className="block font-sans text-[11px] text-[var(--ink-muted)]">
+                      CSV ledger, bank PDF, or complaint text
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setAddDropdownOpen(false);
+                    setAddModalMode("generate");
+                  }}
+                  className="flex w-full items-start gap-2.5 rounded-[var(--r-input)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-subtle)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
+                >
+                  <FlaskConical
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[var(--ink-muted)]"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-sans text-[13px] font-medium text-[var(--ink)]">
+                      Generate synthetic scenario
+                    </span>
+                    <span className="block font-sans text-[11px] text-[var(--ink-muted)]">
+                      Deterministic seed &amp; fraud typology
+                    </span>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Structured Ingestion Diagnostics & Review Banner */}
+      {ingestionReport &&
+        (() => {
+          const errCount = ingestionReport.parse_errors.length;
+          const firstErr = ingestionReport.parse_errors[0]?.reason;
+          const dupCount = ingestionReport.duplicates_removed ?? 0;
+          const dupIds = ingestionReport.duplicate_txn_ids ?? [];
+          const unrec = ingestionReport.unrecognized_accounts ?? [];
+          const conservation = ingestionReport.conservation_check;
+          const needsComplaintReview = Boolean(
+            complaintReview?.flagged_for_human
+          );
+
+          const isClean =
+            errCount === 0 &&
+            dupCount === 0 &&
+            !needsComplaintReview &&
+            (!conservation || conservation.conserved);
+
+          const errPart =
+            errCount === 0
+              ? "0 errors"
+              : `${errCount} flagged${firstErr ? ` (${firstErr})` : ""}`;
+          const dupPart =
+            dupCount === 0
+              ? "0 duplicates"
+              : `${dupCount} removed${dupIds.length > 0 ? ` (${dupIds[0]})` : ""}`;
+          const consPart = !conservation
+            ? "Conservation not checked"
+            : conservation.conserved
+              ? "Conserved"
+              : "Inconsistent";
+          const regPart =
+            unrec.length > 0
+              ? unrec.map((a) => maskAccountId(a, role)).join(", ")
+              : ingestionReport.account_types_inferred
+                ? "Auto-inferred"
+                : "Registry matched";
+
+          return (
+            <section
+              aria-label="Latest case ingestion status"
+              className={`rounded-[var(--r-panel)] border px-4 py-3 space-y-2 shadow-[var(--card-shadow)] ${isClean
+                ? "border-[var(--verified-rule)] bg-[var(--verified-tint)]/55"
+                : "border-[var(--high-rule)] bg-[var(--high-tint)]/55"
+                }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
                   {isClean ? (
                     <CheckCircle2
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--verified-text)]"
+                      className="h-4 w-4 shrink-0 text-[var(--verified-text)]"
                       aria-hidden="true"
                     />
                   ) : (
                     <AlertTriangle
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--high-text)]"
+                      className="h-4 w-4 shrink-0 text-[var(--high-text)]"
                       aria-hidden="true"
                     />
                   )}
-                  <span data-testid="ingestion-report-banner">
-                    Loaded{" "}
-                    <span className="font-medium text-[var(--ink)]">
-                      {ingestionReport.case_name}
-                    </span>{" "}
-                    ({formatINR(ingestionReport.recoverable_amount)}{" "}
-                    recoverable){" "}
+                  <div
+                    data-testid="ingestion-report-banner"
+                    className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-sans text-[13px] text-[var(--ink)]"
+                  >
+                    <span>
+                      Loaded{" "}
+                      <span className="font-semibold">
+                        {ingestionReport.case_name}
+                      </span>{" "}
+                      <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+                        ({formatINR(ingestionReport.recoverable_amount)}{" "}
+                        recoverable)
+                      </span>
+                    </span>
                     <button
                       type="button"
                       onClick={onGoToGraph}
-                      className="font-medium text-[var(--violet)] underline underline-offset-2 hover:text-[var(--violet-hover)]"
+                      className="inline-flex items-center gap-1 rounded-[var(--r-input)] bg-[var(--surface)] border border-[var(--violet-border-30)] px-2.5 py-1 text-[12px] font-semibold text-[var(--violet)] hover:border-[var(--violet)] transition-colors"
                     >
-                      Open Money-Flow Graph
+                      <span>Open Money-Flow Graph</span>
+                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
                     </button>
+                  </div>
+                </div>
+
+                <div
+                  data-testid="data-quality-report"
+                  className="flex flex-wrap items-center gap-1.5 font-sans text-[11px] text-[var(--ink-muted)]"
+                >
+                  <span className="sr-only">
+                    Data-Quality Validation Report:{" "}
                   </span>
-                  <span aria-hidden="true">—</span>
-                  <span data-testid="data-quality-report">
-                    <span className="sr-only">
-                      Data-Quality Validation Report:{" "}
-                    </span>
-                    {errPart} · {dupPart} · {consPart} · {regPart}
+                  <span className="rounded-[4px] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5 font-medium text-[var(--ink)]">
+                    {errPart}
+                  </span>
+                  <span className="rounded-[4px] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5">
+                    {dupPart}
+                  </span>
+                  <span className="rounded-[4px] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5">
+                    {consPart}
+                  </span>
+                  <span className="rounded-[4px] border border-[var(--hairline)] bg-[var(--surface)] px-2 py-0.5">
+                    {regPart}
                   </span>
                 </div>
-              );
-            })()}
-        </div>
-
-        {/* Split "Add case ▾" control: main click opens Import (preserves testid), chevron reveals both */}
-        <div ref={addDropdownRef} className="relative inline-flex shrink-0">
-          <button
-            type="button"
-            data-testid="import-case-tile"
-            onClick={() => {
-              setAddDropdownOpen(false);
-              setAddModalMode("import");
-            }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-l-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] pl-3 pr-2.5 font-sans text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--violet)] hover:text-[var(--violet)] focus:z-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Add case</span>
-          </button>
-          <button
-            type="button"
-            aria-label="More add case options"
-            aria-haspopup="menu"
-            aria-expanded={addDropdownOpen}
-            onClick={() => setAddDropdownOpen((prev) => !prev)}
-            className="inline-flex h-8 w-7 items-center justify-center rounded-r-[var(--r-input)] border border-l-0 border-[var(--hairline-strong)] bg-[var(--surface)] text-[var(--ink-muted)] transition-colors hover:border-[var(--violet)] hover:text-[var(--ink)] focus:z-10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
-          >
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-
-          {addDropdownOpen && (
-            <div
-              role="menu"
-              aria-label="Add case options"
-              className="k-float-glass absolute right-0 top-9 z-40 w-60 p-1 text-left"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setAddDropdownOpen(false);
-                  setAddModalMode("import");
-                }}
-                className="flex w-full items-start gap-2.5 rounded-[var(--r-input)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-subtle)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
-              >
-                <Upload
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--violet)]"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0">
-                  <span className="block font-sans text-[13px] font-medium text-[var(--ink)]">
-                    Import statements &amp; FIR
-                  </span>
-                  <span className="block font-sans text-[11px] text-[var(--ink-muted)]">
-                    CSV ledger, bank PDF, or complaint text
-                  </span>
-                </span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setAddDropdownOpen(false);
-                  setAddModalMode("generate");
-                }}
-                className="flex w-full items-start gap-2.5 rounded-[var(--r-input)] px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-subtle)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
-              >
-                <FlaskConical
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]"
-                  aria-hidden="true"
-                />
-                <span className="min-w-0">
-                  <span className="block font-sans text-[13px] font-medium text-[var(--ink)]">
-                    Generate synthetic scenario
-                  </span>
-                  <span className="block font-sans text-[11px] text-[var(--ink-muted)]">
-                    Deterministic seed &amp; fraud typology
-                  </span>
-                </span>
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
-
-      {/* Pinned Canonical Case: exact 7-column grid alignment, 1px violet@30% border, 6px radius, no left stripe */}
-      {showPinnedCanonical && canonicalCase && (
-        <section
-          aria-label="Pinned canonical case"
-          data-testid="preset-card-demo_case"
-          className="overflow-hidden rounded-[var(--r-panel)] border border-[var(--violet-border-30)] bg-[var(--surface)] transition-colors duration-150"
-        >
-          {/* Tier 1: Data row aligned to the 7 table columns */}
-          <div className="grid grid-cols-1 items-center gap-y-1.5 py-3 lg:grid-cols-[29%_14%_13%_13%_18%_10%_3%]">
-            <div className="min-w-0 px-3">
-              <div className="truncate font-sans text-[13px] font-semibold text-[var(--ink)]">
-                {stripCanonicalSuffix(canonicalCase.title)}
               </div>
-              <div className="font-sans text-[12px] text-[var(--ink-muted)]">
-                Canonical Demo
-              </div>
-            </div>
 
-            <div className="px-3 font-sans text-[13px] text-[var(--ink-muted)]">
-              {formatTypeLabel(canonicalCase.typology)}
-            </div>
-
-            <div className="px-3 font-sans text-[13px] tabular-nums text-[var(--ink-muted)] lg:text-right">
-              <span className="text-[var(--ink)]">
-                {canonicalCase.num_accounts}
-              </span>{" "}
-              / {canonicalCase.num_transactions}
-            </div>
-
-            <div className="px-3 lg:text-right">
-              <Money
-                amount={canonicalCase.recoverable_amount}
-                className="text-[13px] font-semibold text-[var(--ink)]"
-              />
-            </div>
-
-            <div className="min-w-0 px-3">
-              {canonicalCase.top_collector ? (
-                <AccountChip
-                  accountId={canonicalCase.top_collector}
-                  role={role}
-                />
-              ) : (
-                <span className="text-[var(--ink-muted)]">—</span>
+              {needsComplaintReview && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-[var(--high-rule)]/60 pt-2 text-[12px] text-[var(--high-text)]">
+                  <span className="rounded-[4px] border border-[var(--high-rule)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide">
+                    Review required
+                  </span>
+                  <span>
+                    Incomplete complaint fields were kept unverified rather than
+                    guessed:{" "}
+                    {(complaintReview?.ambiguity_reasons ?? []).join(" · ") ||
+                      "verify extracted dates and channels."}
+                  </span>
+                </div>
               )}
-            </div>
+            </section>
+          );
+        })()}
 
-            <div
-              title={getIncidentDateMeta(canonicalCase).fullIst}
-              className="whitespace-nowrap px-3 font-sans text-[13px] tabular-nums text-[var(--ink-muted)]"
-            >
-              {getIncidentDateMeta(canonicalCase).dateOnly}
-            </div>
-
-            <div className="hidden lg:block" />
+      {/* Filter & Search Bar */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Quick Typology Pills */}
+          <div
+            role="group"
+            aria-label="Quick scenario filters"
+            className="flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          >
+            {QUICK_FILTER_CHIPS.map((chip) => {
+              const isSelected =
+                typeFilter === chip.typeValue &&
+                sourceFilter === chip.sourceValue;
+              const count = chipCounts[chip.id] ?? 0;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    setTypeFilter(chip.typeValue);
+                    setSourceFilter(chip.sourceValue);
+                  }}
+                  className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 font-sans text-[12px] font-medium transition-all ${isSelected
+                    ? "border-[var(--violet-border-30)] bg-[var(--violet-tint)] text-[var(--violet)]"
+                    : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:border-[var(--hairline-strong)] hover:text-[var(--ink)]"
+                    }`}
+                >
+                  <span>{chip.label}</span>
+                  <span
+                    className={`font-mono text-[10px] tabular-nums px-1.5 py-0.2 rounded-full ${isSelected
+                      ? "bg-[var(--violet)] text-[var(--on-violet)]"
+                      : "bg-[var(--surface-subtle)] text-[var(--ink-muted)]"
+                      }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Tier 2: Hairline-separated Golden Hour MiniMoneyLine + actions */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[var(--hairline)] bg-[var(--paper)]/60 px-3 py-2.5">
-            <div className="min-w-[240px] flex-1">
-              <MiniMoneyLine
-                recoverableAmount={canonicalCase.recoverable_amount}
-                exitedAmount={1_800_000}
-                shareFraction={
-                  canonicalCase.share_pct > 1
-                    ? canonicalCase.share_pct / 100
-                    : canonicalCase.share_pct || 0.4194
-                }
-                labelsPosition="below"
-                animateOnce
-              />
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                disabled={downloadingId === canonicalCase.preset_id}
-                onClick={() => void handleExportPreset(canonicalCase.preset_id)}
-                data-testid="download-preset-demo_case"
-                className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 font-sans text-[12px] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--violet)] hover:text-[var(--ink)] disabled:opacity-50"
-              >
-                {downloadingId === canonicalCase.preset_id ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>Export CSV</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => void onLoadPreset(canonicalCase.preset_id)}
-                data-testid="open-preset-demo_case"
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-3.5 font-sans text-[13px] font-medium text-[var(--on-violet)] transition-colors hover:bg-[var(--violet-hover)] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
-              >
-                {loading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <>
-                    <span>Open case</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Single Filter Row + Case Boxes / Table */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Search, Sort & Layout Switcher */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Flex-wrapped search input so global CSS padding never overlaps the icon */}
-            <div className="flex h-8 w-64 items-center gap-2 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 focus-within:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--focus-ring-soft,var(--violet-tint))]">
+            <div className="flex h-8 w-56 items-center gap-2 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 focus-within:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--focus-ring-soft,var(--violet-tint))]">
               <Search
                 className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]"
                 aria-hidden="true"
@@ -1032,7 +1275,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                 aria-label="Search test cases"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search cases…"
+                placeholder="Filter cases…"
                 className="h-full min-w-0 flex-1 !border-0 !bg-transparent !p-0 font-sans text-[13px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:!outline-none focus:!ring-0"
               />
               {searchQuery && (
@@ -1051,10 +1294,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               aria-label="Type"
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className={`h-8 rounded-[var(--r-input)] border bg-[var(--surface)] pl-2.5 pr-7 font-sans text-[13px] ${typeFilter
-                ? "border-[var(--violet)] text-[var(--ink)]"
-                : "border-[var(--hairline-strong)] text-[var(--ink)]"
-                }`}
+              className="sr-only"
             >
               <option value="">Type</option>
               <option value="layering">Layering</option>
@@ -1069,10 +1309,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               aria-label="Source"
               value={sourceFilter}
               onChange={(e) => setSourceFilter(e.target.value)}
-              className={`h-8 rounded-[var(--r-input)] border bg-[var(--surface)] pl-2.5 pr-7 font-sans text-[13px] ${sourceFilter
-                ? "border-[var(--violet)] text-[var(--ink)]"
-                : "border-[var(--hairline-strong)] text-[var(--ink)]"
-                }`}
+              className="sr-only"
             >
               <option value="">Source</option>
               <option value="prepared">Prepared</option>
@@ -1080,32 +1317,37 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               <option value="fir">FIR</option>
             </select>
 
-            {hasActiveFilters && (
-              <div className="flex items-center gap-2 pl-1 font-sans text-[12px] text-[var(--ink-muted)] tabular-nums">
-                <span>
-                  {tableRows.length} of {nonCanonicalTotal} cases
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setTypeFilter("");
-                    setSourceFilter("");
-                  }}
-                  className="inline-flex items-center gap-1 rounded-[2px] text-[var(--violet)] hover:underline underline-offset-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
-                >
-                  <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                  <span>Reset</span>
-                </button>
-              </div>
-            )}
-          </div>
+            <div className="inline-flex items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2 h-8">
+              <ArrowUpDown
+                className="h-3.5 w-3.5 text-[var(--ink-muted)] shrink-0"
+                aria-hidden="true"
+              />
+              <select
+                aria-label="Sort cases"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                className="!border-0 !bg-transparent !p-0 pr-1 font-sans text-[12px] text-[var(--ink)] focus:!outline-none"
+              >
+                <option value="featured">Featured first</option>
+                <option value="recoverable_desc">Highest recoverable</option>
+                <option value="txns_desc">Most transactions</option>
+                <option value="title_asc">Title A–Z</option>
+              </select>
+            </div>
 
-          <div className="flex items-center gap-2">
-            {!hasActiveFilters && !presetsLoading && nonCanonicalTotal > 0 && (
-              <span className="hidden font-sans text-[12px] tabular-nums text-[var(--ink-muted)] sm:inline">
-                {nonCanonicalTotal} additional cases
-              </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setTypeFilter("");
+                  setSourceFilter("");
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 font-sans text-[12px] font-medium text-[var(--violet)] hover:border-[var(--violet)]"
+              >
+                <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                <span>Reset</span>
+              </button>
             )}
 
             {viewMode === "table" && (
@@ -1120,30 +1362,30 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               </select>
             )}
 
-            {/* Boxes / Table view switcher */}
+            {/* Split Stage / Dense Table View Switcher */}
             <div
               role="group"
               aria-label="Case layout view"
-              className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] p-0.5"
+              className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-0.5"
             >
               <button
                 type="button"
-                aria-pressed={viewMode === "cards"}
-                onClick={() => setViewMode("cards")}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2 font-sans text-[12px] font-medium transition-colors ${viewMode === "cards"
-                  ? "bg-[var(--violet-tint)] text-[var(--violet)]"
+                aria-pressed={viewMode === "stage"}
+                onClick={() => setViewMode("stage")}
+                className={`inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 font-sans text-[12px] font-medium transition-colors ${viewMode === "stage"
+                  ? "bg-[var(--surface)] text-[var(--violet)] shadow-sm"
                   : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                   }`}
               >
-                <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Boxes</span>
+                <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Stage</span>
               </button>
               <button
                 type="button"
                 aria-pressed={viewMode === "table"}
                 onClick={() => setViewMode("table")}
-                className={`inline-flex h-7 items-center gap-1.5 rounded-[3px] px-2 font-sans text-[12px] font-medium transition-colors ${viewMode === "table"
-                  ? "bg-[var(--violet-tint)] text-[var(--violet)]"
+                className={`inline-flex h-7 items-center gap-1.5 rounded-[4px] px-2.5 font-sans text-[12px] font-medium transition-colors ${viewMode === "table"
+                  ? "bg-[var(--surface)] text-[var(--violet)] shadow-sm"
                   : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                   }`}
               >
@@ -1154,29 +1396,31 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
           </div>
         </div>
 
-        {/* Forensic Dossier Boxes Grid (default) OR Dense Table */}
-        {viewMode === "cards" ? (
+        {/* OPTION A: Interactive Split-Stage Dossier (Default) OR Dense Table */}
+        {viewMode === "stage" ? (
           presetsLoading ? (
             <div
               aria-busy="true"
               aria-label="Loading investigation cases"
-              className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3"
+              className="grid grid-cols-1 lg:grid-cols-[380px_minmax(0,1fr)] gap-4"
             >
-              {Array.from({ length: 6 }).map((_, idx) => (
-                <div
-                  key={`card-skel-${idx}`}
-                  className="h-44 rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] p-4 space-y-3"
-                >
-                  <div className="h-3.5 w-24 rounded-[2px] bg-[var(--surface-subtle)]" />
-                  <div className="h-4 w-3/4 rounded-[2px] bg-[var(--surface-subtle)]" />
-                  <div className="h-3 w-full rounded-[2px] bg-[var(--surface-subtle)]" />
-                  <div className="pt-4 h-6 w-32 rounded-[2px] bg-[var(--surface-subtle)]" />
-                </div>
-              ))}
+              <div className="rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] p-3 space-y-2 animate-pulse">
+                {Array.from({ length: 6 }).map((_, idx) => (
+                  <div
+                    key={`nav-skel-${idx}`}
+                    className="h-14 rounded-[var(--r-input)] bg-[var(--surface-subtle)]"
+                  />
+                ))}
+              </div>
+              <div className="h-[440px] rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] p-6 space-y-4 animate-pulse">
+                <div className="h-5 w-40 rounded bg-[var(--surface-subtle)]" />
+                <div className="h-7 w-2/3 rounded bg-[var(--surface-subtle)]" />
+                <div className="h-24 w-full rounded bg-[var(--surface-subtle)]" />
+              </div>
             </div>
-          ) : tableRows.length === 0 ? (
-            <div className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] px-4 py-10 text-center font-sans text-[13px] text-[var(--ink-muted)]">
-              <div className="mx-auto max-w-md space-y-2.5">
+          ) : filteredCases.length === 0 || !activeBriefingCase ? (
+            <div className="rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] px-4 py-14 text-center font-sans text-[13px] text-[var(--ink-muted)]">
+              <div className="mx-auto max-w-md space-y-3">
                 <p>
                   {presets.length === 0
                     ? "No investigation ledgers available. Use Add case to import statements or generate a scenario."
@@ -1190,7 +1434,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                       setTypeFilter("");
                       setSourceFilter("");
                     }}
-                    className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                    className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
                   >
                     Clear filters
                   </button>
@@ -1198,167 +1442,347 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               </div>
             </div>
           ) : (
-            <div
-              role="list"
-              aria-label="Investigation cases"
-              className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3"
-            >
-              {tableRows.map((r) => {
-                const dateMeta = getIncidentDateMeta(r);
-                const menuOpen = rowMenuState?.preset.preset_id === r.preset_id;
-                const shareFraction =
-                  r.share_pct > 1
-                    ? Math.min(1, r.share_pct / 100)
-                    : r.share_pct > 0
-                      ? r.share_pct
-                      : Math.min(1, r.recoverable_amount / maxTableRecoverable);
-                const barPct = Math.max(6, Math.round(shareFraction * 100));
-                const isHighValue = r.recoverable_amount >= 500_000;
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(320px,390px)_minmax(0,1fr)] gap-4 items-start">
+              {/* LEFT PANE: Clean, Calm Case Selector Rail */}
+              <div
+                role="list"
+                aria-label="Investigation cases"
+                className="rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] p-2 shadow-[var(--card-shadow)] space-y-1 max-h-[calc(100vh-270px)] overflow-y-auto glass-sidebar-scroll"
+              >
+                {filteredCases.map((r) => {
+                  const isSelected =
+                    r.preset_id === activeBriefingCase.preset_id;
+                  const isCanonical = r.preset_id === "demo_case";
+                  const vis = getTypologyVisual(r.typology);
+                  const TypeIcon = vis.icon;
 
-                return (
-                  <article
-                    key={r.preset_id}
-                    role="listitem"
-                    tabIndex={0}
-                    data-testid={`preset-card-${r.preset_id}`}
-                    onClick={() => void onLoadPreset(r.preset_id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        void onLoadPreset(r.preset_id);
-                      }
-                    }}
-                    className="group/row flex cursor-pointer flex-col justify-between rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface)] transition-colors duration-150 hover:border-[var(--violet-border-30)] hover:bg-[var(--violet-hover-4)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)]"
-                  >
-                    <div className="space-y-3 p-4">
-                      {/* Top strip: typology + source badges + date + menu */}
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                          <span className="truncate rounded-[var(--r-input)] bg-[var(--surface-subtle)] px-2 py-0.5 font-sans text-[11px] font-medium text-[var(--ink-muted)]">
-                            {formatTypeLabel(r.typology)}
-                          </span>
-                          {r.has_pdf && (
-                            <span className="shrink-0 rounded-[var(--r-input)] bg-[var(--info-tint-10)] px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none text-[var(--info-text)]">
-                              PDF
-                            </span>
-                          )}
-                          {r.has_complaint && (
-                            <span className="shrink-0 rounded-[var(--r-input)] bg-[var(--info-tint-10)] px-1.5 py-0.5 font-sans text-[11px] font-medium leading-none text-[var(--info-text)]">
-                              FIR
-                            </span>
-                          )}
-                        </div>
+                  return (
+                    <div
+                      key={r.preset_id}
+                      role="listitem"
+                      tabIndex={0}
+                      data-testid={`preset-card-${r.preset_id}`}
+                      aria-current={isSelected ? "true" : undefined}
+                      onClick={() => setSelectedPreviewId(r.preset_id)}
+                      onDoubleClick={() => void onLoadPreset(r.preset_id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedPreviewId(r.preset_id);
+                        }
+                      }}
+                      className={`group/item relative flex cursor-pointer items-center justify-between gap-3 rounded-[var(--r-input)] border px-3 py-2.5 transition-all ${isSelected
+                        ? "border-[var(--violet-border-30)] bg-[var(--violet-tint)] shadow-sm"
+                        : "border-transparent hover:border-[var(--hairline)] hover:bg-[var(--surface-subtle)]/70"
+                        }`}
+                    >
+                      {isSelected && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-[var(--violet)]"
+                        />
+                      )}
 
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <div
-                          className="flex shrink-0 items-center gap-1"
-                          onClick={(e) => e.stopPropagation()}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" || e.key === " ") {
-                              e.stopPropagation();
-                            }
-                          }}
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] ${vis.iconBgClass}`}
                         >
-                          <span
-                            title={dateMeta.fullIst}
-                            className="font-sans text-[11px] tabular-nums text-[var(--ink-muted)]"
-                          >
-                            {dateMeta.dateOnly}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`Actions for ${r.title}`}
-                            aria-haspopup="menu"
-                            aria-expanded={menuOpen}
-                            data-testid={`row-menu-${r.preset_id}`}
-                            onClick={(e) => handleOpenRowMenu(e, r)}
-                            className={`inline-flex h-6 w-6 items-center justify-center rounded-[var(--r-input)] text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] ${menuOpen
-                              ? "bg-[var(--surface-subtle)] text-[var(--ink)]"
-                              : ""
-                              }`}
-                          >
-                            {downloadingId === r.preset_id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <MoreHorizontal className="h-4 w-4" />
+                          <TypeIcon className="h-4 w-4" aria-hidden="true" />
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`truncate font-sans text-[13px] ${isSelected
+                                ? "font-semibold text-[var(--ink)]"
+                                : "font-medium text-[var(--ink)]"
+                                }`}
+                            >
+                              {stripCanonicalSuffix(r.title)}
+                            </span>
+                          </div>
+
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
+                            <span>{formatTypeLabel(r.typology)}</span>
+                            {isCanonical && (
+                              <span className="rounded bg-[var(--violet-tint)] px-1.5 py-0.2 font-mono text-[9px] font-semibold uppercase tracking-wider text-[var(--violet)]">
+                                Canonical Demo
+                              </span>
                             )}
-                          </button>
+                            {r.has_pdf && (
+                              <span className="rounded bg-[var(--info-tint)] px-1 py-0.2 font-mono text-[9px] font-semibold text-[var(--info-text)]">
+                                PDF
+                              </span>
+                            )}
+                            {r.has_complaint && (
+                              <span className="rounded bg-[var(--gate-tint)] px-1 py-0.2 font-mono text-[9px] font-semibold text-[var(--gate-text)]">
+                                FIR
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      {/* Case title & 1-line forensic summary */}
-                      <div className="space-y-1">
-                        <h3 className="truncate font-sans text-[14px] font-semibold text-[var(--ink)] transition-colors group-hover/row:text-[var(--violet)]">
-                          {r.title}
-                        </h3>
-                        <p className="line-clamp-2 min-h-[32px] font-sans text-[12px] leading-4 text-[var(--ink-muted)]">
-                          {r.description ||
-                            "Offline synthetic financial trail ready for forensic tracing."}
-                        </p>
-                      </div>
-
-                      {/* Recoverable figure + mini Golden-Hour proportion track */}
-                      <div className="space-y-1.5 pt-1">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-sans text-[11px] text-[var(--ink-muted)]">
-                            Recoverable in banks
-                          </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="text-right tabular-nums">
                           <Money
                             amount={r.recoverable_amount}
-                            className={`text-[15px] font-semibold ${isHighValue
+                            className={`block text-[13px] font-semibold ${isSelected
                               ? "text-[var(--violet)]"
                               : "text-[var(--ink)]"
                               }`}
                           />
+                          <span className="block font-mono text-[10px] text-[var(--ink-muted)]">
+                            {r.num_accounts}a · {r.num_transactions}t
+                          </span>
                         </div>
-                        <div
-                          aria-hidden="true"
-                          className="flex h-1 w-full overflow-hidden rounded-[2px] bg-[var(--surface-subtle)]"
+
+                        <button
+                          type="button"
+                          aria-label={`Actions for ${r.title}`}
+                          aria-haspopup="menu"
+                          aria-expanded={
+                            rowMenuState?.preset.preset_id === r.preset_id
+                          }
+                          data-testid={`row-menu-${r.preset_id}`}
+                          onClick={(e) => handleOpenRowMenu(e, r)}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-[var(--ink-muted)] opacity-60 hover:bg-[var(--surface)] hover:text-[var(--ink)] hover:opacity-100"
                         >
-                          <div
-                            style={{ width: `${barPct}%` }}
-                            className={`h-full shrink-0 ${isHighValue
-                              ? "bg-[var(--violet)]"
-                              : "bg-[var(--hairline-strong)]"
-                              }`}
-                          />
-                          <div
-                            style={{
-                              width: `${Math.max(0, 100 - barPct)}%`,
-                              backgroundImage:
-                                "repeating-linear-gradient(-45deg, var(--hatch-grey, var(--hairline)) 0px, var(--hatch-grey, var(--hairline)) 1.5px, transparent 1.5px, transparent 5px)",
-                            }}
-                            className="h-full shrink-0"
-                          />
-                        </div>
+                          <MoreHorizontal className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </div>
+                  );
+                })}
+              </div>
 
-                    {/* Box footer: collector chip + accounts/txns + Open cue */}
-                    <div className="flex items-center justify-between gap-3 border-t border-[var(--hairline)] px-4 py-2.5 text-[12px]">
-                      <div className="min-w-0 truncate">
-                        {r.top_collector ? (
-                          <AccountChip accountId={r.top_collector} role={role} />
-                        ) : (
-                          <span className="text-[var(--ink-muted)]">—</span>
-                        )}
+              {/* RIGHT PANE: Executive Case Briefing Stage */}
+              {(() => {
+                const c = activeBriefingCase;
+                const vis = getTypologyVisual(c.typology);
+                const TypeIcon = vis.icon;
+                const dateMeta = getIncidentDateMeta(c);
+                const isCanonical = c.preset_id === "demo_case";
+                const sharePct =
+                  c.share_pct > 1
+                    ? c.share_pct
+                    : c.share_pct > 0
+                      ? c.share_pct * 100
+                      : Math.round((c.recoverable_amount / maxRecoverable) * 100);
+                const shareFraction = Math.min(1, Math.max(0.04, sharePct / 100));
+                const exitedEstimate = Math.max(
+                  0,
+                  (c.total_volume || c.recoverable_amount * 2) -
+                  c.recoverable_amount
+                );
+
+                return (
+                  <section
+                    aria-label="Selected case briefing"
+                    className="relative overflow-hidden rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)] lg:sticky lg:top-2"
+                  >
+                    {/* Top Cyber-Blue to Cyan Accent Bar */}
+                    <div
+                      aria-hidden="true"
+                      className="h-[3px] w-full bg-gradient-to-r from-[var(--violet)] via-[var(--info-text)] to-[var(--verified-text)]"
+                    />
+
+                    <div className="p-6 space-y-6">
+                      {/* Stage Header: Badges + Title + Full Description */}
+                      <div className="space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-0.5 font-sans text-[11px] font-semibold ${vis.badgeClass}`}
+                            >
+                              <TypeIcon className="h-3.5 w-3.5" />
+                              <span>{formatTypeLabel(c.typology)}</span>
+                            </span>
+                            {isCanonical && (
+                              <span className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--violet-border-30)] bg-[var(--violet-tint)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--violet)]">
+                                <Sparkles className="h-3 w-3" />
+                                <span>Canonical Demo</span>
+                              </span>
+                            )}
+                            {c.has_pdf && (
+                              <span className="rounded-[4px] border border-[var(--info-rule)] bg-[var(--info-tint)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--info-text)]">
+                                PDF Statement
+                              </span>
+                            )}
+                            {c.has_complaint && (
+                              <span className="rounded-[4px] border border-[var(--gate-rule)] bg-[var(--gate-tint)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--gate-text)]">
+                                FIR Complaint
+                              </span>
+                            )}
+                          </div>
+
+                          <span
+                            title={dateMeta.fullIst}
+                            className="font-mono text-[12px] tabular-nums text-[var(--ink-muted)]"
+                          >
+                            {dateMeta.fullIst}
+                          </span>
+                        </div>
+
+                        <h3 className="font-sans text-[22px] font-semibold leading-tight tracking-tight text-[var(--ink)]">
+                          {stripCanonicalSuffix(c.title)}
+                        </h3>
+
+                        <p className="text-[14px] leading-relaxed text-[var(--ink-muted)] max-w-[66ch]">
+                          {c.description ||
+                            "Offline financial trail prepared for graph tracing, explainable risk scoring, and dual-control asset freeze."}
+                        </p>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2.5 tabular-nums">
-                        <span className="font-sans text-[12px] text-[var(--ink-muted)]">
-                          <span className="font-medium text-[var(--ink)]">
-                            {r.num_accounts}
-                          </span>{" "}
-                          accts · {r.num_transactions} txns
-                        </span>
-                        <ArrowRight
-                          className="h-3.5 w-3.5 text-[var(--ink-muted)] transition-transform duration-150 group-hover/row:translate-x-0.5 group-hover/row:text-[var(--violet)]"
-                          aria-hidden="true"
+                      {/* Visual Fund-Flow Topology Schematic */}
+                      <div className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--paper)]/75 p-4 space-y-2.5">
+                        <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                          <span>Trail Topology Preview</span>
+                          <span className="font-mono text-[var(--info-text)]">
+                            {vis.hopLabel}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-4 items-center gap-2 pt-1">
+                          <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-3 py-2">
+                            <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
+                              <Users className="h-3.5 w-3.5 text-[var(--info-text)]" />
+                              <span>Origin</span>
+                            </div>
+                            <div className="mt-0.5 font-sans text-[12px] font-semibold text-[var(--ink)]">
+                              Victim Accounts
+                            </div>
+                          </div>
+
+                          <div className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-3 py-2">
+                            <div className="flex items-center gap-1.5 text-[11px] text-[var(--ink-muted)]">
+                              <GitBranch className="h-3.5 w-3.5 text-[var(--violet)]" />
+                              <span>Layering</span>
+                            </div>
+                            <div className="mt-0.5 font-mono text-[12px] font-semibold tabular-nums text-[var(--ink)]">
+                              {c.num_accounts} nodes · {c.num_transactions} links
+                            </div>
+                          </div>
+
+                          <div className="rounded-[var(--r-input)] border border-[var(--violet-border-30)] bg-[var(--violet-tint)]/45 px-3 py-2">
+                            <div className="flex items-center gap-1.5 text-[11px] text-[var(--violet)]">
+                              <Building2 className="h-3.5 w-3.5" />
+                              <span>Primary Collector</span>
+                            </div>
+                            <div className="mt-0.5 truncate">
+                              {c.top_collector ? (
+                                <AccountChip
+                                  accountId={c.top_collector}
+                                  role={role}
+                                />
+                              ) : (
+                                <span className="text-[12px] font-medium text-[var(--ink)]">
+                                  Aggregated Mules
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="rounded-[var(--r-input)] border border-[var(--verified-rule)] bg-[var(--verified-tint)]/45 px-3 py-2">
+                            <div className="flex items-center gap-1.5 text-[11px] text-[var(--verified-text)]">
+                              <Wallet className="h-3.5 w-3.5" />
+                              <span>Recovery Target</span>
+                            </div>
+                            <div className="mt-0.5 font-mono text-[12px] font-semibold tabular-nums text-[var(--ink)]">
+                              {sharePct.toFixed(1)}% still held
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Recoverable Funds & Proportion Meter */}
+                      <div className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)]/55 p-4 space-y-3">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                          <div>
+                            <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ink-muted)]">
+                              Recoverable in bank accounts
+                            </div>
+                            <div className="mt-0.5 flex items-baseline gap-2.5">
+                              <Money
+                                amount={c.recoverable_amount}
+                                className="text-[28px] font-semibold tracking-tight text-[var(--violet)]"
+                              />
+                              {c.total_volume > 0 && (
+                                <span className="font-mono text-[12px] text-[var(--ink-muted)]">
+                                  of {formatINR(c.total_volume)} total flow
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <span className="inline-flex items-center rounded-full border border-[var(--verified-rule)] bg-[var(--verified-tint)] px-3 py-1 font-mono text-[12px] font-semibold tabular-nums text-[var(--verified-text)]">
+                            {sharePct.toFixed(1)}% retained share
+                          </span>
+                        </div>
+
+                        <MiniMoneyLine
+                          recoverableAmount={c.recoverable_amount}
+                          exitedAmount={exitedEstimate}
+                          shareFraction={shareFraction}
+                          labelsPosition="below"
+                          animateOnce
                         />
                       </div>
+
+                      {/* Primary Action Footer */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--hairline)]">
+                        <div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)]">
+                          <ShieldCheck className="h-4 w-4 text-[var(--verified-text)] shrink-0" />
+                          <span>
+                            Ready for graph trace, XAI scoring &amp; Maker–Checker
+                            freeze
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={downloadingId === c.preset_id}
+                            onClick={() => void handleExportPreset(c.preset_id)}
+                            data-testid={`download-preset-${c.preset_id}`}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 font-sans text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--violet)] disabled:opacity-50"
+                          >
+                            {downloadingId === c.preset_id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download
+                                className="h-4 w-4 text-[var(--ink-muted)]"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>Export CSV</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={loading}
+                            onClick={() => void onLoadPreset(c.preset_id)}
+                            data-testid={`open-preset-${c.preset_id}`}
+                            className="btn-glass-primary inline-flex h-10 shrink-0 items-center gap-2 px-5 font-sans text-[13px] font-semibold disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--violet)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--surface)]"
+                          >
+                            {loading ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <>
+                                <span>Open case</span>
+                                <ArrowRight
+                                  className="h-4 w-4"
+                                  aria-hidden="true"
+                                />
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  </article>
+                  </section>
                 );
-              })}
+              })()}
             </div>
           )
         ) : (
@@ -1396,7 +1820,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
         )}
       </div>
 
-      {/* Portal-rendered Row Action Menu (never clipped, auto-flips upward near viewport bottom) */}
+      {/* Portal-rendered Row Action Menu */}
       {rowMenuState &&
         typeof document !== "undefined" &&
         createPortal(
@@ -1411,7 +1835,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
             }}
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
-            className="k-float-glass fixed z-[60] min-w-[144px] p-1 text-left"
+            className="k-float-glass fixed z-[60] min-w-[152px] p-1 text-left"
           >
             <button
               type="button"
@@ -1425,7 +1849,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               className="flex h-8 w-full items-center gap-2 rounded-[var(--r-input)] px-2.5 font-sans text-[13px] text-[var(--ink)] hover:bg-[var(--surface-subtle)] focus:outline-none focus-visible:bg-[var(--violet-tint)]"
             >
               <FolderOpen
-                className="h-3.5 w-3.5 text-[var(--ink-muted)]"
+                className="h-3.5 w-3.5 text-[var(--violet)]"
                 aria-hidden="true"
               />
               <span>Open</span>
@@ -1451,7 +1875,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
           document.body
         )}
 
-      {/* Bundle Export Modal (Solid 10px surface, tabbed preview, sticky footer) */}
+      {/* Bundle Export Inspector Modal */}
       {inspectedBundle &&
         (typeof document !== "undefined"
           ? createPortal(
@@ -1465,13 +1889,12 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               <div
                 ref={dialogRef}
                 tabIndex={-1}
-                className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--r-modal,10px)] border border-[var(--hairline)] bg-[var(--surface)] shadow-xl focus:outline-none"
+                className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--shadow-float)] focus:outline-none"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-5 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] px-5 py-4">
                   <div className="min-w-0">
-                    <h2 className="truncate font-sans text-[15px] font-semibold text-[var(--ink)]">
+                    <h2 className="truncate font-sans text-[16px] font-semibold text-[var(--ink)]">
                       Case files: {inspectedBundle.title}
                     </h2>
                     <p className="font-sans text-[12px] text-[var(--ink-muted)]">
@@ -1489,8 +1912,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                   </button>
                 </div>
 
-                {/* File Tabs + Copy */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] bg-[var(--paper)] px-5 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] bg-[var(--surface-subtle)]/55 px-5 py-2">
                   <div
                     role="tablist"
                     aria-label="Case file tabs"
@@ -1506,11 +1928,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           setCopiedBundle(false);
                         }}
                         className={`inline-flex h-7 items-center gap-1.5 rounded-[var(--r-input)] px-2.5 font-mono text-[12px] transition-colors ${bundleTab === "transactions"
-                          ? "border border-[var(--hairline)] bg-[var(--surface)] font-medium text-[var(--ink)]"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] font-medium text-[var(--ink)] shadow-sm"
                           : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                           }`}
                       >
-                        <FileSpreadsheet className="h-3.5 w-3.5" />
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--violet)]" />
                         <span>transactions.csv</span>
                       </button>
                     )}
@@ -1524,11 +1946,11 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           setCopiedBundle(false);
                         }}
                         className={`inline-flex h-7 items-center gap-1.5 rounded-[var(--r-input)] px-2.5 font-mono text-[12px] transition-colors ${bundleTab === "accounts"
-                          ? "border border-[var(--hairline)] bg-[var(--surface)] font-medium text-[var(--ink)]"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] font-medium text-[var(--ink)] shadow-sm"
                           : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                           }`}
                       >
-                        <FileSpreadsheet className="h-3.5 w-3.5" />
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--info-text)]" />
                         <span>accounts.csv</span>
                       </button>
                     )}
@@ -1542,44 +1964,47 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           setCopiedBundle(false);
                         }}
                         className={`inline-flex h-7 items-center gap-1.5 rounded-[var(--r-input)] px-2.5 font-mono text-[12px] transition-colors ${bundleTab === "complaint"
-                          ? "border border-[var(--hairline)] bg-[var(--surface)] font-medium text-[var(--ink)]"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] font-medium text-[var(--ink)] shadow-sm"
                           : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                           }`}
                       >
-                        <FileText className="h-3.5 w-3.5" />
+                        <FileText className="h-3.5 w-3.5 text-[var(--gate-text)]" />
                         <span>complaint.txt</span>
                       </button>
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard
-                        ?.writeText(activeBundleContent)
-                        .catch(() => { });
-                      setCopiedBundle(true);
-                      window.setTimeout(() => setCopiedBundle(false), 1500);
-                    }}
-                    className="inline-flex h-7 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 font-sans text-[12px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                  >
-                    {copiedBundle ? (
-                      <Check className="h-3.5 w-3.5 text-[var(--verified-text)]" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    <span>{copiedBundle ? "Copied" : "Copy"}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] tabular-nums text-[var(--ink-muted)]">
+                      {activeBundleLineCount} lines
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard
+                          ?.writeText(activeBundleContent)
+                          .catch(() => { });
+                        setCopiedBundle(true);
+                        window.setTimeout(() => setCopiedBundle(false), 1500);
+                      }}
+                      className="inline-flex h-7 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface)] px-2.5 font-sans text-[12px] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                    >
+                      {copiedBundle ? (
+                        <Check className="h-3.5 w-3.5 text-[var(--verified-text)]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>{copiedBundle ? "Copied" : "Copy"}</span>
+                    </button>
+                  </div>
                 </div>
 
-                {/* Scrollable Preview Body */}
                 <div className="flex-1 overflow-y-auto p-5">
-                  <pre className="max-h-96 overflow-auto rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-3.5 font-mono text-[12px] leading-relaxed text-[var(--ink)]">
+                  <pre className="max-h-96 overflow-auto rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-4 font-mono text-[12px] leading-relaxed text-[var(--ink)]">
                     {activeBundleContent}
                   </pre>
                 </div>
 
-                {/* Sticky Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hairline)] bg-[var(--surface)] px-5 py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -1626,7 +2051,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
           )
           : null)}
 
-      {/* Unified "Add case" Modal (Solid 10px surface, sticky footer, zero transform animation) */}
+      {/* Unified "Add case" Modal with Drag-and-Drop Support */}
       {addModalMode &&
         (typeof document !== "undefined"
           ? createPortal(
@@ -1645,21 +2070,20 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
               <div
                 ref={dialogRef}
                 tabIndex={-1}
-                className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[var(--r-modal,10px)] border border-[var(--hairline)] bg-[var(--surface)] shadow-xl focus:outline-none"
+                className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--shadow-float)] focus:outline-none"
                 onClick={(e) => e.stopPropagation()}
               >
-                {/* Sticky Modal Header */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-5 py-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] px-5 py-4">
                   <div className="flex flex-wrap items-center gap-3">
-                    <h2 className="font-sans text-[15px] font-semibold text-[var(--ink)]">
+                    <h2 className="font-sans text-[16px] font-semibold text-[var(--ink)]">
                       Add case
                     </h2>
                     <div className="inline-flex rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-0.5">
                       <button
                         type="button"
                         onClick={() => setAddModalMode("import")}
-                        className={`h-7 rounded-[var(--r-input)] px-2.5 font-sans text-[12px] font-medium transition-colors ${addModalMode === "import"
-                          ? "border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)]"
+                        className={`h-7 rounded-[4px] px-3 font-sans text-[12px] font-medium transition-colors ${addModalMode === "import"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] shadow-sm"
                           : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                           }`}
                       >
@@ -1669,8 +2093,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                         type="button"
                         data-testid="menu-item-demo-tools"
                         onClick={() => setAddModalMode("generate")}
-                        className={`h-7 rounded-[var(--r-input)] px-2.5 font-sans text-[12px] font-medium transition-colors ${addModalMode === "generate"
-                          ? "border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)]"
+                        className={`h-7 rounded-[4px] px-3 font-sans text-[12px] font-medium transition-colors ${addModalMode === "generate"
+                          ? "border border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink)] shadow-sm"
                           : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                           }`}
                       >
@@ -1694,7 +2118,6 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                     onSubmit={handleUploadSubmit}
                     className="flex min-h-0 flex-1 flex-col"
                   >
-                    {/* Scrollable Form Body */}
                     <div className="flex-1 space-y-4 overflow-y-auto p-5">
                       <div className="flex flex-wrap items-end justify-between gap-3">
                         <div className="min-w-[240px] flex-1 space-y-1">
@@ -1710,7 +2133,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             value={caseName}
                             onChange={(e) => setCaseName(e.target.value)}
                             placeholder="Enter case title"
-                            className="h-8 w-full px-2.5 font-sans text-[13px]"
+                            className="h-9 w-full px-3 font-sans text-[13px]"
                           />
                         </div>
 
@@ -1721,17 +2144,41 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             setCaseName("Sample Shell Syndicate (COL_APEX)");
                             setTxnsCsv(SAMPLE_CUSTOM_TXNS);
                           }}
-                          className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--violet-border-30)] bg-[var(--violet-tint)] px-3.5 font-sans text-[12px] font-medium text-[var(--violet)] hover:border-[var(--violet)] transition-colors"
                         >
-                          Fill Sample CSV Ledger
+                          <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Fill Sample CSV Ledger</span>
                         </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="font-medium text-[var(--ink-muted)]">
+                          Attached sources:
+                        </span>
+                        {[
+                          { label: "Transactions CSV", active: Boolean(txnsCsv.trim()) },
+                          { label: "Account Registry", active: Boolean(accountsCsv.trim()) },
+                          { label: "Statement PDF", active: Boolean(pdfBase64.trim()) },
+                          { label: "FIR Narrative", active: Boolean(complaintText.trim()) },
+                        ].map((s) => (
+                          <span
+                            key={s.label}
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-medium transition-colors ${s.active
+                              ? "border-[var(--verified-rule)] bg-[var(--verified-tint)] text-[var(--verified-text)]"
+                              : "border-[var(--hairline)] bg-[var(--surface-subtle)] text-[var(--ink-muted)]"
+                              }`}
+                          >
+                            {s.active && <Check className="h-3 w-3" aria-hidden="true" />}
+                            <span>{s.label}</span>
+                          </span>
+                        ))}
                       </div>
 
                       {uploadFormatError && (
                         <div
                           role="alert"
                           data-testid="upload-format-error"
-                          className="flex items-center gap-2 rounded-[var(--r-panel)] border border-[var(--critical-rule)] bg-[var(--critical-tint)] px-3 py-2 font-sans text-[12px] text-[var(--critical-text)]"
+                          className="flex items-center gap-2 rounded-[var(--r-panel)] border border-[var(--critical-rule)] bg-[var(--critical-tint)] px-3.5 py-2.5 font-sans text-[12px] text-[var(--critical-text)]"
                         >
                           <XCircle className="h-4 w-4 shrink-0" />
                           <span>{uploadFormatError}</span>
@@ -1739,83 +2186,123 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                       )}
 
                       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                        <div className="space-y-1.5">
+                        <div
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setDragTarget("txns");
+                          }}
+                          onDragLeave={() => setDragTarget(null)}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setDragTarget(null);
+                            const file = e.dataTransfer.files?.[0];
+                            if (file) void processCsvFile(file, "txns");
+                          }}
+                          className={`rounded-[var(--r-panel)] border p-3 space-y-2 transition-colors ${dragTarget === "txns"
+                            ? "border-[var(--violet)] bg-[var(--violet-tint)]/40"
+                            : "border-[var(--hairline)] bg-[var(--surface-subtle)]/35"
+                            }`}
+                        >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-sans text-[12px] font-medium text-[var(--ink)]">
+                            <span className="font-sans text-[12px] font-semibold text-[var(--ink)]">
                               Transactions ledger (.csv)
                             </span>
-                            <label className="inline-flex h-7 cursor-pointer items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--violet)]">
-                              Browse CSV
-                              <input
-                                type="file"
-                                accept=".csv,text/csv"
-                                className="sr-only"
-                                onChange={async (e) => {
-                                  const file = e.target.files?.[0];
-                                  if (!file) return;
-                                  if (!isSupportedCsvFile(file)) {
-                                    setUploadFormatError(
-                                      `Unsupported file format '${file.name}'. Transactions upload requires a UTF-8 .csv file.`
-                                    );
+                            <div className="flex items-center gap-1.5">
+                              {txnsCsv && (
+                                <button
+                                  type="button"
+                                  onClick={() => setTxnsCsv("")}
+                                  className="text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)] px-1"
+                                >
+                                  Clear
+                                </button>
+                              )}
+                              <label className="inline-flex h-7 cursor-pointer items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--violet)]">
+                                Browse CSV
+                                <input
+                                  type="file"
+                                  accept=".csv,text/csv"
+                                  className="sr-only"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    await processCsvFile(file, "txns");
                                     e.target.value = "";
-                                    return;
-                                  }
-                                  setUploadFormatError(null);
-                                  setTxnsCsv(await readFileAsText(file));
-                                }}
-                              />
-                            </label>
+                                  }}
+                                />
+                              </label>
+                            </div>
                           </div>
                           <textarea
                             aria-label="Transactions CSV content"
                             rows={5}
                             value={txnsCsv}
                             onChange={(e) => setTxnsCsv(e.target.value)}
-                            placeholder="txn_id,from_account,to_account,amount,timestamp,channel"
+                            placeholder="Drop a .csv here or paste: txn_id,from_account,to_account,amount,timestamp,channel"
                             className="w-full p-2.5 font-mono text-[12px]"
                           />
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div
+                          onDragOver={(e) => {
+                            e.preventDefault();
+                            setDragTarget("accounts");
+                          }}
+                          onDragLeave={() => setDragTarget(null)}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            setDragTarget(null);
+                            const file = e.dataTransfer.files?.[0];
+                            if (file) void processCsvFile(file, "accounts");
+                          }}
+                          className={`rounded-[var(--r-panel)] border p-3 space-y-2 transition-colors ${dragTarget === "accounts"
+                            ? "border-[var(--violet)] bg-[var(--violet-tint)]/40"
+                            : "border-[var(--hairline)] bg-[var(--surface-subtle)]/35"
+                            }`}
+                        >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-sans text-[12px] font-medium text-[var(--ink)]">
+                            <span className="font-sans text-[12px] font-semibold text-[var(--ink)]">
                               Account registry (.csv, optional)
                             </span>
-                            <label className="inline-flex h-7 cursor-pointer items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--violet)]">
-                              Browse CSV
-                              <input
-                                type="file"
-                                accept=".csv,text/csv"
-                                className="sr-only"
-                                onChange={async (e) => {
-                                  const file = e.target.files?.[0];
-                                  if (!file) return;
-                                  if (!isSupportedCsvFile(file)) {
-                                    setUploadFormatError(
-                                      `Unsupported file format '${file.name}'. Accounts registry upload requires a UTF-8 .csv file.`
-                                    );
+                            <div className="flex items-center gap-1.5">
+                              {accountsCsv && (
+                                <button
+                                  type="button"
+                                  onClick={() => setAccountsCsv("")}
+                                  className="text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)] px-1"
+                                >
+                                  Clear
+                                </button>
+                              )}
+                              <label className="inline-flex h-7 cursor-pointer items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-2.5 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--violet)]">
+                                Browse CSV
+                                <input
+                                  type="file"
+                                  accept=".csv,text/csv"
+                                  className="sr-only"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    await processCsvFile(file, "accounts");
                                     e.target.value = "";
-                                    return;
-                                  }
-                                  setUploadFormatError(null);
-                                  setAccountsCsv(await readFileAsText(file));
-                                }}
-                              />
-                            </label>
+                                  }}
+                                />
+                              </label>
+                            </div>
                           </div>
                           <textarea
                             aria-label="Accounts CSV content"
                             rows={5}
                             value={accountsCsv}
                             onChange={(e) => setAccountsCsv(e.target.value)}
-                            placeholder="account_id,account_type (inferred automatically when omitted)"
+                            placeholder="Drop a .csv here or paste: account_id,account_type (inferred automatically when omitted)"
                             className="w-full p-2.5 font-mono text-[12px]"
                           />
                         </div>
 
-                        <div className="space-y-1.5">
+                        <div className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)]/35 p-3 space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-sans text-[12px] font-medium text-[var(--ink)]">
+                            <span className="font-sans text-[12px] font-semibold text-[var(--ink)]">
                               Bank statement (.pdf)
                             </span>
                             <label className="inline-flex cursor-pointer items-center gap-1.5 font-sans text-[12px] text-[var(--ink-muted)]">
@@ -1827,18 +2314,40 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                               <span>OCR fallback</span>
                             </label>
                           </div>
-                          <label className="flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-[var(--r-panel)] border border-dashed border-[var(--hairline-strong)] bg-[var(--surface-subtle)] px-3 text-center transition-colors hover:border-[var(--violet)] focus-within:ring-2 focus-within:ring-[var(--violet)]">
+                          <label
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              setDragTarget("pdf");
+                            }}
+                            onDragLeave={() => setDragTarget(null)}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              setDragTarget(null);
+                              const file = e.dataTransfer.files?.[0];
+                              if (file) void processPdfFile(file);
+                            }}
+                            className={`flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-[var(--r-input)] border border-dashed px-3 text-center transition-colors focus-within:ring-2 focus-within:ring-[var(--violet)] ${dragTarget === "pdf"
+                              ? "border-[var(--violet)] bg-[var(--violet-tint)]"
+                              : pdfFileName
+                                ? "border-[var(--verified-rule)] bg-[var(--verified-tint)]/45"
+                                : "border-[var(--hairline-strong)] bg-[var(--surface)] hover:border-[var(--violet)]"
+                              }`}
+                          >
                             <FileText
-                              className="h-4 w-4 text-[var(--ink-muted)]"
+                              className={`h-4 w-4 ${pdfFileName
+                                ? "text-[var(--verified-text)]"
+                                : "text-[var(--violet)]"
+                                }`}
                               aria-hidden="true"
                             />
                             <span className="font-sans text-[12px] font-medium text-[var(--ink)]">
                               {pdfFileName
                                 ? `Selected: ${pdfFileName}`
-                                : "Choose bank statement PDF"}
+                                : "Drop bank statement PDF or click to browse"}
                             </span>
                             <span className="font-sans text-[11px] text-[var(--ink-muted)]">
-                              Parsed offline via pdfplumber
+                              Parsed offline via pdfplumber · Original bytes
+                              archived
                             </span>
                             <input
                               type="file"
@@ -1847,27 +2356,15 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                               onChange={async (e) => {
                                 const file = e.target.files?.[0];
                                 if (!file) return;
-                                const dataUrl = await readFileAsBase64(file);
-                                if (!isSupportedPdfFile(file, dataUrl)) {
-                                  setUploadFormatError(
-                                    `Unsupported or corrupt PDF '${file.name}'. Upload a valid .pdf document.`
-                                  );
-                                  e.target.value = "";
-                                  return;
-                                }
-                                setUploadFormatError(null);
-                                setPdfFileName(file.name);
-                                const b64 = dataUrl.includes(",")
-                                  ? dataUrl.split(",")[1] ?? ""
-                                  : dataUrl;
-                                setPdfBase64(b64);
+                                await processPdfFile(file);
+                                e.target.value = "";
                               }}
                             />
                           </label>
                         </div>
 
-                        <div className="space-y-1.5">
-                          <span className="block font-sans text-[12px] font-medium text-[var(--ink)]">
+                        <div className="rounded-[var(--r-panel)] border border-[var(--hairline)] bg-[var(--surface-subtle)]/35 p-3 space-y-2">
+                          <span className="block font-sans text-[12px] font-semibold text-[var(--ink)]">
                             FIR or complaint narrative (English / Hindi /
                             Telugu)
                           </span>
@@ -1934,7 +2431,6 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                       )}
                     </div>
 
-                    {/* Sticky Form Footer */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] bg-[var(--surface)] px-5 py-3">
                       <span className="inline-flex items-center gap-1.5 font-sans text-[12px] text-[var(--ink-muted)]">
                         <ShieldCheck
@@ -1942,8 +2438,8 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                           aria-hidden="true"
                         />
                         <span>
-                          Processed offline. Amounts are parsed strictly as
-                          integer rupees.
+                          Processed offline. Missing dates or channels are
+                          flagged for review rather than invented.
                         </span>
                       </span>
 
@@ -1951,14 +2447,14 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                         <button
                           type="button"
                           onClick={() => setAddModalMode(null)}
-                          className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[13px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
+                          className="inline-flex h-9 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 font-sans text-[13px] font-medium text-[var(--ink)] hover:border-[var(--violet)]"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
                           disabled={loading || !hasUploadInput}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-4 font-sans text-[13px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
+                          className="btn-glass-primary inline-flex h-9 items-center gap-1.5 px-4 font-sans text-[13px] font-semibold disabled:opacity-50"
                         >
                           {loading ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -1985,7 +2481,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             id="gen-typology"
                             value={genTypology}
                             onChange={(e) => setGenTypology(e.target.value)}
-                            className="h-8 w-full pl-2.5 pr-7 font-sans text-[13px]"
+                            className="h-9 w-full pl-2.5 pr-7 font-sans text-[13px]"
                           >
                             {TYPOLOGY_OPTIONS.map((t) => (
                               <option key={t.value} value={t.value}>
@@ -2009,7 +2505,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             onChange={(e) =>
                               setGenSeed(Number(e.target.value) || 1)
                             }
-                            className="h-8 w-full px-2.5 font-sans text-[13px] tabular-nums"
+                            className="h-9 w-full px-2.5 font-sans text-[13px] tabular-nums"
                           />
                         </div>
 
@@ -2024,7 +2520,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             id="gen-noise"
                             value={genNoise}
                             onChange={(e) => setGenNoise(e.target.value)}
-                            className="h-8 w-full pl-2.5 pr-7 font-sans text-[13px]"
+                            className="h-9 w-full pl-2.5 pr-7 font-sans text-[13px]"
                           >
                             <option value="easy">Rapid forward</option>
                             <option value="medium">Partial hold</option>
@@ -2084,7 +2580,6 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                       )}
                     </div>
 
-                    {/* Sticky Generator Footer */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] bg-[var(--surface)] px-5 py-3">
                       <span className="font-sans text-[12px] text-[var(--ink-muted)]">
                         Deterministic offline synthesis—reproducible by seed.
@@ -2103,7 +2598,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                               include_complaint: genIncludeComplaint,
                             })
                           }
-                          className="inline-flex h-8 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
+                          className="inline-flex h-9 items-center rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3.5 font-sans text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
                         >
                           Generate files only
                         </button>
@@ -2121,7 +2616,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             });
                             setAddModalMode(null);
                           }}
-                          className="inline-flex h-9 items-center gap-1.5 rounded-[var(--r-input)] bg-[var(--violet)] px-4 font-sans text-[13px] font-medium text-[var(--on-violet)] hover:bg-[var(--violet-hover)] disabled:opacity-50"
+                          className="btn-glass-primary inline-flex h-9 items-center gap-1.5 px-4 font-sans text-[13px] font-semibold disabled:opacity-50"
                         >
                           {generating && (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />

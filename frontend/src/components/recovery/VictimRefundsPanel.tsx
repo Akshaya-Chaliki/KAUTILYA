@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowRight,
+  Clock,
   Info,
   Minus,
   Printer,
@@ -71,7 +72,7 @@ function renderCanonicalAccount(
             Victim #{fallbackIndex + 1}
           </span>
         )}
-        <code className="font-mono text-[12px] px-1.5 py-0.5 rounded bg-[var(--paper,var(--surface-muted))] text-[var(--muted-ink,var(--text-secondary))] shrink-0">
+        <code className="font-mono text-[12px] px-1.5 py-0.5 rounded bg-[var(--paper,var(--surface-muted))] text-[var(--ink-muted,var(--text-secondary))] shrink-0">
           {masked}
         </code>
       </span>
@@ -85,7 +86,7 @@ function renderCanonicalAccount(
         <span className="text-[13px] font-medium text-[var(--ink,var(--text))] truncate">
           {info.displayName}
         </span>
-        <code className="font-mono text-[11px] text-[var(--muted-ink,var(--text-secondary))] shrink-0">
+        <code className="font-mono text-[11px] text-[var(--ink-muted,var(--text-secondary))] shrink-0">
           ({id})
         </code>
       </span>
@@ -160,7 +161,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
   const formatPathNode = (node: string) =>
     isViewer || node.includes("*") ? maskAccountId(node, role) : node;
 
-  const getLossRecoveryPct = (v: VictimAttributionItem): number =>
+  const getLossSharePct = (v: VictimAttributionItem): number =>
     v.loss_recovery_pct ??
     (v.loss > 0 ? Math.round((v.proposed_share / v.loss) * 10000) / 100 : 0);
 
@@ -168,12 +169,13 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
     return (
       <section aria-label="Victim-wise refund attribution" className="space-y-5">
         <header className="space-y-1">
-          <h1 className="text-[20px] font-semibold tracking-tight text-[var(--ink,var(--text))]">
+          <h1 className="text-[22px] font-semibold leading-7 tracking-tight text-[var(--ink,var(--text))]">
             Refund shares
           </h1>
-          <p className="text-[13px] text-[var(--muted-ink,var(--text-secondary))]">
-            Review proposed victim refund shares and prepare the investigating
-            officer report.
+          <p className="text-[13px] text-[var(--ink-muted,var(--text-secondary))]">
+            Review proposed victim refund shares derived from estimated
+            remaining ledger balances and prepare the investigating officer
+            report.
           </p>
         </header>
         <SkeletonLoader />
@@ -185,20 +187,21 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
     return (
       <section aria-label="Victim-wise refund attribution" className="space-y-5">
         <header className="space-y-1">
-          <h1 className="text-[20px] font-semibold tracking-tight text-[var(--ink,var(--text))]">
+          <h1 className="text-[22px] font-semibold leading-7 tracking-tight text-[var(--ink,var(--text))]">
             Refund shares
           </h1>
-          <p className="text-[13px] text-[var(--muted-ink,var(--text-secondary))]">
-            Review proposed victim refund shares and prepare the investigating
-            officer report.
+          <p className="text-[13px] text-[var(--ink-muted,var(--text-secondary))]">
+            Review proposed victim refund shares derived from estimated
+            remaining ledger balances and prepare the investigating officer
+            report.
           </p>
         </header>
         <div
           data-testid="attribution-error-banner"
           role="alert"
-          className="rounded-[6px] border border-[var(--critical-border)] bg-[var(--critical-soft)] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+          className="rounded-[var(--r-panel,6px)] border border-[var(--critical-rule,var(--critical-border))] bg-[var(--critical-tint,var(--critical-soft))] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
         >
-          <div className="flex items-center gap-2.5 text-[13px] text-[var(--critical)]">
+          <div className="flex items-center gap-2.5 text-[13px] text-[var(--critical-text,var(--critical))]">
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{error}</span>
           </div>
@@ -206,7 +209,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[4px] border border-[var(--hairline-strong,var(--border))] bg-[var(--surface)] text-[12px] font-medium text-[var(--ink,var(--text))] hover:bg-[var(--violet-hover-4,var(--surface-muted))] transition-colors"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[var(--r-input,4px)] border border-[var(--hairline-strong,var(--border))] bg-[var(--surface)] text-[12px] font-medium text-[var(--ink,var(--text))] hover:border-[var(--violet,var(--primary))] transition-colors"
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Retry</span>
@@ -221,7 +224,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
     return null;
   }
 
-  const heldSharePct =
+  const remainingSharePct =
     attribution.total_victim_loss > 0
       ? ((attribution.total_held / attribution.total_victim_loss) * 100).toFixed(
         1
@@ -232,11 +235,13 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
     (sum, v) => sum + v.proposed_share,
     0
   );
+  const roundingDelta =
+    attribution.total_held - victimsSum - attribution.unattributed_amount;
 
   const methodExplanation =
     method === "traced"
-      ? "Traced pro-rata follows each victim's actual transfer path hop-by-hop using proportional deductions on commingled balances."
-      : "Loss pro-rata allocates the held bank pool in direct proportion to each victim's reported loss.";
+      ? "Traced pro-rata follows each victim's actual transfer path hop-by-hop using proportional deductions on commingled estimated balances."
+      : "Loss pro-rata allocates the estimated remaining ledger pool in direct proportion to each victim's reported loss.";
 
   const comparisonLabel =
     method === "traced" ? "loss pro-rata" : "traced pro-rata";
@@ -268,14 +273,19 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
       className="space-y-5 tabular-nums"
     >
       {/* Page header: title + plain decision sentence + controls */}
-      <header className="flex flex-wrap items-start justify-between gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <h1 className="text-[20px] font-semibold tracking-tight text-[var(--ink,var(--text))]">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--violet-border-30,var(--hairline))] bg-[var(--violet-tint,var(--surface-subtle))] px-2.5 py-0.5 text-[11px] font-medium text-[var(--violet,var(--primary))]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--violet,var(--primary))]" />
+            <span>Stage 03 · Proposed Allocation</span>
+          </div>
+          <h1 className="text-[22px] font-semibold leading-7 tracking-tight text-[var(--ink,var(--text))]">
             Refund shares
           </h1>
-          <p className="text-[13px] text-[var(--muted-ink,var(--text-secondary))] max-w-2xl">
-            Compare traced and loss pro-rata allocations across held bank
-            balances, then print the investigating officer report.
+          <p className="text-[13px] text-[var(--ink-muted,var(--text-secondary))] max-w-2xl">
+            Compare traced and loss pro-rata proposed allocations across
+            estimated remaining ledger funds, then prepare the investigating
+            officer report.
           </p>
         </div>
 
@@ -283,16 +293,16 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
           <div
             role="group"
             aria-label="Attribution method"
-            className="inline-flex h-8 items-center rounded-[4px] bg-[var(--paper,var(--surface-muted))] border border-[var(--hairline,var(--border))] p-0.5"
+            className="inline-flex h-8 items-center rounded-[var(--r-input,4px)] bg-[var(--surface-subtle,var(--surface-muted))] border border-[var(--hairline,var(--border))] p-0.5"
           >
             <button
               type="button"
               data-testid="method-btn-traced"
               aria-pressed={method === "traced"}
               onClick={() => onMethodChange("traced")}
-              className={`h-7 px-2.5 rounded-[3px] text-[12px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${method === "traced"
-                ? "bg-[var(--surface)] text-[var(--violet,var(--primary))] border border-[var(--violet-border-30,var(--border))]"
-                : "text-[var(--muted-ink,var(--text-secondary))] hover:text-[var(--ink,var(--text))] border border-transparent"
+              className={`h-7 px-2.5 rounded-[4px] text-[12px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${method === "traced"
+                ? "bg-[var(--surface)] text-[var(--violet,var(--primary))] shadow-sm"
+                : "text-[var(--ink-muted,var(--text-secondary))] hover:text-[var(--ink,var(--text))]"
                 }`}
             >
               Traced pro-rata
@@ -302,9 +312,9 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
               data-testid="method-btn-loss"
               aria-pressed={method === "loss_pro_rata"}
               onClick={() => onMethodChange("loss_pro_rata")}
-              className={`h-7 px-2.5 rounded-[3px] text-[12px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${method === "loss_pro_rata"
-                ? "bg-[var(--surface)] text-[var(--violet,var(--primary))] border border-[var(--violet-border-30,var(--border))]"
-                : "text-[var(--muted-ink,var(--text-secondary))] hover:text-[var(--ink,var(--text))] border border-transparent"
+              className={`h-7 px-2.5 rounded-[4px] text-[12px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)] ${method === "loss_pro_rata"
+                ? "bg-[var(--surface)] text-[var(--violet,var(--primary))] shadow-sm"
+                : "text-[var(--ink-muted,var(--text-secondary))] hover:text-[var(--ink,var(--text))]"
                 }`}
             >
               Loss pro-rata
@@ -317,7 +327,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
               disabled={generating}
               data-testid={`victim-report-btn-${selectedVictim.victim_id}`}
               onClick={() => void handleOpenReport(selectedVictim)}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[4px] bg-[var(--violet,var(--primary))] hover:bg-[var(--violet-hover,var(--primary))] text-white text-[13px] font-medium transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+              className="btn-glass-primary inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[var(--r-input,4px)] bg-[var(--violet,var(--primary))] hover:bg-[var(--violet-hover,var(--primary))] text-[var(--on-violet,#fff)] text-[13px] font-semibold transition-colors disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
             >
               <Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Print officer&apos;s report</span>
@@ -331,7 +341,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
         <div
           data-testid="attribution-error-banner"
           role="alert"
-          className="rounded-[6px] bg-[var(--critical-soft)] border border-[var(--critical-border)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--critical)]"
+          className="rounded-[var(--r-panel,6px)] bg-[var(--critical-tint,var(--critical-soft))] border border-[var(--critical-rule,var(--critical-border))] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--critical-text,var(--critical))]"
         >
           <span className="inline-flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -341,7 +351,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             <button
               type="button"
               onClick={onRetry}
-              className="h-7 px-2.5 rounded-[4px] border border-[var(--critical-border)] bg-[var(--surface)] text-[12px] font-medium text-[var(--ink,var(--text))]"
+              className="h-7 px-2.5 rounded-[var(--r-input,4px)] border border-[var(--critical-rule,var(--critical-border))] bg-[var(--surface)] text-[12px] font-medium text-[var(--ink,var(--text))]"
             >
               Retry
             </button>
@@ -349,95 +359,112 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
         </div>
       )}
 
-      {/* Single Callout: human-review notice + active method explanation */}
+      {/* Single Callout: human-review notice + estimate boundary + active method */}
       <div
         role="note"
-        className="rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
+        className="rounded-[var(--r-panel,6px)] border border-[var(--info-rule,var(--hairline))] bg-[var(--info-tint,var(--surface))] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
       >
         <div className="flex items-start gap-2.5 min-w-0">
           <Scale
-            className="w-4 h-4 text-[var(--violet,var(--primary))] shrink-0 mt-0.5"
+            className="w-4 h-4 text-[var(--info-text,var(--primary))] shrink-0 mt-0.5"
             aria-hidden="true"
           />
           <div className="text-[12px] leading-relaxed text-[var(--ink,var(--text))]">
             <span className="font-semibold">
               Proposed share, for investigating officer review.
             </span>{" "}
-            <span className="text-[var(--muted-ink,var(--text-secondary))]">
-              {methodExplanation}
+            <span className="text-[var(--ink-muted,var(--text-secondary))]">
+              {methodExplanation} Figures are ledger-derived estimates—not
+              bank-confirmed holds or completed refunds.
             </span>
           </div>
         </div>
       </div>
 
-      {/* Compact single-strip summary bar (hairline divided, tabular sans) */}
-      <div className="rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 divide-x divide-[var(--hairline,var(--border))]">
+      {/* Compact single-strip summary bar */}
+      <div className="rounded-[var(--r-panel,6px)] border border-[var(--hairline,var(--border))] bg-[var(--surface)] shadow-[var(--card-shadow)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[var(--hairline,var(--border))]">
         <div className="px-4 py-3 space-y-0.5">
-          <div className="text-[12px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
-            Total victim loss
+          <div className="text-[11px] font-medium text-[var(--ink-muted,var(--text-secondary))]">
+            Reported victim loss
           </div>
           <div
             data-testid="attribution-total-loss"
-            className="text-[20px] font-semibold text-[var(--ink,var(--text))] tabular-nums"
+            className="font-mono text-[20px] font-semibold text-[var(--ink,var(--text))] tabular-nums"
           >
             {formatINR(attribution.total_victim_loss)}
           </div>
+          <div className="text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
+            From supplied ledger
+          </div>
         </div>
 
         <div className="px-4 py-3 space-y-0.5">
-          <div className="text-[12px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
-            Held in bank accounts
+          <div className="text-[11px] font-medium text-[var(--ink-muted,var(--text-secondary))]">
+            Estimated funds remaining
           </div>
           <div
             data-testid="attribution-total-held"
-            className="text-[20px] font-semibold text-[var(--safe)] tabular-nums"
+            className="font-mono text-[20px] font-semibold text-[var(--violet,var(--primary))] tabular-nums"
           >
             {formatINR(attribution.total_held)}
           </div>
+          <div className="text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
+            Ledger estimate · not bank-confirmed
+          </div>
         </div>
 
         <div className="px-4 py-3 space-y-0.5">
-          <div className="text-[12px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
-            Recoverable share
+          <div className="text-[11px] font-medium text-[var(--ink-muted,var(--text-secondary))]">
+            Est. remaining share
           </div>
           <div
             data-testid="attribution-held-share"
-            className="text-[20px] font-semibold text-[var(--violet,var(--primary))] tabular-nums"
+            className="font-mono text-[20px] font-semibold text-[var(--info-text,var(--primary))] tabular-nums"
           >
-            {heldSharePct}%
+            {remainingSharePct}%
+          </div>
+          <div className="text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
+            {method === "traced" ? "Traced pro-rata" : "Loss pro-rata"} basis
           </div>
         </div>
 
         <div className="px-4 py-3 space-y-0.5">
-          <div className="text-[12px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
+          <div className="text-[11px] font-medium text-[var(--ink-muted,var(--text-secondary))]">
             Victims and unattributed
           </div>
           <div className="flex items-baseline gap-2.5">
             <span
               data-testid="attribution-victim-count"
-              className="text-[20px] font-semibold text-[var(--ink,var(--text))] tabular-nums"
+              className="font-mono text-[20px] font-semibold text-[var(--ink,var(--text))] tabular-nums"
             >
               {attribution.victims.length}
             </span>
             <span
               data-testid="attribution-unattributed"
-              className={`text-[12px] tabular-nums ${attribution.unattributed_amount > 0
+              className={`font-mono text-[12px] tabular-nums ${attribution.unattributed_amount > 0
                 ? "text-[var(--high-text,var(--high))] font-medium"
-                : "text-[var(--muted-ink,var(--text-secondary))]"
+                : "text-[var(--ink-muted,var(--text-secondary))]"
                 }`}
             >
               {formatINR(attribution.unattributed_amount)} unattributed
             </span>
           </div>
+          <div
+            data-testid="attribution-settlement-status"
+            className="inline-flex items-center gap-1 text-[11px] text-[var(--high-text,var(--ink-muted))]"
+          >
+            <Clock className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>Settlement: Not yet refunded</span>
+          </div>
         </div>
       </div>
 
-      {/* Warnings & zero-held states (tokenised, no hard-coded hex) */}
+      {/* Warnings & zero-remaining states */}
       {attribution.warnings.length > 0 && (
         <div
           data-testid="attribution-warnings"
           role="alert"
-          className="rounded-[6px] bg-[var(--high-soft)] border border-[var(--high-border)] px-4 py-3 space-y-1 text-[13px] text-[var(--high-text,var(--high))]"
+          className="rounded-[var(--r-panel,6px)] bg-[var(--high-tint,var(--high-soft))] border border-[var(--high-rule,var(--high-border))] px-4 py-3 space-y-1 text-[13px] text-[var(--high-text,var(--high))]"
         >
           <div className="flex items-center gap-2 font-semibold">
             <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -455,12 +482,12 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
         <div
           data-testid="attribution-zero-held"
           role="note"
-          className="rounded-[6px] bg-[var(--high-soft)] border border-[var(--high-border)] px-4 py-3 flex items-center gap-2.5 text-[12px] text-[var(--high-text,var(--high))]"
+          className="rounded-[var(--r-panel,6px)] bg-[var(--high-tint,var(--high-soft))] border border-[var(--high-rule,var(--high-border))] px-4 py-3 flex items-center gap-2.5 text-[12px] text-[var(--high-text,var(--high))]"
         >
           <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>
-            No held intermediary funds remain in this case (₹0 recoverable). All
-            proposed shares are ₹0.
+            No estimated intermediary funds remain in the supplied ledger (₹0
+            attributable). All proposed shares are ₹0.
           </span>
         </div>
       )}
@@ -469,10 +496,10 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
       {victims.length === 0 ? (
         <div
           data-testid="attribution-empty-victims"
-          className="rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] p-8 text-center text-[13px] text-[var(--muted-ink,var(--text-secondary))]"
+          className="rounded-[var(--r-float,6px)] border border-[var(--hairline,var(--border))] bg-[var(--surface)] p-8 text-center text-[13px] text-[var(--ink-muted,var(--text-secondary))]"
         >
           No victim accounts are recorded for this case. Open another case or
-          import a complaint ledger to calculate refund shares.
+          import a complaint ledger to calculate proposed refund shares.
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -480,34 +507,34 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
           <section
             aria-label="Victims and proposed shares"
             data-testid="victim-refunds-table"
-            className="lg:col-span-7 rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] overflow-hidden"
+            className="lg:col-span-7 rounded-[var(--r-float,6px)] border border-[var(--hairline,var(--border))] bg-[var(--surface)] shadow-[var(--card-shadow)] overflow-hidden"
           >
-            <div className="px-4 py-3 border-b border-[var(--hairline,var(--border))] flex items-center justify-between gap-2">
-              <h2 className="text-[15px] font-semibold text-[var(--ink,var(--text))]">
+            <div className="px-4 py-3 border-b border-[var(--hairline,var(--border))] bg-[var(--surface-subtle,var(--surface-muted))]/45 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[14px] font-semibold text-[var(--ink,var(--text))]">
                 Victims ({victims.length})
               </h2>
-              <span className="text-[12px] text-[var(--muted-ink,var(--text-secondary))]">
-                Select a row to inspect holding accounts and trail
+              <span className="text-[12px] text-[var(--ink-muted,var(--text-secondary))]">
+                Select a row to inspect estimated source accounts and trail
               </span>
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-[13px]">
                 <thead>
-                  <tr className="bg-[var(--paper,var(--surface-muted))] border-b border-[var(--hairline,var(--border))] text-[12px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
-                    <th scope="col" className="text-left px-4 py-2 font-medium">
+                  <tr className="bg-[var(--surface-subtle,var(--surface-muted))]/75 border-b border-[var(--hairline,var(--border))] text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted,var(--text-secondary))]">
+                    <th scope="col" className="text-left px-4 py-2.5">
                       Victim
                     </th>
-                    <th scope="col" className="text-right px-3 py-2 font-medium">
+                    <th scope="col" className="text-right px-3 py-2.5">
                       Reported loss
                     </th>
-                    <th scope="col" className="text-right px-3 py-2 font-medium">
+                    <th scope="col" className="text-right px-3 py-2.5">
                       Proposed share
                     </th>
-                    <th scope="col" className="text-right px-3 py-2 font-medium">
-                      Recovery
+                    <th scope="col" className="text-right px-3 py-2.5">
+                      Est. of loss
                     </th>
-                    <th scope="col" className="text-right px-4 py-2 font-medium">
+                    <th scope="col" className="text-right px-4 py-2.5">
                       vs {comparisonLabel}
                     </th>
                   </tr>
@@ -520,7 +547,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                       typeof altShare === "number"
                         ? v.proposed_share - altShare
                         : null;
-                    const recoveryPct = getLossRecoveryPct(v);
+                    const lossSharePct = getLossSharePct(v);
 
                     return (
                       <tr
@@ -537,59 +564,50 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                           }
                         }}
                         className={`cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--focus)] ${isSelected
-                          ? "bg-[var(--violet-hover-4,var(--selected))]"
-                          : "hover:bg-[var(--violet-hover-4,var(--surface-muted))]"
+                          ? "bg-[var(--violet-tint,var(--selected))] shadow-[inset_3px_0_0_var(--violet)]"
+                          : "hover:bg-[var(--surface-subtle,var(--surface-muted))]/65"
                           }`}
                       >
                         <td className="px-4 py-2.5 align-middle">
-                          <div className="flex items-center gap-2">
-                            <span
-                              aria-hidden="true"
-                              className={`w-1.5 h-5 rounded-full shrink-0 transition-colors ${isSelected
-                                ? "bg-[var(--violet,var(--primary))]"
-                                : "bg-transparent"
-                                }`}
-                            />
-                            <div className="min-w-0">
-                              {renderCanonicalAccount(
-                                v.victim_id,
-                                role,
-                                isViewer,
-                                isViewer ? idx : undefined
-                              )}
-                            </div>
+                          <div className="min-w-0">
+                            {renderCanonicalAccount(
+                              v.victim_id,
+                              role,
+                              isViewer,
+                              isViewer ? idx : undefined
+                            )}
                           </div>
                         </td>
 
-                        <td className="px-3 py-2.5 text-right align-middle whitespace-nowrap text-[var(--ink,var(--text))] tabular-nums">
+                        <td className="px-3 py-2.5 text-right align-middle whitespace-nowrap font-mono text-[var(--ink,var(--text))] tabular-nums">
                           {formatINR(v.loss)}
                         </td>
 
                         <td className="px-3 py-2.5 text-right align-middle whitespace-nowrap tabular-nums">
                           <span
                             data-testid={`victim-share-${v.victim_id}`}
-                            className="font-semibold text-[var(--safe)]"
+                            className="font-mono font-semibold text-[var(--violet,var(--primary))]"
                           >
                             {formatINR(v.proposed_share)}
                           </span>
-                          <div className="text-[11px] text-[var(--muted-ink,var(--text-secondary))]">
-                            {v.share_pct.toFixed(1)}% of pool
+                          <div className="text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
+                            {v.share_pct.toFixed(1)}% of pool (estimate)
                           </div>
                         </td>
 
-                        <td className="px-3 py-2.5 text-right align-middle whitespace-nowrap tabular-nums text-[var(--ink,var(--text))]">
-                          {recoveryPct.toFixed(1)}%
+                        <td className="px-3 py-2.5 text-right align-middle whitespace-nowrap font-mono tabular-nums text-[var(--ink,var(--text))]">
+                          {lossSharePct.toFixed(1)}%
                         </td>
 
                         <td className="px-4 py-2.5 text-right align-middle whitespace-nowrap tabular-nums">
                           {diff !== null ? (
                             <span
                               data-testid={`victim-diff-${v.victim_id}`}
-                              className={`inline-flex items-center justify-end gap-1 text-[12px] font-medium ${diff > 0
-                                ? "text-[var(--safe)]"
+                              className={`inline-flex items-center justify-end gap-1 font-mono text-[12px] font-medium ${diff > 0
+                                ? "text-[var(--verified-text,var(--safe))]"
                                 : diff < 0
                                   ? "text-[var(--high-text,var(--high))]"
-                                  : "text-[var(--muted-ink,var(--text-secondary))]"
+                                  : "text-[var(--ink-muted,var(--text-secondary))]"
                                 }`}
                             >
                               {diff > 0 ? (
@@ -617,7 +635,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                               </span>
                             </span>
                           ) : (
-                            <span className="text-[12px] text-[var(--muted-ink,var(--text-secondary))]">
+                            <span className="text-[12px] text-[var(--ink-muted,var(--text-secondary))]">
                               —
                             </span>
                           )}
@@ -629,49 +647,67 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
               </table>
             </div>
 
-            {/* Conservation totals footer */}
+            {/* Conservation & rounding totals footer */}
             <div
               data-testid="attribution-totals-row"
               className="px-4 py-3 border-t border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] space-y-1.5 text-[12px]"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-[var(--ink,var(--text))]">
-                  Total allocated across victims
+                  Total proposed across victims
                 </span>
-                <span className="font-semibold text-[var(--safe)] tabular-nums">
+                <span className="font-mono font-semibold text-[var(--violet,var(--primary))] tabular-nums">
                   {formatINR(victimsSum)}
                 </span>
               </div>
               {attribution.unattributed_amount > 0 && (
                 <div className="flex items-center justify-between gap-2 text-[var(--high-text,var(--high))]">
-                  <span>Unattributed pool</span>
-                  <span className="font-medium tabular-nums">
+                  <span>Unattributed portion</span>
+                  <span className="font-mono font-medium tabular-nums">
                     {formatINR(attribution.unattributed_amount)}
                   </span>
                 </div>
               )}
-              <div className="flex items-center justify-between gap-2 text-[var(--muted-ink,var(--text-secondary))]">
-                <span>Matches held bank pool total</span>
-                <span className="font-medium text-[var(--ink,var(--text))] tabular-nums">
+              <div className="flex items-center justify-between gap-2 text-[var(--ink-muted,var(--text-secondary))]">
+                <span>Whole-rupee rounding delta</span>
+                <span
+                  data-testid="attribution-rounding-delta"
+                  className="font-mono font-medium text-[var(--ink,var(--text))] tabular-nums"
+                >
+                  {roundingDelta === 0
+                    ? "₹0 (exact)"
+                    : roundingDelta > 0
+                      ? `+${formatINR(roundingDelta)}`
+                      : `-${formatINR(Math.abs(roundingDelta))}`}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--hairline,var(--border))] text-[var(--ink-muted,var(--text-secondary))]">
+                <span>Estimated remaining pool total (ledger)</span>
+                <span className="font-mono font-semibold text-[var(--ink,var(--text))] tabular-nums">
                   {formatINR(attribution.total_held)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
+                <span>Refund settlement status</span>
+                <span className="font-medium text-[var(--high-text,var(--high))]">
+                  Not yet refunded — awaiting bank hold &amp; release order
                 </span>
               </div>
             </div>
           </section>
 
-          {/* RIGHT: Sticky detail inspector (Summary, Holding Accounts, Traced Paths, Audit) */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-4 rounded-[6px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] divide-y divide-[var(--hairline,var(--border))]">
+          {/* RIGHT: Sticky detail inspector */}
+          <aside className="lg:col-span-5 lg:sticky lg:top-4 rounded-[var(--r-float,6px)] border border-[var(--hairline,var(--border))] bg-[var(--surface)] shadow-[var(--card-shadow)] divide-y divide-[var(--hairline,var(--border))]">
             {selectedVictim && (
               <>
-                {/* Selected victim summary & holding accounts */}
                 <section
-                  aria-label="Custody holding accounts and officer report"
+                  aria-label="Estimated source accounts and officer report"
                   data-testid="victim-report-summary-panel"
                   className="p-4 space-y-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="space-y-0.5 min-w-0">
-                      <div className="text-[11px] font-medium text-[var(--muted-ink,var(--text-secondary))]">
+                      <div className="text-[11px] font-medium text-[var(--ink-muted,var(--text-secondary))]">
                         Selected victim
                       </div>
                       <div>
@@ -684,47 +720,58 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <div className="text-[11px] text-[var(--muted-ink,var(--text-secondary))]">
+                      <div className="text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
                         Proposed share
                       </div>
-                      <div className="text-[18px] font-semibold text-[var(--safe)] tabular-nums">
+                      <div className="font-mono text-[18px] font-semibold text-[var(--violet,var(--primary))] tabular-nums">
                         {formatINR(selectedVictim.proposed_share)}
                       </div>
                     </div>
                   </div>
 
-                  {/* Recovery progress bar */}
+                  {/* Estimated loss share progress bar */}
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-[12px] text-[var(--muted-ink,var(--text-secondary))]">
+                    <div className="flex items-center justify-between text-[12px] text-[var(--ink-muted,var(--text-secondary))]">
                       <span>
-                        {getLossRecoveryPct(selectedVictim).toFixed(1)}% of{" "}
-                        {formatINR(selectedVictim.loss)} loss
+                        {getLossSharePct(selectedVictim).toFixed(1)}% of{" "}
+                        {formatINR(selectedVictim.loss)} reported loss
                       </span>
                       <span>
-                        {selectedVictim.share_pct.toFixed(1)}% of held pool
+                        {selectedVictim.share_pct.toFixed(1)}% of est. pool
                       </span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-[var(--paper,var(--surface-muted))] overflow-hidden">
+                    <div className="h-1.5 w-full rounded-full bg-[var(--surface-subtle,var(--surface-muted))] overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[var(--violet,var(--primary))]"
                         style={{
                           width: `${Math.min(
                             100,
-                            Math.max(0, getLossRecoveryPct(selectedVictim))
+                            Math.max(0, getLossSharePct(selectedVictim))
                           )}%`,
                         }}
                       />
                     </div>
                   </div>
 
-                  {/* Holding accounts list */}
+                  {/* Settlement status separation */}
+                  <div className="flex items-center justify-between gap-2 rounded-[var(--r-input,4px)] border border-[var(--gate-rule,var(--hairline))] bg-[var(--gate-tint,var(--paper))] px-3 py-2 text-[12px]">
+                    <span className="text-[var(--ink-muted,var(--text-secondary))]">
+                      Settlement status
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-medium text-[var(--gate-text,var(--high-text))]">
+                      <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Proposal only · not yet refunded</span>
+                    </span>
+                  </div>
+
+                  {/* Estimated remaining balance by intermediary account */}
                   <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <h3 className="text-[13px] font-semibold text-[var(--ink,var(--text))]">
-                        Holding accounts (
+                        Estimated remaining by account (
                         {selectedVictim.holding_accounts.length})
                       </h3>
-                      <span className="text-[11px] text-[var(--muted-ink,var(--text-secondary))]">
+                      <span className="text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
                         {method === "traced"
                           ? "Traced pro-rata"
                           : "Loss pro-rata"}
@@ -732,8 +779,9 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                     </div>
 
                     {selectedVictim.holding_accounts.length === 0 ? (
-                      <p className="text-[12px] text-[var(--muted-ink,var(--text-secondary))] py-1">
-                        No held balances attributed to this victim.
+                      <p className="text-[12px] text-[var(--ink-muted,var(--text-secondary))] py-1">
+                        No estimated remaining balances attributed to this
+                        victim.
                       </p>
                     ) : (
                       <ul className="divide-y divide-[var(--hairline,var(--border))] border-t border-b border-[var(--hairline,var(--border))]">
@@ -749,13 +797,17 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                                 isViewer
                               )}
                             </div>
-                            <span className="font-medium text-[var(--ink,var(--text))] tabular-nums whitespace-nowrap shrink-0">
+                            <span className="font-mono font-medium text-[var(--ink,var(--text))] tabular-nums whitespace-nowrap shrink-0">
                               {formatINR(h.amount)}
                             </span>
                           </li>
                         ))}
                       </ul>
                     )}
+                    <p className="text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
+                      Ledger-derived balance attribution; confirm actual bank
+                      holds separately in Freeze requests.
+                    </p>
                   </div>
                 </section>
 
@@ -767,25 +819,25 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-[13px] font-semibold text-[var(--ink,var(--text))]">
-                      Trail to holding accounts
+                      Traced trail to remaining accounts
                     </h3>
-                    <span className="text-[12px] text-[var(--muted-ink,var(--text-secondary))] tabular-nums">
+                    <span className="font-mono text-[12px] text-[var(--ink-muted,var(--text-secondary))] tabular-nums">
                       {selectedVictim.paths.length}{" "}
                       {selectedVictim.paths.length === 1 ? "path" : "paths"}
                     </span>
                   </div>
 
                   {selectedVictim.paths.length === 0 ? (
-                    <p className="text-[12px] text-[var(--muted-ink,var(--text-secondary))]">
-                      No held fund trail paths recorded for this victim under
-                      the selected method.
+                    <p className="text-[12px] text-[var(--ink-muted,var(--text-secondary))]">
+                      No traced fund trail paths to remaining balances recorded
+                      for this victim under the selected method.
                     </p>
                   ) : (
                     <div className="space-y-3">
                       {selectedVictim.paths.map((path, pIdx) => (
                         <div
                           key={pIdx}
-                          className="rounded-[4px] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] p-3 space-y-2.5"
+                          className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] p-3 space-y-2.5"
                         >
                           <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-mono text-[var(--ink,var(--text))]">
                             {path.map((node, nIdx) => (
@@ -795,7 +847,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                                 </span>
                                 {nIdx < path.length - 1 && (
                                   <ArrowRight
-                                    className="w-3 h-3 text-[var(--muted-ink,var(--text-secondary))]"
+                                    className="w-3 h-3 text-[var(--ink-muted,var(--text-secondary))]"
                                     aria-hidden="true"
                                   />
                                 )}
@@ -826,18 +878,18 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                                   </span>
                                   {matchedSteps.length > 0 ? (
                                     <span className="inline-flex items-center gap-2 tabular-nums">
-                                      <span className="text-[var(--muted-ink,var(--text-secondary))]">
+                                      <span className="text-[var(--ink-muted,var(--text-secondary))]">
                                         {primaryStep.channel}, incident time{" "}
                                         {formatIstTimestamp(
                                           primaryStep.timestamp
                                         )}
                                       </span>
-                                      <span className="font-medium text-[var(--ink,var(--text))]">
+                                      <span className="font-mono font-medium text-[var(--ink,var(--text))]">
                                         {formatINR(hopTotal)}
                                       </span>
                                     </span>
                                   ) : (
-                                    <span className="text-[var(--muted-ink,var(--text-secondary))]">
+                                    <span className="text-[var(--ink-muted,var(--text-secondary))]">
                                       Traced hop
                                     </span>
                                   )}
@@ -854,7 +906,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                 {/* Evidence hash & audit notice */}
                 <div className="p-4 space-y-2.5 text-[12px]">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[var(--muted-ink,var(--text-secondary))]">
+                    <span className="font-medium text-[var(--ink-muted,var(--text-secondary))]">
                       Evidence hash (SHA-256)
                     </span>
                     {activeEvidenceHash ? (
@@ -872,13 +924,13 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                         />
                       )
                     ) : (
-                      <span className="text-[var(--muted-ink,var(--text-secondary))]">
+                      <span className="text-[var(--ink-muted,var(--text-secondary))]">
                         Generated on report print
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 text-[var(--safe)]">
+                  <div className="flex items-center gap-2 text-[var(--verified-text,var(--safe))]">
                     <ShieldCheck
                       className="w-4 h-4 shrink-0"
                       aria-hidden="true"
@@ -894,7 +946,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
         </div>
       )}
 
-      {/* Officer Report Modal (solid 10px surface, opacity-only scrim, sticky footer) */}
+      {/* Officer Report Modal */}
       {reportVictim && (
         <div
           data-testid="victim-officer-report-modal"
@@ -906,7 +958,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl rounded-[10px] border border-[var(--hairline,var(--border))] bg-[var(--surface)] shadow-xl max-h-[86vh] flex flex-col overflow-hidden print:bg-white print:text-black print:shadow-none print:border-0"
+            className="w-full max-w-2xl rounded-[var(--r-float,10px)] border border-[var(--hairline,var(--border))] bg-[var(--surface)] shadow-xl max-h-[86vh] flex flex-col overflow-hidden print:bg-white print:text-black print:shadow-none print:border-0"
           >
             {/* Modal Header */}
             <div className="px-5 py-4 border-b border-[var(--hairline,var(--border))] flex items-start justify-between gap-4 shrink-0">
@@ -915,43 +967,46 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                 <h2 className="text-[15px] font-semibold text-[var(--ink,var(--text))] pt-1">
                   Investigating officer refund attribution report
                 </h2>
-                <p className="text-[12px] text-[var(--muted-ink,var(--text-secondary))] flex items-center gap-1.5">
+                <p className="text-[12px] text-[var(--ink-muted,var(--text-secondary))] flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>Proposed share, for investigating officer review</span>
+                  <span>
+                    Proposed share, for investigating officer review — not a
+                    bank-confirmed hold or completed refund
+                  </span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setReportVictim(null)}
                 aria-label="Close officer report"
-                className="h-8 w-8 inline-flex items-center justify-center rounded-[4px] text-[var(--muted-ink,var(--text-secondary))] hover:text-[var(--ink,var(--text))] hover:bg-[var(--violet-hover-4,var(--surface-muted))] transition-colors print:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
+                className="h-8 w-8 inline-flex items-center justify-center rounded-[var(--r-input,4px)] text-[var(--ink-muted,var(--text-secondary))] hover:text-[var(--ink,var(--text))] hover:bg-[var(--surface-subtle,var(--surface-muted))] transition-colors print:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Scrollable Body */}
-            <div className="p-5 space-y-5 overflow-y-auto flex-1 text-[13px]">
+            <div className="p-5 space-y-5 overflow-y-auto min-h-0 flex-1 text-[13px]">
               {/* Metadata grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[12px]">
-                <div className="rounded-[4px] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-0.5">
-                  <div className="text-[var(--muted-ink,var(--text-secondary))]">
+                <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-0.5">
+                  <div className="text-[var(--ink-muted,var(--text-secondary))]">
                     Case ID
                   </div>
                   <div className="font-mono text-[var(--ink,var(--text))] break-all">
                     {attribution.case_id}
                   </div>
                 </div>
-                <div className="rounded-[4px] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-0.5">
-                  <div className="text-[var(--muted-ink,var(--text-secondary))]">
+                <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-0.5">
+                  <div className="text-[var(--ink-muted,var(--text-secondary))]">
                     Attribution method
                   </div>
                   <div className="font-medium text-[var(--violet,var(--primary))]">
                     {method === "traced" ? "Traced pro-rata" : "Loss pro-rata"}
                   </div>
                 </div>
-                <div className="rounded-[4px] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-0.5">
-                  <div className="text-[var(--muted-ink,var(--text-secondary))]">
+                <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-0.5">
+                  <div className="text-[var(--ink-muted,var(--text-secondary))]">
                     Victim account
                   </div>
                   <div>
@@ -962,11 +1017,14 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                     )}
                   </div>
                 </div>
-                <div className="rounded-[4px] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-0.5">
-                  <div className="text-[var(--muted-ink,var(--text-secondary))]">
-                    Logged at
+                <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-0.5">
+                  <div className="text-[var(--ink-muted,var(--text-secondary))]">
+                    Settlement status &amp; logged time
                   </div>
-                  <div className="text-[var(--ink,var(--text))] tabular-nums">
+                  <div className="font-medium text-[var(--high-text,var(--high))]">
+                    Not yet refunded (proposal)
+                  </div>
+                  <div className="text-[11px] text-[var(--ink-muted,var(--text-secondary))] tabular-nums">
                     {formatIstTimestamp(
                       reportMeta?.generated_at ?? new Date().toISOString()
                     )}
@@ -976,44 +1034,44 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
 
               {/* Financial summary */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[12px]">
-                <div className="rounded-[4px] border border-[var(--hairline,var(--border))] px-3 py-2.5 space-y-0.5">
-                  <div className="text-[var(--muted-ink,var(--text-secondary))]">
-                    Victim loss
+                <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] px-3 py-2.5 space-y-0.5">
+                  <div className="text-[var(--ink-muted,var(--text-secondary))]">
+                    Reported victim loss
                   </div>
-                  <div className="text-[15px] font-semibold text-[var(--ink,var(--text))] tabular-nums">
+                  <div className="font-mono text-[15px] font-semibold text-[var(--ink,var(--text))] tabular-nums">
                     {formatINR(reportVictim.loss)}
                   </div>
                 </div>
-                <div className="rounded-[4px] border border-[var(--hairline,var(--border))] px-3 py-2.5 space-y-0.5">
-                  <div className="text-[var(--muted-ink,var(--text-secondary))]">
-                    Proposed share
+                <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] px-3 py-2.5 space-y-0.5">
+                  <div className="text-[var(--ink-muted,var(--text-secondary))]">
+                    Proposed share (estimate)
                   </div>
-                  <div className="text-[15px] font-semibold text-[var(--safe)] tabular-nums">
+                  <div className="font-mono text-[15px] font-semibold text-[var(--violet,var(--primary))] tabular-nums">
                     {formatINR(reportVictim.proposed_share)}
                   </div>
                 </div>
-                <div className="rounded-[4px] border border-[var(--hairline,var(--border))] px-3 py-2.5 space-y-0.5 tabular-nums">
-                  <div className="text-[var(--muted-ink,var(--text-secondary))]">
-                    Recovery ratios
+                <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] px-3 py-2.5 space-y-0.5 tabular-nums">
+                  <div className="text-[var(--ink-muted,var(--text-secondary))]">
+                    Estimated share ratios
                   </div>
                   <div className="font-medium text-[var(--violet,var(--primary))]">
-                    {reportVictim.share_pct.toFixed(2)}% of held pool
+                    {reportVictim.share_pct.toFixed(2)}% of est. pool
                   </div>
                   <div className="text-[var(--ink,var(--text))]">
-                    {getLossRecoveryPct(reportVictim).toFixed(2)}% of loss
+                    {getLossSharePct(reportVictim).toFixed(2)}% of reported loss
                   </div>
                 </div>
               </div>
 
-              {/* Holding accounts */}
+              {/* Estimated remaining by account */}
               <div className="space-y-2">
                 <h3 className="text-[13px] font-semibold text-[var(--ink,var(--text))]">
-                  Holding accounts
+                  Estimated remaining by account (ledger-derived)
                 </h3>
-                <div className="rounded-[4px] border border-[var(--hairline,var(--border))] divide-y divide-[var(--hairline,var(--border))]">
+                <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] divide-y divide-[var(--hairline,var(--border))]">
                   {reportVictim.holding_accounts.length === 0 ? (
-                    <div className="px-3 py-2.5 text-[12px] text-[var(--muted-ink,var(--text-secondary))]">
-                      No held balances
+                    <div className="px-3 py-2.5 text-[12px] text-[var(--ink-muted,var(--text-secondary))]">
+                      No estimated remaining balances
                     </div>
                   ) : (
                     reportVictim.holding_accounts.map((h, i) => (
@@ -1022,7 +1080,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                         className="px-3 py-2 flex items-center justify-between gap-2 text-[12px]"
                       >
                         {renderCanonicalAccount(h.account_id, role, isViewer)}
-                        <span className="font-medium text-[var(--ink,var(--text))] tabular-nums">
+                        <span className="font-mono font-medium text-[var(--ink,var(--text))] tabular-nums">
                           {formatINR(h.amount)}
                         </span>
                       </div>
@@ -1036,9 +1094,9 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                 <h3 className="text-[13px] font-semibold text-[var(--ink,var(--text))]">
                   Traced trail
                 </h3>
-                <div className="rounded-[4px] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-1.5 font-mono text-[12px] text-[var(--ink,var(--text))]">
+                <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] bg-[var(--paper,var(--surface-muted))] px-3 py-2.5 space-y-1.5 font-mono text-[12px] text-[var(--ink,var(--text))]">
                   {reportVictim.paths.length === 0 ? (
-                    <span className="font-sans text-[var(--muted-ink,var(--text-secondary))]">
+                    <span className="font-sans text-[var(--ink-muted,var(--text-secondary))]">
                       No direct paths
                     </span>
                   ) : (
@@ -1050,8 +1108,8 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
               </div>
 
               {/* Evidence hash */}
-              <div className="rounded-[4px] border border-[var(--hairline,var(--border))] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
-                <span className="text-[var(--muted-ink,var(--text-secondary))]">
+              <div className="rounded-[var(--r-input,4px)] border border-[var(--hairline,var(--border))] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <span className="text-[var(--ink-muted,var(--text-secondary))]">
                   Evidence hash (SHA-256)
                 </span>
                 {activeEvidenceHash ? (
@@ -1069,7 +1127,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                     />
                   )
                 ) : (
-                  <span className="text-[var(--muted-ink,var(--text-secondary))]">
+                  <span className="text-[var(--ink-muted,var(--text-secondary))]">
                     Pending audit record
                   </span>
                 )}
@@ -1077,15 +1135,15 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
             </div>
 
             {/* Sticky Footer */}
-            <div className="sticky bottom-0 px-5 py-3.5 border-t border-[var(--hairline,var(--border))] bg-[var(--surface)] flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
+            <div className="px-5 py-3.5 border-t border-[var(--hairline,var(--border))] bg-[var(--surface)] flex flex-wrap items-center justify-between gap-3 shrink-0 print:hidden">
               <div className="flex flex-wrap items-center gap-2.5">
-                <div className="inline-flex h-8 items-center rounded-[4px] bg-[var(--paper,var(--surface-muted))] border border-[var(--hairline,var(--border))] p-0.5 text-[12px]">
+                <div className="inline-flex h-8 items-center rounded-[var(--r-input,4px)] bg-[var(--surface-subtle,var(--surface-muted))] border border-[var(--hairline,var(--border))] p-0.5 text-[12px]">
                   <button
                     type="button"
                     onClick={() => setConsolidatedReport(false)}
-                    className={`h-7 px-2.5 rounded-[3px] font-medium transition-colors ${!consolidatedReport
-                      ? "bg-[var(--surface)] text-[var(--violet,var(--primary))] border border-[var(--violet-border-30,var(--border))]"
-                      : "text-[var(--muted-ink,var(--text-secondary))] border border-transparent"
+                    className={`h-7 px-2.5 rounded-[4px] font-medium transition-colors ${!consolidatedReport
+                      ? "bg-[var(--surface)] text-[var(--violet,var(--primary))] shadow-sm"
+                      : "text-[var(--ink-muted,var(--text-secondary))]"
                       }`}
                   >
                     This victim PDF
@@ -1094,9 +1152,9 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                     type="button"
                     data-testid="victim-report-consolidated-toggle"
                     onClick={() => setConsolidatedReport(true)}
-                    className={`h-7 px-2.5 rounded-[3px] font-medium transition-colors ${consolidatedReport
-                      ? "bg-[var(--surface)] text-[var(--violet,var(--primary))] border border-[var(--violet-border-30,var(--border))]"
-                      : "text-[var(--muted-ink,var(--text-secondary))] border border-transparent"
+                    className={`h-7 px-2.5 rounded-[4px] font-medium transition-colors ${consolidatedReport
+                      ? "bg-[var(--surface)] text-[var(--violet,var(--primary))] shadow-sm"
+                      : "text-[var(--ink-muted,var(--text-secondary))]"
                       }`}
                   >
                     Consolidated case PDF
@@ -1123,7 +1181,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setReportVictim(null)}
-                className="h-8 px-3.5 rounded-[4px] border border-[var(--hairline-strong,var(--border))] bg-[var(--surface)] text-[13px] font-medium text-[var(--ink,var(--text))] hover:bg-[var(--violet-hover-4,var(--surface-muted))] transition-colors"
+                className="h-8 px-3.5 rounded-[var(--r-input,4px)] border border-[var(--hairline-strong,var(--border))] bg-[var(--surface)] text-[13px] font-medium text-[var(--ink,var(--text))] hover:border-[var(--violet,var(--primary))] transition-colors"
               >
                 Close
               </button>

@@ -1,5 +1,7 @@
 # Docker Compose for Kautilya on-premise services (CPU Only)
-version: "3.9"
+# Supported entry point: authenticated FastAPI backend + React 18 frontend.
+# The legacy streamlit_fallback service has been retired because it bypassed
+# Maker-Checker API authentication and imported a removed module.
 
 services:
   # 1. FastAPI Backend Core Engine
@@ -9,55 +11,59 @@ services:
       dockerfile: docker/Dockerfile.backend
     container_name: kautilya_backend
     ports:
-      - "8000:8000"
+      - "${KAUTILYA_BIND_HOST:-127.0.0.1}:8000:8000"
     environment:
       - PYTHONUNBUFFERED=1
       - KAUTILYA_TOTP_KEY=${KAUTILYA_TOTP_KEY:-}
       - KAUTILYA_JWT_SECRET=${KAUTILYA_JWT_SECRET:-}
+      - KAUTILYA_AUTH_DIR=/app/auth
       - KAUTILYA_AUTH_DB=/app/auth/kautilya_auth.sqlite3
+      - KAUTILYA_STATE_DB=/app/auth/kautilya_state.sqlite3
+      - KAUTILYA_FREEZE_DB=/app/auth/kautilya_freeze_requests.sqlite3
+      - KAUTILYA_CERT_DIR=/app/certs
     volumes:
       - ./data:/app/data
-      - ./backend/models:/app/models
+      - ./backend/models:/app/backend/models
       - ./auth_data:/app/auth
+      - ./certs:/app/certs
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
     restart: unless-stopped
 
   # 2. Production React 18 Frontend (nginx serving built bundle on :8080, proxies /api -> backend:8000;
-  #    for local Vite dev hot-reload run `npm run dev` on port 5173)
+  #    for local Vite dev hot-reload run `.\scripts\demo.ps1` or `npm run dev` on port 5173)
   frontend:
     build:
       context: .
       dockerfile: docker/Dockerfile.frontend
     container_name: kautilya_frontend
     ports:
-      - "8080:80"
+      - "${KAUTILYA_BIND_HOST:-127.0.0.1}:8080:80"
     depends_on:
-      - backend
-    restart: unless-stopped
-
-  # 3. Forensic Fallback Dashboard (Streamlit)
-  streamlit:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.streamlit
-    container_name: kautilya_dashboard
-    ports:
-      - "8501:8501"
-    environment:
-      - STREAMLIT_SERVER_PORT=8501
-      - STREAMLIT_SERVER_ADDRESS=0.0.0.0
-    depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
   # ============================================================================
-  # OPTIONAL SERVICE (Enable on Dec 18 for on-premise LLM inference)
-  # Uncomment the block below once Ollama / local Mistral-7B weights are mounted.
+  # OPTIONAL LOCAL-ONLY LLM SERVICE (Not active until Ollama integration is enabled)
+  # Configure OLLAMA_HOST and OLLAMA_MODEL consistently with backend/kautilya/config.py
+  # and keep the port bound to 127.0.0.1 behind the authenticated backend.
   # ============================================================================
   # ollama:
   #   image: ollama/ollama:latest
   #   container_name: kautilya_ollama
   #   ports:
-  #     - "11434:11434"
+  #     - "127.0.0.1:11434:11434"
   #   volumes:
   #     - ./ollama_models:/root/.ollama
   #   restart: unless-stopped

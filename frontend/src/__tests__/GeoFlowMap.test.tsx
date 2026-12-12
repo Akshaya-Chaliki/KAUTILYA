@@ -124,7 +124,7 @@ const MOCK_PRESETS: CasePresetSummary[] = [
 
 describe("Screen 2B — GeoFlowMap (India Inter-State + Global Exit Corridors)", () => {
   it("renders India vector map, switches to Global TopoJSON map, and triggers callbacks", async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onInspectAccount = vi.fn();
     const onGoToFreeze = vi.fn();
     const onLoadPreset = vi.fn();
@@ -143,6 +143,8 @@ describe("Screen 2B — GeoFlowMap (India Inter-State + Global Exit Corridors)",
     );
 
     expect(screen.getByTestId("geo-flow-page")).toBeInTheDocument();
+    expect(screen.getByText(/Location unknown: this ledger/)).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: "Show illustrative geography" }));
     expect(screen.getByTestId("india-geo-svg")).toBeInTheDocument();
     expect(screen.getByTestId("geo-jurisdiction-card")).toHaveTextContent(
       "Maharashtra"

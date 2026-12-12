@@ -114,17 +114,12 @@ export const RiskPill: React.FC<RiskPillProps> = ({
     "bg-[var(--verified-tint)] text-[var(--verified-text)] border-[var(--verified-rule)]";
   let Icon = CheckCircle2;
 
-  if (score >= 85) {
-    word = "Critical";
+  if (score >= 50) {
+    word = "High";
     styleClass =
       "bg-[var(--critical-tint)] text-[var(--critical-text)] border-[var(--critical-rule)]";
     Icon = ShieldAlert;
-  } else if (score >= 50) {
-    word = "High";
-    styleClass =
-      "bg-[var(--high-tint)] text-[var(--high-text)] border-[var(--high-rule)]";
-    Icon = AlertTriangle;
-  } else if (score >= 25) {
+  } else if (score >= 30) {
     word = "Medium";
     styleClass =
       "bg-[var(--gate-tint)] text-[var(--gate-text)] border-[var(--gate-rule)]";
@@ -312,11 +307,12 @@ export const StatusStepList: React.FC<{
     <ol
       className={
         orientation === "horizontal"
-          ? "grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+          ? `grid grid-cols-1 gap-2 sm:grid-cols-2 ${steps.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"}`
           : "space-y-2.5"
       }
     >
       {steps.map((step, idx) => {
+        const cleanTitle = step.title.replace(/^\d+\.\s*/, "");
         let dotClass =
           "border-[var(--hairline-strong)] bg-[var(--surface)] text-[var(--ink-muted)]";
         let Icon = Clock;
@@ -348,7 +344,7 @@ export const StatusStepList: React.FC<{
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-medium text-[var(--ink)]">
-                  {idx + 1}. {step.title}
+                  {idx + 1}. {cleanTitle}
                 </span>
                 {step.timestamp && (
                   <span className="text-[11px] tabular-nums text-[var(--ink-muted)]">

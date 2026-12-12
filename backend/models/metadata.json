@@ -1,5 +1,9 @@
 {
   "version": "1.0.0",
+  "artifact_role": "synthetic_research_comparison",
+  "deployed_in_api": false,
+  "feature_schema": "behaviour-v2-label-independent",
+  "validation_scope": "synthetic research; not deployed API score",
   "features": [
     "inflow",
     "outflow",
@@ -20,15 +24,42 @@
     "beta": 0.35,
     "gamma": 0.65
   },
-  "flag_threshold": 52.0,
+  "flag_threshold": 55.0,
   "fitted_logistic_weights": {
-    "bias": -3.0264,
-    "w_ptr": 5.217,
-    "w_speed": 3.6896,
-    "w_fan_in": -2.8533,
-    "w_new_cp": 3.7699
+    "bias": -2.8731,
+    "w_ptr": 8.0928,
+    "w_speed": 2.3805,
+    "w_fan_in": -3.6476,
+    "w_new_cp": 0.0
   },
-  "precision": 0.9821,
+  "precision": 0.9714,
   "recall": 1.0,
-  "f1": 0.9908
+  "f1": 0.9846,
+  "research_comparison_note": "Precision (0.9714), recall (1.0), and F1 (0.9846) above are previously recorded synthetic-split results for the offline research blend (alpha=0.0, beta=0.35, gamma=0.65) at threshold 55.0. They are NOT live-system accuracy and do NOT evaluate the deployed API scorer.",
+  "deployed_api_baseline": {
+    "model_id": "logistic-behaviour-v2",
+    "deployed_in_api": true,
+    "pipeline_flag": "use_ml=False (default)",
+    "feature_schema": "behaviour-v2-logistic-4f",
+    "features": [
+      "ptr",
+      "speed",
+      "fan_in",
+      "new_counterparty"
+    ],
+    "weights": {
+      "bias": -4.0,
+      "w_ptr": 3.2,
+      "w_speed": 2.5,
+      "w_fan_in": 1.1,
+      "w_new_cp": 1.8
+    },
+    "default_flag_threshold": 50.0,
+    "default_medium_threshold": 30.0,
+    "risk_policy_version": "2026-12-11-v1",
+    "is_calibrated_probability": false,
+    "model_hash_source": "kautilya.scoring.logistic_core.compute_model_version_hash()",
+    "metrics_artifact": "deployed_eval_metrics.json",
+    "evaluation_status": "not_yet_measured_at_api_threshold"
+  }
 }
