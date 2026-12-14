@@ -6,7 +6,7 @@ import {
   Loader2,
   Sparkles,
 } from "lucide-react";
-import { confirmBankHold, extractApiError } from "../../api/client";
+import { apiHttp, confirmBankHold, extractApiError } from "../../api/client";
 import type { FreezeRequestItem } from "../../api/types";
 import { formatINR } from "../../utils/format";
 import { emitToast } from "../common/Toast";
@@ -43,6 +43,21 @@ export function BankConfirmationForm({
   );
   const hasPositiveAmount = totalConfirmed > 0;
   const trimmedRef = reference.trim();
+  const demo = ["smtp", "mixed"].includes(request.dispatch_channel ?? "");
+  async function importReplies() {
+    setBusy(true);
+    setError("");
+    try {
+      const {data} = await apiHttp.post("/freeze-requests/" + encodeURIComponent(request.id) + "/bank-review");
+      setReference(data.reference);
+      setConfirmedOn(data.date);
+      setAmounts(Object.fromEntries(request.target_accounts.map(t =>
+        [t.account_id, String(data.amounts[t.account_id] ?? 0)])));
+      const bytes = Uint8Array.from(atob(data.pdf), c => c.charCodeAt(0));
+      setFile(new File([bytes], "Bank-responses.pdf", {type: "application/pdf"}));
+    } catch(e) { setError(extractApiError(e)); }
+    finally { setBusy(false); }
+  }
 
   const handleAutoFillRequested = () => {
     setAmounts(
@@ -142,7 +157,7 @@ export function BankConfirmationForm({
             <span>Record bank confirmation</span>
           </h3>
           <p className="text-[12px] text-[var(--ink-muted)] leading-relaxed">
-            Dispatched to local outbox, bank confirmation pending. Enter
+            Review each bank response before recording a hold. Enter
             confirmed amounts per account (including zero where nothing was
             held) and attach the bank acknowledgment PDF to activate holds.
           </p>
@@ -153,6 +168,11 @@ export function BankConfirmationForm({
         </span>
       </div>
 
+      {demo && <div className="space-y-2">
+        <button type="button" className="k-btn-primary" disabled={busy} onClick={importReplies}>Load bank amounts and PDF</button>
+        <p>Review the imported responses. Local outbox accounts start at zero and need separate evidence for any positive hold.</p>
+        {file && <strong>Attached · {file.name}</strong>}
+      </div>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="block space-y-1">
           <span className="text-[11px] font-medium text-[var(--ink-muted)]">

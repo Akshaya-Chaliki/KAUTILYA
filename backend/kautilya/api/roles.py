@@ -54,6 +54,12 @@ def require_csrf(
     return user
 
 
+def require_case_writer(user: AuthenticatedUser = Depends(require_csrf)) -> AuthenticatedUser:
+    if Role(user.role) not in (Role.INVESTIGATOR, Role.SUPERVISOR):
+        raise HTTPException(403, "Read-only accounts cannot create or edit cases")
+    return user
+
+
 def require_supervisor(
     user: AuthenticatedUser = Depends(require_csrf),
 ) -> AuthenticatedUser:

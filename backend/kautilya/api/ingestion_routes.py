@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException
 
-from kautilya.api.roles import Role, get_current_user, mask_account, mask_phone, require_csrf
+from kautilya.api.roles import Role, get_current_user, mask_account, mask_phone, require_csrf, require_case_writer
 from kautilya.auth.service import AuthenticatedUser
 
 from kautilya.api.schemas import (
@@ -333,6 +333,7 @@ def _build_upload_response(
 def _ingest_payload(
     req: CustomUploadRequest,
     register_case_fn: Callable[..., Dict[str, Any]],
+    *, archive: bool = True,
 ) -> CustomUploadResponse:
     parse_errors: List[IngestionErrorOut] = []
     txns: List[Transaction] = []
@@ -482,6 +483,8 @@ def _ingest_payload(
         invalid_account_types=invalid_account_types,
     )
 
+    if not archive:
+        return response
     originals: Dict[str, bytes] = {}
     for name, value in (
         ("complaint.txt", req.complaint_text),
@@ -591,7 +594,7 @@ def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str,
     @router.post("/cases/presets/{preset_id}/load", response_model=CustomUploadResponse)
     def load_preset_case(
         preset_id: str,
-        user: AuthenticatedUser = Depends(require_csrf),
+        user: AuthenticatedUser = Depends(require_case_writer),
     ) -> CustomUploadResponse:
         files = _get_preset_files_raw(preset_id)
         req = CustomUploadRequest(
@@ -608,7 +611,7 @@ def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str,
     @router.post("/cases/upload", response_model=CustomUploadResponse)
     def upload_custom_case(
         req: CustomUploadRequest,
-        user: AuthenticatedUser = Depends(require_csrf),
+        user: AuthenticatedUser = Depends(require_case_writer),
     ) -> CustomUploadResponse:
         resp = _ingest_payload(req, register_case_fn)
         return _mask_upload_response(resp) if Role(user.role) == Role.VIEWER else resp
@@ -661,6 +664,8 @@ def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str,
         transactions_csv = txn_buf.getvalue()
 
         loaded_resp: Optional[CustomUploadResponse] = None
+        if req.load_immediately and Role(user.role) == Role.VIEWER:
+            raise HTTPException(403, "Read-only accounts cannot create cases")
         if req.load_immediately:
             loaded_resp = _ingest_payload(
                 CustomUploadRequest(

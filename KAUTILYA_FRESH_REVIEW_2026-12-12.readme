@@ -1,0 +1,214 @@
+# Kautilya — fresh engineering and hackathon review
+
+Date: 12 December 2026
+Mode: recommendations only. Application code was not changed for this review.
+
+## 1. Review scope and score
+
+My provisional score is 85/100 under the rubric below. This is a source-based engineering assessment, not an event result or a guaranteed prediction. A reasonable uncertainty range is 81–89 until the current UI and complete workflow are demonstrated on an unseen case.
+
+I inventoried the tracked repository (432 files) and inspected current implementation areas: frontend navigation and guidance, lazy case loading, risk components, legal references, signing workflow, backend role checks, data contracts, attribution, the LLM adapter, deployment configuration, model card and saved verification/benchmark outputs. I did not individually review every tracked file, decode binary model assets, or execute a new browser session. Old screenshots were not used. Stored test results are historical evidence, not a fresh certification of this checkout. Visual recommendations below are inferred from component structure and styling; rendered appearance still needs direct validation.
+
+| Judging category | Score | Reason |
+|---|---:|---|
+| Problem, relevance and value | 18/20 | Clear need to connect financial records, investigation and review |
+| Functional depth and coherence | 18/20 | Tracing, attribution, approvals and evidence form a useful end-to-end story |
+| Frontend clarity and usability | 16/20 | Strong structure, but competing navigation and dense detail need simplification |
+| Engineering and accountability | 18/20 | Deterministic calculations, separate review identities and integrity mechanisms |
+| Validation, differentiation and readiness | 15/20 | Limited independent evidence; remaining reliability and deployment questions |
+| Total | 85/100 | Strong prototype with a credible path above 90 |
+
+The score does not reuse an earlier rating. It weights the current evidence. More screens or a local model alone would not justify 95+. A stronger score requires reliable execution, easier comprehension and measured benefits.
+
+## 2. Strengths worth preserving
+
+- A coherent investigation chain: import records, review alerts, trace transfers, propose action, obtain separate approval and preserve evidence.
+- Victim-fund attribution and deterministic arithmetic provide an explainable core.
+- Maker/checker separation and sealed snapshots make decisions reviewable.
+- Signed letters, dispatch and bank acknowledgment are distinct workflow concepts.
+- The local-first architecture supports controlled environments once dependencies are installed.
+- The frontend has typed API contracts, lazy resources, cancellation guards, retry states and reusable visual components.
+- Legal-source metadata is visible in the detail view.
+- The model card states that the default logistic score is a priority signal rather than a calibrated fraud probability.
+
+Pitch these capabilities as one investigation story. Avoid presenting every experimental module as an equally mature product.
+
+## 3. Highest-priority improvements
+
+### P0 — prove reliability and eliminate misleading states
+
+1. Resolve QR decoding variability.
+   Evidence: backend-final-check.log records 318 passes and one QR decoder failure; reports-recheck.log records a passing isolated report suite. An isolated pass does not resolve intermittent failure.
+   Work: retain the exact failing payload, QR image, renderer/scanner versions and random seed; test multiple payload lengths and hashes; verify both PNG and PDF-rendered QR at realistic print sizes. Investigate encoding density, mask patterns, scaling and decoder behaviour before changing production encoding.
+   Done when: a reproducible regression corpus decodes consistently through the supported verification path, with a readable report ID/hash fallback. Do not remove the decode assertion merely to make CI green.
+
+2. Use the backend risk policy everywhere.
+   Evidence: forensic/primitives.tsx and ui/RiskMeter.tsx still use literal 50/30 thresholds. The backend model card permits threshold overrides. Matching defaults is not full policy consistency.
+   Work: centralise presentation classification using server risk_level or supplied RiskPolicyResponse. Include policy version in tooltips/report metadata; define a visible unavailable state rather than silently inventing bands.
+   Done when: changing thresholds on the backend updates alert cards, graph styles, pills, meters, freeze tables and reports consistently, including exact boundary scores.
+
+3. Keep interrupted work visible across cases.
+   Evidence: MakerCheckerFreezePanel.tsx's isPendingStatus recognises SUBMITTED, UNDER_REVIEW and LETTERS_SIGNED, but omits SIGNING_FAILED and APPROVED. Its cross-case filter can therefore hide unfinished signing work unless selected or history is expanded.
+   Work: create a Needs attention queue for failed/incomplete signing and dispatch, show bank-level progress and last error, and link directly to the affected request. Allow safe recovery from interrupted APPROVED states if supported by backend lease rules.
+   Done when: a restarted supervisor can find and resume every interrupted request without knowing its case ID, while self-approval and duplicate dispatch remain prevented.
+
+4. Establish one current validation record.
+   Work: run backend, frontend, build, strict type checks and managed browser tests from the same revision with isolated state. Store revision, environment, commands, durations and failure artifacts.
+   Done when: the complete record is green, or any remaining failure is explicitly visible and explained. The saved 66-test frontend result is encouraging but not proof of current browser behaviour.
+
+### P1 — make the product understandable in 30 seconds
+
+5. Show a case overview with one next action.
+   Present complaint/source status, victim loss, traced remaining, confirmed hold, evidence completeness and the responsible reviewer. Each figure needs a short definition and a link to its supporting records. Show Unknown or Not recorded when appropriate; do not use a reassuring zero for missing information.
+
+6. Simplify navigation.
+   The sidebar and InvestigationGuide both describe stages. Make one primary stage navigation and a compact context-sensitive Next step control. Put optional Nexus, geographic context and crypto experiments behind an Intelligence group or advanced mode. Preserve direct access for experienced users.
+
+7. Complete data-quality review before analysis.
+   Provide accepted/rejected/duplicate counts, source-linked errors, inferred account labels, timezone assumptions and incomplete-statement warnings. Let the officer inspect rejected rows and explicitly confirm inferred fields. Conflicting duplicate IDs require a policy beyond keeping the first row.
+
+8. Finish model evidence and documentation.
+   The current MODEL_CARD.md is a short introductory table and command; it lacks a complete evaluation narrative and ends within a code block. Add dataset provenance, actual deployed-threshold confusion matrix, false-positive examples, temporal split strategy, feature limitations, version hashes and unsupported uses. Keep research blend metrics separate from the active API baseline.
+
+## 4. Frontend design plan
+
+Aim for a calm investigation workspace with clear evidence and actions. Visual polish should make tasks easier to complete.
+
+| Screen | Recommended improvement | Acceptance criterion |
+|---|---|---|
+| Landing | One sentence describing the outcome, a short three-step illustration, one main entry action | A new viewer can explain what the product does after 15 seconds |
+| Intake | Clear choice between synthetic demo and imported records; persistent validation summary | User can identify which records were accepted and why others failed |
+| Case overview | Financial status cards and next action with an evidence link | User distinguishes remaining estimate from confirmed hold without help |
+| Alerts | Account, amount at issue, top two reasons and Inspect action; expandable technical details | User can explain the priority without reading model terminology |
+| Graph | Selected route focus, fade unrelated edges, persistent account inspector, clear legend | User can follow one victim to a holding account in under a minute |
+| Replay | Play/pause, previous/next, timestamp and transaction details | Replay changes are understandable with motion disabled |
+| Freeze review | Separate account selection, evidence review and submission; preserve note drafts | No accidental submission; users know whose approval is required |
+| Supervisor queue | Needs attention, awaiting review and completed tabs | Interrupted signing remains discoverable across cases |
+| Attribution | Loss, traced share, confirmed availability and distribution status in separate columns | Proposed allocation cannot be mistaken for a completed refund |
+| Evidence | Source files, action history and verification in distinct sections | Reviewer can find the original file behind a calculation |
+| Legal references | Plain-language source status with original-source link and applicability review | A curated summary cannot look like certified verbatim authority |
+| Copilot | Suggested questions, supported scope and source-linked answers | Unsupported questions fail clearly and leave case state unchanged |
+
+### Visual system
+
+- Use one main accent colour; reserve status colours for actual state. Do not make every panel visually urgent.
+- Use comfortable body text around 14–16px; keep 11–12px for secondary metadata. The current guide uses small descriptions, so inspect readability at normal laptop scaling.
+- Establish an 8px spacing rhythm, consistent panel padding and a small set of radii/shadows. Reduce decorative glass layers where they compete with dense financial data.
+- Keep amounts aligned with tabular numerals and consistent Indian number formatting. Show currency/unit explicitly.
+- Keep one dominant action per task area; put downloads and advanced operations in secondary menus.
+- Use text and icons with colour; keyboard focus, chart descriptions and status announcements must remain usable without colour or animation.
+- Make skeletons resemble their loaded content. Separate empty, unavailable, failed and not-yet-loaded states.
+- Validate at 1366×768, 1440×900, 1920×1080 and a narrow viewport, plus 200% zoom. Check dialogs, table overflow, focus restoration and sticky headers.
+
+### Suggested overview layout
+
+Top: case name, synthetic/imported badge, source completeness and assignee.
+Row 1: recorded loss | traced remaining | bank-confirmed hold | refund status.
+Main left: selected money trail or highest-priority leads.
+Main right: Next action, required evidence and responsible role.
+Bottom: latest case activity and source-quality issues.
+
+Show technical formulas, hashes and model metadata on demand. Keep their evidence accessible without making them the primary reading burden.
+
+### Usability evidence
+
+Ask 3–5 people unfamiliar with the interface to perform the same five tasks: open a case, explain one alert, trace a victim, submit a request, and identify whether funds are actually held. Record completion rate, time, wrong turns and terminology misunderstandings. Set a target before testing, such as at least four of five completing core tasks without guidance. Report actual results; this is a small formative study, not representative institutional validation.
+
+## 5. Financial correctness and domain boundaries
+
+The Transaction model stores integer rupees. For general bank statements, migrate consistently to minor currency units with an explicit currency field, rather than introducing floating-point money. Update parsing, APIs, database serialization, attribution rounding, UI and PDFs together.
+
+Add explicit opening balances, returns/reversals, partial records, timezone normalization and duplicate-conflict rules. Distinguish victim-attributed funds from unknown/unrelated balances. Use conservation checks as diagnostics, not proof that all source records were authentic.
+
+Keep four statuses separate: traced remaining, proposed freeze, bank-confirmed hold and verified repayment. A local outbox file is not bank delivery confirmation. A signed PDF demonstrates a signature under its configured trust root; institutional authority and evidentiary acceptance require separate assessment.
+
+Do not claim legal correctness based solely on a filename fix or a reviewer flag. Maintain the corpus against authoritative sources, record the reviewed edition, and propagate provenance through retrieval, saved citations and generated reports. Qualified review is needed for deployment-specific legal procedure.
+
+## 6. Local LLM: current state and value
+
+Current evidence: backend/kautilya/llm/base.py has a functioning TemplateDrafter and an OllamaDrafter whose draft method raises NotConfigured. Numeric-token validation exists. It can reject an unfamiliar number, but cannot detect a permitted number attached to the wrong account or an invented causal statement. Therefore it is not a sufficient factuality safeguard by itself.
+
+### Useful applications, in priority order
+
+1. Explain this account: translate deterministic features and transaction evidence into a short officer-readable explanation with clickable transaction IDs.
+2. Summarise this case: produce a chronology, remaining-fund explanation, unresolved questions and next review steps from verified case objects.
+3. Complaint intake assistance: suggest structured fields from narrative text, with source spans and explicit missing fields; require officer confirmation before committing records.
+4. Query interpretation: map natural wording into a small read-only tool schema, then execute deterministic graph queries through normal authorisation.
+5. Draft reports: assemble approved facts and reviewed references into editable prose, preserving existing supervisor/signing controls.
+6. Language assistance: translate or simplify narratives while preserving names, account IDs, amounts and source references; validate each supported language independently.
+
+Local inference can keep the model request on controlled hardware and support disconnected use after installation. Benefits depend on configuration: audit network egress, logging, cloud fallback, model access and asset downloads. Hardware and model selection should follow measurements of your actual machine; a small model can outperform a larger one operationally if it meets the task's factuality and latency requirements.
+
+### Proposed integration
+
+Authenticated request → permitted case facts and retrieved references → local model → structured draft → schema and factual validation → officer review → existing approval workflow.
+
+Use Ollama's schema-constrained outputs as an implementation mechanism; official documentation supports passing a JSON schema and validating the returned JSON. Schema validity does not guarantee factual correctness. Reference: https://docs.ollama.com/capabilities/structured-outputs (checked 12 December 2026).
+
+Validate complete claims, not only numeric tokens: account/amount associations, transaction existence, chronological ordering, calculation method and exact citation identity. Treat imported documents as untrusted data; instructions inside them must not gain tool permissions. Enforce timeouts, cancellation, concurrency limits and a deterministic fallback. Record model/template versions and review outcome with an appropriate sensitive-data retention policy.
+
+### Evaluation before calling it a feature
+
+Create a held-out set of complaints, summaries and query paraphrases. Measure field accuracy, unsupported-claim rate, citation validity, user correction time, refusal on insufficient evidence, latency and peak memory. Include adversarial document instructions, similar account identifiers and contradictory records. Compare against TemplateDrafter and the existing intent parser. Implement the model only where it measurably improves an officer task.
+
+The best hackathon example is a source-linked account explanation that helps a judge understand the money trail. Keep the monetary calculation and authorisation in deterministic code.
+
+## 7. Scale plan
+
+I interpret “scale for 100” as a 100-point evaluation. Capacity scaling is a separate engineering question.
+
+The saved benchmark covers 100,000 transactions but only 42 accounts; attribution is recorded at about 2.79 seconds. It excludes HTTP traffic, concurrency, PDF generation and peak memory. It does not establish district-scale or million-account readiness.
+
+| Stage | Engineering work | Required evidence |
+|---|---|---|
+| Reliable local demo | Reproducible setup, isolated state, complete workflow, backup | Clean validation record and restore rehearsal |
+| Small controlled pilot | Case assignments, resource limits, audit access, durable jobs | Role/case access tests and practitioner feedback |
+| Concurrent team use | Shared database, explicit revisions, transaction boundaries and object storage | Conflicting-write, restart and duplicate-job tests |
+| Larger case volumes | Incremental ingestion, indexed queries, pagination, bounded graph expansion | p50/p95 latency, peak memory and failure rates by workload |
+| Multi-organisation service | Tenant isolation, approved sharing, managed keys and retention | Independent security/privacy review and operational monitoring |
+
+Measure both transaction count and distinct accounts/edges. Use workloads with splits, merges, cycles, repeated pairs and high-degree collectors. Measure cold/warm starts and 1/5/20 concurrent users on declared hardware. Publish actual results rather than extrapolating the small benchmark.
+
+Nexus's single-process hashed matching demonstration should not be described as a deployed private federation. A local crypto watchlist should not be marketed as live blockchain tracing. Clear scope makes the technical achievements more credible.
+
+## 8. Path above 90 and toward 95+
+
+### Above 90: suggested acceptance gate
+
+- All current tests/build checks pass at one revision; QR reliability is explained and reproduced.
+- An unseen ledger reconciles correctly, including unrelated funds and missing-data warnings.
+- A novice understands the flow and the recovery-status distinctions.
+- Two different users complete submission, review, signing and acknowledgment in a browser demonstration.
+- The deployment model and research results are clearly distinguished.
+- Source links and verification are accessible from the decision being demonstrated.
+
+### Toward 95+: additional evidence
+
+- Measured task-time or error-rate improvement over a manual baseline.
+- Practitioner feedback with concrete design changes.
+- Honest evaluation of the deployed model, including false positives.
+- A compelling differentiator demonstrated reliably: provenance-aware attribution plus separate approval and evidence verification is already a strong candidate.
+- Measured scale behaviour, reproducible packaging and recovery from failure.
+- Optional local LLM assistance that beats the template/intent baseline while preserving factuality.
+
+These are conditional targets, not additive guaranteed points. A perfect score depends on the event's criteria and competing entries. I would prioritise reliability and comprehension before extra AI modules or infrastructure.
+
+## 9. Suggested implementation order
+
+1. Close QR regression and signing-queue visibility; unify risk presentation with server policy.
+2. Simplify the overview and navigation; run novice task testing.
+3. Verify intake edge cases, provenance links and the unseen-ledger demonstration.
+4. Complete active-model evaluation and the model card.
+5. Capture current browser evidence at multiple viewport sizes and record the two-role demonstration.
+6. Measure API concurrency and restore behaviour; implement deployment changes supported by those measurements.
+7. Add one validated local-model task, starting with source-linked explanations.
+
+## 10. What the judge should remember
+
+“Kautilya helps investigators follow supplied fraud-related transfers, explain whose funds remain where, obtain independent review and produce verifiable evidence.”
+
+Demonstrate that sentence with one case. Let optional intelligence modules support the story. Present the actual limits confidently and answer with evidence.
+
+## Review output
+
+This file is the only intended change from this review. It records recommendations, not completed enhancements. Existing screenshots and earlier ratings were excluded as review evidence. Repository inspection was targeted rather than an assertion that all 432 files were individually audited.

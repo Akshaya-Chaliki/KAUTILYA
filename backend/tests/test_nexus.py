@@ -80,6 +80,8 @@ def test_nexus_scan_requires_at_least_two_states():
 
 
 def test_nexus_viewer_role_masks_identifiers_and_accounts():
+    from kautilya.api.main import _cases
+    before = set(_cases)
     viewer_client = create_and_login_client(role="viewer")
     resp = viewer_client.post(
         "/nexus/scan",
@@ -88,6 +90,7 @@ def test_nexus_viewer_role_masks_identifiers_and_accounts():
     assert resp.status_code == 200
     data = resp.json()
     assert data["masked"] is True
+    assert set(_cases) == before
     assert data["shared_entities_count"] >= 1
     for m in data["matches"]:
         assert "+91-9849011223" not in m["display_value"]

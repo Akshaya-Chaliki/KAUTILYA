@@ -60,7 +60,7 @@ def flag_shell_companies(
         if a.incorporation_date:
             try:
                 inc_dt = datetime.fromisoformat(a.incorporation_date)
-                age_days = (ref_dt - inc_dt).days
+                age_days = (ref_dt.date() - inc_dt.date()).days
                 if 0 <= age_days < 90:
                     flags[aid].append(
                         f"recent_incorporation: incorporated {age_days} days before transaction activity (<90 days)"

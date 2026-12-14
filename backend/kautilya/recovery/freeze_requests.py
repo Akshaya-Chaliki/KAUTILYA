@@ -318,7 +318,7 @@ def build_immutable_case_snapshot(
     immediate = int(what_if(sim_input, target_ids, minutes_delay=0.0))
     what_if_curve: List[Dict[str, Any]] = []
     for dh in (0, 1, 2, 4, 6, 12, 24):
-        delayed = int(what_if(sim_input, target_ids, minutes_delay=float(dh * 60)))
+        delayed = immediate if dh == 0 else int(what_if(sim_input, target_ids, minutes_delay=float(dh * 60)))
         leak = max(0, immediate - delayed)
         what_if_curve.append(
             {

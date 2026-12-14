@@ -92,6 +92,17 @@ def create_nexus_router(
         is_viewer = Role(user.role) == Role.VIEWER
         state_nodes: List[StateNodeCase] = []
 
+        # A viewer can compare masked samples without persisting cases or source files.
+        previews = {}
+
+        def preview(accounts, txns, types, victims, offramps):
+            from uuid import uuid4
+            from kautilya.pipeline import run_case
+            key = str(uuid4())
+            previews[key] = dict(accounts=accounts, transactions=txns, account_types=types,
+                                 result=run_case(txns, types, victims, offramps))
+            return key, previews[key]
+
         for pid in unique_presets:
             files = _get_preset_files_raw(pid)
             upload_req = CustomUploadRequest(
@@ -102,8 +113,9 @@ def create_nexus_router(
                 complaint_text=files.complaint_text,
                 auto_generate_accounts=True,
             )
-            upload_resp = _ingest_payload(upload_req, register_case_fn)
-            case_entry = cases_store[upload_resp.case_id]
+            upload_resp = _ingest_payload(upload_req, preview if is_viewer else register_case_fn,
+                                          archive=not is_viewer)
+            case_entry = (previews if is_viewer else cases_store)[upload_resp.case_id]
             res = case_entry["result"]
             prof = get_state_profile(pid)
             txns = case_entry["transactions"]

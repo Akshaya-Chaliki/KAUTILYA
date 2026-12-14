@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import * as apiClient from "../api/client";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type {
@@ -106,6 +107,27 @@ const MOCK_CRYPTO: CryptoWatchlistResponse = {
 };
 
 describe("Screens 6–11 Components", () => {
+  it("shows export progress, blocks duplicate clicks and explains failed exports", async () => {
+    let rejectExport!: (reason: Error) => void;
+    const download = vi.spyOn(apiClient, "downloadCaseBundle").mockImplementation(
+      () => new Promise<Blob>((_resolve, reject) => { rejectExport = reject; })
+    );
+    try {
+      render(<EvidenceAuditPanel evidence={MOCK_EVIDENCE} role="supervisor" />);
+      const button = screen.getByTestId("export-case-bundle-btn");
+      await userEvent.click(button);
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("aria-busy", "true");
+      await userEvent.click(button);
+      expect(download).toHaveBeenCalledTimes(1);
+      expect(download).toHaveBeenCalledWith("c1");
+      rejectExport(new Error("Independent approval is required"));
+      await waitFor(() => expect(button).toBeEnabled());
+      expect(screen.getByRole("alert")).toHaveTextContent("Independent approval is required");
+    } finally {
+      download.mockRestore();
+    }
+  });
   it("renders Screen 6 — 7 agents in order and Human Approval Gate card", () => {
     render(
       <AgentPipelinePanel
@@ -125,7 +147,8 @@ describe("Screens 6–11 Components", () => {
 
   it("renders Screen 7 — hash chain, truncated Merkle root with copy, tamper simulation, and restore", async () => {
     const user = userEvent.setup({ delay: null });
-    render(<EvidenceAuditPanel evidence={MOCK_EVIDENCE} />);
+    render(<EvidenceAuditPanel evidence={MOCK_EVIDENCE} role="viewer" />);
+    expect(screen.getByTestId("export-case-bundle-btn")).toBeDisabled();
     expect(screen.getByTestId("evidence-chain-status")).toHaveTextContent(
       "INTACT (1 blocks)"
     );

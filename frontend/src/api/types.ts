@@ -515,6 +515,7 @@ export interface HoldingAccountShare {
 }
 
 export interface VictimAttributionItem {
+  confirmed_share?: number;
   victim_id: string;
   loss: number;
   proposed_share: number;
@@ -526,6 +527,8 @@ export interface VictimAttributionItem {
 }
 
 export interface AttributionResponse {
+  confirmed_pool?: number;
+  confirmed_unallocated?: number;
   case_id: string;
   method: AttributionMethod;
   total_victim_loss: number;
@@ -648,6 +651,7 @@ export interface DispatchOutboxRecord {
 
 export interface DispatchOutboxListResponse {
   case_id: string;
+  demo_gmail?: boolean;
   smtp_configured: boolean;
   smtp_host: string | null;
   smtp_port: number | null;

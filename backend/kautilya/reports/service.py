@@ -669,6 +669,8 @@ def _build_evidence_dossier_payload(
     chain_rows: List[List[str]] = []
     for b in raw_blocks:
         p = b.get("payload") or {}
+        if p.get("case_id") != case_id:
+            continue
         raw_acct = p.get("account_id")
         acct_disp = (
             mask_account(str(raw_acct))

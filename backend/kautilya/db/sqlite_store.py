@@ -593,14 +593,18 @@ class SQLiteSignedReportStore(MutableMapping):
         return db_path, cache
 
     def _hydrate(self, db_path: Path, cache: Dict[str, Any]) -> None:
+        # Index keys only. Opening the dashboard must not read every PDF.
+        with _connect(db_path) as conn:
+            for row in conn.execute("SELECT report_key FROM signed_reports"):
+                cache.setdefault(row[0], None)
+
+    def _load_report(self, db_path: Path, cache: Dict[str, Any], key: str) -> None:
         from kautilya.reports.service import GeneratedReportResult
 
         with _connect(db_path) as conn:
-            rows = conn.execute("SELECT * FROM signed_reports").fetchall()
+            rows = conn.execute("SELECT * FROM signed_reports WHERE report_key = ?", (key,)).fetchall()
         for r in rows:
             key = str(r["report_key"])
-            if key in cache:
-                continue
             cache[key] = GeneratedReportResult(
                 report_number=r["report_number"],
                 report_type=r["report_type"],
@@ -671,8 +675,13 @@ class SQLiteSignedReportStore(MutableMapping):
                 conn.commit()
 
     def __getitem__(self, key: str) -> Any:
-        _, cache = self._active_cache()
-        return cache[key]
+        with _LOCK:
+            db_path, cache = self._active_cache()
+            if cache[key] is None:
+                self._load_report(db_path, cache, key)
+            if cache[key] is None:
+                raise KeyError(key)
+            return cache[key]
 
     def __setitem__(self, key: str, value: Any) -> None:
         db_path, cache = self._active_cache()
@@ -735,10 +744,10 @@ class SQLiteDispatchOutboxStore(MutableMapping):
     """SQLite-backed per-case dispatch outbox preserving EML BLOBs & metadata."""
 
     def __init__(self) -> None:
-        self._caches: Dict[Path, Dict[str, _SyncOutboxList]] = {}
+        self._caches: Dict[Path, Dict[str, Optional[_SyncOutboxList]]] = {}
         self._hydrated_dbs: Set[Path] = set()
 
-    def _active_cache(self) -> Tuple[Path, Dict[str, _SyncOutboxList]]:
+    def _active_cache(self) -> Tuple[Path, Dict[str, Optional[_SyncOutboxList]]]:
         db_path = ensure_schema()
         cache = self._caches.setdefault(db_path, {})
         if db_path not in self._hydrated_dbs:
@@ -746,18 +755,14 @@ class SQLiteDispatchOutboxStore(MutableMapping):
             self._hydrated_dbs.add(db_path)
         return db_path, cache
 
-    def _hydrate(self, db_path: Path, cache: Dict[str, _SyncOutboxList]) -> None:
+    def _hydrate(self, db_path: Path, cache: Dict[str, Optional[_SyncOutboxList]]) -> None:
         with _connect(db_path) as conn:
-            rows = conn.execute(
-                "SELECT * FROM dispatch_outbox ORDER BY seq DESC"
-            ).fetchall()
-        grouped: Dict[str, List[Dict[str, Any]]] = {}
-        for r in rows:
-            rec = json.loads(r["record_json"])
-            rec["_eml_bytes"] = bytes(r["eml_bytes"])
-            grouped.setdefault(str(r["case_id"]), []).append(rec)
-        for cid, items in grouped.items():
-            cache[cid] = _SyncOutboxList(cid, self, items)
+            for row in conn.execute("SELECT DISTINCT case_id FROM dispatch_outbox"):
+                cache.setdefault(row[0], None)
+
+    def packet_count(self) -> int:
+        with _connect(ensure_schema()) as conn:
+            return conn.execute("SELECT COUNT(*) FROM dispatch_outbox").fetchone()[0]
 
     def _persist_record(self, case_id: str, rec: Dict[str, Any]) -> None:
         db_path = ensure_schema()
@@ -798,11 +803,23 @@ class SQLiteDispatchOutboxStore(MutableMapping):
             cache[key] = wrapped
             for rec in wrapped:
                 self._persist_record(key, rec)
-        return cache[key]
+        return self[key]
 
     def __getitem__(self, key: str) -> _SyncOutboxList:
-        _, cache = self._active_cache()
-        return cache[key]
+        with _LOCK:
+            db_path, cache = self._active_cache()
+            items = cache[key]
+            if items is None:
+                with _connect(db_path) as conn:
+                    rows = conn.execute(
+                        "SELECT record_json, eml_bytes FROM dispatch_outbox WHERE case_id=? ORDER BY seq DESC",
+                        (key,),
+                    )
+                    items = _SyncOutboxList(key, self, [
+                        {**json.loads(row[0]), "_eml_bytes": bytes(row[1])} for row in rows
+                    ])
+                cache[key] = items
+            return items
 
     def __setitem__(self, key: str, value: List[Dict[str, Any]]) -> None:
         db_path, cache = self._active_cache()
@@ -1141,7 +1158,8 @@ def get_supervisor_command_stats(
 
     # 2. Signed PDFs & Nodal Dispatches from SQLite
     signed_letters_count = len(signed_store)
-    dispatched_packets_count = sum(len(v) for v in outbox_store.values())
+    dispatched_packets_count = (outbox_store.packet_count() if isinstance(outbox_store, SQLiteDispatchOutboxStore)
+                                else sum(len(v) for v in outbox_store.values()))
 
     # 3. Maker-Checker pending queue & solved freeze warrants from `freeze_requests` SQLite
     pending_approvals_count = 0

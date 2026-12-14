@@ -20,6 +20,7 @@ import {
   getPresetFiles,
   getReplay,
   getWhatIf,
+  getDelayCurve,
   listPresets,
   loadDemoCase,
   loadPresetCase,
@@ -128,7 +129,7 @@ interface EnsurePanelOptions {
   legalFilterOverride?: LegalFilter;
 }
 
-const WHAT_IF_DELAY_POINTS = [0, 2, 4, 6, 8] as const;
+
 const MAX_CACHE_ENTRIES = 80;
 
 const TAB_RESOURCES: Record<ScreenTab, readonly PanelKey[]> = {
@@ -705,24 +706,8 @@ export function useCaseData(
             break;
           }
           case "whatIf": {
-            const settled = await Promise.allSettled(
-              WHAT_IF_DELAY_POINTS.map((h) =>
-                getWhatIf(targetCaseId, h, undefined, { signal })
-              )
-            );
+            const curve = await getDelayCurve(targetCaseId, signal);
             if (!isCurrent()) return;
-            const curve = settled
-              .filter(
-                (r): r is PromiseFulfilledResult<WhatIfResponse> =>
-                  r.status === "fulfilled"
-              )
-              .map((r) => r.value);
-            if (curve.length === 0) {
-              const firstReject = settled.find(
-                (r): r is PromiseRejectedResult => r.status === "rejected"
-              );
-              throw firstReject?.reason ?? new Error("Failed to load delay simulation");
-            }
             const activePt =
               curve.find((pt) => pt.delay_hours === delayHoursRef.current) ??
               curve[0] ??

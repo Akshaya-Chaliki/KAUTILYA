@@ -22,7 +22,7 @@ class AccountFeatures:
     outflow: int            # sum of debits (rupees)
     ptr: float              # pass-through ratio  = outflow / inflow
     retention: float        # 1 − ptr
-    dwell_minutes: Optional[float]  # first-large-debit − last-credit (min)
+    dwell_minutes: Optional[float]  # Time to cumulative half-outflow
     speed: float            # exp(−dwell / 120)
     unrelated_senders: int  # distinct accounts that sent money here
     fan_in: float           # min(unrelated_senders / 5, 1)
@@ -42,26 +42,22 @@ def _compute_dwell(
     debits: List[Transaction],
     inflow: int,
 ) -> Optional[float]:
-    """Return dwell in minutes, or *None* if it cannot be computed.
-
-    Dwell = time of the first *large* debit − time of the last credit.
-    A debit is *large* when its amount ≥ 50 % of the account's inflow.
-    """
-    if not credits or not debits or inflow == 0:
+    """Minutes from the latest preceding credit to 50% cumulative outflow."""
+    if not credits or not debits or inflow <= 0:
         return None
-
-    threshold = inflow / 2
-    large_debits = [d for d in debits if d.amount >= threshold]
-    if not large_debits:
-        return None
-
-    large_debits_sorted = sorted(large_debits, key=lambda t: _parse_ts(t.timestamp))
-    credits_sorted = sorted(credits, key=lambda t: _parse_ts(t.timestamp))
-
-    first_large = _parse_ts(large_debits_sorted[0].timestamp)
-    last_credit = _parse_ts(credits_sorted[-1].timestamp)
-    delta_min = (first_large - last_credit).total_seconds() / 60.0
-    return max(delta_min, 0.0)
+    times = sorted(_parse_ts(c.timestamp) for c in credits)
+    paid = 0
+    index = 0
+    for debit in sorted(debits, key=lambda t: _parse_ts(t.timestamp)):
+        when = _parse_ts(debit.timestamp)
+        while index < len(times) and times[index] <= when:
+            index += 1
+        if not index:
+            continue
+        paid += debit.amount
+        if paid * 2 >= inflow:
+            return (when - times[index - 1]).total_seconds() / 60
+    return None
 
 
 # ── Public API ───────────────────────────────────────────────────────

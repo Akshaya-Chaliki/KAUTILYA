@@ -41,7 +41,7 @@ from kautilya.recovery.freeze_requests import (
     get_review_alert_minutes,
     serialize_freeze_request,
 )
-from kautilya.reports.dispatch import send_freeze_dispatch
+from kautilya.reports.dispatch import DEMO_BANKS, demo_mail_enabled, send_freeze_dispatch
 from kautilya.reports.service import generate_report_pdf
 from kautilya.reports.setup_cert import setup_demo_certificate
 
@@ -748,6 +748,9 @@ def create_freeze_request_router(
     def _get_store() -> FreezeRequestStore:
         return store_provider() if store_provider else FreezeRequestStore()
 
+    from kautilya.api import bank_portal
+    bank_portal.register(router, _get_store)
+
     def _execute_idempotent_dispatch(
         *,
         store: FreezeRequestStore,
@@ -764,6 +767,12 @@ def create_freeze_request_router(
             return serialize_freeze_request(rec, is_viewer=False)
 
         snap_hash = str(rec.snapshot_hash or "")
+        routes = {
+            sl["bank_name"]: ("smtp" if demo_mail_enabled() and case and case.get("demo_mail_case")
+                              and sl["bank_name"] in DEMO_BANKS else "local_outbox")
+            for sl in rec.signed_letters
+        }
+        channel = "mixed" if len(set(routes.values())) > 1 else next(iter(routes.values()), channel)
         working = store.begin_dispatch(
             rec.id,
             snapshot_hash=snap_hash,
@@ -780,6 +789,7 @@ def create_freeze_request_router(
         for sl in working.signed_letters:
             bank_name = str(sl["bank_name"])
             report_number = str(sl["report_number"])
+            delivery = routes[bank_name]
             bank_state = prior_banks.get(bank_name) or {}
 
             if (
@@ -791,13 +801,16 @@ def create_freeze_request_router(
             existing_outbox = _find_existing_outbox_entry(
                 outbox_store, rec.case_id, bank_name, report_number
             )
-            if existing_outbox is not None:
+            if (existing_outbox is not None
+                and _read_attr(existing_outbox, "delivery_mode") == delivery
+                and _read_attr(existing_outbox, "pdf_sha256") == sl.get("pdf_sha256")
+                and (delivery != "smtp" or _read_attr(existing_outbox, "approval_id") == rec.id)):
                 working = store.record_bank_dispatch(
                     rec.id,
                     snapshot_hash=snap_hash,
                     bank_name=bank_name,
                     report_number=report_number,
-                    channel=channel,
+                    channel=delivery,
                     dispatch_id=_read_attr(existing_outbox, "dispatch_id"),
                 )
                 continue
@@ -809,15 +822,27 @@ def create_freeze_request_router(
                 _rehydrate_signed_store_entry(signed_store, rec.case_id, persisted_blobs[bank_name])
 
             try:
+                dispatch_case = case
+                if delivery == "smtp":
+                    ids = set(sl["account_ids"])
+                    dispatch_case = {
+                        **case, "approved_accounts": list(ids),
+                        "result": {**case["result"], "freeze_list": [
+                            item for item in case["result"]["freeze_list"] if item.account_id in ids
+                        ]},
+                        "_bank_url": bank_portal.invite(store, rec.id, bank_name),
+                        "_approval": {"id": rec.id, "snapshot_hash": snap_hash,
+                                      "evidence": rec.snapshot["evidence"], "letter": sl},
+                    }
                 dispatch_out = send_freeze_dispatch(
                     case_id=rec.case_id,
-                    case=case,
+                    case=dispatch_case,
                     signed_store=signed_store,
                     outbox_store=outbox_store,
                     bank_name=bank_name,
                     actor=actor_display,
                     role=Role.SUPERVISOR,
-                    mode=channel,
+                    mode=delivery,
                     note=note,
                     cert_dir=cert_dir_override,
                 )
@@ -826,7 +851,7 @@ def create_freeze_request_router(
                     snapshot_hash=snap_hash,
                     bank_name=bank_name,
                     report_number=report_number,
-                    channel=channel,
+                    channel=delivery,
                     dispatch_id=_read_attr(dispatch_out, "dispatch_id"),
                 )
             except Exception as exc:
@@ -835,7 +860,7 @@ def create_freeze_request_router(
                     snapshot_hash=snap_hash,
                     bank_name=bank_name,
                     report_number=report_number,
-                    channel=channel,
+                    channel=delivery,
                     error=str(exc),
                     actor=user.username,
                 )
@@ -1341,7 +1366,7 @@ def create_freeze_request_router(
                 case=case,
                 user=user,
                 reason_clean=reason_clean,
-                auto_dispatch=bool(req and req.auto_dispatch),
+                auto_dispatch=bool(req and req.auto_dispatch) or (demo_mail_enabled() and bool(case.get("demo_mail_case"))),
                 dispatch_reference=req.dispatch_reference if req else "",
                 is_resume=True,
             )
@@ -1423,7 +1448,7 @@ def create_freeze_request_router(
             case=case,
             user=user,
             reason_clean=reason_clean,
-            auto_dispatch=bool(req and req.auto_dispatch),
+            auto_dispatch=bool(req and req.auto_dispatch) or (demo_mail_enabled() and bool(case.get("demo_mail_case"))),
             dispatch_reference=req.dispatch_reference if req else "",
             is_resume=False,
         )
@@ -1671,6 +1696,7 @@ def create_freeze_request_router(
                 422, "Confirmation requires a positive held amount and a non-future date"
             )
 
+        bank_portal.check_amounts(store, request_id, req.amounts)
         raw_b64 = req.evidence_pdf_base64.strip()
         if raw_b64.startswith("data:"):
             raw_b64 = raw_b64.split(",", 1)[1]

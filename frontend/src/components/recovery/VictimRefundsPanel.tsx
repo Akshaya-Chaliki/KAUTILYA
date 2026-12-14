@@ -589,6 +589,7 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                             className="font-mono font-semibold text-[var(--violet,var(--primary))]"
                           >
                             {formatINR(v.proposed_share)}
+                            <span className="block text-xs text-[var(--verified-text)]">Confirmed pool share {formatINR(v.confirmed_share ?? 0)}</span>
                           </span>
                           <div className="text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
                             {v.share_pct.toFixed(1)}% of pool (estimate)
@@ -688,9 +689,16 @@ export const VictimRefundsPanel: React.FC<VictimRefundsPanelProps> = ({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--ink-muted,var(--text-secondary))]">
+                <span>Bank-confirmed pool</span>
+                <strong>{formatINR(attribution.confirmed_pool ?? 0)}</strong>
+              </div>
+              {!!attribution.confirmed_unallocated && <p role="status">
+                {formatINR(attribution.confirmed_unallocated)} of the confirmed pool needs reconciliation before allocation.
+              </p>}
+              <div className="flex justify-between gap-2 text-xs">
                 <span>Refund settlement status</span>
                 <span className="font-medium text-[var(--high-text,var(--high))]">
-                  Not yet refunded — awaiting bank hold &amp; release order
+                  Shares are estimates. Release authorization required.
                 </span>
               </div>
             </div>

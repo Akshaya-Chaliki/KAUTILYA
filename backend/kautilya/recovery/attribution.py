@@ -97,6 +97,7 @@ def attribute_victim_funds(
     victims: Set[str],
     offramps: Set[str],
     method: str = "traced",
+    limits: dict[str, int] | None = None,
 ) -> AttributionResult:
     if method not in ("traced", "loss_pro_rata"):
         raise ValueError(f"Unsupported attribution method: {method}")
@@ -157,6 +158,13 @@ def attribute_victim_funds(
     acct_totals: Dict[str, Fraction] = {
         acct: sum(shares[acct].values(), Fraction(0)) for acct in held_accounts
     }
+    if limits is not None:
+        for acct, balance in acct_totals.items():
+            cap = min(balance, max(0, limits.get(acct, 0)))
+            if balance:
+                shares[acct] = {k: v * cap / balance for k, v in shares[acct].items()}
+            acct_totals[acct] = cap
+        held_accounts = [a for a in held_accounts if acct_totals[a] > 0]
     total_held = int(sum(acct_totals.values(), Fraction(0)))
     total_victim_loss = sum(victim_losses.values())
 

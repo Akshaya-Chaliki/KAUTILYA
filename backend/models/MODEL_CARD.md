@@ -25,3 +25,14 @@ Compute the live SHA-256 specification hash for the current configuration:
 ```powershell
 cd backend
 python -c "from kautilya.scoring.logistic_core import compute_model_version_hash; print(compute_model_version_hash())"
+```
+
+## Interpretation and limitations
+
+The speed feature measures minutes from the most recent credit at or before cumulative debits reach half the observed inflow. It ignores debits before the first credit. A missing crossing contributes zero speed. Split transfers can therefore affect rankings even when each debit is small. Window boundaries and unrelated later deposits can still change the denominator.
+
+Use the case's transaction dates when assessing company age. Corporate links and model scores are investigative leads. Review source transactions, conflicting evidence and the applicable policy before requesting a hold. A pending dispatch does not establish recovery.
+
+## Evaluation
+
+Run the feature and network regression suites after changing timestamps or aggregation. Compare performance on separately labeled cases before claiming real-world precision or recall. Synthetic examples alone cannot establish those rates.

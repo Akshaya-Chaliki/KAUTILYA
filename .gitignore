@@ -56,3 +56,5 @@ frontend/.e2e-state/
 frontend/test-results/
 frontend/playwright-report/
 frontend/review-vitest.json
+
+/backend/demo_sender.local

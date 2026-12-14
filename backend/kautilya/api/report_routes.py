@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
@@ -31,6 +33,40 @@ def create_report_router(
 ) -> APIRouter:
     router = APIRouter()
 
+    @router.post("/cases/{case_id}/reports/bundle")
+    def export_case_bundle(
+        case_id: str,
+        user: AuthenticatedUser = Depends(require_supervisor),
+    ) -> Response:
+        from kautilya.audit.log import audit_log
+        from kautilya.recovery.freeze_requests import compute_case_state_fingerprint
+        from kautilya.reports.bundle import build_case_bundle
+
+        if case_id not in cases_store:
+            raise HTTPException(404, "Case not found")
+        case = cases_store[case_id]
+        before = compute_case_state_fingerprint(case_id, case)
+        approved_before = tuple(sorted(case.get("approved_accounts", [])))
+        try:
+            content = build_case_bundle(case_id, case, user.display_name or user.username)
+        except FileNotFoundError as exc:
+            raise HTTPException(503, "Signing certificate or export asset unavailable; configure the local signing service.") from exc
+        except ValueError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        current = cases_store.get(case_id)
+        if (current is None
+            or before != compute_case_state_fingerprint(case_id, current)
+            or approved_before != tuple(sorted(current.get("approved_accounts", [])))):
+            raise HTTPException(409, "Case changed during export. Review the updated case and retry.")
+        checksum = hashlib.sha256(content).hexdigest()
+        audit_log.log_action("evidence_bundle_exported", user.username, case_id=case_id,
+                             details={"zip_sha256": checksum, "bytes": len(content)})
+        return Response(content, media_type="application/zip", headers={
+            "Content-Disposition": f'attachment; filename="Kautilya_Evidence_{checksum[:12]}.zip"',
+            "X-Bundle-Sha256": checksum,
+            "Cache-Control": "no-store",
+        })
+
     @router.get("/cases/{case_id}/reports/qr", response_model=ReportMetadataResponse)
     def get_report_qr_preview(
         case_id: str,
@@ -46,7 +82,7 @@ def create_report_router(
             raise HTTPException(404, "Case not found")
         role = Role(user.role)
         case = cases_store[case_id]
-        actor_name = actor.strip() or user.display_name or role.value
+        actor_name = user.display_name or user.username
         gen_utc = datetime.now(timezone.utc).isoformat()
         gen_ist = format_ist_timestamp(gen_utc)
         try:
@@ -110,7 +146,7 @@ def create_report_router(
         if case_id not in cases_store:
             raise HTTPException(404, "Case not found")
         role = Role(user.role)
-        actor_name = actor.strip() or user.display_name
+        actor_name = user.display_name or user.username
         try:
             res = generate_report_pdf(
                 report_type=report_type,
@@ -207,23 +243,47 @@ def create_report_router(
             },
         )
 
+    @router.post("/reports/verify-bundle")
+    async def verify_bundle_upload(request: Request, user: AuthenticatedUser = Depends(require_csrf)):
+        from starlette.concurrency import run_in_threadpool
+        from kautilya.reports.check_upload import check_bundle
+
+        data = bytearray()
+        async for chunk in request.stream():
+            if len(data) + len(chunk) > 20 * 1024**2:
+                raise HTTPException(413, "ZIP exceeds 20 MiB")
+            data.extend(chunk)
+        try:
+            return await run_in_threadpool(check_bundle, bytes(data))
+        except Exception as exc:
+            raise HTTPException(422, "Bundle verification failed. Check the archive, file hashes and local signing certificate.") from exc
+
     @router.post("/reports/verify", response_model=ReportVerifyResponse)
     async def verify_pdf_signature_endpoint(
         request: Request,
         user: AuthenticatedUser = Depends(require_csrf),
     ) -> ReportVerifyResponse:
-        raw_body = await request.body()
+        limit = 10 * 1024 * 1024
+        is_json = "application/json" in request.headers.get("content-type", "")
+        wire_limit = limit * 4 // 3 + 4096 if is_json else limit
+        raw_body = bytearray()
+        async for chunk in request.stream():
+            if len(raw_body) + len(chunk) > wire_limit:
+                raise HTTPException(413, "PDF exceeds 10 MiB")
+            raw_body.extend(chunk)
         if not raw_body:
             raise HTTPException(400, "Empty request body")
-        content_type = request.headers.get("content-type", "")
-        if "application/json" in content_type:
-            data = await request.json()
-            b64 = data.get("pdf_base64")
-            if not b64:
-                raise HTTPException(400, "Missing pdf_base64 field")
-            pdf_bytes = base64.b64decode(b64)
+        if is_json:
+            try:
+                pdf_bytes = base64.b64decode(json.loads(raw_body)["pdf_base64"], validate=True)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise HTTPException(400, "Invalid pdf_base64") from exc
         else:
-            pdf_bytes = raw_body
+            pdf_bytes = bytes(raw_body)
+        if len(pdf_bytes) > limit:
+            raise HTTPException(413, "PDF exceeds 10 MiB")
+        if not pdf_bytes:
+            raise HTTPException(400, "Empty PDF")
         ver = await async_verify_generated_pdf(pdf_bytes)
         return ReportVerifyResponse(**ver.__dict__)
 

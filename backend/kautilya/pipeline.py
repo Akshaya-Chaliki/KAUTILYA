@@ -40,6 +40,7 @@ def run_case(
     use_ml: bool = False,
     models: Optional[Tuple[Any, Any, Dict[str, Any]]] = None,
     models_dir: Optional[Path] = None,
+    *, include_graph: bool = False,
 ) -> Dict[str, Any]:
     """Execute the full pipeline and return all intermediate results."""
     account_types = account_types or {}
@@ -115,6 +116,7 @@ def run_case(
     freeze_list = compute_freeze_list(recovery.attributed_balances, intermediary_scores)
 
     return {
+        **({"nx_graph": graph} if include_graph else {}),
         "validation": conservation,
         "features": features,
         "rule_flags": rule_flags,

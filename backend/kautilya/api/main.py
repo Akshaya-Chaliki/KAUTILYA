@@ -22,6 +22,7 @@ from kautilya.api.roles import (
     get_current_user,
     mask_account,
     require_csrf,
+    require_case_writer,
     require_supervisor,
 )
 from kautilya.api.schemas import (
@@ -102,7 +103,6 @@ from kautilya.evidence.merkle import (
     verify_bundle,
 )
 from kautilya.graph.analysis import trace_paths
-from kautilya.graph.builder import build_graph
 from kautilya.ingestion.validator import Account, Transaction
 from kautilya.legal_rag.rag import get_legal_rag
 from kautilya.pipeline import run_case
@@ -349,7 +349,7 @@ def download_case_source(case_id: str, filename: str, user: AuthenticatedUser = 
 
 
 @app.get("/db/status")
-def database_sync_status() -> Dict[str, Any]:
+def database_sync_status(user: AuthenticatedUser = Depends(require_supervisor)) -> Dict[str, Any]:
     """Return SQLite database engine status, integrity, and live synchronized row counts."""
     return get_database_sync_status()
 
@@ -387,10 +387,10 @@ def _build_case_entry_from_inputs(
     refund_reference: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Build deterministic case state; when ``restore_only=True``, emit no new audit events."""
-    result = run_case(txns, acct_types, victims, offramps)
+    result = run_case(txns, acct_types, victims, offramps, include_graph=True)
     shap_map = _compute_shap_for_case(txns, acct_types, result["features"])
 
-    nx_graph = build_graph(txns, acct_types, result["features"])
+    nx_graph = result.pop("nx_graph")
     paths: List[List[str]] = []
     for v in sorted(victims):
         for off in sorted(offramps):
@@ -418,7 +418,11 @@ def _build_case_entry_from_inputs(
         )
     else:
         supervisor = Supervisor.create_case(case_id, accounts, txns)
-        pre_gate_results = supervisor.run_until_gate()
+        supervisor.state.precomputed = {**result, "paths": paths}
+        try:
+            pre_gate_results = supervisor.run_until_gate()
+        finally:
+            supervisor.state.precomputed = {}
         pre_gate_map = {r.agent_name: r for r in pre_gate_results}
         if restored_approved:
             supervisor.state.approval_granted = True
@@ -482,6 +486,7 @@ def _register_loaded_case(
     acct_types: Dict[str, str],
     victims: Set[str],
     offramps: Set[str],
+    *, demo_mail_case: bool = False,
 ) -> Tuple[str, Dict[str, Any]]:
     """Run scoring, graph, and initial pre-gate agent pipeline and persist in SQLite."""
     case_id = str(uuid.uuid4())
@@ -494,6 +499,7 @@ def _register_loaded_case(
         offramps=offramps,
         restore_only=False,
     )
+    entry["demo_mail_case"] = demo_mail_case
     _cases[case_id] = entry
     return case_id, entry
 
@@ -529,9 +535,9 @@ app.include_router(create_nexus_router(_cases, _register_loaded_case))
 
 
 @app.post("/cases/demo/load", response_model=CaseLoadResponse)
-def load_demo(user: AuthenticatedUser = Depends(require_csrf)) -> CaseLoadResponse:
+def load_demo(user: AuthenticatedUser = Depends(require_case_writer)) -> CaseLoadResponse:
     accounts, txns, acct_types, victims, offramps = _load_sample_data()
-    case_id, _ = _register_loaded_case(accounts, txns, acct_types, victims, offramps)
+    case_id, _ = _register_loaded_case(accounts, txns, acct_types, victims, offramps, demo_mail_case=True)
     return CaseLoadResponse(
         case_id=case_id,
         num_transactions=len(txns),
@@ -869,6 +875,15 @@ def get_what_if(
     accounts: Optional[str] = Query(default=None),
     user: AuthenticatedUser = Depends(get_current_user),
 ) -> WhatIfResponse:
+    return _delay_curve(case_id, accounts, user, [delay_hours])[0]
+
+
+@app.get("/cases/{case_id}/what-if/curve", response_model=List[WhatIfResponse])
+def get_delay_curve(case_id: str, user: AuthenticatedUser = Depends(get_current_user)):
+    return _delay_curve(case_id, None, user, [0, 2, 4, 6, 8])
+
+
+def _delay_curve(case_id, accounts, user, hours):
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
     is_viewer = Role(user.role) == Role.VIEWER
@@ -878,16 +893,20 @@ def get_what_if(
     if accounts:
         freeze_accounts = [a.strip() for a in accounts.split(",") if a.strip()]
     else:
-        freeze_accounts = [e.account_id for e in res["freeze_list"]] or ["Z", "CO_Y"]
+        freeze_accounts = [e.account_id for e in res["freeze_list"]]
 
     sim_input = {
         "transactions": case["transactions"],
         "victims": case["victims"],
         "offramps": case["offramps"],
     }
-    delay_minutes = round(delay_hours * 60.0, 2)
     immediate = what_if(sim_input, freeze_accounts, minutes_delay=0.0)
-    delayed = what_if(sim_input, freeze_accounts, minutes_delay=delay_minutes)
+    return [_delay_point(case_id, h, sim_input, freeze_accounts, immediate, is_viewer) for h in hours]
+
+
+def _delay_point(case_id, delay_hours, sim_input, freeze_accounts, immediate, is_viewer):
+    delay_minutes = round(delay_hours * 60.0, 2)
+    delayed = immediate if not delay_minutes else what_if(sim_input, freeze_accounts, minutes_delay=delay_minutes)
     leakage = max(0, immediate - delayed)
     leakage_pct = round((leakage / immediate) * 100.0, 1) if immediate > 0 else 0.0
 
@@ -954,7 +973,7 @@ def extend_case_hold(
             raise HTTPException(400, "as_of must be YYYY-MM-DD") from exc
     meta["extension_days"] = new_ext
     _cases.sync(case_id)
-    actor_name = req.actor.strip() or user.display_name
+    actor_name = user.display_name or user.username
     audit_log.log_action(
         action="hold_extended",
         actor=actor_name,
@@ -1001,7 +1020,7 @@ def cover_hold_legal_direction(
     meta["covered_by_legal_direction"] = True
     meta["legal_direction_ref"] = req.reference.strip()
     _cases.sync(case_id)
-    actor_name = req.actor.strip() or user.display_name
+    actor_name = user.display_name or user.username
     audit_log.log_action(
         action="hold_legal_direction",
         actor=actor_name,
@@ -1513,7 +1532,7 @@ def get_case_legal(
 def add_legal_citation_to_dossier(
     case_id: str,
     req: DossierCitationRequest,
-    user: AuthenticatedUser = Depends(get_current_user),
+    user: AuthenticatedUser = Depends(require_case_writer),
 ) -> DossierCitationItem:
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
@@ -1531,7 +1550,7 @@ def add_legal_citation_to_dossier(
     if existing is not None:
         return DossierCitationItem(**existing)
 
-    actor_name = req.actor.strip() or user.display_name
+    actor_name = user.display_name or user.username
     ts = datetime.now(timezone.utc).isoformat()
     block = audit_log.log_action(
         action="legal_citation_added",
@@ -1598,6 +1617,15 @@ def _build_attribution_response(
     blocks = audit_log.chain.blocks
     latest_hash = blocks[-1].block_hash if blocks else None
 
+    limits = {aid: h["confirmed_amount"] for aid, h in case.get("holds", {}).items()
+              if h.get("status") == "confirmed" and h.get("confirmed_amount", 0) > 0
+              and evaluate_hold_deadline(account_id=aid, start_date=h["start_date"],
+                  as_of=datetime.now(timezone.utc).date(), extension_days=h.get("extension_days", 0),
+                  covered_by_legal_direction=h.get("covered_by_legal_direction", False),
+                  legal_direction_ref=h.get("legal_direction_ref")).status != "expired"}
+    confirmed = attribute_victim_funds(case["transactions"], case["victims"], case["offramps"],
+                                       method=method, limits=limits) if limits else None
+    by_id = {v.victim_id: v.proposed_share for v in confirmed.victims} if confirmed else {}
     victims_out: List[VictimAttributionOut] = []
     for v in result.victims:
         vid = mask_account(v.victim_id) if is_viewer else v.victim_id
@@ -1614,6 +1642,7 @@ def _build_attribution_response(
         ]
         victims_out.append(
             VictimAttributionOut(
+                confirmed_share=by_id.get(v.victim_id, 0),
                 victim_id=vid,
                 loss=v.loss,
                 proposed_share=v.proposed_share,
@@ -1633,6 +1662,8 @@ def _build_attribution_response(
     )
 
     return AttributionResponse(
+        confirmed_pool=sum(limits.values()),
+        confirmed_unallocated=sum(limits.values()) - sum(by_id.values()),
         case_id=case_id,
         method=result.method,
         total_victim_loss=result.total_victim_loss,
@@ -1676,7 +1707,7 @@ def generate_attribution_report(
         if (is_viewer and req.victim_id)
         else req.victim_id
     )
-    actor_name = req.actor.strip() or user.display_name
+    actor_name = user.display_name or user.username
     audit_log.log_action(
         action="attribution_report",
         actor=actor_name,

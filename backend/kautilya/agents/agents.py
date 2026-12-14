@@ -75,36 +75,41 @@ class TracerAgent(BaseAgent):
     def execute(self, state: InvestigationState) -> AgentResult:
         self.log_step(state, "trace_start", {"case_id": state.case_id})
 
-        G = build_graph(state.transactions, state.account_types)
-        crypto_watchlist.enrich_graph(G)
+        if state.precomputed:
+            paths = state.precomputed["paths"]
+            state.graph_data = {**state.precomputed["graph"], "victim_offramp_paths": paths}
+            collector = state.graph_data["top_collector"]
+        else:
+            G = build_graph(state.transactions, state.account_types)
+            crypto_watchlist.enrich_graph(G)
 
-        pr = weighted_pagerank(G)
-        bc = betweenness(G)
-        collector = top_collector(G)
+            pr = weighted_pagerank(G)
+            bc = betweenness(G)
+            collector = top_collector(G)
 
-        paths = []
-        for v in sorted(state.victims):
-            for off in sorted(state.offramps):
-                if v in G and off in G:
-                    found = trace_paths(G, v, off)
-                    paths.extend(found)
+            paths = []
+            for v in sorted(state.victims):
+                for off in sorted(state.offramps):
+                    if v in G and off in G:
+                        found = trace_paths(G, v, off)
+                        paths.extend(found)
 
-        state.graph_data = {
-            "num_nodes": G.number_of_nodes(),
-            "num_edges": G.number_of_edges(),
-            "top_collector": collector,
-            "pagerank": pr,
-            "betweenness": bc,
-            "victim_offramp_paths": paths,
-        }
+            state.graph_data = {
+                "num_nodes": G.number_of_nodes(),
+                "num_edges": G.number_of_edges(),
+                "top_collector": collector,
+                "pagerank": pr,
+                "betweenness": bc,
+                "victim_offramp_paths": paths,
+            }
         state.status = CaseStatus.TRACED
 
         self.log_step(
             state,
             "trace_complete",
             {
-                "nodes": G.number_of_nodes(),
-                "edges": G.number_of_edges(),
+                "nodes": state.graph_data["num_nodes"],
+                "edges": state.graph_data["num_edges"],
                 "top_collector": collector,
             },
         )
@@ -129,7 +134,7 @@ class AnalystAgent(BaseAgent):
     def execute(self, state: InvestigationState) -> AgentResult:
         self.log_step(state, "analysis_start", {"accounts": len(state.accounts)})
 
-        features = compute_all_features(state.transactions, state.account_types)
+        features = state.precomputed.get("features") or compute_all_features(state.transactions, state.account_types)
         state.features = features
 
         scores: Dict[str, float] = {}
@@ -210,7 +215,10 @@ class EntityResolverAgent(BaseAgent):
         clusters = cluster_entities(state.accounts, include_singletons=False)
         state.entity_clusters = clusters
 
-        shell_flags = flag_shell_companies(state.accounts, state.features)
+        from datetime import datetime
+        first = min((datetime.fromisoformat(t.timestamp).date() for t in state.transactions), default=None)
+        shell_flags = flag_shell_companies(state.accounts, state.features,
+                                           reference_date=first.isoformat() if first else None)
         state.shell_company_flags = shell_flags
 
         # Ephemeral per-case store unless a persistent, authorized store is injected.
@@ -253,7 +261,7 @@ class RecoveryAgent(BaseAgent):
     def execute(self, state: InvestigationState) -> AgentResult:
         self.log_step(state, "recovery_start", {"case_id": state.case_id})
 
-        recovery = recovery_summary(state.transactions, state.victims, state.offramps)
+        recovery = state.precomputed.get("recovery") or recovery_summary(state.transactions, state.victims, state.offramps)
         intermediary_scores = {
             aid: sc
             for aid, sc in state.scores.items()

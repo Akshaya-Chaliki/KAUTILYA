@@ -20,6 +20,7 @@ from kautilya.audit.log import audit_log
 from kautilya.auth.service import AuthenticatedUser
 from kautilya.reports.dispatch import (
     get_smtp_config,
+    demo_mail_enabled,
     list_bank_targets,
     prepare_freeze_dispatch_packet,
     send_freeze_dispatch,
@@ -57,7 +58,8 @@ def create_dispatch_router(
         records_raw = outbox_store.get(case_id, [])
         return DispatchOutboxListResponse(
             case_id=case_id,
-            smtp_configured=smtp_cfg["configured"],
+            demo_gmail=demo_mail_enabled(),
+            smtp_configured=smtp_cfg["configured"] and (not demo_mail_enabled() or bool(cases_store[case_id].get("demo_mail_case"))),
             smtp_host=None if is_viewer else (smtp_cfg["host"] or None),
             smtp_port=smtp_cfg["port"] if (smtp_cfg["configured"] and not is_viewer) else None,
             from_address=smtp_cfg["from_address"],
@@ -83,7 +85,7 @@ def create_dispatch_router(
             )
         if case_id not in cases_store:
             raise HTTPException(404, "Case not found")
-        actor_name = req.actor.strip() or user.display_name or role.value
+        actor_name = user.display_name or user.username
         try:
             packet = prepare_freeze_dispatch_packet(
                 case_id=case_id,
@@ -148,7 +150,7 @@ def create_dispatch_router(
         if case_id not in cases_store:
             raise HTTPException(404, "Case not found")
         role = Role(user.role)
-        actor_name = req.actor.strip() or user.display_name or role.value
+        actor_name = user.display_name or user.username
         try:
             rec = send_freeze_dispatch(
                 case_id=case_id,

@@ -54,7 +54,7 @@ _FEATURE_DESCRIPTIONS: List[Dict[str, str]] = [
     {
         "name": "speed",
         "weight_key": "w_speed",
-        "description": "Forwarding speed indicator derived from account dwell time.",
+        "description": "Forwarding speed from the latest preceding credit to cumulative debits reaching half of inflow.",
     },
     {
         "name": "fan_in",

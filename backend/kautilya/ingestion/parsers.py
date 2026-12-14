@@ -307,6 +307,10 @@ def parse_statement_pdf(
                         except (ValueError, TypeError):
                             raise ValueError(f"Invalid integer amount: '{amt_raw}'")
 
+                        try:
+                            datetime.fromisoformat(ts.replace("Z", "+00:00"))
+                        except ValueError as exc:
+                            raise ValueError(f"Invalid transaction timestamp: '{ts}'") from exc
                         txn = Transaction(
                             txn_id=txn_id,
                             from_account=from_acct,

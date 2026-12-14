@@ -376,6 +376,13 @@ export async function generateAttributionReport(
   return data;
 }
 
+export async function getDelayCurve(caseId: string, signal: AbortSignal) {
+  const {data} = await apiHttp.get<WhatIfResponse[]>(
+    `/cases/${encodeURIComponent(caseId)}/what-if/curve`, {signal}
+  );
+  return data;
+}
+
 export async function getWhatIf(
   caseId: string,
   delayHours: number,
@@ -932,6 +939,24 @@ export async function downloadFreezeRequestLetterPdf(
     blob: res.data,
     filename: m?.[1] ?? `kautilya_${reportNumber}_signed.pdf`,
   };
+}
+
+export async function downloadCaseBundle(caseId: string): Promise<Blob> {
+  try {
+    const response = await apiHttp.post<Blob>(
+      `/cases/${encodeURIComponent(caseId)}/reports/bundle`, {},
+      { responseType: "blob", timeout: 180000 }
+    );
+    return response.data;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      const raw = await error.response.data.text();
+      let detail = "Case bundle export failed. Please retry.";
+      try { detail = JSON.parse(raw).detail || detail; } catch { /* Non-JSON server failure */ }
+      throw new Error(detail);
+    }
+    throw error;
+  }
 }
 
 export async function fetchSupervisorStats(

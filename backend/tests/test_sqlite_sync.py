@@ -85,6 +85,12 @@ def test_sqlite_persists_and_rehydrates_full_case_across_restart(tmp_path, monke
     audit_log._loaded_db = None
     audit_log._records = []
 
+    assert len(_signed_reports) >= 1
+    assert len(_dispatch_outbox) == 1
+    assert _dispatch_outbox.packet_count() == 1
+    for store in (_signed_reports, _dispatch_outbox):
+        assert all(value is None for cache in store._caches.values() for value in cache.values())
+
     # 5. Re-query API: case, graph invariants, freeze list, signed PDF, outbox & audit chain all rehydrate seamlessly!
     graph_resp = sup_client.get(f"/cases/{case_id}/graph")
     assert graph_resp.status_code == 200

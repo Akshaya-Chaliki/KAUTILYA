@@ -128,6 +128,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
   const [deliveryMode, setDeliveryMode] = useState<"local_outbox" | "smtp">(
     "local_outbox"
   );
+  const [demoGmail, setDemoGmail] = useState(false);
   const [smtpConfigured, setSmtpConfigured] = useState(false);
   const [smtpHost, setSmtpHost] = useState<string | null>(null);
   const [bankTarget, setBankTarget] = useState<DispatchTargetBank | null>(null);
@@ -143,6 +144,7 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
     fetchDispatchOutbox(caseId)
       .then((res) => {
         if (cancelled) return;
+        setDemoGmail(Boolean(res.demo_gmail));
         setSmtpConfigured(res.smtp_configured);
         setSmtpHost(res.smtp_host);
         const match = res.targets.find((t) => t.bank_name === bankName) ?? null;
@@ -716,12 +718,13 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                   htmlFor="nodal-recipient-input"
                   className="block text-[11px] font-medium text-[var(--ink-muted)]"
                 >
-                  Bank nodal officer address (synthetic .example)
+                  {demoGmail ? "Demo bank inbox" : "Bank nodal officer address (synthetic .example)"}
                 </label>
                 <input
                   id="nodal-recipient-input"
                   type="email"
                   value={recipientEmail}
+                  readOnly={demoGmail}
                   onChange={(e) => setRecipientEmail(e.target.value)}
                   disabled={isViewer}
                   className="w-full h-8 px-2.5 text-[12px] font-mono disabled:opacity-60"
@@ -745,8 +748,11 @@ export const FreezeLetterModal: React.FC<FreezeLetterModalProps> = ({
                   className="w-full h-8 px-2.5 pr-8 text-[12px] truncate disabled:opacity-60"
                 >
                   <option value="local_outbox">Air-gapped local outbox</option>
-                  <option value="smtp" disabled={!smtpConfigured}>
-                    {smtpConfigured
+                  <option value="smtp" disabled={!smtpConfigured || (demoGmail && !recipientEmail.endsWith("@gmail.com"))}>
+                    {demoGmail
+                      ? !recipientEmail.endsWith("@gmail.com") ? "Gmail unavailable for this bank"
+                        : smtpConfigured ? "Send demo email via Gmail" : "Gmail needs a sample case and supervisor setup"
+                      : smtpConfigured
                       ? `SMTP relay (${smtpHost})`
                       : "SMTP relay (configure KAUTILYA_SMTP_HOST)"}
                   </option>

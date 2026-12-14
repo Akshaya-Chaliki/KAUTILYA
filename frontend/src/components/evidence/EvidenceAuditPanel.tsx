@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { SourceDocuments } from "./SourceDocuments";
+import { VerifyDocument } from "./VerifyDocument";
+import { downloadCaseBundle, extractApiError } from "../../api/client";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   AlertTriangle,
@@ -154,6 +156,32 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   onVerifyChain,
 }) => {
   const [verifying, setVerifying] = useState(false);
+  const [exportingBundle, setExportingBundle] = useState(false);
+  const [bundleError, setBundleError] = useState<string | null>(null);
+  const exportLock = useRef(false);
+  const exportBundle = async () => {
+    if (exportLock.current || role !== "supervisor") return;
+    exportLock.current = true;
+    setExportingBundle(true);
+    setBundleError(null);
+    try {
+      const blob = await downloadCaseBundle(evidence.case_id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Kautilya_Evidence_Bundle.zip";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (mounted.current) emitToast({ title: "Evidence bundle downloaded", detail: "Signed reports, ledger, graph and offline verification included.", tone: "success" });
+    } catch (error) {
+      if (mounted.current) setBundleError(extractApiError(error));
+    } finally {
+      exportLock.current = false;
+      if (mounted.current) setExportingBundle(false);
+    }
+  };
   const [litBlockCount, setLitBlockCount] = useState<number>(
     evidence.blocks.length
   );
@@ -360,6 +388,20 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         </div>
       </header>
 
+      <section className={`${PANEL} p-4 flex flex-wrap items-center justify-between gap-3`} aria-label="Case bundle export">
+        <div>
+          <h3 className="font-semibold text-[var(--text)]">Complete evidence bundle</h3>
+          <p className="text-[12px] text-[var(--text-secondary)]">Sign and download all four report types, ledger CSV, graph PNG, audit verification and Merkle proofs.</p>
+          <p className="text-[12px] text-[var(--text-secondary)]">Requires supervisor access and an independently approved freeze request. Uses the configured signing certificate.</p>
+          {bundleError && <p role="alert" className="mt-2 text-[var(--critical-text)]">{bundleError}</p>}
+        </div>
+        <button type="button" data-testid="export-case-bundle-btn" disabled={role !== "supervisor" || exportingBundle} aria-busy={exportingBundle} onClick={() => void exportBundle()} className="k-btn-primary px-3 disabled:opacity-50">
+          <FileDown className="h-4 w-4" />
+          <span>{exportingBundle ? "Signing & packaging…" : "Export Case Bundle"}</span>
+        </button>
+      </section>
+
+      <VerifyDocument key={evidence.case_id} />
       <SourceDocuments
         key={evidence.case_id}
         caseId={evidence.case_id}

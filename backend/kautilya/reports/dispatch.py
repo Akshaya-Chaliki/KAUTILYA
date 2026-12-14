@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import re
 import smtplib
+import ssl
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -46,6 +48,16 @@ NODAL_DIRECTORY: Dict[str, Dict[str, str]] = {
 }
 
 
+DEMO_BANKS = {
+    "Bharat Nagarik Bank": "bharatnagarikbank96@gmail.com",
+    "Kaveri Co-operative Bank": "kavericoperativebank@gmail.com",
+}
+
+
+def demo_mail_enabled():
+    return os.getenv("KAUTILYA_DEMO_GMAIL") == "1"
+
+
 def mask_email(email: str) -> str:
     """Mask local part of an email address for low-privilege Viewer sessions."""
     if "@" not in email:
@@ -59,6 +71,8 @@ def mask_email(email: str) -> str:
 def resolve_nodal_officer(bank_name: str, is_viewer: bool = False) -> Dict[str, str]:
     """Resolve synthetic Nodal Officer desk & RFC 2606 email for an institution."""
     entry = NODAL_DIRECTORY.get(bank_name)
+    if demo_mail_enabled() and bank_name in DEMO_BANKS:
+        entry = {**entry, "email": DEMO_BANKS[bank_name]}
     if entry is None:
         slug = re.sub(r"[^a-z0-9]+", "", bank_name.lower()) or "institution"
         entry = {
@@ -82,6 +96,11 @@ def get_smtp_config() -> Dict[str, Any]:
         port = 587
     user = os.getenv("KAUTILYA_SMTP_USER", "").strip()
     password = os.getenv("KAUTILYA_SMTP_PASS", "")
+    if demo_mail_enabled():
+        password = "".join(password.split())
+        ready = bool(re.fullmatch(r"[a-zA-Z0-9.]+@gmail[.]com", user)) and len(password) == 16
+        return dict(configured=ready, host="smtp.gmail.com", port=587, user=user,
+                    password=password, use_tls=True, from_address=user or "demo@kautilya.example")
     use_tls = os.getenv("KAUTILYA_SMTP_USE_TLS", "true").strip().lower() not in (
         "0",
         "false",
@@ -263,6 +282,53 @@ def _get_or_create_freeze_pdf(
     )
 
 
+def _signed_bank_proof(case, pdf, actor, cert_dir, passphrase):
+    """Attach only transaction legs involving this letter's approved accounts."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen.canvas import Canvas
+    from kautilya.reports.signing import sign_pdf_bytes
+    from textwrap import wrap
+
+    approval = case["_approval"]
+    letter = approval["letter"]
+    if not pdf.signed or hashlib.sha256(pdf.pdf_bytes).hexdigest() != letter["pdf_sha256"]:
+        raise ValueError("Signed letter does not match this approval. Restore the original signed letter.")
+    evidence = approval["evidence"]
+    lines = [
+        "Approval ID " + approval["id"], "Report " + pdf.report_number,
+        "Letter SHA-256 " + letter["pdf_sha256"],
+        "Sealed snapshot SHA-256 " + approval["snapshot_hash"],
+        "Audit chain tip at submission " + str(evidence["latest_audit_hash"]),
+        "Evidence Merkle root at submission " + evidence["merkle_root"],
+        "Compare the attached letter's SHA-256 and verify both PDF signatures.",
+        "The case custodian retains the full ledger and sealed snapshot.",
+        "Transaction references below show only the approved account side. Amounts in INR.",
+    ]
+    for account in letter["account_ids"]:
+        lines.append("Approved account " + account)
+        for t in case["transactions"]:
+            if account in (t.from_account, t.to_account):
+                direction = "SELF" if t.from_account == t.to_account else "IN" if t.to_account == account else "OUT"
+                lines.append(f"{t.timestamp}  {t.txn_id}  {direction}  {t.amount}  {t.channel}")
+    stream = io.BytesIO()
+    canvas = Canvas(stream, pagesize=A4)
+    y = 0
+    for line in lines:
+        for part in wrap(line, 100):
+            if y < 90:
+                if y:
+                    canvas.showPage()
+                canvas.setFont("Helvetica-Bold", 12)
+                canvas.drawString(36, 800, "DEMO ONLY - NO ACTION | " + letter["bank_name"] + " | Supporting evidence")
+                canvas.setFont("Courier", 8)
+                y = 770
+            canvas.drawString(36, y, part)
+            y -= 13
+    canvas.save()
+    return sign_pdf_bytes(stream.getvalue(), actor, "Bank evidence for " + pdf.report_number,
+                          cert_dir=cert_dir, passphrase=passphrase)[0]
+
+
 def prepare_freeze_dispatch_packet(
     case_id: str,
     case: Dict[str, Any],
@@ -358,6 +424,10 @@ def prepare_freeze_dispatch_packet(
     )
 
     msg = EmailMessage()
+    if demo_mail_enabled():
+        subject = "[DEMO ONLY - NO ACTION] " + subject
+        lines.insert(0, "Training simulation only. Do not freeze funds or take any action.\n")
+        msg["Reply-To"] = from_addr
     msg["From"] = f"KAUTILYA Cyber Investigation Unit <{from_addr}>"
     msg["To"] = recipient
     msg["Subject"] = subject
@@ -374,6 +444,10 @@ def prepare_freeze_dispatch_packet(
         subtype="pdf",
         filename=pdf_res.filename,
     )
+
+    if case.get("_approval"):
+        proof = _signed_bank_proof(case, pdf_res, actor_name, cert_dir, passphrase)
+        msg.add_attachment(proof, maintype="application", subtype="pdf", filename="Supporting_Evidence.pdf")
 
     eml_bytes = msg.as_bytes()
     safe_bank = "".join(ch if ch.isalnum() else "_" for ch in bank_name).strip("_").lower()
@@ -420,6 +494,16 @@ def send_freeze_dispatch(
     if mode not in ("local_outbox", "smtp"):
         raise ValueError("mode must be 'local_outbox' or 'smtp'")
 
+    if mode == "smtp" and demo_mail_enabled():
+        if not case.get("demo_mail_case"):
+            raise ValueError("Load a fresh sample case to use demo Gmail.")
+        target = DEMO_BANKS.get(bank_name)
+        if not target or (recipient_override or "").strip() not in ("", target):
+            raise ValueError("Demo Gmail only supports the registered inbox for Bharat or Kaveri.")
+        recipient_override = target
+        if not get_smtp_config()["configured"]:
+            raise ValueError("Configure the supervisor Gmail address and app password first.")
+
     packet = prepare_freeze_dispatch_packet(
         case_id=case_id,
         case=case,
@@ -444,12 +528,15 @@ def send_freeze_dispatch(
             )
         with smtplib.SMTP(smtp_cfg["host"], smtp_cfg["port"], timeout=10) as client:
             if smtp_cfg["use_tls"]:
-                client.starttls()
+                client.starttls(context=ssl.create_default_context())
             if smtp_cfg["user"]:
                 client.login(smtp_cfg["user"], smtp_cfg["password"])
-            client.send_message(
-                _parse_email_bytes_for_smtp(packet.eml_bytes, packet.from_address, packet.recipient_email)
-            )
+            message = _parse_email_bytes_for_smtp(packet.eml_bytes, packet.from_address, packet.recipient_email)
+            if case.get("_bank_url"):
+                body = message.get_body(preferencelist=("plain",))
+                body.set_content(body.get_content() + "\nDemo bank response (one use, valid 24 hours on the demo PC):\n"
+                                 + case["_bank_url"] + "\n")
+            client.send_message(message)
         delivery_status = f"Sent via SMTP ({smtp_cfg['host']}:{smtp_cfg['port']})"
     else:
         delivery_status = "Dispatched to Air-Gapped Outbox (Offline)"
@@ -502,6 +589,7 @@ def send_freeze_dispatch(
         "dispatched_at_ist": now_ist,
         "delivery_mode": mode,
         "delivery_status": delivery_status,
+        "approval_id": case.get("_approval", {}).get("id"),
         "note": note.strip() or None,
         "evidence_hash": latest_hash,
         "_eml_bytes": packet.eml_bytes,

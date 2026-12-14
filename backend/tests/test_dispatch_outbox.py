@@ -187,3 +187,64 @@ def test_eml_export_for_investigator_and_smtp_relay(monkeypatch):
     mock_smtp_instance.starttls.assert_called_once()
     mock_smtp_instance.login.assert_called_once_with("relay-user", "relay-pass")
     mock_smtp_instance.send_message.assert_called_once()
+
+
+@pytest.mark.parametrize("decision", ["Full", "Partial", "Rejected"])
+def test_demo_gmail(monkeypatch, tmp_path, decision):
+    from kautilya.reports.dispatch import DEMO_BANKS, resolve_nodal_officer
+    monkeypatch.setenv("KAUTILYA_DEMO_GMAIL", "1")
+    monkeypatch.setenv("KAUTILYA_SMTP_USER", "demo.sender@gmail.com")
+    monkeypatch.setenv("KAUTILYA_SMTP_PASS", "fake test pass word")
+    relay = MagicMock()
+    monkeypatch.setattr("kautilya.reports.dispatch.smtplib.SMTP", relay)
+    sup = create_and_login_client("supervisor")
+    case_id = _load_demo(sup)
+    approved = approve_via_maker_checker(sup, case_id).json()
+    assert approved["status"] == "DISPATCHED"
+    sent = relay.return_value.__enter__.return_value.send_message
+    expected = {t["bank_name"] for t in approved["target_accounts"]} & DEMO_BANKS.keys()
+    assert expected and sent.call_count == len(expected)
+    assert {str(call.args[0]["To"]) for call in sent.call_args_list} == {DEMO_BANKS[b] for b in expected}
+    for call in sent.call_args_list:
+        msg = call.args[0]
+        assert msg["Reply-To"] == "demo.sender@gmail.com"
+        assert "DEMO ONLY" in msg["Subject"]
+        token = msg.get_body().get_content().split("#bank/")[1].split()[0]
+        access = sup.post("/freeze-requests/bank/access", json={"token": token})
+        assert access.status_code == 200, access.text
+        targets = access.json()["targets"]
+        amounts = {k: v if decision == "Full" else v // 2 if decision == "Partial" else 0 for k, v in targets.items()}
+        data = dict(token=token, amounts=amounts, reference="BANK-123", reason="Partial balance")
+        assert sup.post("/freeze-requests/bank/respond", json={**data, "amounts": {"other": 1}}).status_code == 422
+        response = sup.post("/freeze-requests/bank/respond", json=data)
+        assert response.status_code == 200, response.text
+        assert response.json()["decision"] == decision
+        assert sup.post("/freeze-requests/bank/respond", json=data).status_code == 410
+        letter, proof = msg.iter_attachments()
+        assert proof.get_filename() == "Supporting_Evidence.pdf"
+        for attachment in (letter, proof):
+            result = verify_pdf_bytes(attachment.get_payload(decode=True), cert_dir=tmp_path)
+            assert result.valid and result.intact and result.signed
+    replies = sup.get(f"/freeze-requests/{approved['id']}/bank-replies").json()
+    assert len(replies) == len(expected)
+    assert sup.get(f"/cases/{case_id}/attribution").json()["confirmed_pool"] == 0
+    from datetime import date
+    confirmed = {t["account_id"]: 0 for t in approved["target_accounts"]}
+    for row in replies:
+        confirmed.update(row["reply"]["amounts"])
+    imported = sup.post(f"/freeze-requests/{approved['id']}/bank-review").json()
+    assert all(confirmed[k] == v for k,v in imported["amounts"].items())
+    review = dict(reference=imported["reference"], confirmed_on=date.today().isoformat(),
+                  evidence_pdf_base64=imported["pdf"], amounts=confirmed)
+    result = sup.post(f"/freeze-requests/{approved['id']}/confirm-hold", json=review)
+    assert result.status_code == (422 if decision == "Rejected" else 200), result.text[:200]
+    for method in ("traced", "loss_pro_rata"):
+        summary = sup.get(f"/cases/{case_id}/attribution?method={method}").json()
+        assert summary["confirmed_pool"] == sum(confirmed.values())
+        assert summary["confirmed_unallocated"] == (1 if decision == "Full" else 0)
+        assert sum(v["confirmed_share"] for v in summary["victims"]) + summary["confirmed_unallocated"] == summary["confirmed_pool"]
+    url = f"/cases/{case_id}/dispatch/send"
+    data = {"bank_name": next(iter(expected)), "mode": "smtp"}
+    assert sup.post(url, json={**data, "recipient_email": "other@example.com"}).status_code == 400
+    assert sup.post(f"/freeze-requests/{approved['id']}/approve", json={}).status_code == 409
+    assert sent.call_count == len(expected)

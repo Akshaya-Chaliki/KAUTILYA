@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BankConfirmationForm } from "./BankConfirmationForm";
+import { BankReplies } from "./BankPortal";
 import {
   Activity,
   AlertTriangle,
@@ -652,7 +653,7 @@ export const MakerCheckerFreezePanel: React.FC<
           title:
             decision === "approve"
               ? updated.status === "DISPATCHED"
-                ? "Dispatched to local outbox, bank confirmation pending"
+                ? deliverySummary(updated)
                 : "Approved & letters signed; dispatch retry needed"
               : decision === "return"
                 ? "Returned to Investigator for changes"
@@ -688,7 +689,7 @@ export const MakerCheckerFreezePanel: React.FC<
         });
         setSelectedDetail(updated);
         emitToast({
-          title: updated.status === "DISPATCHED" ? "Signing resumed; local outbox ready" : "Signing resumed",
+          title: updated.status === "DISPATCHED" ? deliverySummary(updated) : "Signing resumed",
           detail: `${updated.id} → ${updated.status}`,
           tone: "info",
         });
@@ -701,6 +702,12 @@ export const MakerCheckerFreezePanel: React.FC<
         setBusyAction(null);
       }
     };
+
+    function deliverySummary(item: FreezeRequestItem) {
+      if (item.dispatch_channel === "smtp") return "Gmail accepted the signed letters and proofs. Bank confirmation pending.";
+      if (item.dispatch_channel === "mixed") return "Demo banks emailed. Other letters saved locally. Bank confirmation pending.";
+      return "Dispatched to local outbox, bank confirmation pending";
+    }
 
     const handleMarkDispatched = async () => {
       if (!selectedDetail) return;
@@ -715,7 +722,7 @@ export const MakerCheckerFreezePanel: React.FC<
         setDispatchRef("");
         setSelectedDetail(updated);
         emitToast({
-          title: "Bank letters marked dispatched",
+          title: deliverySummary(updated),
           detail: `${updated.id} → ${updated.status}`,
           tone: "success",
         });
@@ -869,7 +876,7 @@ export const MakerCheckerFreezePanel: React.FC<
           "Outbox",
           dispatched ? "done" : "pending",
           "DISPATCHED",
-          dispatched ? "Queued locally" : "Not dispatched"
+          dispatched ? "Dispatch complete" : "Not dispatched"
         ),
         step(
           "confirm",
@@ -1646,7 +1653,7 @@ export const MakerCheckerFreezePanel: React.FC<
                               </label>
                               <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
                                 Runs all 7 verification checks below, signs PKCS#7
-                                bank letters, and queues local outbox dispatch.
+                                bank letters, and dispatches them. In Gmail demo mode, approval emails each targeted Bharat or Kaveri inbox its signed letter and supporting evidence. Other letters stay in the local outbox.
                               </p>
                             </div>
                             {selectedDetail.status === "SUBMITTED" && (
@@ -1777,7 +1784,7 @@ export const MakerCheckerFreezePanel: React.FC<
                               <Mail className="w-3 h-3" aria-hidden="true" />
                               <span>
                                 {selectedDetail.status === "DISPATCHED"
-                                  ? "Queued in local outbox"
+                                  ? selectedDetail.dispatch_channel === "smtp" ? "Sent via Gmail" : selectedDetail.dispatch_channel === "mixed" ? "Gmail and local outbox" : "Queued in local outbox"
                                   : `Hold confirmed · Ref ${selectedDetail.bank_confirmation_reference || "Recorded"}`}
                               </span>
                             </span>
@@ -1800,6 +1807,11 @@ export const MakerCheckerFreezePanel: React.FC<
                           <div className="min-w-0 space-y-0.5">
                             <div className="font-medium text-[var(--ink)] truncate">
                               {lt.bank_name}{" "}
+                              {selectedDetail.dispatch_status?.banks?.[lt.bank_name]?.status === "dispatched" && (
+                                <span className="text-xs">
+                                  {selectedDetail.dispatch_status.banks[lt.bank_name].channel === "smtp" ? "Sent via Gmail" : "Local outbox"}{" "}
+                                </span>
+                              )}
                               <Money
                                 amount={lt.total_held}
                                 className="text-[var(--verified-text)] font-semibold"
@@ -1878,16 +1890,18 @@ export const MakerCheckerFreezePanel: React.FC<
                     className="rounded-[var(--r-panel)] border border-[var(--gate-rule)] bg-[var(--gate-tint)]/45 px-3.5 py-2.5 text-[12px] text-[var(--ink)]"
                   >
                     <div className="font-semibold text-[var(--gate-text)]">
-                      Dispatched to local outbox, bank confirmation pending
+                      {deliverySummary(selectedDetail)}
                     </div>
                     <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-                      Signed bank letters are queued locally. Funds are{" "}
+                      Funds are{" "}
                       <strong>not</strong> counted as held or recovered until a
                       verified bank acknowledgment is recorded below.
                     </p>
                   </div>
                 )}
 
+                {!isViewer && selectedDetail.dispatch_channel && ["smtp","mixed"].includes(selectedDetail.dispatch_channel) &&
+                  <BankReplies key={selectedDetail.id} id={selectedDetail.id} />}
                 {selectedDetail.status === "DISPATCHED" &&
                   (isSupervisor && !isOwnSubmission ? (
                     <BankConfirmationForm

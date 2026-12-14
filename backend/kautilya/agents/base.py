@@ -47,6 +47,8 @@ class InvestigationState:
     victims: Set[str] = field(default_factory=set)
     offramps: Set[str] = field(default_factory=set)
 
+    precomputed: Dict[str, Any] = field(default_factory=dict, repr=False)
+
     # Agent outputs
     validation_result: Optional[Any] = None
     graph_data: Dict[str, Any] = field(default_factory=dict)

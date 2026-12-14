@@ -643,6 +643,7 @@ class HoldingAccountShareOut(BaseModel):
 
 
 class VictimAttributionOut(BaseModel):
+    confirmed_share: int = 0
     victim_id: str
     loss: int
     proposed_share: int
@@ -654,6 +655,8 @@ class VictimAttributionOut(BaseModel):
 
 
 class AttributionResponse(BaseModel):
+    confirmed_pool: int = 0
+    confirmed_unallocated: int = 0
     case_id: str
     method: str
     total_victim_loss: int
@@ -803,6 +806,7 @@ class DispatchOutboxRecord(BaseModel):
 
 class DispatchOutboxListResponse(BaseModel):
     case_id: str
+    demo_gmail: bool = False
     smtp_configured: bool
     smtp_host: Optional[str] = None
     smtp_port: Optional[int] = None
