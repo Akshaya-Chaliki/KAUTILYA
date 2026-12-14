@@ -213,6 +213,7 @@ def _build_case_summary_json(entry: Dict[str, Any]) -> str:
     payload = {
         "total_recoverable": total_recoverable,
         "freeze_balances": freeze_balances,
+        "demo_mail_case": entry.get("demo_mail_case") is True,
         "resolution_status": entry.get("resolution_status"),
         "refund_reference": entry.get("refund_reference"),
     }
@@ -240,6 +241,7 @@ class SQLiteCaseStore(MutableMapping):
         )
         summary = json.loads(row["summary_json"]) if row["summary_json"] else {}
         payload: Dict[str, Any] = {
+            "demo_mail_case": summary.get("demo_mail_case") is True,
             "accounts": [Account(**a) for a in json.loads(row["accounts_json"])],
             "account_types": json.loads(row["account_types_json"]),
             "transactions": [

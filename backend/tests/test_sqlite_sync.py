@@ -95,6 +95,7 @@ def test_sqlite_persists_and_rehydrates_full_case_across_restart(tmp_path, monke
     graph_resp = sup_client.get(f"/cases/{case_id}/graph")
     assert graph_resp.status_code == 200
     g = graph_resp.json()
+    assert _cases[case_id]["demo_mail_case"] is True
     assert len(g["nodes"]) == 13
     assert len(g["edges"]) == 14
     assert g["top_collector"] == "Z"

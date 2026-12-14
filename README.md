@@ -416,7 +416,7 @@ This map highlights maintained source and entry points. Dependency caches, priva
 Kautilya/
 ├── README.md                         Project book
 ├── LICENSE                           MIT license
-├── .env.example                      Configuration examples
+├── .env.example                      Template for the local, Git-ignored .env
 ├── .github/workflows/                Continuous integration
 ├── Makefile                          Development shortcuts
 ├── docker-compose.yml                Container composition
@@ -424,7 +424,7 @@ Kautilya/
 ├── scripts/                          demo.ps1 and demo.sh launch helpers
 ├── backend/
 │   ├── requirements.txt              Python dependencies
-│   ├── demo_gmail.py                 Optional Gmail session launcher
+│   ├── demo_gmail.py                 Alternative launcher for session overrides
 │   ├── kautilya/
 │   │   ├── config.py                 Risk thresholds and settings
 │   │   ├── pipeline.py               Core case analysis
@@ -553,7 +553,7 @@ $env:PYTHONPATH = "backend"
 python -m uvicorn kautilya.api.main:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-Open [health](http://127.0.0.1:8000/health) to check availability. For Gmail use the alternative launcher below instead of starting a second API process.
+Open [health](http://127.0.0.1:8000/health) to check availability. The standard backend supports Gmail through the root `.env`.
 
 ### 4. Start the frontend in another terminal
 
@@ -578,29 +578,55 @@ Sign in as investigator, load **Operation Golden Hour**, verify the 13 accounts 
 | `FLAG_THRESHOLD` / `MEDIUM_RISK_THRESHOLD` | Risk band cutoffs |
 | `KAUTILYA_DEV_API` | Vite development proxy destination |
 | `VITE_API_BASE` | Frontend API base, normally `/api` |
-| `KAUTILYA_DEMO_GMAIL` | Session mode enabled by the demo launcher |
+| `KAUTILYA_DEMO_GMAIL` | Set to `1` to enable Gmail for supported demo banks or `0` to disable it |
+| `KAUTILYA_SMTP_USER` | Supervisor Gmail address used for authentication, sending and replies |
+| `KAUTILYA_SMTP_PASS` | Google app password belonging to that sender |
 
-The Python process reads environment variables. Copying the example file alone does not load them. Never place credentials in variables exposed to the frontend.
+The mail service reads these three settings from the repository root. Other application settings still use the server environment. If the server process explicitly sets `KAUTILYA_DEMO_GMAIL`, it uses the process environment for **all three** mail settings. Remove that override and restart the API to return to file-based configuration.
 
 ## Bank demo
 
-The normal local outbox supports a presentation without email. For real delivery to the two demo inboxes, stop the ordinary API, keep the frontend on port 5173 and run the following in the activated Python environment.
+**Verify & Approve sends the signed freeze request, supporting evidence PDF and bank response link automatically.** Configure Gmail once on the server. Officers use the normal dashboard without entering a Gmail password or clicking a second Send button.
 
-```powershell
-python backend/demo_gmail.py
+### Configure Gmail in the root .env
+
+1. Open `Kautilya/.env` beside `README.md`. If it is missing, create it using the mail settings in [.env.example](.env.example). Keep any existing unrelated settings.
+2. Keep the prefilled supervisor address if it is correct. On a fresh installation, replace the example address with the supervisor’s Gmail address.
+3. Paste a fresh 16-character Google app password immediately after `KAUTILYA_SMTP_PASS=`. Use the password generated for the sender account. The recipient banks need no passwords.
+
+```dotenv
+KAUTILYA_DEMO_GMAIL=1
+KAUTILYA_SMTP_USER=your-sender@gmail.com
+KAUTILYA_SMTP_PASS=
 ```
 
-1. The launcher reads the supervisor sender from the ignored file `backend/demo_sender.local` or asks for it. Enter a fresh Gmail app password at the hidden prompt. Recipient passwords are unnecessary.
-2. Load a **fresh built-in demo case** in this session. Select targets at Bharat Nagarik Bank or Kaveri Co-operative Bank. Only targeted supported banks receive email. Other letters stay in the local outbox.
-3. Submit as investigator and select **Verify & Approve** as an independent supervisor. Check the delivery status for each bank. This step can send real mail.
-4. Open the single-use invitation **on the computer running the demo**. The link uses `127.0.0.1:5173` and expires after 24 hours. On a phone or remote computer the loopback address points to that device.
-5. Choose Full, Partial or Rejected. Enter a synthetic reference such as `BNB_2026_001` and explain any shortfall. Download the acknowledgment.
-6. After all invited banks reply, select **Load bank amounts and PDF** as supervisor. Check amounts, dates and receipts. Local-only accounts require separate evidence. Record the verified hold, then check Victim Refunds.
-7. Stop the launcher and restart the ordinary API to return to local approval dispatch.
+Save the file. The standard backend rereads the mail settings when checking delivery, so editing this file requires **no restart**. If the dashboard is already open, select **Check again** or refresh the page.
 
-Ordinary email replies go to the sender’s inbox. Only the form records a portal decision. Use fictional records and controlled inboxes. Keep live invitation URLs private. Automated dispatch tests use a simulated SMTP server. Inbox delivery depends on the credentials, network and provider.
+The root `.env` is ignored by Git and stores the password as local plaintext. Keep credentials out of `.env.example`, `frontend/.env`, `VITE_*` variables, screenshots and shared logs.
 
-[Bank demo guide](docs/DEMO_GMAIL.md) · [Launcher](backend/demo_gmail.py) · [Bank portal](frontend/src/components/freeze/BankPortal.tsx)
+### Send and verify a bank request
+
+1. Start the standard backend and frontend using [Quick start](#quick-start). No separate Gmail launcher is needed.
+2. As investigator, load a fresh **Operation Golden Hour** demo and submit accounts belonging to Bharat Nagarik Bank, Kaveri Co-operative Bank or both.
+3. In a separate supervisor session, open **Freeze & Approve** and inspect **Bank delivery**. Confirm the sender and targeted bank names before approving.
+4. Select **Verify & Approve**. After the seven checks and signing succeed, the backend authenticates with Gmail over TLS at `smtp.gmail.com:587`. Each targeted demo bank receives its own letter, proof PDF and invitation. Other banks remain in the local outbox.
+5. Check each bank’s delivery status and receiving inbox. Open the invitation on the demo computer running the frontend at `127.0.0.1:5173`. Each link accepts one response within 24 hours.
+6. Choose Full, Partial or Rejected, enter a reference and explain any shortfall. Download the acknowledgment. Ordinary email replies go to the supervisor’s inbox and do not update the case.
+7. After all invited banks reply, select **Load bank amounts and PDF** as supervisor. Verify the receipts, amounts and date before recording the hold. Review the updated shares in **Victim Refunds**.
+
+### Understand delivery status
+
+| What you see | What it means and what to do |
+| --- | --- |
+| Gmail unavailable | Eligible approvals are blocked. Check the root file, sender, app password and environment overrides, then select **Check again**. |
+| Gmail listed before approval | The settings passed a format check. Gmail authenticates the account during dispatch. |
+| Local outbox only | Check the case and targeted banks. Previously saved local packets are never sent automatically when Gmail is enabled. |
+| Signing succeeded but delivery failed | Check the error, correct the configuration and inspect the inbox before using **Retry dispatch** to avoid duplicates. |
+| Sent via Gmail | The SMTP server accepted the message. Check the recipient inbox and spam folder. A reviewed bank acknowledgment is still required for a hold. |
+
+To disable Gmail, set `KAUTILYA_DEMO_GMAIL=0` in the root file when no process override is active. Use fictional records and controlled inboxes. Automated tests use simulated SMTP and cannot establish live inbox delivery.
+
+[Bank demo guide](docs/DEMO_GMAIL.md) · [Bank portal](frontend/src/components/freeze/BankPortal.tsx) · [Dispatch implementation](backend/kautilya/reports/dispatch.py)
 
 ## Input formats
 
@@ -740,7 +766,7 @@ npm run test:e2e
 | Request returns 403 | Check role, distinct reviewer identity and CSRF session |
 | Approval returns 409 | Inspect request status, concurrent review and whether the case changed since submission |
 | Signing fails | Inspect certificate directory and passphrase. Preserve existing keys before making changes |
-| No email arrives | Check Gmail launcher, fresh demo case, targeted bank and delivery status. Inspect the inbox before retrying |
+| No email arrives | Check the root mail settings, fresh demo case, targeted bank and delivery status. Inspect the inbox before retrying |
 | Invitation fails | Open on the demo computer, check port 5173, expiry, prior use and dispatch status |
 | Refund pool remains zero | Check that the supervisor recorded a positive eligible hold and that it has not expired |
 | ZIP verification fails | Check size, archive membership, certificate trust and whether any file changed |

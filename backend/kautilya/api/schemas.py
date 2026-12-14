@@ -805,6 +805,7 @@ class DispatchOutboxRecord(BaseModel):
 
 
 class DispatchOutboxListResponse(BaseModel):
+    gmail_eligible: bool = False
     case_id: str
     demo_gmail: bool = False
     smtp_configured: bool

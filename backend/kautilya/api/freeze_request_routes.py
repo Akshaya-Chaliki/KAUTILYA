@@ -41,7 +41,7 @@ from kautilya.recovery.freeze_requests import (
     get_review_alert_minutes,
     serialize_freeze_request,
 )
-from kautilya.reports.dispatch import DEMO_BANKS, demo_mail_enabled, send_freeze_dispatch
+from kautilya.reports.dispatch import DEMO_BANKS, demo_mail_enabled, get_smtp_config, send_freeze_dispatch
 from kautilya.reports.service import generate_report_pdf
 from kautilya.reports.setup_cert import setup_demo_certificate
 
@@ -751,6 +751,17 @@ def create_freeze_request_router(
     from kautilya.api import bank_portal
     bank_portal.register(router, _get_store)
 
+    def check_gmail(rec, channel):
+        if channel != "smtp":
+            return
+        case = cases_store.get(rec.case_id)
+        if not case or not case.get("demo_mail_case") or not any(
+            t["bank_name"] in DEMO_BANKS for t in rec.target_accounts
+        ):
+            raise HTTPException(409, "Select Bharat or Kaveri in a fresh Operation Golden Hour demo.")
+        if not demo_mail_enabled() or not get_smtp_config()["configured"]:
+            raise HTTPException(409, "Gmail is not configured on the server. No letter has been sent.")
+
     def _execute_idempotent_dispatch(
         *,
         store: FreezeRequestStore,
@@ -1350,6 +1361,7 @@ def create_freeze_request_router(
         rec = store.get(request_id)
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
+        check_gmail(rec, req.dispatch_channel if req else None)
 
         # Retrying after a recorded signing failure resumes cleanly without re-approving.
         if rec.status == FreezeRequestStatus.SIGNING_FAILED.value:
@@ -1464,6 +1476,7 @@ def create_freeze_request_router(
         rec = store.get(request_id)
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
+        check_gmail(rec, req.dispatch_channel if req else None)
         _enforce_separation_of_duties(rec.created_by, user)
 
         if rec.status == FreezeRequestStatus.DISPATCHED.value:
@@ -1591,6 +1604,7 @@ def create_freeze_request_router(
         rec = store.get(request_id)
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
+        check_gmail(rec, req.channel if req else None)
         _enforce_separation_of_duties(rec.created_by, user)
 
         channel = "local_outbox"

@@ -1,10 +1,16 @@
 # Demo bank email
 
-Run `python backend/demo_gmail.py` from the repository root in a terminal in place of the usual backend command. Stop any existing server on port 8000 first. Keep the usual signing certificate configuration and start the frontend as usual.
+Use the standard backend. In the repository root, open the local `.env` file. If missing, create it with the three settings below. Set the supervisor address and paste a fresh Gmail app password after the final equals sign. Keep the file private and out of Git.
 
-The launcher reads the supervisor's Gmail address from `backend/demo_sender.local` or asks for it if missing. This local file holds only the address. Enter a fresh app password at the hidden prompt for the displayed account. The password stays in the server process for this session. The two banks receive messages and need no passwords. Replies go to the supervisor's Gmail inbox.
+```dotenv
+KAUTILYA_DEMO_GMAIL=1
+KAUTILYA_SMTP_USER=your-sender@gmail.com
+KAUTILYA_SMTP_PASS=
+```
 
-1. Load a fresh sample case and submit the intended bank accounts for review as investigator.
+The backend reads these mail settings when checking delivery. Explicit process configuration for `KAUTILYA_DEMO_GMAIL` takes precedence. Use **Check again** or refresh the dashboard after saving. No password is entered in the application. Gmail authentication happens at dispatch. Approval sends real mail for eligible targets. Existing local dispatches stay local.
+
+1. Load a fresh Operation Golden Hour case using the built-in demo or canonical preset. Submit the intended bank accounts as investigator. Check that the supervisor approval screen names the targeted Gmail banks before approving. A previous local dispatch stays local even if the server restarts in Gmail mode.
 2. Click **Approve** as an independent supervisor. Approval signs the letters and automatically emails each targeted demo bank its letter and signed supporting evidence PDF. Each proof includes that bank's approved transaction legs, the letter digest, the sealed snapshot digest, audit tip and Merkle root. The full case stays in Kautilya.
 3. Check each letter's dispatch status. Other banks use the local outbox. If Gmail fails, check the inbox before using **Retry dispatch**. Previously recorded successful deliveries are skipped. A lost server response after acceptance can still cause a duplicate.
 4. Open the email link on the demo PC with the frontend running on port 5173. Anyone with this link can submit one response for that bank within 24 hours. Use synthetic data only. Ordinary email replies stay in Gmail.

@@ -570,7 +570,8 @@ def _get_preset_files_raw(preset_id: str) -> PresetFilesResponse:
     )
 
 
-def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str, Any]]]) -> APIRouter:
+def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str, Any]]],
+                            *, register_demo_fn: Optional[Callable] = None) -> APIRouter:
     router = APIRouter(tags=["ingestion"])
 
     @router.get("/cases/presets", response_model=PresetsListResponse)
@@ -605,7 +606,8 @@ def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str,
             complaint_text=files.complaint_text,
             auto_generate_accounts=True,
         )
-        resp = _ingest_payload(req, register_case_fn)
+        register = register_demo_fn if preset_id == "demo_case" and register_demo_fn else register_case_fn
+        resp = _ingest_payload(req, register)
         return _mask_upload_response(resp) if Role(user.role) == Role.VIEWER else resp
 
     @router.post("/cases/upload", response_model=CustomUploadResponse)

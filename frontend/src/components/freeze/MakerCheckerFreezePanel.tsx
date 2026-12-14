@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import {
   approveFreezeRequest,
+  fetchDispatchOutbox,
   createFreezeRequestDraft,
   dispatchFreezeRequest,
   downloadFreezeRequestLetterPdf,
@@ -387,8 +388,33 @@ export const MakerCheckerFreezePanel: React.FC<
     });
 
     const [reviewReason, setReviewReason] = useState("");
-    const [dispatchChannel, setDispatchChannel] = useState("local_outbox");
     const [dispatchRef, setDispatchRef] = useState("");
+    const [delivery, setDelivery] = useState<{id:string; mode:"smtp"|"local_outbox"|"error"; hint:string}>();
+    const [refreshDelivery, setRefreshDelivery] = useState(0);
+    const currentDelivery = delivery?.id === selectedDetail?.id ? delivery : undefined;
+    const dispatchChannel = currentDelivery?.mode === "local_outbox" ? "local_outbox" : "smtp";
+    const canDispatch = currentDelivery?.mode === "smtp" || currentDelivery?.mode === "local_outbox";
+    useEffect(() => {
+      if (!isSupervisor || !selectedDetail || !["SUBMITTED", "UNDER_REVIEW", "LETTERS_SIGNED", "SIGNING_FAILED"].includes(selectedDetail.status)) return;
+      let active = true;
+      const id = selectedDetail.id;
+      setDelivery(undefined);
+      fetchDispatchOutbox(selectedDetail.case_id).then(config => {
+        if (!active) return;
+        const banks = [...new Set(selectedDetail.target_accounts.map(t => t.bank_name))]
+          .filter(name => ["Bharat Nagarik Bank", "Kaveri Co-operative Bank"].includes(name));
+        if (!banks.length || config.gmail_eligible === false) {
+          setDelivery({id, mode:"local_outbox", hint:"Local outbox only. For Gmail, select Bharat or Kaveri in a fresh Operation Golden Hour demo."});
+        } else if (config.gmail_eligible !== true) {
+          setDelivery({id, mode:"error", hint:"Restart the updated backend before using Gmail."});
+        } else if (!config.demo_gmail || !config.smtp_configured) {
+          setDelivery({id, mode:"error", hint:"Gmail delivery is unavailable. Ask the administrator to configure the server, then check again."});
+        } else {
+          setDelivery({id, mode:"smtp", hint:"Gmail will send signed letters and proofs from " + config.from_address + " to " + banks.join(" and ") + ". Other banks stay local."});
+        }
+      }).catch(() => { if (active) setDelivery({id,mode:"error",hint:"Cannot verify delivery mode. Check the backend."}); });
+      return () => { active = false; };
+    }, [isSupervisor, selectedDetail, refreshDelivery]);
 
     useEffect(() => {
       setSelectedAccounts(candidates.map((c) => c.account_id));
@@ -625,7 +651,7 @@ export const MakerCheckerFreezePanel: React.FC<
         if (decision === "approve") {
           updated = await approveFreezeRequest(selectedDetail.id, trimmed, {
             autoDispatch: true,
-            dispatchChannel: "local_outbox",
+            dispatchChannel,
             dispatchReference:
               dispatchRef.trim() || `AUTO-${selectedDetail.id}`,
           });
@@ -684,7 +710,7 @@ export const MakerCheckerFreezePanel: React.FC<
       try {
         const updated = await resumeFreezeRequestSigning(selectedDetail.id, reviewReason.trim(), {
           autoDispatch: true,
-          dispatchChannel: "local_outbox",
+          dispatchChannel,
           dispatchReference: dispatchRef.trim() || `AUTO-${selectedDetail.id}`,
         });
         setSelectedDetail(updated);
@@ -1584,6 +1610,13 @@ export const MakerCheckerFreezePanel: React.FC<
                   className="rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--paper)] px-3 py-2.5"
                 >
                   <StatusStepList steps={custodySteps} orientation="horizontal" />
+                  {isSupervisor && !isOwnSubmission && ["SUBMITTED","UNDER_REVIEW","LETTERS_SIGNED","SIGNING_FAILED"].includes(selectedDetail.status) && (
+                    <section className="rounded-md border border-[var(--hairline)] p-3 space-y-2 text-xs">
+                      <strong>Bank delivery</strong>
+                      <p role="status">{currentDelivery?.hint ?? "Checking delivery..."}</p>
+                      {currentDelivery?.mode === "error" && <button type="button" onClick={()=>setRefreshDelivery(n=>n+1)}>Check again</button>}
+                    </section>
+                  )}
                   {selectedDetail.status === "SIGNING_FAILED" && (
                     <div className="rounded-[var(--r-panel)] border border-[var(--critical-rule)] bg-[var(--critical-tint)] p-3 space-y-2" role="alert">
                       <p className="text-[12px] font-semibold text-[var(--critical-text)]">Bank-letter signing was interrupted.</p>
@@ -1651,10 +1684,7 @@ export const MakerCheckerFreezePanel: React.FC<
                                   Next step · Supervisor sign-off gate
                                 </span>
                               </label>
-                              <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-                                Runs all 7 verification checks below, signs PKCS#7
-                                bank letters, and dispatches them. In Gmail demo mode, approval emails each targeted Bharat or Kaveri inbox its signed letter and supporting evidence. Other letters stay in the local outbox.
-                              </p>
+
                             </div>
                             {selectedDetail.status === "SUBMITTED" && (
                               <button
@@ -1713,7 +1743,7 @@ export const MakerCheckerFreezePanel: React.FC<
                             <button
                               type="button"
                               data-testid="mc-approve-btn"
-                              disabled={busyAction !== null}
+                              disabled={busyAction !== null || !canDispatch}
                               onClick={() =>
                                 void handleSupervisorDecision("approve")
                               }
@@ -1850,14 +1880,6 @@ export const MakerCheckerFreezePanel: React.FC<
                         >
                           <input
                             type="text"
-                            value={dispatchChannel}
-                            onChange={(e) => setDispatchChannel(e.target.value)}
-                            aria-label="Dispatch channel"
-                            placeholder="local_outbox"
-                            className="h-8 px-2.5 text-[12px] rounded-[var(--r-input)] flex-1 min-w-[140px] bg-[var(--surface)]"
-                          />
-                          <input
-                            type="text"
                             value={dispatchRef}
                             onChange={(e) => setDispatchRef(e.target.value)}
                             aria-label="Dispatch reference"
@@ -1867,7 +1889,7 @@ export const MakerCheckerFreezePanel: React.FC<
                           <button
                             type="button"
                             data-testid="mc-retry-dispatch-btn"
-                            disabled={busyAction !== null}
+                            disabled={busyAction !== null || !canDispatch}
                             onClick={() => void handleMarkDispatched()}
                             className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-input)] border border-[var(--hairline-strong)] bg-[var(--surface)] px-3 text-[12px] font-medium text-[var(--ink)] hover:border-[var(--violet)] disabled:opacity-50"
                           >

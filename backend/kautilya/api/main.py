@@ -8,7 +8,7 @@ from __future__ import annotations
 import csv
 import uuid
 from datetime import date, datetime, timezone
-from functools import lru_cache
+from functools import lru_cache, partial
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -459,7 +459,7 @@ def _reconstruct_case_entry(
     case_id: str, raw_payload: Dict[str, Any]
 ) -> Dict[str, Any]:
     """Side-effect-free reconstructor used when hydrating persisted or snapshotted cases."""
-    return _build_case_entry_from_inputs(
+    entry = _build_case_entry_from_inputs(
         case_id=case_id,
         accounts=raw_payload["accounts"],
         txns=raw_payload["transactions"],
@@ -475,6 +475,8 @@ def _reconstruct_case_entry(
         resolution_status=raw_payload.get("resolution_status"),
         refund_reference=raw_payload.get("refund_reference"),
     )
+    entry["demo_mail_case"] = raw_payload.get("demo_mail_case") is True
+    return entry
 
 
 _cases.set_reconstructor(_reconstruct_case_entry)
@@ -527,7 +529,9 @@ from kautilya.api.nexus_routes import create_nexus_router  # noqa: E402
 from kautilya.api.report_routes import create_report_router  # noqa: E402
 
 app.include_router(create_auth_router())
-app.include_router(create_ingestion_router(_register_loaded_case))
+app.include_router(create_ingestion_router(
+    _register_loaded_case, register_demo_fn=partial(_register_loaded_case, demo_mail_case=True)
+))
 app.include_router(create_report_router(_cases, _signed_reports))
 app.include_router(create_dispatch_router(_cases, _signed_reports, _dispatch_outbox))
 app.include_router(create_freeze_request_router(_cases, _signed_reports, _dispatch_outbox))

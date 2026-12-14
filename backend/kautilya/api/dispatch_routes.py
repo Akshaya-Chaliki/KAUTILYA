@@ -59,6 +59,7 @@ def create_dispatch_router(
         return DispatchOutboxListResponse(
             case_id=case_id,
             demo_gmail=demo_mail_enabled(),
+            gmail_eligible=bool(cases_store[case_id].get("demo_mail_case")),
             smtp_configured=smtp_cfg["configured"] and (not demo_mail_enabled() or bool(cases_store[case_id].get("demo_mail_case"))),
             smtp_host=None if is_viewer else (smtp_cfg["host"] or None),
             smtp_port=smtp_cfg["port"] if (smtp_cfg["configured"] and not is_viewer) else None,

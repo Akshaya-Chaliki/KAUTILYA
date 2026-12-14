@@ -652,6 +652,7 @@ export interface DispatchOutboxRecord {
 export interface DispatchOutboxListResponse {
   case_id: string;
   demo_gmail?: boolean;
+  gmail_eligible?: boolean;
   smtp_configured: boolean;
   smtp_host: string | null;
   smtp_port: number | null;

@@ -7,6 +7,7 @@ import io
 import os
 import re
 import smtplib
+from dotenv import dotenv_values
 import ssl
 import uuid
 from dataclasses import dataclass
@@ -18,6 +19,7 @@ from typing import Any, Dict, List, Optional
 
 from kautilya.api.roles import Role, mask_account
 from kautilya.audit.log import audit_log
+from kautilya.reports.bank_email import render_bank_email, response_button
 from kautilya.reports.formatting import format_inr, format_ist_timestamp, resolve_entity
 from kautilya.reports.service import (
     GeneratedReportResult,
@@ -54,8 +56,18 @@ DEMO_BANKS = {
 }
 
 
+_mail_env = Path(__file__).resolve().parents[3] / ".env"
+
+
+def _gmail_settings():
+    # Read only mail settings. Explicit launcher settings take precedence.
+    if "KAUTILYA_DEMO_GMAIL" in os.environ:
+        return os.environ
+    return dotenv_values(_mail_env, encoding="utf-8-sig", interpolate=False)
+
+
 def demo_mail_enabled():
-    return os.getenv("KAUTILYA_DEMO_GMAIL") == "1"
+    return _gmail_settings().get("KAUTILYA_DEMO_GMAIL") == "1"
 
 
 def mask_email(email: str) -> str:
@@ -96,7 +108,10 @@ def get_smtp_config() -> Dict[str, Any]:
         port = 587
     user = os.getenv("KAUTILYA_SMTP_USER", "").strip()
     password = os.getenv("KAUTILYA_SMTP_PASS", "")
-    if demo_mail_enabled():
+    settings = _gmail_settings()
+    if settings.get("KAUTILYA_DEMO_GMAIL") == "1":
+        user = (settings.get("KAUTILYA_SMTP_USER") or "").strip()
+        password = settings.get("KAUTILYA_SMTP_PASS") or ""
         password = "".join(password.split())
         ready = bool(re.fullmatch(r"[a-zA-Z0-9.]+@gmail[.]com", user)) and len(password) == 16
         return dict(configured=ready, host="smtp.gmail.com", port=587, user=user,
@@ -373,27 +388,21 @@ def prepare_freeze_dispatch_packet(
     msg_id = make_msgid(domain="kautilya.local.example")
     now_utc = datetime.now(timezone.utc)
     status_label = "SIGNED ORDER" if pdf_res.signed else "UNSIGNED DRAFT"
-    subject = (
-        f"[KAUTILYA {status_label}] Urgent Debit Freeze Requisition — "
-        f"{bank_name} — {pdf_res.report_number} ({case_id[:8]})"
-    )
+    label = "Freeze request" if pdf_res.signed else "Draft freeze request"
+    subject = f"[DEMO ONLY] {label} | {bank_name} | {pdf_res.report_number}"
+    if not demo_mail_enabled():
+        subject = f"[{status_label}] {bank_name} | {pdf_res.report_number}"
 
     holds_map = case.get("holds", {})
+    accounts = []
     lines = [
-        f"To: Nodal Compliance Officer, {nodal['desk']}",
-        f"Subject: Urgent Debit Freeze Requisition under BNSS §106 & §94 / PMLA ({status_label})",
+        "Training simulation only. Do not freeze funds or take real banking action.",
         "",
-        f"Case ID            : {case_id}",
-        f"Order Reference    : {pdf_res.report_number}",
-        f"Generated (IST)    : {pdf_res.generated_at_ist}",
-        f"Prepared By        : {actor_name} ({role.value})",
-        f"Signing Status     : {'PKCS#7 Cryptographically Signed by ' + (pdf_res.signed_by or actor_name) if pdf_res.signed else 'Draft Unsigned Preview'}",
-        f"PDF SHA-256 Digest : {pdf_res.pdf_sha256}",
-        f"Custody Chain Hash : {pdf_res.evidence_hash}",
-        f"Requested Freeze Pool : {format_inr(total_held)}",
-        f"Target Accounts    : {', '.join(approved_for_bank) if approved_for_bank else 'Pending supervisor hold approval'}",
+        f"{bank_name} | {label}",
+        f"Reference: {pdf_res.report_number}",
+        f"Requested amount: {format_inr(total_held)}",
         "",
-        "Suspected Accounts Identified for Debit Freeze:",
+        "Accounts",
     ]
     for item, ent in selected:
         hold_meta = holds_map.get(item.account_id)
@@ -409,24 +418,22 @@ def prepare_freeze_dispatch_packet(
             if item.account_id in approved_for_bank
             else "PENDING APPROVAL"
         )
+        accounts.append((item, ent, status))
         lines.append(
             f"  - {ent['display_name']} ({ent['account_id']}) | A/C {ent['masked_account']} | "
             f"IFSC {ent['ifsc_code']} | Traced Balance {format_inr(int(item.balance))} | Risk {item.risk:.1f} [{status}]"
         )
     if note.strip():
         lines.extend(["", f"Supervisor Dispatch Note: {note.strip()}"])
-    lines.extend(
-        [
-            "",
-            "Attached is the A4 Freeze Request Letter PDF packet for immediate liaison and lien verification.",
-            "SYNTHETIC DEMO NOTICE: Generated offline by KAUTILYA with RFC 2606 .example demonstration recipients.",
-        ]
-    )
+    lines.extend([
+        "", "Attachments: Freeze request letter" + (" and supporting evidence" if case.get("_approval") else ""),
+        "", "Verification details", f"Case ID: {case_id}", f"Generated: {pdf_res.generated_at_ist}",
+        f"Prepared by: {actor_name}", f"Status: {status_label}",
+        f"Letter SHA-256: {pdf_res.pdf_sha256}", f"Custody hash: {pdf_res.evidence_hash}",
+    ])
 
     msg = EmailMessage()
     if demo_mail_enabled():
-        subject = "[DEMO ONLY - NO ACTION] " + subject
-        lines.insert(0, "Training simulation only. Do not freeze funds or take any action.\n")
         msg["Reply-To"] = from_addr
     msg["From"] = f"KAUTILYA Cyber Investigation Unit <{from_addr}>"
     msg["To"] = recipient
@@ -438,6 +445,8 @@ def prepare_freeze_dispatch_packet(
     msg["X-Kautilya-Pdf-Sha256"] = pdf_res.pdf_sha256
     msg["X-Kautilya-Signed"] = "true" if pdf_res.signed else "false"
     msg.set_content("\n".join(lines))
+    msg.add_alternative(render_bank_email(bank_name, case_id, pdf_res, actor_name, accounts,
+                                         total_held, note, bool(case.get("_approval"))), subtype="html")
     msg.add_attachment(
         pdf_res.pdf_bytes,
         maintype="application",
@@ -534,8 +543,13 @@ def send_freeze_dispatch(
             message = _parse_email_bytes_for_smtp(packet.eml_bytes, packet.from_address, packet.recipient_email)
             if case.get("_bank_url"):
                 body = message.get_body(preferencelist=("plain",))
-                body.set_content(body.get_content() + "\nDemo bank response (one use, valid 24 hours on the demo PC):\n"
-                                 + case["_bank_url"] + "\n")
+                url = case["_bank_url"]
+                text = body.get_content()
+                body.set_content(text.replace("\nAccounts\n", f"\nOpen the demo bank portal (one use, 24 hours, demo PC):\n{url}\n\nAccounts\n", 1))
+                # Keep the bearer link out of the archived EML.
+                html = message.get_body(preferencelist=("html",))
+                html.set_content(html.get_content().replace("<!--BANK_RESPONSE-->", response_button(url), 1),
+                                 subtype="html")
             client.send_message(message)
         delivery_status = f"Sent via SMTP ({smtp_cfg['host']}:{smtp_cfg['port']})"
     else:

@@ -22,6 +22,7 @@ const managedEnv: Record<string, string> = managed
     PYTHONPATH: mergedPyPath,
     PYTHONUNBUFFERED: "1",
     KAUTILYA_AUTH_DIR: stateDir,
+    KAUTILYA_DEMO_GMAIL: "0",
     KAUTILYA_CERT_DIR:
       process.env.KAUTILYA_CERT_DIR || path.join(stateDir, "certs"),
     KAUTILYA_STATE_DB:

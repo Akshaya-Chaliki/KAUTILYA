@@ -168,6 +168,11 @@ function makeSampleRequest(
 describe("MakerCheckerFreezePanel", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(apiClient, "fetchDispatchOutbox").mockResolvedValue({
+      gmail_eligible: true, demo_gmail: true, smtp_configured: true,
+      from_address: "demo.sender@gmail.com", targets: [], dispatches: [],
+      case_id: "case-demo-1", masked: false, smtp_host: "smtp.gmail.com", smtp_port: 587,
+    });
   });
 
   it("allows Investigator to fill note, verify checklist, submit request, and view supervisor return comments", async () => {
@@ -353,7 +358,7 @@ describe("MakerCheckerFreezePanel", () => {
     await waitFor(() =>
       expect(approveSpy).toHaveBeenCalledWith("FRQ-PEER002", "", {
         autoDispatch: true,
-        dispatchChannel: "local_outbox",
+        dispatchChannel: "smtp",
         dispatchReference: "AUTO-FRQ-PEER002",
       })
     );

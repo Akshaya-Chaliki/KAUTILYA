@@ -198,8 +198,28 @@ def test_demo_gmail(monkeypatch, tmp_path, decision):
     relay = MagicMock()
     monkeypatch.setattr("kautilya.reports.dispatch.smtplib.SMTP", relay)
     sup = create_and_login_client("supervisor")
-    case_id = _load_demo(sup)
-    approved = approve_via_maker_checker(sup, case_id).json()
+    case_id = (sup.post("/cases/presets/demo_case/load").json()["case_id"]
+               if decision == "Partial" else _load_demo(sup))
+    if decision == "Full":
+        monkeypatch.delenv("KAUTILYA_DEMO_GMAIL")
+        env = tmp_path / ".env"
+        monkeypatch.setattr("kautilya.reports.dispatch._mail_env", env)
+        monkeypatch.delenv("KAUTILYA_SMTP_USER")
+        monkeypatch.delenv("KAUTILYA_SMTP_PASS")
+        maker = create_and_login_client("investigator")
+        rid = maker.post("/freeze-requests", json={"case_id": case_id}).json()["id"]
+        assert maker.post(f"/freeze-requests/{rid}/submit", json={}).status_code == 200
+        body = {"auto_dispatch": True, "dispatch_channel": "smtp"}
+        path = f"/freeze-requests/{rid}/approve"
+        assert sup.post(path, json=body).status_code == 409
+        relay.assert_not_called()
+        env.write_text("KAUTILYA_DEMO_GMAIL=1\nKAUTILYA_SMTP_USER=demo.sender@gmail.com\nKAUTILYA_SMTP_PASS=fake test pass word\n")
+        config = sup.get(f"/cases/{case_id}/dispatch/outbox")
+        assert config.json()["smtp_configured"] and "faketestpassword" not in config.text
+        relay.return_value.__enter__.return_value.send_message.assert_not_called()
+        approved = sup.post(path, json=body).json()
+    else:
+        approved = approve_via_maker_checker(sup, case_id).json()
     assert approved["status"] == "DISPATCHED"
     sent = relay.return_value.__enter__.return_value.send_message
     expected = {t["bank_name"] for t in approved["target_accounts"]} & DEMO_BANKS.keys()
@@ -209,7 +229,12 @@ def test_demo_gmail(monkeypatch, tmp_path, decision):
         msg = call.args[0]
         assert msg["Reply-To"] == "demo.sender@gmail.com"
         assert "DEMO ONLY" in msg["Subject"]
-        token = msg.get_body().get_content().split("#bank/")[1].split()[0]
+        plain = msg.get_body(preferencelist=("plain",)).get_content()
+        token = plain.split("#bank/")[1].split()[0]
+        html = msg.get_body(preferencelist=("html",)).get_content()
+        assert "Open demo bank portal" in html and f'#bank/{token}"' in html
+        assert "Traced balance" in html and "Training simulation only" in html
+        assert "Supporting" in html or "supporting evidence" in html
         access = sup.post("/freeze-requests/bank/access", json={"token": token})
         assert access.status_code == 200, access.text
         targets = access.json()["targets"]
