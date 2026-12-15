@@ -10,7 +10,7 @@ Tests:
   Drafter:
     - TemplateDrafter produces valid output
     - OutputValidator rejects hallucinated numbers
-    - OllamaDrafter raises NotConfigured
+    - Local Ollama draft validation
 """
 
 from __future__ import annotations
@@ -283,14 +283,29 @@ class TestTemplateDrafter:
 
 
 class TestOllamaDrafter:
-    def test_raises_not_configured(self):
-        drafter = OllamaDrafter()
-        with pytest.raises(NotConfigured):
-            drafter.draft("freeze_notice", {}, set())
+    context = dict(case_id="demo", victim_loss=500, recoverable=200, recovery_share="40%",
+                   top_collector="Z", flagged_count=2, freeze_count=0, additional_notes="")
+    allowed = {"500", "200", "40", "2", "0"}
 
-    def test_error_message_mentions_dec_18(self):
-        drafter = OllamaDrafter()
-        try:
-            drafter.draft("freeze_notice", {}, set())
-        except NotConfigured as e:
-            assert "Dec 18" in str(e)
+    def test_remote_blocked(self):
+        with pytest.raises(NotConfigured):
+            OllamaDrafter(host="https://example.com").draft("case_summary", self.context, self.allowed)
+
+    @pytest.mark.parametrize("reply", ["Loss 500", "Loss 900", ""])
+    def test_local_response(self, monkeypatch, reply):
+        import json
+        import httpx
+
+        def fake_post(url, **kwargs):
+            assert url == "http://127.0.0.1:11434/api/generate"
+            assert kwargs["json"]["model"] == "qwen3:4b"
+            return httpx.Response(200, request=httpx.Request("POST", url),
+                                  json={"response": json.dumps({"summary": reply}), "done_reason": "stop"})
+
+        monkeypatch.setattr(httpx, "post", fake_post)
+        drafter = OllamaDrafter("http://127.0.0.1:11434", "qwen3:4b")
+        if reply == "Loss 500":
+            assert drafter.draft("case_summary", self.context, self.allowed) == reply
+        else:
+            with pytest.raises(NumericViolation if reply else NotConfigured):
+                drafter.draft("case_summary", self.context, self.allowed)

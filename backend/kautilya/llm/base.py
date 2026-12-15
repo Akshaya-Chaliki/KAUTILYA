@@ -2,7 +2,7 @@
 
 Defines the Drafter protocol and two implementations:
   - TemplateDrafter: deterministic Jinja-style string formatting (current behaviour)
-  - OllamaDrafter: stub that raises NotConfigured (for Dec 18)
+  - OllamaDrafter: local Ollama narrative drafts for review
 
 Includes an OutputValidator that rejects any numeric token outside an
 explicit allowed set, preventing LLM hallucinated numbers from reaching outputs.
@@ -154,28 +154,19 @@ class TemplateDrafter(Drafter):
         return text
 
 
-# ── Ollama drafter (stub) ────────────────────────────────────────────
-
 class OllamaDrafter(Drafter):
-    """Stub for local Ollama LLM drafting. Raises NotConfigured.
+    """Generate review-only text from the validated template fields."""
 
-    Scheduled for Dec 18 release with Mistral-7B integration.
-    The LLM will ONLY draft narrative text; all numbers will be
-    injected from verified database records via the template context.
-    """
+    def __init__(self, host=None, model=None):
+        from kautilya import config
+        self.host = host or config.OLLAMA_HOST
+        self.model = model or config.OLLAMA_MODEL
 
-    def __init__(self, host: str = "http://localhost:11434", model: str = "mistral") -> None:
-        self.host = host
-        self.model = model
-
-    def draft(
-        self,
-        template_name: str,
-        context: Dict[str, Any],
-        allowed_numbers: Set[str],
-    ) -> str:
-        raise NotConfigured(
-            f"OllamaDrafter is not configured. Local LLM inference at "
-            f"{self.host} with model '{self.model}' is scheduled for the "
-            f"Dec 18 release. Use TemplateDrafter for deterministic output."
-        )
+    def draft(self, template_name, context, allowed_numbers):
+        from kautilya.drafting.llm_client import generate
+        source = TemplateDrafter().draft(template_name, context, allowed_numbers)
+        text = generate(self.host, self.model, source)
+        violation = validate_output(text, allowed_numbers)
+        if violation:
+            raise violation
+        return text

@@ -1,6 +1,6 @@
 {
   "alerts": {
-    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30",
     "alerts": [
       {
         "account_id": "A1",
@@ -715,10 +715,52 @@
           }
         ]
       }
-    ]
+    ],
+    "risk_policy": {
+      "version": "2026-12-11-v1",
+      "scale_min": 0,
+      "scale_max": 100,
+      "flag_threshold": 50,
+      "high_threshold": 50,
+      "medium_threshold": 30,
+      "is_calibrated_probability": false,
+      "description": "Behavioral priority score bands (0–100) for the deployed hand-set logistic baseline. Accounts scoring at or above flag_threshold are classified HIGH across alerts, graph nodes, counts, and agent traces. Not a calibrated probability of fraud.",
+      "bands": [
+        {
+          "level": "HIGH",
+          "label": "High",
+          "min_score": 50,
+          "max_score": 100,
+          "inclusive_min": true,
+          "inclusive_max": true,
+          "flagged": true,
+          "description": "Score >= 50; prioritized for investigator review."
+        },
+        {
+          "level": "MEDIUM",
+          "label": "Medium",
+          "min_score": 30,
+          "max_score": 50,
+          "inclusive_min": true,
+          "inclusive_max": false,
+          "flagged": false,
+          "description": "Score >= 30 and < 50; held under observation."
+        },
+        {
+          "level": "LOW",
+          "label": "Low",
+          "min_score": 0,
+          "max_score": 30,
+          "inclusive_min": true,
+          "inclusive_max": false,
+          "flagged": false,
+          "description": "Score < 30; below observation threshold."
+        }
+      ]
+    }
   },
   "graph": {
-    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30",
     "nodes": [
       {
         "data": {
@@ -1150,10 +1192,52 @@
         "Z",
         "OFFRAMP"
       ]
-    ]
+    ],
+    "risk_policy": {
+      "version": "2026-12-11-v1",
+      "scale_min": 0,
+      "scale_max": 100,
+      "flag_threshold": 50,
+      "high_threshold": 50,
+      "medium_threshold": 30,
+      "is_calibrated_probability": false,
+      "description": "Behavioral priority score bands (0–100) for the deployed hand-set logistic baseline. Accounts scoring at or above flag_threshold are classified HIGH across alerts, graph nodes, counts, and agent traces. Not a calibrated probability of fraud.",
+      "bands": [
+        {
+          "level": "HIGH",
+          "label": "High",
+          "min_score": 50,
+          "max_score": 100,
+          "inclusive_min": true,
+          "inclusive_max": true,
+          "flagged": true,
+          "description": "Score >= 50; prioritized for investigator review."
+        },
+        {
+          "level": "MEDIUM",
+          "label": "Medium",
+          "min_score": 30,
+          "max_score": 50,
+          "inclusive_min": true,
+          "inclusive_max": false,
+          "flagged": false,
+          "description": "Score >= 30 and < 50; held under observation."
+        },
+        {
+          "level": "LOW",
+          "label": "Low",
+          "min_score": 0,
+          "max_score": 30,
+          "inclusive_min": true,
+          "inclusive_max": false,
+          "flagged": false,
+          "description": "Score < 30; below observation threshold."
+        }
+      ]
+    }
   },
   "freeze": {
-    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30",
     "total_recoverable": 1300000,
     "recovery_share": 0.4194,
     "freeze_list": [
@@ -1161,54 +1245,105 @@
         "account_id": "Z",
         "balance": 449999,
         "risk": 48.41,
-        "priority": 217831.42
+        "priority": 217831.42,
+        "risk_level": "MEDIUM"
       },
       {
         "account_id": "CO_Y",
         "balance": 400001,
         "risk": 38.79,
-        "priority": 155169.78
+        "priority": 155169.78,
+        "risk_level": "MEDIUM"
       },
       {
         "account_id": "CO_X",
         "balance": 300000,
         "risk": 40.9,
-        "priority": 122714.49
+        "priority": 122714.49,
+        "risk_level": "MEDIUM"
       },
       {
         "account_id": "A1",
         "balance": 50000,
         "risk": 80.29,
-        "priority": 40143.41
+        "priority": 40143.41,
+        "risk_level": "HIGH"
       },
       {
         "account_id": "A3",
         "balance": 50000,
         "risk": 62.81,
-        "priority": 31406.22
+        "priority": 31406.22,
+        "risk_level": "HIGH"
       },
       {
         "account_id": "A4",
         "balance": 50000,
         "risk": 60.23,
-        "priority": 30115.36
+        "priority": 30115.36,
+        "risk_level": "HIGH"
       }
     ],
     "approved_accounts": [],
-    "holds": []
+    "holds": [],
+    "risk_policy": {
+      "version": "2026-12-11-v1",
+      "scale_min": 0,
+      "scale_max": 100,
+      "flag_threshold": 50,
+      "high_threshold": 50,
+      "medium_threshold": 30,
+      "is_calibrated_probability": false,
+      "description": "Behavioral priority score bands (0–100) for the deployed hand-set logistic baseline. Accounts scoring at or above flag_threshold are classified HIGH across alerts, graph nodes, counts, and agent traces. Not a calibrated probability of fraud.",
+      "bands": [
+        {
+          "level": "HIGH",
+          "label": "High",
+          "min_score": 50,
+          "max_score": 100,
+          "inclusive_min": true,
+          "inclusive_max": true,
+          "flagged": true,
+          "description": "Score >= 50; prioritized for investigator review."
+        },
+        {
+          "level": "MEDIUM",
+          "label": "Medium",
+          "min_score": 30,
+          "max_score": 50,
+          "inclusive_min": true,
+          "inclusive_max": false,
+          "flagged": false,
+          "description": "Score >= 30 and < 50; held under observation."
+        },
+        {
+          "level": "LOW",
+          "label": "Low",
+          "min_score": 0,
+          "max_score": 30,
+          "inclusive_min": true,
+          "inclusive_max": false,
+          "flagged": false,
+          "description": "Score < 30; below observation threshold."
+        }
+      ]
+    }
   },
   "attribution": {
-    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "confirmed_pool": 0,
+    "confirmed_unallocated": 0,
+    "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30",
     "method": "traced",
     "total_victim_loss": 3100000,
     "total_held": 1300000,
     "unattributed_amount": 0,
     "masked": false,
-    "evidence_hash": "b9d5b170c69e528943affca52eb3967bc07d0db3fc11f47459e3485a3195da04",
+    "evidence_hash": "7e1529d1a396d793cc64e02a139dc7b175b1797fac47b597d2a9262f8a079833",
     "label": "Proposed share, for investigating officer review",
     "warnings": [],
     "victims": [
       {
+        "confirmed_share": 0,
         "victim_id": "V1",
         "loss": 800000,
         "proposed_share": 324397,
@@ -1263,6 +1398,7 @@
         ]
       },
       {
+        "confirmed_share": 0,
         "victim_id": "V2",
         "loss": 750000,
         "proposed_share": 304122,
@@ -1317,6 +1453,7 @@
         ]
       },
       {
+        "confirmed_share": 0,
         "victim_id": "V3",
         "loss": 600000,
         "proposed_share": 200000,
@@ -1353,6 +1490,7 @@
         ]
       },
       {
+        "confirmed_share": 0,
         "victim_id": "V4",
         "loss": 550000,
         "proposed_share": 268518,
@@ -1392,6 +1530,7 @@
         ]
       },
       {
+        "confirmed_share": 0,
         "victim_id": "V5",
         "loss": 400000,
         "proposed_share": 202963,
@@ -1433,7 +1572,7 @@
     ]
   },
   "replay": {
-    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30",
     "total_steps": 14,
     "steps": [
       {
@@ -1883,7 +2022,7 @@
     ]
   },
   "agents": {
-    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30",
     "case_status": "AWAITING_APPROVAL",
     "approval_granted": false,
     "approved_by": null,
@@ -1916,7 +2055,7 @@
         "name": "AnalystAgent",
         "role": "Behavioural feature engineering and risk scoring",
         "status": "COMPLETED",
-        "summary": "Analyzed 13 accounts: 7 flagged by rules",
+        "summary": "Analyzed 13 accounts: 7 flagged by rules; 4 classified HIGH (>= 50)",
         "output_data": {
           "scores": {
             "A1": 80.28681871660334,
@@ -1932,7 +2071,25 @@
             "V4": 1.798620996209156,
             "V5": 1.798620996209156,
             "Z": 48.40708903844982
-          }
+          },
+          "risk_levels": {
+            "A1": "HIGH",
+            "A2": "HIGH",
+            "A3": "HIGH",
+            "A4": "HIGH",
+            "CO_X": "MEDIUM",
+            "CO_Y": "MEDIUM",
+            "OFFRAMP": "LOW",
+            "V1": "LOW",
+            "V2": "LOW",
+            "V3": "LOW",
+            "V4": "LOW",
+            "V5": "LOW",
+            "Z": "MEDIUM"
+          },
+          "high_risk_accounts": 4,
+          "risk_policy_version": "2026-12-11-v1",
+          "flag_threshold": 50
         }
       },
       {
@@ -1942,7 +2099,8 @@
         "status": "COMPLETED",
         "summary": "Resolved 0 linked entity syndicates; 3 shell companies flagged",
         "output_data": {
-          "clusters": []
+          "clusters": [],
+          "cross_case_memory_persistent": false
         }
       },
       {
@@ -1950,7 +2108,7 @@
         "name": "RecoveryAgent",
         "role": "Recovery computation and freeze list prioritization (Approval Gate)",
         "status": "AWAITING_APPROVAL",
-        "summary": "Recovery plan prepared: Rs 1,300,000 recoverable. Awaiting human investigator approval for 6 accounts.",
+        "summary": "Recovery plan prepared (ledger estimate): Rs 1,300,000 recoverable. Awaiting human investigator approval for 6 accounts.",
         "output_data": {
           "freeze_recommendations": [
             "Z",
@@ -1985,7 +2143,7 @@
         "role": "Data validation and conservation verification",
         "action": "triage_start",
         "status": "INTAKE",
-        "timestamp": "2026-12-11T04:04:37.709095+00:00",
+        "timestamp": "2026-12-15T08:09:33.858835+00:00",
         "details": {
           "txns_count": 14
         }
@@ -1995,7 +2153,7 @@
         "role": "Data validation and conservation verification",
         "action": "triage_complete",
         "status": "TRIAGED",
-        "timestamp": "2026-12-11T04:04:37.737947+00:00",
+        "timestamp": "2026-12-15T08:09:33.884064+00:00",
         "details": {
           "conserved": true,
           "victim_outflow": 3100000,
@@ -2008,9 +2166,9 @@
         "role": "Fund-trail path routing and network topology graph analysis",
         "action": "trace_start",
         "status": "TRIAGED",
-        "timestamp": "2026-12-11T04:04:37.775191+00:00",
+        "timestamp": "2026-12-15T08:09:33.914321+00:00",
         "details": {
-          "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9"
+          "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30"
         }
       },
       {
@@ -2018,7 +2176,7 @@
         "role": "Fund-trail path routing and network topology graph analysis",
         "action": "trace_complete",
         "status": "TRACED",
-        "timestamp": "2026-12-11T04:04:37.821646+00:00",
+        "timestamp": "2026-12-15T08:09:33.950958+00:00",
         "details": {
           "nodes": 13,
           "edges": 14,
@@ -2030,7 +2188,7 @@
         "role": "Behavioural feature engineering and risk scoring",
         "action": "analysis_start",
         "status": "TRACED",
-        "timestamp": "2026-12-11T04:04:37.861378+00:00",
+        "timestamp": "2026-12-15T08:09:33.976223+00:00",
         "details": {
           "accounts": 13
         }
@@ -2040,10 +2198,27 @@
         "role": "Behavioural feature engineering and risk scoring",
         "action": "analysis_complete",
         "status": "SCORED",
-        "timestamp": "2026-12-11T04:04:37.896847+00:00",
+        "timestamp": "2026-12-15T08:09:34.005918+00:00",
         "details": {
           "flagged_accounts": 7,
-          "high_risk_accounts": 1
+          "high_risk_accounts": 4,
+          "risk_policy_version": "2026-12-11-v1",
+          "flag_threshold": 50,
+          "risk_levels": {
+            "A1": "HIGH",
+            "A2": "HIGH",
+            "A3": "HIGH",
+            "A4": "HIGH",
+            "CO_X": "MEDIUM",
+            "CO_Y": "MEDIUM",
+            "OFFRAMP": "LOW",
+            "V1": "LOW",
+            "V2": "LOW",
+            "V3": "LOW",
+            "V4": "LOW",
+            "V5": "LOW",
+            "Z": "MEDIUM"
+          }
         }
       },
       {
@@ -2051,7 +2226,7 @@
         "role": "Hardware and corporate entity resolution",
         "action": "entity_resolution_start",
         "status": "SCORED",
-        "timestamp": "2026-12-11T04:04:37.928242+00:00",
+        "timestamp": "2026-12-15T08:09:34.030783+00:00",
         "details": {
           "accounts": 13
         }
@@ -2061,10 +2236,11 @@
         "role": "Hardware and corporate entity resolution",
         "action": "entity_resolution_complete",
         "status": "ENTITIES_RESOLVED",
-        "timestamp": "2026-12-11T04:04:37.958580+00:00",
+        "timestamp": "2026-12-15T08:09:34.064229+00:00",
         "details": {
           "syndicate_clusters": 0,
-          "shell_companies_flagged": 3
+          "shell_companies_flagged": 3,
+          "cross_case_memory_persistent": false
         }
       },
       {
@@ -2072,9 +2248,9 @@
         "role": "Recovery computation and freeze list prioritization (Approval Gate)",
         "action": "recovery_start",
         "status": "ENTITIES_RESOLVED",
-        "timestamp": "2026-12-11T04:04:37.985653+00:00",
+        "timestamp": "2026-12-15T08:09:34.089913+00:00",
         "details": {
-          "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9"
+          "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30"
         }
       },
       {
@@ -2082,8 +2258,9 @@
         "role": "Recovery computation and freeze list prioritization (Approval Gate)",
         "action": "awaiting_human_approval",
         "status": "AWAITING_APPROVAL",
-        "timestamp": "2026-12-11T04:04:38.011507+00:00",
+        "timestamp": "2026-12-15T08:09:34.119015+00:00",
         "details": {
+          "estimated_remaining": 1300000,
           "total_recoverable": 1300000,
           "recovery_share": 0.41935483870967744,
           "recommended_accounts": [
@@ -2101,7 +2278,7 @@
     "final_report": null
   },
   "legal": {
-    "case_id": "d3ebc011-c724-48ec-a142-b5e45f936ce9",
+    "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30",
     "account_id": null,
     "query_used": "money laundering layering attachment suspicious transaction STR freeze",
     "total_chunks_indexed": 32,
@@ -2113,12 +2290,23 @@
         "chunk_id": "fiu_ind_guidance::2. SUSPICIOUS TRANSACTION REPORTING (STR)::10",
         "score": 0.2441,
         "text": "2.1 Definition of suspicious transaction.\nA transaction whether or not made in cash which, to a person acting in good faith—\n(a) gives rise to a reasonable ground of suspicion that it may involve proceeds of an offence specified in the Schedule to the PMLA, regardless of the value involved; or\n(b) appears to be made in circumstances of unusual or unjustified complexity; or\n(c) appears to have no economic rationale or bona fide purpose; or\n(d) gives rise to a reasonable ground of suspicion that it may involve financing of the activities relating to terrorism.\n\n2.2 Reporting obligation.\nEvery reporting entity shall furnish Suspicious Transaction Reports (STRs) to FIU-IND within 7 days of arriving at a conclusion of suspicion. The Principal Officer designated for this purpose shall be responsible for timely filing.\n\n2.3 Content of STR.\nThe STR shall contain: (a) details of the person(s) involved; (b) details of the transaction(s); (c) the reason(s) for suspicion; (d) summary of action taken.",
+        "summary": "",
         "act": "FIU-IND Reporting Guidelines",
         "section_number": "2",
         "heading": "SUSPICIOUS TRANSACTION REPORTING (STR)",
         "source_file": "fiu_ind_guidance.txt",
+        "source_url": "https://fiuindia.gov.in/",
+        "publication_date": "2004-11-18",
+        "locator": "fiu_ind_guidance.txt#L11-L25 (Section 2)",
         "amended_up_to": "Reference overview — verify against latest PMLA Maintenance of Records Rules",
         "sha256": "d70a386a0894797c0d8801e0e91fc9a9606d131008e456a4432d0f7a83948db8",
+        "original_document_sha256": "cd55885e0d198fdcbec259fd8cae38972ecf0cd49dcad349f5f585cf0cd5fcdf",
+        "extraction_version": "2026-12-11-v2",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "reviewer_status": "unverified",
+        "verified_for_drafting": false,
+        "verification_warning": "Unverified source — excluded from authoritative drafting until reviewed against the official publication.",
         "matched_terms": [
           "suspicious",
           "transaction",
@@ -2132,12 +2320,23 @@
         "chunk_id": "pmla_2002::Section 4. Punishment for money-laundering.::19",
         "score": 0.22,
         "text": "Whoever commits the offence of money-laundering shall be punishable with rigorous imprisonment for a term which shall not be less than three years but which may extend to seven years and shall also be liable to fine: Provided that where the proceeds of crime involved in money-laundering relates to any offence specified under paragraph 2 of Part A of the Schedule, the maximum term of imprisonment may extend to ten years.",
+        "summary": "Punishment for money-laundering.",
         "act": "Prevention of Money-Laundering Act, 2002",
         "section_number": "4",
         "heading": "Punishment for money-laundering",
         "source_file": "pmla_2002.txt",
+        "source_url": "https://enforcementdirectorate.gov.in/",
+        "publication_date": "2003-01-17",
+        "locator": "pmla_2002.txt#L20-L22 (Section 4)",
         "amended_up_to": "As amended by Finance Act, 2023",
         "sha256": "3ed908014083e6235882dd321cdb567b801da9c925c41e95ae18b51be518d200",
+        "original_document_sha256": "303533531abb57b6c6ce39cca374382bf6d8cf175a3f128b90ad67d24ac4bffe",
+        "extraction_version": "2026-12-11-v2",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "reviewer_status": "verified_index",
+        "verified_for_drafting": true,
+        "verification_warning": "Reference extract audited against official section index — not a full verbatim Gazette reprint. Verify exact wording before filing.",
         "matched_terms": [
           "money",
           "laundering"
@@ -2150,12 +2349,23 @@
         "chunk_id": "pmla_2002::Section 3. Offence of money-laundering.::16",
         "score": 0.1705,
         "text": "Whosoever directly or indirectly attempts to indulge or knowingly assists or knowingly is a party or is actually involved in any process or activity connected with the proceeds of crime including its concealment, possession, acquisition or use and projecting or claiming it as untainted property shall be guilty of offence of money-laundering.",
+        "summary": "Offence of money-laundering.",
         "act": "Prevention of Money-Laundering Act, 2002",
         "section_number": "3",
         "heading": "Offence of money-laundering",
         "source_file": "pmla_2002.txt",
+        "source_url": "https://enforcementdirectorate.gov.in/",
+        "publication_date": "2003-01-17",
+        "locator": "pmla_2002.txt#L17-L19 (Section 3)",
         "amended_up_to": "As amended by Finance Act, 2023",
         "sha256": "5ca4815579040aabe2707cd69b1aa33529200750c008386616bfe0a807b52ce2",
+        "original_document_sha256": "303533531abb57b6c6ce39cca374382bf6d8cf175a3f128b90ad67d24ac4bffe",
+        "extraction_version": "2026-12-11-v2",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "reviewer_status": "verified_index",
+        "verified_for_drafting": true,
+        "verification_warning": "Reference extract audited against official section index — not a full verbatim Gazette reprint. Verify exact wording before filing.",
         "matched_terms": [
           "money",
           "laundering"
@@ -2168,12 +2378,23 @@
         "chunk_id": "pmla_2002::Section 5. Attachment of property involved in money-laundering.::22",
         "score": 0.1073,
         "text": "(1) Where the Director or any other officer not below the rank of Deputy Director authorised by the Director for the purposes of this section has reason to believe (the reason for such belief to be recorded in writing), on the basis of material in his possession, that—\n(a) any person is in possession of any proceeds of crime; and\n(b) such proceeds of crime are likely to be concealed, transferred or dealt with in any manner which may result in frustrating any proceedings relating to confiscation of such proceeds of crime under this Act,\nhe may, by order in writing, provisionally attach such property for a period not exceeding one hundred and eighty days from the date of the order.",
+        "summary": "Provisional attachment of property involved in money-laundering (up to 180 days).",
         "act": "Prevention of Money-Laundering Act, 2002",
         "section_number": "5",
         "heading": "Attachment of property involved in money-laundering",
         "source_file": "pmla_2002.txt",
+        "source_url": "https://enforcementdirectorate.gov.in/",
+        "publication_date": "2003-01-17",
+        "locator": "pmla_2002.txt#L23-L28 (Section 5)",
         "amended_up_to": "As amended by Finance Act, 2023",
         "sha256": "7078ed4bd554993446c11bc9be3caf6dfdf62e0a1c754c0f00450e3ebfb833bf",
+        "original_document_sha256": "303533531abb57b6c6ce39cca374382bf6d8cf175a3f128b90ad67d24ac4bffe",
+        "extraction_version": "2026-12-11-v2",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "reviewer_status": "verified_index",
+        "verified_for_drafting": true,
+        "verification_warning": "Reference extract audited against official section index — not a full verbatim Gazette reprint. Verify exact wording before filing.",
         "matched_terms": [
           "money",
           "laundering",
@@ -2182,17 +2403,28 @@
       },
       {
         "rank": 5,
-        "document": "bns_2023",
+        "document": "bnss_2023",
         "section": "Section 107. Attachment, forfeiture or restoration of property.",
-        "chunk_id": "bns_2023::Section 107. Attachment, forfeiture or restoration of property.::24",
+        "chunk_id": "bnss_2023::Section 107. Attachment, forfeiture or restoration of property.::24",
         "score": 0.0509,
         "text": "Where a police officer making an investigation has reason to believe that any property is derived or obtained, directly or indirectly, as a result of a criminal activity or from the commission of any offence, he may, with the approval of the Superintendent of Police or Commissioner of Police, make an application to the Court or the Magistrate exercising jurisdiction to take cognizance of the offence or commit for trial or try the case, for the attachment of such property. After a 14-day show-cause notice (or an interim ex parte order where notice would defeat the object of attachment), confirmed proceeds of crime may be directed to be distributed rateably to affected persons by the District Magistrate within sixty days, and any unclaimed or surplus proceeds shall stand forfeited to the Government.",
-        "act": "Bharatiya Nyaya Sanhita, 2023",
+        "summary": "Court-ordered attachment, forfeiture, and rateable restoration of proceeds of crime to victims.",
+        "act": "Bharatiya Nagarik Suraksha Sanhita, 2023",
         "section_number": "107",
         "heading": "Attachment, forfeiture or restoration of property",
-        "source_file": "bns_2023.txt",
-        "amended_up_to": "Act No. 45 of 2023 (in force 2024-07-01)",
+        "source_file": "bnss_2023.txt",
+        "source_url": "https://www.ncrb.mha.gov.in/uploads/SankalanPortal/IndexBNSS.html",
+        "publication_date": "2023-12-25",
+        "locator": "bnss_2023.txt#L25-L27 (Section 107)",
+        "amended_up_to": "Act No. 46 of 2023 (in force 2024-07-01)",
         "sha256": "232a4fb4cec7a15e01d66fcff6516cffbf8bdb2fab07af8777f63802ca0dd507",
+        "original_document_sha256": "4ec566f1c01e6a551f718578356876b454de355fcc68d59e36d45e0ac7e9d559",
+        "extraction_version": "2026-12-11-v2",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "reviewer_status": "verified_index",
+        "verified_for_drafting": true,
+        "verification_warning": "Reference extract audited against official section index — not a full verbatim Gazette reprint. Verify exact wording before filing.",
         "matched_terms": [
           "attachment"
         ]
@@ -2202,27 +2434,47 @@
       {
         "document": "bns_2023",
         "act": "Bharatiya Nyaya Sanhita, 2023",
-        "chunk_count": 6
+        "chunk_count": 8,
+        "reviewer_status": "verified_index",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "source_url": "https://www.indiacode.nic.in/"
       },
       {
         "document": "bnss_2023",
         "act": "Bharatiya Nagarik Suraksha Sanhita, 2023",
-        "chunk_count": 8
+        "chunk_count": 6,
+        "reviewer_status": "verified_index",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "source_url": "https://www.ncrb.mha.gov.in/uploads/SankalanPortal/IndexBNSS.html"
       },
       {
         "document": "fiu_ind_guidance",
         "act": "FIU-IND Reporting Guidelines",
-        "chunk_count": 5
+        "chunk_count": 5,
+        "reviewer_status": "unverified",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "source_url": "https://fiuindia.gov.in/"
       },
       {
         "document": "it_act_2000",
         "act": "Information Technology Act, 2000",
-        "chunk_count": 7
+        "chunk_count": 7,
+        "reviewer_status": "verified_index",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "source_url": "https://www.indiacode.nic.in/"
       },
       {
         "document": "pmla_2002",
         "act": "Prevention of Money-Laundering Act, 2002",
-        "chunk_count": 6
+        "chunk_count": 6,
+        "reviewer_status": "verified_index",
+        "content_type": "reference_summary",
+        "is_verbatim": false,
+        "source_url": "https://enforcementdirectorate.gov.in/"
       }
     ],
     "saved_citations": []

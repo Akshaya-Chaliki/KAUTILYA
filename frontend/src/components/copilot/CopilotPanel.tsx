@@ -15,8 +15,14 @@ import type { CopilotQueryResponse, Role } from "../../api/types";
 import { resolveCopilotQueryAliases } from "../../utils/entityDirectory";
 import { formatINR } from "../../utils/format";
 import { AccountChip } from "../forensic/primitives";
+import { apiHttp } from "../../api/client";
+import { isAxiosError } from "axios";
+import { LocalBrief, type BriefResult } from "./LocalBrief";
 
 interface CopilotPanelProps {
+  caseId?: string;
+  accounts?: string[];
+  targets?: string[];
   result: CopilotQueryResponse | null;
   loading: boolean;
   role: Role;
@@ -51,12 +57,17 @@ function cellText(value: unknown): string {
 }
 
 export const CopilotPanel: React.FC<CopilotPanelProps> = ({
+  caseId, accounts = [], targets = [],
   result,
-  loading,
+  loading: graphLoading,
   role,
   onRunQuery,
   onHighlightInGraph,
 }) => {
+  const local = Boolean(caseId && role !== "viewer");
+  const [answer, setAnswer] = useState<BriefResult>();
+  const [explaining, setExplaining] = useState(false);
+  const loading = graphLoading || explaining;
   const [query, setQuery] = useState(
     "Who sent money to Bluepeak Enterprises in 24 hours?"
   );
@@ -100,12 +111,30 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
   const execute = async (q: string) => {
     const clean = q.trim();
     if (!clean || loading) return;
+    setAnswer(undefined);
     setRunError(null);
     setHistory((prev) =>
       [clean, ...prev.filter((item) => item !== clean)].slice(0, 6)
     );
     try {
-      await onRunQuery(resolveCopilotQueryAliases(clean));
+      const question = resolveCopilotQueryAliases(clean);
+      const graph = await onRunQuery(question);
+      if (local && caseId && graph) {
+        setExplaining(true);
+        try {
+          const response = await apiHttp.post<BriefResult>(
+            "/cases/" + encodeURIComponent(caseId) + "/copilot/brief",
+            {task: "ask", question}, {timeout: 195000}
+          );
+          setAnswer(response.data);
+        } catch (err) {
+          if (!isAxiosError(err) || err.response?.status !== 422) {
+            setRunError("The local explanation is unavailable. Check the query results below.");
+          }
+        } finally {
+          setExplaining(false);
+        }
+      }
     } catch {
       setRunError("The query did not run. Check the connection and try again.");
     }
@@ -130,15 +159,14 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
         <div className="space-y-1 max-w-3xl">
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--info-rule)] bg-[var(--info-tint)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--info-text)]">
             <MessageSquareCode className="w-3 h-3" aria-hidden="true" />
-            <span>Intelligence · Deterministic Graph Query</span>
+            <span>{local ? "Case graph · Local Qwen3 4B" : "Deterministic graph query"}</span>
           </div>
           <h2 className="text-[22px] font-semibold leading-7 tracking-tight text-[var(--ink)]">
             Forensic Copilot
           </h2>
           <p className="text-[13px] text-[var(--ink-muted)]">
-            Ask a question about the case graph. Each question is matched to a
-            fixed, read-only query template, and every figure is computed
-            directly from the case data.
+            {local ? "Ask about the money trail, an account or the recovery estimate. Check the answer against the records below."
+              : "Ask a read-only question about senders, connected accounts or collectors."}
           </p>
         </div>
 
@@ -167,6 +195,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 <input
                   id="copilot-query-input"
                   type="text"
+                  maxLength={600}
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="e.g. Who sent money to Z in 24 hours?"
@@ -224,12 +253,29 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
                 aria-hidden="true"
               />
               <span>
-                Read-only. No numbers are invented: every figure comes from the
-                case data, and write/freeze commands are blocked automatically.
+                Read-only. Review generated explanations against the case records.
               </span>
             </p>
           </div>
 
+          {local && caseId && (
+            <details className={PANEL}>
+              <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[var(--ink)]">
+                Case briefing · Six guided tools
+              </summary>
+              <LocalBrief caseId={caseId} accounts={accounts} targets={targets} inspect={onHighlightInGraph} />
+            </details>
+          )}
+          {explaining && <p role="status" className="text-sm text-[var(--ink-muted)]">Qwen is reviewing the case records on this laptop…</p>}
+          {answer && <article aria-live="polite" className={PANEL + " p-4 space-y-3 text-sm text-[var(--ink)] break-words"}>
+            <h3 className="font-semibold">{answer.mode === "qwen" ? "Local explanation · Review before use" : answer.mode === "ledger" ? "Ledger answer" : "Source records"}</h3>
+            {answer.reason && <p>{answer.reason}</p>}
+            {answer.mode !== "template" && <p className="leading-6 whitespace-pre-wrap">{answer.text}</p>}
+            <details open={answer.mode === "template"}>
+              <summary className="cursor-pointer font-medium">Check sources ({answer.sources.length})</summary>
+              {answer.sources.map((row,i) => <p className="mt-2" key={i}><b>{row.label}</b> · {row.detail}</p>)}
+            </details>
+          </article>}
           {runError && (
             <div
               role="alert"
@@ -241,7 +287,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           )}
 
           {/* Result Card */}
-          {result ? (
+          {result && !result.accepted && (explaining || answer) ? null : result ? (
             <div
               data-testid="copilot-result-card"
               className={`${PANEL} overflow-hidden ${result.accepted ? "" : "!border-[var(--critical-rule)]"

@@ -732,6 +732,10 @@ export function App(): React.ReactElement {
                     {activeTab === "copilot" && (
                       <div key="tab-copilot" className="k-page-enter">
                         <CopilotPanel
+                          key={caseMeta?.case_id}
+                          caseId={caseMeta?.case_id}
+                          accounts={Object.keys(accountTypesMap)}
+                          targets={freezeList?.freeze_list.map(item => item.account_id) ?? []}
                           result={copilotResult}
                           loading={copilotLoading}
                           role={role}

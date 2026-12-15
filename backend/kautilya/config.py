@@ -14,9 +14,9 @@ SAMPLE_DIR: Path = DATA_DIR / "sample"
 SYNTHETIC_DIR: Path = DATA_DIR / "synthetic"
 MODELS_DIR: Path = PROJECT_ROOT / "backend" / "models"
 
-# ── Ollama (unused until LLM-drafting step) ──────────────────────────
-OLLAMA_HOST: str = os.getenv("OLLAMA_HOST", "http://localhost:11434")
-OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "llama3")
+# ── Ollama (local drafting) ──────────────────────────
+OLLAMA_HOST: str = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
+OLLAMA_MODEL: str = os.getenv("OLLAMA_MODEL", "qwen3:4b")
 
 # ── API ──────────────────────────────────────────────────────────────
 API_PORT: int = int(os.getenv("API_PORT", "8000"))

@@ -144,7 +144,7 @@ const TAB_RESOURCES: Record<ScreenTab, readonly PanelKey[]> = {
   agents: ["agents"],
   evidence: ["evidence"],
   crypto: ["crypto", "graph", "replay"],
-  copilot: [],
+  copilot: ["graph", "freeze"],
   legal: ["legal", "alerts"],
   timeline: ["replay", "graph"],
 };

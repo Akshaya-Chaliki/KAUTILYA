@@ -85,7 +85,8 @@ from kautilya.config import (
     get_risk_policy,
     round_risk_score,
 )
-from kautilya.copilot.query_engine import build_query_plan, execute_query
+from kautilya.copilot.query_engine import build_query_plan, contains_write_verb, execute_query
+from kautilya.copilot import brief
 from kautilya.crypto.matcher import crypto_watchlist
 from kautilya.db.sqlite_store import (
     SQLiteApprovalList,
@@ -1385,6 +1386,35 @@ def get_case_crypto(
         matched_count=matched_count,
         matches=items,
     )
+
+
+@app.get("/copilot/local")
+def local_status(user: AuthenticatedUser = Depends(get_current_user)):
+    if Role(user.role) == Role.VIEWER:
+        raise HTTPException(403, "Investigation access required")
+    return brief.status()
+
+
+@app.post("/cases/{case_id}/copilot/brief")
+def local_brief(case_id: str, req: brief.BriefRequest, user: AuthenticatedUser = Depends(require_csrf)):
+    if Role(user.role) == Role.VIEWER:
+        raise HTTPException(403, "Investigation access required")
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    if req.task == "ask":
+        if not req.question.strip() or contains_write_verb(req.question):
+            raise HTTPException(422, "Ask a read-only question about the case.")
+        graph = run_copilot_query(case_id, CopilotQueryRequest(query=req.question), user)
+        rows = brief.question_sources(_cases[case_id], req.question, graph)
+    else:
+        rows = brief.sources(_cases[case_id], req)
+    result = brief.draft(rows, req.task, req.question)
+    audit_log.log_action(
+        action="copilot_brief", actor=user.username, case_id=case_id,
+        model_version="qwen3:4b" if result["mode"] == "qwen" else result["mode"],
+        details={"task": req.task, "elapsed_ms": result["elapsed_ms"], "mode": result["mode"]},
+    )
+    return result
 
 
 @app.post("/cases/{case_id}/copilot", response_model=CopilotQueryResponse)

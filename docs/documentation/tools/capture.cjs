@@ -20,7 +20,7 @@ const state = fs.mkdtempSync(path.join(os.tmpdir(), 'kautilya-documentation-'));
 const env = { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONPATH: path.join(root, 'backend'),
   KAUTILYA_AUTH_DIR: state, KAUTILYA_AUTH_DB: path.join(state, 'auth.sqlite3'),
   KAUTILYA_STATE_DB: path.join(state, 'state.sqlite3'), KAUTILYA_FREEZE_DB: path.join(state, 'freeze.sqlite3'),
-  KAUTILYA_CERT_DIR: path.join(state, 'certs'), KAUTILYA_DEV_API: 'http://127.0.0.1:8026' };
+  KAUTILYA_CERT_DIR: path.join(state, 'certs'), KAUTILYA_DEV_API: 'http://127.0.0.1:8026', KAUTILYA_DEMO_GMAIL: '0' };
 for (const key of ['KAUTILYA_TOTP_KEY','KAUTILYA_JWT_SECRET','KAUTILYA_TOTP_KEY_FILE','KAUTILYA_JWT_SECRET_FILE']) delete env[key];
 const password = 'Docs-' + crypto.randomBytes(16).toString('hex');
 env.DOCS_TEMP_PASSWORD = password;
@@ -64,8 +64,8 @@ async function login(page,role,showEnrollment=false) {
 }
 async function loadDemo(page) {
   await page.getByRole('button',{name:/^Case$/i}).click();
-  const response=page.waitForResponse(r=>r.url().endsWith('/cases/demo/load')&&r.request().method()==='POST');
-  await page.getByRole('menuitem',{name:/Open Demo Case/i}).click();
+  const response=page.waitForResponse(r=>r.url().endsWith('/cases/presets/demo_case/load')&&r.request().method()==='POST');
+  await page.getByTestId('scenario-switch-demo_case').click();
   const meta=await (await response).json();
   await page.getByTestId('kpi-recoverable').waitFor({timeout:30000});
   return meta.case_id;
@@ -119,6 +119,12 @@ let browser;
   const supContext=await browser.newContext({viewport:manifest.viewport,deviceScaleFactor:1,reducedMotion:'reduce',acceptDownloads:true});
   const sup=await supContext.newPage();sup.setDefaultTimeout(20000);sup.on('pageerror',e=>manifest.errors.push(e.message));
   await login(sup,'supervisor');await sup.getByTestId('supervisor-dashboard').waitFor();await capture(sup,'21-supervisor-dashboard');
+  await sup.route('**/api/cases/*/dispatch/outbox', async route => {
+    const res = await route.fetch();
+    const data = await res.json();
+    data.gmail_eligible = false;
+    await route.fulfill({ response: res, json: data });
+  });
   await loadDemo(sup);await tab(sup,/Freeze accounts/i);await sup.getByTestId('mc-request-card-'+requestId).click();
   await capture(sup,'22-supervisor-review',sup.getByTestId('mc-snapshot-box'));
   await sup.getByRole('button',{name:/Verify & approve/i}).click();

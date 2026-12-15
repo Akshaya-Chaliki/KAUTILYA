@@ -436,10 +436,14 @@ def _extract_top_k(query: str) -> int:
     return 5
 
 
+def contains_write_verb(query: str) -> bool:
+    return bool(_WRITE_VERB_RE.search(query))
+
+
 def match_intent(query: str) -> Optional[str]:
     """Match user query to a known read-only intent, or return None."""
     q_lower = query.lower().strip()
-    if _WRITE_VERB_RE.search(q_lower):
+    if contains_write_verb(q_lower):
         return None
     for intent_name, intent_def in INTENTS.items():
         for kw in intent_def["keywords"]:

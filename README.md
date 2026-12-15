@@ -9,6 +9,8 @@
 
 ## Contents
 
+**Local AI** · [Install and use Qwen3 4B](#local-case-briefing) · [Projected score and validation plan](PROJECTED_SCORE.md)
+
 | Chapter | What you will learn |
 | --- | --- |
 | 1 · [Problem and solution](#problem-and-solution) | Why following money through several accounts requires more than adding debits |
@@ -190,7 +192,7 @@ The example above is fixed. This README does not query a running server. The app
 | Checks and approvals | Open the sealed submission | Failed checks, signed letters and retry status |
 | Bank portal | Open an invitation on the demo computer | Requested limits, reference and receipt |
 | Victim Refunds | Compare traced and proportional methods | Confirmed shares and reconciliation gaps |
-| Copilot | Ask a case-specific question | Check the explanation against the ledger |
+| Copilot | Generate a briefing or ask a case-specific question | Expand **Check sources** and compare the explanation with the ledger |
 | Legal retrieval | Inspect the original passage | Source, version and relevance before citation |
 | Evidence and Audit | Verify a document or export a package | Trust, integrity, custody links and scope |
 | Supervisor overview | Review pending work and case totals | Requests awaiting an officer or bank |
@@ -220,6 +222,92 @@ Default bands are **low below 30**, **medium from 30 to below 50** and **high fr
 - Copilot and legal retrieval help explain calculations and locate passages. Check generated text against source material. Optional language-model settings appear in [.env.example](.env.example). The ledger, permission checks and bank decisions are independent of model output.
 
 The [synthetic evaluation report](docs/evaluation_results.md) compares rules, logistic variants, XGBoost, Isolation Forest and a blend over five seeds. Its historical blended-model figures describe that experiment. They do not measure the current default API scorer or field performance. Re-evaluate after changing features, labels or thresholds.
+
+## Local case briefing
+
+Kautilya runs **Qwen3 4B through Ollama on the backend computer**. No college network, GPU server or cloud model key is needed. The React client calls FastAPI using the existing login and CSRF protection. Only the backend talks to Ollama. The question box opens first in **Forensic Copilot**. Expand **Case briefing** inside it to access the six guided tools.
+
+### Install and verify
+
+1. Complete [Quick start](#quick-start) and install [Ollama for Windows](https://ollama.com/download/windows) on the backend computer. Open Ollama and a fresh terminal. Skip the installation and pull when the model is already listed.
+2. Run the following commands from the repository root with the backend Python environment active.
+
+```powershell
+ollama list
+ollama pull qwen3:4b
+python -B -X utf8 backend/scripts/check_local_qwen.py
+```
+
+3. Keep these settings in the root `.env`. Restart the API after changing them. Keep the existing mail, certificate and authentication settings private.
+
+```dotenv
+OLLAMA_HOST=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3:4b
+```
+
+4. Sign in as an investigator or supervisor, load a demo case, open **Copilot → Case briefing**, select **Case summary** and click **Generate brief**. Expand **Check sources**. Compare the two amounts against the recovery estimate. A potential recovery is an estimate. Bank confirmation and settlement are separate events.
+5. Try **Money trail** with account Z in the demo case. Compare the displayed transaction IDs with the ledger and use **Inspect account** to follow the account into the graph.
+
+### Ask a case question
+
+Enter a question such as **Who sent money to Z in 24 hours?** or **Why is Z risky?** and choose **Run Query**. Officers see a local explanation alongside matching graph results. Viewers retain the restricted graph experience. For more targeted answers, include an account ID. Each question is independent. History lets you rerun previous queries.
+
+The server resolves supported graph questions first. Sender questions use a direct ledger answer with up to 12 senders and five transaction references per sender. They skip model inference and its performance counters. Other read-only questions use selected case facts, with up to two mentioned accounts and a bounded ledger excerpt. Qwen is prompted to answer in two to four short sentences with evidence and limitations. The output budget is 256 tokens. Inspect the full ledger before drawing conclusions. The write-verb filter may block questions mentioning restricted actions. Use the guided freeze rationale for that review.
+
+### Available actions
+
+| Action | Inputs and evidence | Review question |
+| --- | --- | --- |
+| Case summary | Recovery totals, ledger size and candidate count | Does the narrative distinguish a reported loss from a possible recovery? |
+| Money trail | One account, full inflow and outflow, first six matching ledger entries | Which transfers support the summary? Use the graph for the full path. |
+| Risk factors | Score, flow features, unrelated senders and up to five triggered rules | Which rules fired? A score alone cannot establish misconduct. |
+| Supervisor brief | Case figures, approved and unapproved candidate counts, first queue entry | What still needs an officer's review? |
+| Freeze rationale | One current freeze candidate, estimated amount and risk evidence | Is there enough evidence for a human reviewer to consider the request? |
+| Legal search | Search phrase and up to three passages marked verified by the local corpus | Check the document, section and chunk ID against the source before relying on it. |
+
+The supervisor brief is a preparation aid available to both officer roles. The freeze rationale stays in the panel. It cannot approve, sign, email or modify a request. Viewers retain their existing restricted query experience. The API does not send prompts to a DGX or an external fallback provider. The separate Gmail demo still needs network access.
+
+```mermaid
+flowchart TD
+    A[Officer selects case and task] --> B[Check session, role and CSRF]
+    B --> C[Select ledger facts or verified passages]
+    C --> D{Sources fit and worker free?}
+    D -->|Yes| E[Local Qwen generates JSON]
+    E --> F{Complete and within numeric and length limits?}
+    F -->|Yes| G[Show draft and expandable sources]
+    F -->|No| H[Show source records and reason]
+    D -->|No| H
+    G --> I[Officer reviews source records]
+    H --> I
+```
+
+### Reliability and performance
+
+- **Installed** means the local tag appears in Ollama. A real generation is required to verify inference. The refresh button checks again. Run `ollama ps` while generating to see model memory and CPU/GPU placement.
+- **Source-only view** appears if the model is unavailable, busy, returns malformed or incomplete text, introduces an unsupported numeric token, or exceeds the output limit. Records larger than 6,500 UTF-8 bytes bypass inference. An empty legal match displays a message without asking Qwen to invent an answer.
+- The dashboard reports elapsed time, attempts, accepted drafts, source-only results and average time across all attempts for the current API process. Restarting resets these counters. Each worker allows one active briefing. The audit log records actor, case, task, mode and elapsed time. Brief generation does not persist the generated prose in the audit entry.
+- The model download was about 2.5 GB. A CPU test on a 16 GB Windows laptop reported 3.9 GB model memory with 8,192 context tokens. A fictional command-line draft took about 23 seconds. Hardware load and prompt length affect latency. The client allows 195 seconds per briefing and the Ollama HTTP timeout is 180 seconds.
+- Numeric screening cannot detect every error, including swapped amounts, missing facts and unsupported conclusions. Always compare the output with the source panel. Return to the ledger for larger trails. Use fictional data for demonstrations.
+
+### Troubleshooting and checks
+
+| Symptom | Action |
+| --- | --- |
+| Offline or missing model | Start Ollama, confirm `ollama list` includes `qwen3:4b`, then refresh the status. |
+| Account selector is empty | Wait for graph and freeze data, then confirm the case has candidates for the chosen task. |
+| Legal search has no matches | Try a shorter phrase and inspect the Legal workspace. Keep the verified-source filter. |
+| No briefing panel | Confirm an active case, officer role and current frontend build. Restart the backend if the route returns 404. |
+| Slow CPU | Close memory-heavy programs, wait for the current draft and retry. The ledger and existing query engine remain available. |
+
+Run the targeted backend checks from the root. The live test uses a fictional demo case and requires Ollama. Omit the environment variable for mocked tests only.
+
+```powershell
+$env:KAUTILYA_TEST_QWEN = "1"
+python -B -X utf8 backend/scripts/run_checks.py backend/tests/test_local_brief.py backend/tests/test_block_a.py -q
+Remove-Item Env:KAUTILYA_TEST_QWEN
+npm.cmd --prefix frontend test -- LocalBrief Screens6To11 useCaseDataLazy
+npm.cmd --prefix frontend run build
+```
 
 ## Approval and bank responses
 
@@ -391,6 +479,7 @@ flowchart TB
     Workflow --> DB
     Workflow --> Audit[Audit chain and evidence proofs]
     API --> Help[Copilot and legal retrieval]
+    Help --> Local[Local Qwen3 4B or source-only view]
 ```
 
 | Layer | Main technologies | Responsibility |
@@ -464,10 +553,10 @@ Kautilya/
 │   │   │   ├── bundle.py             Evidence ZIP generation
 │   │   │   ├── bundle_verify.py      Offline integrity checks
 │   │   │   └── check_upload.py       ZIP signature checks
-│   │   ├── copilot/                  Investigation queries
+│   │   ├── copilot/                  Investigation queries and brief.py for case sources and metrics
 │   │   ├── legal_rag/                Legal source retrieval
-│   │   ├── llm/                      Language-model interface
-│   │   ├── drafting/                 Drafting support
+│   │   ├── llm/                      Template and local drafting interfaces
+│   │   ├── drafting/                 llm_client.py for local JSON generation
 │   │   ├── feedback/                 Feedback storage
 │   │   ├── federated/                Federated research components
 │   │   ├── datagen/                  Synthetic examples
@@ -502,7 +591,7 @@ Kautilya/
 │       │   ├── evidence/             Audit, export and verification
 │       │   ├── crypto/               Exit watchlist
 │       │   ├── agents/               Pipeline progress
-│       │   ├── copilot/              Case questions
+│       │   ├── copilot/              LocalBrief.tsx and read-only case questions
 │       │   └── legal/                Legal research interface
 │       ├── data/                     Demo entity directory
 │       ├── styles/                   Theme tokens and fonts
@@ -680,6 +769,8 @@ Paths below are relative to the FastAPI server. The Vite development proxy adds 
 | POST | `/nexus/scan` | Compare preset cases |
 | GET | `/cases/{id}/legal`, `/cases/{id}/crypto` | Retrieve legal material or watchlist matches |
 | POST | `/cases/{id}/copilot`, `/cases/{id}/legal/citations` | Ask a question or add a reviewed citation |
+| GET | `/copilot/local` | Officer-only model availability and process metrics |
+| POST | `/cases/{id}/copilot/brief` | Officer session and CSRF required. Use `task=ask` with a question up to 600 characters or a guided task with optional `account` or `question`. Returns mode, text, sources, reason, elapsed_ms and metrics. |
 | POST | `/freeze-requests` | Create a draft with a case ID and selected accounts |
 | POST | `/freeze-requests/{id}/submit`, `/freeze-requests/{id}/start-review` | Seal the draft and begin independent review |
 | POST | `/freeze-requests/{id}/approve` | Verify, sign and follow the configured dispatch path |
@@ -694,6 +785,8 @@ Paths below are relative to the FastAPI server. The Vite development proxy adds 
 Use the [OpenAPI schema](http://127.0.0.1:8000/openapi.json) for full field definitions. A case ID identifies an investigation. A request ID identifies one decision workflow within it. A report number identifies a document. Keep all three when troubleshooting.
 
 ## Capacity and performance
+
+The [local briefing](#local-case-briefing) test through FastAPI took 46.7 seconds for one CPU-generated demo summary. It preserved the ₹31 lakh loss and ₹13 lakh potential recovery. This single measurement covers generation and output checks. The ledger benchmarks below measure separate computations.
 
 ### Recorded benchmark
 
