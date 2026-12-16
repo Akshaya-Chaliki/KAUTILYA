@@ -22,11 +22,25 @@ class Role(str, enum.Enum):
     SUPERVISOR = "supervisor"
 
 
+def check_case_access(user: AuthenticatedUser, case: dict) -> None:
+    identity = [user.id, user.username]
+    if (Role(user.role) == Role.INVESTIGATOR and case.get("owner") != identity
+            and identity not in case.get("assigned", [])):
+        raise HTTPException(403, "This case is not assigned to your account.")
+
+
 def get_current_user(
+    request: Request,
     session_token: Optional[str] = Cookie(default=None, alias=SESSION_COOKIE_NAME),
 ) -> AuthenticatedUser:
     try:
-        return get_auth_service().authenticate_session(session_token)
+        user = get_auth_service().authenticate_session(session_token)
+        case_id = request.path_params.get("case_id")
+        if case_id and Role(user.role) == Role.INVESTIGATOR:
+            case = request.app.state.case_store.get(case_id)
+            if case is not None:
+                check_case_access(user, case)
+        return user
     except AuthConfigError as exc:
         raise HTTPException(503, "Offline authentication keys are not configured.") from exc
     except AuthError as exc:

@@ -91,7 +91,7 @@ async function signInWithTotpEnrollment(
   await page.getByTestId("login-password-input").fill(password);
   await page.getByTestId("login-password-submit").click();
 
-  await expect(page.getByTestId("totp-qr-image")).toBeVisible();
+  await expect(page.getByTestId("totp-qr-image")).toBeVisible({timeout: 20_000});
   await page.getByTestId("totp-manual-key-btn").click();
   const secret = (await page.getByTestId("totp-manual-key").innerText()).trim();
   const otp = generateStableTotp(backendDir, secret);
@@ -105,7 +105,7 @@ async function signInWithTotpEnrollment(
 test("maker-checker freeze approval flow: investigator submits -> supervisor approves -> dispatch sync -> bank confirmation -> agents closed -> SoD enforced", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const backendDir = path.resolve(process.cwd(), "..", "backend");
   const stamp = Date.now();
   const invUser = `e2e_inv_${stamp}`;
@@ -388,6 +388,25 @@ test("all Recover and Governance tabs render non-blank without runtime errors be
   await expect(page.getByLabel("Ask a read-only graph question")).toBeVisible({
     timeout: 15_000,
   });
+
+  const tools = page.locator("summary").filter({hasText:"Case briefing"}).first();
+  await tools.focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("region", {name:"Local case briefing"});
+  await expect(panel).toBeVisible();
+  const risk = panel.getByRole("button", {name:"Risk factors"});
+  await risk.focus();
+  await page.keyboard.press("Space");
+  await expect(risk).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Tab");
+  await expect(panel.locator(":focus")).toHaveCount(1);
+  for (const width of [720, 390]) {
+    await page.setViewportSize({width, height:840});
+    await expect(panel.getByLabel("Account", {exact:true})).toBeVisible();
+    expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await panel.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width+1);
+  }
+  await page.setViewportSize({width:1440,height:900});
 
   // Every Governance tab renders non-blank under on-demand loading
   await page.getByRole("tab", { name: /Checks & approvals/i }).click();

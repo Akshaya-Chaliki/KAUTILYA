@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Tuple
 
@@ -113,7 +115,7 @@ def create_nexus_router(
                 complaint_text=files.complaint_text,
                 auto_generate_accounts=True,
             )
-            upload_resp = _ingest_payload(upload_req, preview if is_viewer else register_case_fn,
+            upload_resp = _ingest_payload(upload_req, preview if is_viewer else partial(register_case_fn, owner=[user.id, user.username]),
                                           archive=not is_viewer)
             case_entry = (previews if is_viewer else cases_store)[upload_resp.case_id]
             res = case_entry["result"]
@@ -160,6 +162,9 @@ def create_nexus_router(
             timestamp=datetime.now(timezone.utc).isoformat(),
         )
 
+        if not is_viewer:
+            from kautilya.copilot.review import remember_scan
+            remember_scan(user.session_jti, scan)
         return NexusScanResponse(
             salt_fingerprint=scan.salt_fingerprint,
             masked=is_viewer,

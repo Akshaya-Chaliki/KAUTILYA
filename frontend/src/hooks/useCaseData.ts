@@ -837,7 +837,7 @@ export function useCaseData(
   );
 
   const refreshSupervisorStats = useCallback(async () => {
-    if (!authenticatedRef.current) return;
+    if (!authenticatedRef.current || role === "investigator") return;
     const { signal, isCurrent, release } = startTrackedRequest("stats");
     try {
       const stats = await fetchSupervisorStats({ signal });
@@ -849,7 +849,7 @@ export function useCaseData(
     } finally {
       release();
     }
-  }, [startTrackedRequest]);
+  }, [role, startTrackedRequest]);
 
   const runRefreshAudit = useCallback(
     async (includeStats: boolean) => {

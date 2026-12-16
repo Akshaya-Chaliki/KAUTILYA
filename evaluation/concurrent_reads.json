@@ -1,0 +1,85 @@
+{
+  "measured_at": "2026-12-16T16:56:22.023436+00:00",
+  "scope": "One Uvicorn worker, loopback HTTP, two authenticated investigator sessions, two synthetic 14-transfer cases. Three bursts per route. RSS includes client and server. No inference, signing or writes.",
+  "measurements": [
+    {
+      "concurrency": 1,
+      "route": "summary",
+      "requests_per_second": 37.27,
+      "requests": 3,
+      "failed": 0,
+      "p50_ms": 18.76,
+      "p95_ms": 44.92
+    },
+    {
+      "concurrency": 1,
+      "route": "graph",
+      "requests_per_second": 45.13,
+      "requests": 3,
+      "failed": 0,
+      "p50_ms": 19.81,
+      "p95_ms": 28.76
+    },
+    {
+      "concurrency": 10,
+      "route": "summary",
+      "requests_per_second": 46.59,
+      "requests": 30,
+      "failed": 0,
+      "p50_ms": 163.95,
+      "p95_ms": 263.07
+    },
+    {
+      "concurrency": 10,
+      "route": "graph",
+      "requests_per_second": 39.31,
+      "requests": 30,
+      "failed": 0,
+      "p50_ms": 195.6,
+      "p95_ms": 282.25
+    },
+    {
+      "concurrency": 25,
+      "route": "summary",
+      "requests_per_second": 42.54,
+      "requests": 75,
+      "failed": 0,
+      "p50_ms": 406.92,
+      "p95_ms": 613.27
+    },
+    {
+      "concurrency": 25,
+      "route": "graph",
+      "requests_per_second": 42.55,
+      "requests": 75,
+      "failed": 0,
+      "p50_ms": 402.18,
+      "p95_ms": 648.6
+    },
+    {
+      "concurrency": 100,
+      "route": "summary",
+      "requests_per_second": 35.55,
+      "requests": 300,
+      "failed": 0,
+      "p50_ms": 1423.85,
+      "p95_ms": 3768.75
+    },
+    {
+      "concurrency": 100,
+      "route": "graph",
+      "requests_per_second": 30.21,
+      "requests": 300,
+      "failed": 0,
+      "p50_ms": 2048.84,
+      "p95_ms": 4403.91
+    }
+  ],
+  "cross_case_expected_403": {
+    "requests": 100,
+    "failed": 0,
+    "p50_ms": 1611.77,
+    "p95_ms": 3334.66
+  },
+  "sampled_peak_rss_mib": 299.7
+}

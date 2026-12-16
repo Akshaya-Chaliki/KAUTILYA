@@ -86,7 +86,8 @@ from kautilya.config import (
     round_risk_score,
 )
 from kautilya.copilot.query_engine import build_query_plan, contains_write_verb, execute_query
-from kautilya.copilot import brief
+from kautilya.copilot import brief, colab, review
+from kautilya.reports import narrative
 from kautilya.crypto.matcher import crypto_watchlist
 from kautilya.db.sqlite_store import (
     SQLiteApprovalList,
@@ -148,6 +149,7 @@ app.add_middleware(
 # ── SQLite-backed synchronized stores ───────────────────────────────
 
 _cases = SQLiteCaseStore()
+app.state.case_store = _cases
 _approvals = SQLiteApprovalList(lambda **kw: FreezeApprovalResponse(**kw))
 _signed_reports = SQLiteSignedReportStore()
 _dispatch_outbox = SQLiteDispatchOutboxStore()
@@ -360,6 +362,8 @@ def supervisor_command_stats(
     user: AuthenticatedUser = Depends(get_current_user),
 ) -> SupervisorStatsResponse:
     """Return real SQLite-backed operational telemetry for the Supervisor Command Center."""
+    if Role(user.role) == Role.INVESTIGATOR:
+        raise HTTPException(403, "Supervisor dashboard unavailable to investigators")
     is_viewer = Role(user.role) == Role.VIEWER
     data = get_supervisor_command_stats(
         cases_store=_cases,
@@ -477,6 +481,9 @@ def _reconstruct_case_entry(
         refund_reference=raw_payload.get("refund_reference"),
     )
     entry["demo_mail_case"] = raw_payload.get("demo_mail_case") is True
+    entry["owner"] = raw_payload.get("owner")
+    entry["assigned"] = raw_payload.get("assigned", [])
+    entry["reviewed_narrative"] = raw_payload.get("reviewed_narrative")
     return entry
 
 
@@ -489,7 +496,7 @@ def _register_loaded_case(
     acct_types: Dict[str, str],
     victims: Set[str],
     offramps: Set[str],
-    *, demo_mail_case: bool = False,
+    *, demo_mail_case: bool = False, owner=None,
 ) -> Tuple[str, Dict[str, Any]]:
     """Run scoring, graph, and initial pre-gate agent pipeline and persist in SQLite."""
     case_id = str(uuid.uuid4())
@@ -503,6 +510,7 @@ def _register_loaded_case(
         restore_only=False,
     )
     entry["demo_mail_case"] = demo_mail_case
+    entry["owner"] = owner
     _cases[case_id] = entry
     return case_id, entry
 
@@ -542,7 +550,8 @@ app.include_router(create_nexus_router(_cases, _register_loaded_case))
 @app.post("/cases/demo/load", response_model=CaseLoadResponse)
 def load_demo(user: AuthenticatedUser = Depends(require_case_writer)) -> CaseLoadResponse:
     accounts, txns, acct_types, victims, offramps = _load_sample_data()
-    case_id, _ = _register_loaded_case(accounts, txns, acct_types, victims, offramps, demo_mail_case=True)
+    case_id, _ = _register_loaded_case(accounts, txns, acct_types, victims, offramps, demo_mail_case=True,
+                                       owner=[user.id, user.username])
     return CaseLoadResponse(
         case_id=case_id,
         num_transactions=len(txns),
@@ -1285,6 +1294,8 @@ def get_case_evidence(
     raw_blocks = audit_log.chain.to_list()
     blocks: List[AuditBlockItem] = []
     for b in raw_blocks:
+        if (b.get("payload") or {}).get("case_id") != case_id:
+            continue
         if is_viewer and isinstance(b.get("payload"), dict):
             payload = dict(b["payload"])
             if payload.get("account_id"):
@@ -1395,24 +1406,166 @@ def local_status(user: AuthenticatedUser = Depends(get_current_user)):
     return brief.status()
 
 
+@app.post("/cases/{case_id}/copilot/manual")
+def manual_colab(case_id: str, req: colab.ManualRequest, user: AuthenticatedUser = Depends(require_csrf)):
+    import hashlib
+    if Role(user.role) == Role.VIEWER or case_id not in _cases or not _cases[case_id].get("demo_mail_case"):
+        raise HTTPException(403, "Load the built-in demo case as an officer.")
+    question = req.question.strip()
+    if not question or contains_write_verb(question):
+        raise HTTPException(422, "Ask a read-only case question.")
+    if review.asks_bank_status(question):
+        raise HTTPException(422, "Use Bank responses for recorded outcomes. No notebook transfer is needed.")
+    graph = run_copilot_query(case_id, CopilotQueryRequest(query=question), user)
+    rows = brief.question_sources(_cases[case_id], question, graph)
+    record = "\n".join(f"{r['label']} — {r['detail']}" for r in rows)
+    if not record or len(record.encode()) > 6500:
+        raise HTTPException(422, "Try a more specific question or account ID.")
+    prompt = brief.make_prompt(record, "ask", question)
+    job = hashlib.sha256(f"{user.session_jti}:{case_id}:{prompt}".encode()).hexdigest()
+    if not req.reply:
+        return {"cell": colab.manual_cell(job, prompt)}
+    try:
+        answer = colab.ManualReply.model_validate_json(req.reply)
+    except ValueError:
+        raise HTTPException(422, "Paste only the JSON output line from Colab.") from None
+    if job != answer.job:
+        raise HTTPException(409, "The question, case or session changed. Generate a new cell.")
+    if not brief.valid_answer(answer.text, record, question):
+        raise HTTPException(422, "Answer failed number, repetition or length checks. Review the records.")
+    audit_log.log_action(action="copilot_brief", actor=user.username, case_id=case_id,
+                         model_version="manual-import", details={"task":"ask","mode":"manual"})
+    return {"text": answer.text, "sources": rows}
+
+
+@app.post("/cases/{case_id}/copilot/colab/{action}")
+def colab_pair(case_id: str, action: str, request: Request, user: AuthenticatedUser = Depends(require_csrf)):
+    from pathlib import Path
+    if Role(user.role) == Role.VIEWER or case_id not in _cases or not _cases[case_id].get("demo_mail_case"):
+        raise HTTPException(403, "Colab is limited to the built-in demo case and officer accounts.")
+    if action in ("pair", "relay"):
+        folder = Path(colab.__file__).parent
+        files = ("relay.py", "relay_cell.txt") if action == "relay" else ("colab_cell.txt",)
+        cell = "\n".join((folder / name).read_text(encoding="utf8") for name in files)
+        return JSONResponse({"key": colab.pair(user.session_jti, case_id, automatic=action == "relay"), "cell": cell},
+                            headers={"Cache-Control": "no-store"})
+    if action not in ("status", "disconnect"):
+        raise HTTPException(404)
+    return colab.state(user.session_jti, case_id, request.headers.get("X-Colab-Key", ""),
+                       disconnect=action == "disconnect")
+
+
+@app.post("/copilot/colab/exchange")
+async def colab_exchange(request: Request):
+    # Credentialless browser call. Only this route accepts the ephemeral notebook key.
+    if request.headers.get("content-type", "").split(";")[0] != "text/plain":
+        raise HTTPException(415)
+    raw = bytearray()
+    async for part in request.stream():
+        raw.extend(part)
+        if len(raw) > 16384:
+            raise HTTPException(413)
+    try:
+        data = colab.Exchange.model_validate_json(raw)
+    except ValueError:
+        raise HTTPException(400, "Invalid notebook request") from None
+    return JSONResponse(colab.exchange(data), headers={"Access-Control-Allow-Origin": "*",
+                                                       "Cache-Control": "no-store"})
+
+
+@app.post("/cases/{case_id}/assignment")
+def assign_investigator(case_id: str, req: dict, user: AuthenticatedUser = Depends(require_supervisor)):
+    from kautilya.auth.service import get_auth_service
+    case = _cases.get(case_id)
+    if case is None:
+        raise HTTPException(404, "Case not found")
+    if not isinstance(req.get("username"), str) or type(req.get("grant")) is not bool:
+        raise HTTPException(422, "Provide an investigator username and grant decision.")
+    officer = get_auth_service().store.get_user_by_username(req["username"].strip())
+    if not officer or officer.role != "investigator":
+        raise HTTPException(422, "Select an investigator.")
+    identity = [officer.id, officer.username]
+    if identity == case.get("owner"):
+        raise HTTPException(409, "The creator already owns this case.")
+    version = _cases.get_revision(case_id)
+    assigned = [a for a in case.get("assigned", []) if a != identity]
+    if req["grant"]:
+        assigned.append(identity)
+    _cases.save_metadata(case_id, case, version, assigned=assigned)
+    audit_log.log_action(action="case_access_granted" if req["grant"] else "case_access_revoked",
+                         actor=user.username, case_id=case_id, details={"investigator":officer.username})
+    return {"assigned":req["grant"]}
+
+
+@app.get("/cases/{case_id}/narrative")
+def pending_narrative(case_id: str, user: AuthenticatedUser = Depends(require_supervisor)):
+    return JSONResponse({"draft": narrative.pending(case_id)}, headers={"Cache-Control":"no-store"})
+
+
+@app.post("/cases/{case_id}/narrative")
+def review_narrative(case_id: str, decision: narrative.Decision, user: AuthenticatedUser = Depends(require_supervisor)):
+    if case_id not in _cases:
+        raise HTTPException(404, "Case not found")
+    draft = narrative.decide(_cases, case_id, user, decision)
+    audit_log.log_action(action="narrative_accepted" if decision.accept else "narrative_rejected",
+                         actor=user.username, case_id=case_id,
+                         details={"digest": decision.digest, "author":draft["author"]})
+    return {"accepted":decision.accept}
+
+
 @app.post("/cases/{case_id}/copilot/brief")
 def local_brief(case_id: str, req: brief.BriefRequest, user: AuthenticatedUser = Depends(require_csrf)):
     if Role(user.role) == Role.VIEWER:
         raise HTTPException(403, "Investigation access required")
     if case_id not in _cases:
         raise HTTPException(404, "Case not found")
-    if req.task == "ask":
+    state = narrative.snapshot(case_id, _cases[case_id]) if req.task == "report" and req.submit_review else None
+    bank_query = (req.task == "bank" or (req.task == "report" and req.report == "bank response")
+                  or (req.task == "ask" and review.asks_bank_status(req.question)))
+    remote = None
+    if req.colab_key and _cases[case_id].get("demo_mail_case"):
+        remote = partial(colab.request, user.session_jti, case_id, req.colab_key)
+    if req.task == "complaint":
+        if not remote or not req.complaint.strip():
+            raise HTTPException(422, "Pair Colab and enter a fictional complaint.")
+        reply = remote(review.complaint_prompt(req.complaint))
+        rows = review.complaint_fields(reply.text, req.complaint) if reply else []
+        if not rows:
+            raise HTTPException(422, "No valid extraction. Check pairing and retry with a shorter fictional complaint.")
+        result = dict(mode="colab", text="Unverified complaint excerpts. Check each field before manual entry.",
+                      sources=rows, elapsed_ms=round(reply.seconds*1000), reason="", metrics=brief.metrics(),
+                      performance=dict(gpu=reply.gpu, tokens=reply.tokens, seconds=round(reply.seconds, 2)))
+    elif req.task == "ask":
         if not req.question.strip() or contains_write_verb(req.question):
             raise HTTPException(422, "Ask a read-only question about the case.")
         graph = run_copilot_query(case_id, CopilotQueryRequest(query=req.question), user)
-        rows = brief.question_sources(_cases[case_id], req.question, graph)
+        rows = brief.question_sources(_cases[case_id], req.question, graph, req.account)
+    elif req.task == "nexus":
+        rows = review.nexus_rows(user.session_jti)
+        if not rows:
+            raise HTTPException(422, "Run a Nexus preset scan in this session first. Results expire after 15 minutes.")
     else:
         rows = brief.sources(_cases[case_id], req)
-    result = brief.draft(rows, req.task, req.question)
+    if req.task != "complaint":
+        task = f"{req.report} report draft for human review" if req.task == "report" else req.task
+        if bank_query:
+            from kautilya.recovery.freeze_requests import FreezeRequestStore
+            records = FreezeRequestStore().list_requests(viewer_role=Role(user.role), username=user.username, case_id=case_id)
+            bank = review.request_rows(records) or review.bank_rows(_cases[case_id])
+            rows = (brief.sources(_cases[case_id], brief.BriefRequest(task="summary"))[:2] if req.task == "ask" else []) + bank
+            text = "Recorded evidence only. A hold does not establish restitution.\n" + "\n".join(
+                f"{row['label']} — {row['detail']}" for row in rows)
+            result = dict(mode="ledger", text=text,
+                          sources=rows, elapsed_ms=0, reason="", metrics=brief.metrics())
+        else:
+            result = brief.draft(rows, task, req.question, remote)
+    if state and Role(user.role) == Role.INVESTIGATOR and result["mode"] in ("qwen", "colab"):
+        result["review_digest"] = narrative.offer(case_id, state, user, req.report, result)
     audit_log.log_action(
         action="copilot_brief", actor=user.username, case_id=case_id,
-        model_version="qwen3:4b" if result["mode"] == "qwen" else result["mode"],
-        details={"task": req.task, "elapsed_ms": result["elapsed_ms"], "mode": result["mode"]},
+        model_version={"qwen": "qwen3:4b", "colab": colab.MODEL}.get(result["mode"], result["mode"]),
+        details={"task": req.task, "elapsed_ms": result["elapsed_ms"], "mode": result["mode"],
+                 "remote_fallback": result.get("remote_fallback", False)},
     )
     return result
 

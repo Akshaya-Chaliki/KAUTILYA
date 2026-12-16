@@ -494,6 +494,20 @@ export function App(): React.ReactElement {
                 {activeTab === "nexus" ? (
                   <NexusPanel role={role} actorName={session.operatorName} />
                 ) : activeTab === "ingest" || !caseMeta ? (
+                  <>
+                  {role !== "viewer" && <details className="mb-3 rounded-lg border border-[var(--hairline)] p-3 text-sm text-[var(--ink)]">
+                    <summary className="cursor-pointer font-semibold">Open an assigned case for review</summary>
+                    <form className="mt-3 flex flex-wrap items-center gap-3" onSubmit={event=>{
+                      event.preventDefault();
+                      const id = String(new FormData(event.currentTarget).get("caseId") || "").trim();
+                      if (id) void openCaseById(id, "copilot");
+                    }}>
+                      <label className="min-w-0">Case ID <input required name="caseId" maxLength={36}
+                        pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+                        title="Use the full case UUID" className="w-80 max-w-full rounded border border-[var(--hairline)] bg-transparent p-2" /></label>
+                      <button type="submit" disabled={loading} className="rounded-lg bg-teal-800 px-3 py-2 text-white">Open Copilot</button>
+                    </form>
+                  </details>}
                   <IngestionStudio
                     role={role}
                     presets={presets}
@@ -529,6 +543,7 @@ export function App(): React.ReactElement {
                     onFetchPresetFiles={fetchPresetFiles}
                     onGoToGraph={() => setActiveTab("graph")}
                   />
+                  </>
                 ) : (
                   <>
                     {activeTab === "alerts" &&

@@ -688,7 +688,10 @@ def _build_evidence_dossier_payload(
             ]
         )
 
-    report_number = _make_report_number("evidence_dossier", case_id, tree.root_hash[:12])
+    from .narrative import approved_for
+    reviewed = None if is_viewer else approved_for(case_id, case)
+    suffix = tree.root_hash[:12] + (reviewed["digest"] if reviewed else "")
+    report_number = _make_report_number("evidence_dossier", case_id, suffix)
     content_hash = tree.root_hash
     qr_payload = build_qr_payload(case_id, report_number, content_hash)
 
@@ -743,6 +746,13 @@ def _build_evidence_dossier_payload(
         signer_role="supervisor" if not is_draft else None,
         cert_fingerprint=cert_fingerprint,
     )
+    if reviewed:
+        payload.narrative_paragraphs.extend([
+            f"Reviewed AI narrative | {reviewed['report']} | {reviewed['provider']}",
+            f"Prepared by {reviewed['author']} | Reviewed by {reviewed['reviewer']} at {reviewed['reviewed']}",
+            "Draft SHA-256 " + reviewed["digest"], *reviewed["text"].splitlines(),
+            *[f"[E{i}] {row['label']} - {row['detail']}" for i,row in enumerate(reviewed["sources"],1)]
+        ])
     return payload, content_hash, {"blocks": len(chain_rows), "merkle_root": tree.root_hash}, f"kautilya_evidence_dossier_{case_id[:8]}.pdf"
 
 

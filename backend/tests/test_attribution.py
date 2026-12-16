@@ -114,6 +114,9 @@ def test_attribution_api_viewer_masking_and_report_audit_log() -> None:
     load_resp = sup.post("/cases/demo/load")
     assert load_resp.status_code == 200
     case_id = load_resp.json()["case_id"]
+    from tests.auth_helpers import assign_investigator
+    assert inv.get(f"/cases/{case_id}/attribution?method=traced").status_code == 403
+    assign_investigator(sup, case_id, inv)
 
     sup_resp = sup.get(f"/cases/{case_id}/attribution?method=traced")
     assert sup_resp.status_code == 200

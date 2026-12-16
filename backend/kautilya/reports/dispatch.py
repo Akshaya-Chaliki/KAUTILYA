@@ -19,8 +19,9 @@ from typing import Any, Dict, List, Optional
 
 from kautilya.api.roles import Role, mask_account
 from kautilya.audit.log import audit_log
-from kautilya.reports.bank_email import render_bank_email, response_button
-from kautilya.reports.formatting import format_inr, format_ist_timestamp, resolve_entity
+from kautilya.reports.bank_email import bank_letter, portal_link
+from kautilya.reports.bank_graph import bank_flow_png
+from kautilya.reports.formatting import format_ist_timestamp, resolve_entity
 from kautilya.reports.service import (
     GeneratedReportResult,
     _latest_audit_hash,
@@ -297,7 +298,7 @@ def _get_or_create_freeze_pdf(
     )
 
 
-def _signed_bank_proof(case, pdf, actor, cert_dir, passphrase):
+def _signed_bank_proof(case, pdf, actor, cert_dir, passphrase, graph):
     """Attach only transaction legs involving this letter's approved accounts."""
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen.canvas import Canvas
@@ -312,6 +313,8 @@ def _signed_bank_proof(case, pdf, actor, cert_dir, passphrase):
     lines = [
         "Approval ID " + approval["id"], "Report " + pdf.report_number,
         "Letter SHA-256 " + letter["pdf_sha256"],
+        "Money_Flow_Graph.png SHA-256 " + hashlib.sha256(graph).hexdigest(),
+        "Graph amounts aggregate ledger transfers by direction. Unlisted parties are masked.",
         "Sealed snapshot SHA-256 " + approval["snapshot_hash"],
         "Audit chain tip at submission " + str(evidence["latest_audit_hash"]),
         "Evidence Merkle root at submission " + evidence["merkle_root"],
@@ -389,21 +392,12 @@ def prepare_freeze_dispatch_packet(
     now_utc = datetime.now(timezone.utc)
     status_label = "SIGNED ORDER" if pdf_res.signed else "UNSIGNED DRAFT"
     label = "Freeze request" if pdf_res.signed else "Draft freeze request"
-    subject = f"[DEMO ONLY] {label} | {bank_name} | {pdf_res.report_number}"
+    subject = f"[DEMO ONLY] {label} — {bank_name} — {pdf_res.report_number}"
     if not demo_mail_enabled():
-        subject = f"[{status_label}] {bank_name} | {pdf_res.report_number}"
+        subject = f"[DEMO ONLY] [{status_label}] {bank_name} | {pdf_res.report_number}"
 
     holds_map = case.get("holds", {})
     accounts = []
-    lines = [
-        "Training simulation only. Do not freeze funds or take real banking action.",
-        "",
-        f"{bank_name} | {label}",
-        f"Reference: {pdf_res.report_number}",
-        f"Requested amount: {format_inr(total_held)}",
-        "",
-        "Accounts",
-    ]
     for item, ent in selected:
         hold_meta = holds_map.get(item.account_id)
         is_confirmed = (
@@ -419,18 +413,8 @@ def prepare_freeze_dispatch_packet(
             else "PENDING APPROVAL"
         )
         accounts.append((item, ent, status))
-        lines.append(
-            f"  - {ent['display_name']} ({ent['account_id']}) | A/C {ent['masked_account']} | "
-            f"IFSC {ent['ifsc_code']} | Traced Balance {format_inr(int(item.balance))} | Risk {item.risk:.1f} [{status}]"
-        )
-    if note.strip():
-        lines.extend(["", f"Supervisor Dispatch Note: {note.strip()}"])
-    lines.extend([
-        "", "Attachments: Freeze request letter" + (" and supporting evidence" if case.get("_approval") else ""),
-        "", "Verification details", f"Case ID: {case_id}", f"Generated: {pdf_res.generated_at_ist}",
-        f"Prepared by: {actor_name}", f"Status: {status_label}",
-        f"Letter SHA-256: {pdf_res.pdf_sha256}", f"Custody hash: {pdf_res.evidence_hash}",
-    ])
+    plain, html = bank_letter(bank_name, case_id, pdf_res, actor_name, accounts,
+                              total_held, note, bool(case.get("_approval")))
 
     msg = EmailMessage()
     if demo_mail_enabled():
@@ -444,9 +428,8 @@ def prepare_freeze_dispatch_packet(
     msg["X-Kautilya-Report-Number"] = pdf_res.report_number
     msg["X-Kautilya-Pdf-Sha256"] = pdf_res.pdf_sha256
     msg["X-Kautilya-Signed"] = "true" if pdf_res.signed else "false"
-    msg.set_content("\n".join(lines))
-    msg.add_alternative(render_bank_email(bank_name, case_id, pdf_res, actor_name, accounts,
-                                         total_held, note, bool(case.get("_approval"))), subtype="html")
+    msg.set_content(plain)
+    msg.add_alternative(html, subtype="html")
     msg.add_attachment(
         pdf_res.pdf_bytes,
         maintype="application",
@@ -455,8 +438,10 @@ def prepare_freeze_dispatch_packet(
     )
 
     if case.get("_approval"):
-        proof = _signed_bank_proof(case, pdf_res, actor_name, cert_dir, passphrase)
+        graph = bank_flow_png(case["transactions"], case["_approval"]["letter"], pdf_res.report_number)
+        proof = _signed_bank_proof(case, pdf_res, actor_name, cert_dir, passphrase, graph)
         msg.add_attachment(proof, maintype="application", subtype="pdf", filename="Supporting_Evidence.pdf")
+        msg.add_attachment(graph, maintype="image", subtype="png", filename="Money_Flow_Graph.png")
 
     eml_bytes = msg.as_bytes()
     safe_bank = "".join(ch if ch.isalnum() else "_" for ch in bank_name).strip("_").lower()
@@ -545,10 +530,10 @@ def send_freeze_dispatch(
                 body = message.get_body(preferencelist=("plain",))
                 url = case["_bank_url"]
                 text = body.get_content()
-                body.set_content(text.replace("\nAccounts\n", f"\nOpen the demo bank portal (one use, 24 hours, demo PC):\n{url}\n\nAccounts\n", 1))
+                body.set_content(text.replace("\nYours faithfully,", f"\nOpen the demo bank portal (one use, 24 hours, demo PC):\n{url}\n\nYours faithfully,", 1))
                 # Keep the bearer link out of the archived EML.
                 html = message.get_body(preferencelist=("html",))
-                html.set_content(html.get_content().replace("<!--BANK_RESPONSE-->", response_button(url), 1),
+                html.set_content(html.get_content().replace("<!--BANK_RESPONSE-->", portal_link(url), 1),
                                  subtype="html")
             client.send_message(message)
         delivery_status = f"Sent via SMTP ({smtp_cfg['host']}:{smtp_cfg['port']})"

@@ -7,9 +7,28 @@
 > **December 2026 · Local investigation prototype**
 > The core investigation runs locally after setup. The optional Gmail demonstration sends real messages to controlled inboxes. The bank portal simulates responses. Kautilya cannot move money, enforce a bank hold, establish guilt or authorize a refund.
 
+## Release overview
+
+**16 December 2026 · [93/100 engineering estimate](PROJECTED_SCORE.md)**
+
+The previous estimate was 89/100. Four improvements earned one point each in the project rubric. The [full review](KAUTILYA_REVIEW.readme) explains the conditional 96/100 target. A live Colab recovery drill, an unseen financial-language evaluation and five independent usability sessions remain open. No official judging result has been issued.
+
+| Improvement | What to try | What was verified |
+| --- | --- | --- |
+| Workflow | [Submit a narrative for review](#reviewed-ai-narratives) | The exported dossier included the reviewed text and passed signature verification |
+| Engineering | [Inspect concurrent reads](#concurrent-read-benchmark) | 816 successful reads across two authenticated sessions |
+| Access control | [Share a case](#case-access-and-assignment) | Ownership, grant, revocation and reload checks passed. All 100 unauthorized reads were denied |
+| Validation | [Review test results](#release-test-results) | Chrome covered approval, outbox refresh, signed PDF download and bank confirmation |
+
+**Choose a launch path.** The [local review build](http://127.0.0.1:5176/) serves the compiled UI and API together while that process runs. For a fresh installation or emailed bank invitations, use [Quick start](#quick-start). Invitations open the frontend on port 5173.
+
 ## Contents
 
-**Local AI** · [Install and use Qwen3 4B](#local-case-briefing) · [Projected score and validation plan](PROJECTED_SCORE.md)
+**Release verification** | [Officer assignments, reviewed AI narratives, recovery and accessibility](docs/RELEASE_VERIFICATION.md) | [Concurrent read measurements](evaluation/concurrent_reads.json)
+
+**Judge's review** · [Current marks and validation plan](PROJECTED_SCORE.md) · [Full engineering review](KAUTILYA_REVIEW.readme)
+
+**Copilot** · [Local Qwen3 4B](#local-case-briefing) · [Optional Colab A100 demo](#optional-colab-a100-demo)
 
 | Chapter | What you will learn |
 | --- | --- |
@@ -67,6 +86,16 @@ Kautilya reconstructs the supplied transactions, estimates which funds remain, r
 - Bank liaison staff can reconcile a specific letter to a reference and per-account amounts.
 - Evidence reviewers can inspect the handover without access to the running application.
 - Trainers can use fictional cases to demonstrate investigation procedures without connecting to a bank network.
+
+### Case access and assignment
+
+Investigators can open their own cases and cases a supervisor explicitly shares. The API checks case access for source files, graphs, Copilot, reports and dispatch records. Knowing the UUID alone grants no access.
+
+1. **Supervisor** — Open the case and expand **Forensic Copilot → Case briefing → Supervisor review → Manage additional investigators**. Enter the investigator’s username and select **Grant case access**.
+2. **Investigator** — In intake, expand **Open an assigned case for review**, enter the full case UUID and select **Open Copilot**. Loading a fresh demo creates a different case.
+3. **Supervisor** — Use **Revoke case access** to remove an additional investigator. This does not revoke creator access or retract downloaded files.
+
+Assignments persist in SQLite. Older cases without an owner require a supervisor grant for investigator access. Investigators cannot open supervisor statistics. Viewers retain separate masked views. Case sharing does not grant approval rights.
 
 ## Investigation workflow
 
@@ -225,7 +254,7 @@ The [synthetic evaluation report](docs/evaluation_results.md) compares rules, lo
 
 ## Local case briefing
 
-Kautilya runs **Qwen3 4B through Ollama on the backend computer**. No college network, GPU server or cloud model key is needed. The React client calls FastAPI using the existing login and CSRF protection. Only the backend talks to Ollama. The question box opens first in **Forensic Copilot**. Expand **Case briefing** inside it to access the six guided tools.
+Kautilya runs **Qwen3 4B through Ollama on the backend computer**. No college network, GPU server or cloud model key is needed. The React client calls FastAPI using the existing login and CSRF protection. Only the backend talks to Ollama. The question box opens first in **Forensic Copilot**. Expand **Case briefing** inside it to access the ten guided tools.
 
 ### Install and verify
 
@@ -250,43 +279,115 @@ OLLAMA_MODEL=qwen3:4b
 
 ### Ask a case question
 
-Enter a question such as **Who sent money to Z in 24 hours?** or **Why is Z risky?** and choose **Run Query**. Officers see a local explanation alongside matching graph results. Viewers retain the restricted graph experience. For more targeted answers, include an account ID. Each question is independent. History lets you rerun previous queries.
+Enter a question such as **Who sent money to Z in 24 hours?** or **Why is Z risky?** and choose **Run Query**. Officers see a local explanation alongside matching graph results. Viewers retain the restricted graph experience. For more targeted answers, include an account ID. For follow-ups, check the visible account focus and clear it to change scope. The model receives selected records, without a transcript of previous answers. History lets you rerun previous queries.
 
-The server resolves supported graph questions first. Sender questions use a direct ledger answer with up to 12 senders and five transaction references per sender. They skip model inference and its performance counters. Other read-only questions use selected case facts, with up to two mentioned accounts and a bounded ledger excerpt. Qwen is prompted to answer in two to four short sentences with evidence and limitations. The output budget is 256 tokens. Inspect the full ledger before drawing conclusions. The write-verb filter may block questions mentioning restricted actions. Use the guided freeze rationale for that review.
+The server resolves supported graph questions first. Sender questions use a direct ledger answer with up to 12 senders and five transaction references per sender. They skip model inference and its performance counters. Other read-only questions use selected case facts, with up to two mentioned accounts and a bounded ledger excerpt. Local Qwen has a 640-token budget. The paired Colab notebook targets 150 to 260 words when supported, with up to 1,100 generated tokens and 6,000 characters. Inspect the full ledger before drawing conclusions. The write-verb filter may block questions mentioning restricted actions. Use the guided freeze rationale for that review.
+
+### How Copilot chooses an answer
+
+**Bank outcomes come from case records.** Recognized bank-status questions and the Bank responses tool bypass generation. The backend requires an acknowledgment reference, evidence digest and an integer amount within the requested range. Missing or inconsistent records are flagged. When no eligible request exists, Copilot labels candidate estimates separately. Manual notebook transfer directs bank-status questions back to Bank responses.
+
+For example, a request for ₹4,99,999 with an acknowledgment of ₹2,50,000 leaves a difference of **₹2,49,999**. The backend calculates this difference. A hold alone does not establish that the victim received money.
+
+```mermaid
+flowchart TD
+    A[Check session, role and case access] --> B{Question type}
+    B -->|Bank outcome| C[Read requests and acknowledgment evidence]
+    B -->|Exact senders| D[Return ledger entries and transaction IDs]
+    B -->|Fictional complaint| E[Paired Colab extracts exact quotes]
+    B -->|Explanation| F{Eligible demo paired?}
+    F -->|Yes| G[Qwen3 32B draft with source IDs]
+    G --> H{Citations and figures pass checks?}
+    H -->|Yes| I[Show draft and expandable evidence]
+    H -->|Rejected after retry or unavailable| J[Try local Qwen3 4B]
+    F -->|No| J
+    J -->|Valid| I
+    J -->|Unavailable or invalid| K[Show records and reason]
+```
+
+### Optional Colab A100 demo
+
+The default is local. The optional Colab connection sends the selected synthetic records and the question to your own notebook. Never enter real investigative data, confidential notes, banking credentials or personal information in this exercise. Use a paid interactive session with a positive compute balance and follow [Colab's runtime policies](https://research.google.com/colaboratory/faq.html).
+
+The notebook uses `Qwen/Qwen3-32B-AWQ`, vLLM 0.10.2 and Transformers 4.56.2. The A100 configuration uses an 8,192-token context, GPU memory utilization target of 0.78, a 2,048-token batch limit and one sequence. The model-loading cell and pairing cell each generate a test token.
+
+1. Use one FastAPI worker with the review build or the standard development setup. Load the built-in demo as an investigator or supervisor. Uploaded cases and viewers cannot pair.
+2. Use your already-loaded A100 engine or initialize [Kautilya_A100.ipynb](notebooks/Kautilya_A100.ipynb) through the model-loading cell. Check that `engine` and `tokenizer` exist. Avoid loading a second copy.
+3. In **Forensic Copilot → Connect Colab → Create pairing code**, copy the notebook cell, paste it into a new cell in the running notebook and execute it. Copy the private code separately and paste it into the hidden prompt. Never save the code in notebook source or share it.
+4. Keep the new cell running. Both the laptop and notebook use outbound HTTPS to ntfy.sh. Creating a code opts into this third-party relay. It sees network metadata including IPs, timing and sizes. Kautilya encrypts messages with Fernet using separate keys per direction and requests [no caching or Firebase forwarding](https://docs.ntfy.sh/publish/). The notebook sees the decrypted demo inputs. Keep all questions fictional. No browser access to localhost from Colab is needed.
+5. When the badge shows **Colab connected**, ask **What is the reported loss and how much is potentially recoverable?** Check for a **Colab · Qwen3 32B** answer, the ₹31 lakh reported loss, ₹13 lakh estimate and no claim of confirmed recovery. The displayed generation time excludes the browser round trip. Exact sender answers deliberately stay on the ledger.
+6. Select **Disconnect**, then ask again to test local Qwen. Stop the cell and release the GPU after testing. Pairing expires 15 minutes after creation. Reloading the Copilot page requires a new pairing.
+
+The API combines the [encrypted transport](backend/kautilya/copilot/relay.py) and [interactive cell](backend/kautilya/copilot/relay_cell.txt). Each eligible question or guided brief runs automatically after pairing. The API waits up to 80 seconds per generation after sending. It retries a rejected draft once. Run a freshly copied cell after updating the application. Missing or invalid replies fall back to local Qwen, then to records if necessary. If the relay is unavailable or rate limited, stop the cell and re-pair later or use **Manual transfer**. Model labels, reported performance and number screening are aids to human review. Verify every answer against the original records.
+
+For reproducible checks, run `python backend/scripts/run_checks.py backend/tests/test_colab.py -q` and `python backend/scripts/check_colab_bridge.py`. The second check requires Playwright Chromium and exercises a simulated notebook with a real browser. It cannot confirm the permissions or GPU in your Colab tab.
+
+### Recover a Colab session
+
+| Symptom | Recovery |
+| --- | --- |
+| Missing vLLM | Run the notebook installation cell in the active GPU runtime. Restart the Python session if prompted, then load the model. |
+| Missing `engine` or `tokenizer` | Run the model initialization cell and wait for its test token before pairing. |
+| EngineCore exits unexpectedly | Save the earliest worker traceback. Restart the Python session, reload Qwen, then create a fresh code and run the newly copied pairing cell. |
+| Prompt exceeds available context | Select a narrower account or evidence set. The relay reserves 1,100 tokens for output. |
+| Relay unavailable | Check the provider label. Continue with local inference or the source records. Manual transfer is available for eligible questions. |
+
+Ask why Z was flagged and open a source. After re-pairing, ask another explanatory question and confirm the Colab label returns. Exact sender and bank-status answers cannot verify GPU inference. The automated test simulated a worker crash and reconnection. Live recovery on the A100 remains unverified.
 
 ### Available actions
 
 | Action | Inputs and evidence | Review question |
 | --- | --- | --- |
 | Case summary | Recovery totals, ledger size and candidate count | Does the narrative distinguish a reported loss from a possible recovery? |
-| Money trail | One account, full inflow and outflow, first six matching ledger entries | Which transfers support the summary? Use the graph for the full path. |
-| Risk factors | Score, flow features, unrelated senders and up to five triggered rules | Which rules fired? A score alone cannot establish misconduct. |
+| Complaint extraction | Fictional text in a paired session | Compare each verbatim phrase with the original. No case is created. |
+| Money trail | One account, full inflow and outflow, first 48 matching ledger entries | Which transfers support the summary? Use the graph for the full path. |
+| Risk factors | Score, flow features, unrelated senders and triggered rules | Which rules fired? A score alone cannot establish misconduct. |
 | Supervisor brief | Case figures, approved and unapproved candidate counts, first queue entry | What still needs an officer's review? |
 | Freeze rationale | One current freeze candidate, estimated amount and risk evidence | Is there enough evidence for a human reviewer to consider the request? |
 | Legal search | Search phrase and up to three passages marked verified by the local corpus | Check the document, section and chunk ID against the source before relying on it. |
+| Bank responses | Authorized requests, bank evidence references and integer amounts | Check a partial hold against the original signed request. Candidate estimates are shown separately when no dispatched record exists. |
+| Cross-case links | Bridge count from the last Nexus preset scan in this session | Does the overlap need investigation? The aggregate expires in 15 minutes. |
+| Report drafts | Six selectable narrative formats | Download the unsigned text with sources. Only a supervisor-reviewed narrative can be added to a new evidence dossier. |
 
-The supervisor brief is a preparation aid available to both officer roles. The freeze rationale stays in the panel. It cannot approve, sign, email or modify a request. Viewers retain their existing restricted query experience. The API does not send prompts to a DGX or an external fallback provider. The separate Gmail demo still needs network access.
+### Review sequence for a Colab demo
+
+1. Ask a case question and expand each E-numbered evidence reference. For a follow-up, check the selected account.
+2. Review a synthetic complaint. Missing fields require manual verification. Exact quotes do not guarantee correct classification. Language accuracy has not been benchmarked.
+3. Inspect the money trail and risk rules, then draft a freeze rationale and supervisor brief.
+4. Read the verified legal passages, compare bank responses and check the Nexus preset summary separately.
+5. Choose a report draft, verify each source and download the unsigned review copy.
+
+Automatic Colab reviews require multiple cited lines. The backend checks IDs, numeric values, some units, account identifiers and selected unsupported assertions against each cited row. These checks cannot prove the meaning of a statement. Local and manual drafts use whole-record checks. Complaint extraction uses exact substring checks. Only synthetic demo data belongs in Colab.
+
+### Reviewed AI narratives
+
+An investigator can submit a generated narrative for independent review. Accepting text does not approve a freeze, sign a document or send an email.
 
 ```mermaid
-flowchart TD
-    A[Officer selects case and task] --> B[Check session, role and CSRF]
-    B --> C[Select ledger facts or verified passages]
-    C --> D{Sources fit and worker free?}
-    D -->|Yes| E[Local Qwen generates JSON]
-    E --> F{Complete and within numeric and length limits?}
-    F -->|Yes| G[Show draft and expandable sources]
-    F -->|No| H[Show source records and reason]
-    D -->|No| H
-    G --> I[Officer reviews source records]
-    H --> I
+flowchart LR
+    A[Investigator generates draft] --> B[Supervisor checks source rows]
+    B -->|Reject| C[Return to drafting]
+    B -->|Accept| D[Save reviewed version in SQLite]
+    D --> E{Case snapshot unchanged?}
+    E -->|Yes| F[Include in new signed evidence dossier]
+    E -->|No| C
+    F --> G[Verify signature inside exported ZIP]
 ```
+
+1. In **Case briefing → Report drafts**, choose **investigation**, **money trail**, **freeze request**, **executive summary** or **evidence index**. The sixth format, **bank response**, uses recorded evidence and stays outside the AI review queue.
+2. Before generating, check **Send the generated AI draft to the supervisor**. Select **Generate brief**. A successful submission shows the digest prefix and case ID. Source-only results cannot enter review.
+3. In a separate supervisor session, open the same UUID from intake. Under **Case briefing → Supervisor review**, select **Load pending narrative**. Compare the statements, accounts and amounts against the listed sources.
+4. Select **Reject draft** or check the acknowledgment and choose **Accept for dossier**. Refresh after a replacement. Regenerate expired or stale drafts.
+5. Sign a new dossier or [export a new bundle](#export-and-verify). Inspect the narrative, author, provider, reviewer, review time, SHA-256 digest and source rows. Verify the PDF signature. Earlier signed files stay unchanged.
+
+**Version rules.** A new submission replaces the pending draft for that case. One API process can keep up to 100 pending drafts for 15 minutes each. Restarting clears the queue. The accepted version persists in SQLite and is omitted from future dossiers if the case snapshot changes. Rejecting a pending draft does not remove an earlier accepted version.
 
 ### Reliability and performance
 
 - **Installed** means the local tag appears in Ollama. A real generation is required to verify inference. The refresh button checks again. Run `ollama ps` while generating to see model memory and CPU/GPU placement.
-- **Source-only view** appears if the model is unavailable, busy, returns malformed or incomplete text, introduces an unsupported numeric token, or exceeds the output limit. Records larger than 6,500 UTF-8 bytes bypass inference. An empty legal match displays a message without asking Qwen to invent an answer.
+- **Source-only view** appears if the model is unavailable, busy, returns malformed or incomplete text, introduces an unsupported numeric token, or exceeds the output limit. Source records are capped at 6,500 UTF-8 bytes locally and 11,000 bytes when paired. Records over the local limit cannot fall back to local generation. An empty legal match displays a message without asking Qwen to invent an answer.
 - The dashboard reports elapsed time, attempts, accepted drafts, source-only results and average time across all attempts for the current API process. Restarting resets these counters. Each worker allows one active briefing. The audit log records actor, case, task, mode and elapsed time. Brief generation does not persist the generated prose in the audit entry.
-- The model download was about 2.5 GB. A CPU test on a 16 GB Windows laptop reported 3.9 GB model memory with 8,192 context tokens. A fictional command-line draft took about 23 seconds. Hardware load and prompt length affect latency. The client allows 195 seconds per briefing and the Ollama HTTP timeout is 180 seconds.
+- The model download was about 2.5 GB. A CPU test on a 16 GB Windows laptop reported 3.9 GB model memory with 8,192 context tokens. A fictional command-line draft took about 23 seconds. Hardware load and prompt length affect latency. The client allows 430 seconds per automatic question or guided brief and the Ollama HTTP timeout is 180 seconds.
 - Numeric screening cannot detect every error, including swapped amounts, missing facts and unsupported conclusions. Always compare the output with the source panel. Return to the ledger for larger trails. Use fictional data for demonstrations.
 
 ### Troubleshooting and checks
@@ -479,7 +580,12 @@ flowchart TB
     Workflow --> DB
     Workflow --> Audit[Audit chain and evidence proofs]
     API --> Help[Copilot and legal retrieval]
-    Help --> Local[Local Qwen3 4B or source-only view]
+    Help --> Laptop[Local Qwen3 4B or source-only view]
+    Help -. Paired synthetic demo .-> Relay[Encrypted HTTPS relay]
+    Relay -.-> GPU[Colab A100 and Qwen3 32B]
+    Help --> Review[Independent narrative review]
+    Review --> DB
+    Review --> Reports
 ```
 
 | Layer | Main technologies | Responsibility |
@@ -504,6 +610,9 @@ This map highlights maintained source and entry points. Dependency caches, priva
 ```text
 Kautilya/
 ├── README.md                         Project book
+├── PROJECTED_SCORE.md                Updated marks and validation plan
+├── KAUTILYA_REVIEW.readme            Full engineering review
+├── notebooks/Kautilya_A100.ipynb     Optional Colab inference setup
 ├── LICENSE                           MIT license
 ├── .env.example                      Template for the local, Git-ignored .env
 ├── .github/workflows/                Continuous integration
@@ -547,13 +656,21 @@ Kautilya/
 │   │   ├── evidence/                 Hash chain and Merkle proofs
 │   │   ├── reports/
 │   │   │   ├── service.py            Report assembly
+│   │   │   ├── narrative.py          Pending drafts and approved snapshot checks
+│   │   │   ├── bank_graph.py         Bank-specific PNG attachment
+│   │   │   ├── bank_email.py         Plain-text and HTML correspondence
 │   │   │   ├── signing.py            Signatures and validation
 │   │   │   ├── setup_cert.py         Local demo certificate
 │   │   │   ├── dispatch.py           Email and supporting proofs
 │   │   │   ├── bundle.py             Evidence ZIP generation
 │   │   │   ├── bundle_verify.py      Offline integrity checks
 │   │   │   └── check_upload.py       ZIP signature checks
-│   │   ├── copilot/                  Investigation queries and brief.py for case sources and metrics
+│   │   ├── copilot/
+│   │   │   ├── brief.py              Evidence selection and drafting
+│   │   │   ├── review.py             Claim screening and bank record checks
+│   │   │   ├── colab.py              Pairing and job lifecycle
+│   │   │   ├── relay.py              Encrypted transport
+│   │   │   └── relay_cell.txt        Interactive notebook worker
 │   │   ├── legal_rag/                Legal source retrieval
 │   │   ├── llm/                      Template and local drafting interfaces
 │   │   ├── drafting/                 llm_client.py for local JSON generation
@@ -591,7 +708,11 @@ Kautilya/
 │       │   ├── evidence/             Audit, export and verification
 │       │   ├── crypto/               Exit watchlist
 │       │   ├── agents/               Pipeline progress
-│       │   ├── copilot/              LocalBrief.tsx and read-only case questions
+│       │   ├── copilot/
+│       │   │   ├── CopilotPanel.tsx  Questions and account focus
+│       │   │   ├── LocalBrief.tsx    Guided tools and evidence links
+│       │   │   ├── ColabPair.tsx     Pairing and manual transfer
+│       │   │   └── NarrativeReview.tsx  Supervisor review and assignment
 │       │   └── legal/                Legal research interface
 │       ├── data/                     Demo entity directory
 │       ├── styles/                   Theme tokens and fonts
@@ -675,7 +796,15 @@ The mail service reads these three settings from the repository root. Other appl
 
 ## Bank demo
 
-**Verify & Approve sends the signed freeze request, supporting evidence PDF and bank response link automatically.** Configure Gmail once on the server. Officers use the normal dashboard without entering a Gmail password or clicking a second Send button.
+**For an eligible demo with Gmail enabled, Verify & Approve sends a formal demo letter with a response link and three attachments to each configured demo bank.** Configure Gmail once on the server. Officers use the normal dashboard without entering a Gmail password or clicking a second Send button.
+
+1. The signed debit freeze request identifies the bank and approved accounts.
+2. `Supporting_Evidence.pdf` contains signed transaction references and SHA-256 digests for the request PDF and graph.
+3. `Money_Flow_Graph.png` shows the largest 50 grouped transfer flows involving accounts in that bank's letter. Other parties are anonymized and grouped by direction. These totals represent ledger movements. Check the letter for the requested amount.
+
+Verify both PDF signatures, then compare `Get-FileHash .\Money_Flow_Graph.png -Algorithm SHA256` against the digest in the signed evidence PDF. The PNG has no separate signature. A match confirms file integrity. It cannot establish the accuracy of underlying transactions.
+
+[Example email](docs/images/bank-email-760.png) · [Mobile preview](docs/images/bank-email-360.png) · [Example bank graph](docs/images/bank-flow-preview.png)
 
 ### Configure Gmail in the root .env
 
@@ -698,7 +827,7 @@ The root `.env` is ignored by Git and stores the password as local plaintext. Ke
 1. Start the standard backend and frontend using [Quick start](#quick-start). No separate Gmail launcher is needed.
 2. As investigator, load a fresh **Operation Golden Hour** demo and submit accounts belonging to Bharat Nagarik Bank, Kaveri Co-operative Bank or both.
 3. In a separate supervisor session, open **Freeze & Approve** and inspect **Bank delivery**. Confirm the sender and targeted bank names before approving.
-4. Select **Verify & Approve**. After the seven checks and signing succeed, the backend authenticates with Gmail over TLS at `smtp.gmail.com:587`. Each targeted demo bank receives its own letter, proof PDF and invitation. Other banks remain in the local outbox.
+4. Select **Verify & Approve**. After the seven checks and signing succeed, the backend authenticates with Gmail over TLS at `smtp.gmail.com:587`. Each targeted demo bank receives its own signed letter, signed proof PDF, money-flow PNG and invitation. Other banks remain in the local outbox.
 5. Check each bank’s delivery status and receiving inbox. Open the invitation on the demo computer running the frontend at `127.0.0.1:5173`. Each link accepts one response within 24 hours.
 6. Choose Full, Partial or Rejected, enter a reference and explain any shortfall. Download the acknowledgment. Ordinary email replies go to the supervisor’s inbox and do not update the case.
 7. After all invited banks reply, select **Load bank amounts and PDF** as supervisor. Verify the receipts, amounts and date before recording the hold. Review the updated shares in **Victim Refunds**.
@@ -709,7 +838,7 @@ The root `.env` is ignored by Git and stores the password as local plaintext. Ke
 | --- | --- |
 | Gmail unavailable | Eligible approvals are blocked. Check the root file, sender, app password and environment overrides, then select **Check again**. |
 | Gmail listed before approval | The settings passed a format check. Gmail authenticates the account during dispatch. |
-| Local outbox only | Check the case and targeted banks. Previously saved local packets are never sent automatically when Gmail is enabled. |
+| Local outbox only | Check the case and targeted banks. Setting `KAUTILYA_DEMO_GMAIL=0` explicitly in the server process selects offline delivery. Missing credentials with Gmail enabled block eligible approvals. Previously saved local packets are never sent automatically when Gmail is enabled. |
 | Signing succeeded but delivery failed | Check the error, correct the configuration and inspect the inbox before using **Retry dispatch** to avoid duplicates. |
 | Sent via Gmail | The SMTP server accepted the message. Check the recipient inbox and spam folder. A reviewed bank acknowledgment is still required for a hold. |
 
@@ -770,7 +899,12 @@ Paths below are relative to the FastAPI server. The Vite development proxy adds 
 | GET | `/cases/{id}/legal`, `/cases/{id}/crypto` | Retrieve legal material or watchlist matches |
 | POST | `/cases/{id}/copilot`, `/cases/{id}/legal/citations` | Ask a question or add a reviewed citation |
 | GET | `/copilot/local` | Officer-only model availability and process metrics |
-| POST | `/cases/{id}/copilot/brief` | Officer session and CSRF required. Use `task=ask` with a question up to 600 characters or a guided task with optional `account` or `question`. Returns mode, text, sources, reason, elapsed_ms and metrics. |
+| POST | `/cases/{id}/copilot/brief` | Officer session and CSRF required. Use `task=ask` with a question up to 600 characters or a guided task with optional `account` or `question`. For investigator submissions use `task=report`, a `report` type and `submit_review=true`. A queued draft returns `review_digest`. |
+| POST | `/cases/{id}/assignment` | Supervisor grants or revokes access with `username` and boolean `grant` |
+| GET | `/cases/{id}/narrative` | Load pending narrative and evidence as supervisor |
+| POST | `/cases/{id}/narrative` | Supervisor submits the reviewed `digest` and boolean `accept` |
+| POST | `/cases/{id}/copilot/colab/{action}` | Use `relay`, `status` or `disconnect` for an eligible demo |
+| POST | `/cases/{id}/copilot/manual` | Prepare or validate a fictional notebook exchange |
 | POST | `/freeze-requests` | Create a draft with a case ID and selected accounts |
 | POST | `/freeze-requests/{id}/submit`, `/freeze-requests/{id}/start-review` | Seal the draft and begin independent review |
 | POST | `/freeze-requests/{id}/approve` | Verify, sign and follow the configured dispatch path |
@@ -802,11 +936,26 @@ The largest recorded computation used 100,000 transactions. This does **not** es
 
 To repeat the benchmark, run `python backend/scripts/benchmark_core.py` from the root. It replaces `evaluation/core_benchmark.json`. Preserve earlier measurements before comparing hardware or revisions.
 
+### Concurrent read benchmark
+
+**16 December 2026.** One Uvicorn worker served three bursts per route over loopback HTTP. Two authenticated investigator sessions each used a separate fictional case with 14 transfers. Median latency is p50. The p95 column shows the 95th percentile.
+
+| Concurrent requests | Samples per route | Summary p50 | Summary p95 | Graph p50 | Graph p95 |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 3 | 18.76 ms | 44.92 ms | 19.81 ms | 28.76 ms |
+| 10 | 30 | 163.95 ms | 263.07 ms | 195.60 ms | 282.25 ms |
+| 25 | 75 | 406.92 ms | 613.27 ms | 402.18 ms | 648.60 ms |
+| 100 | 300 | 1423.85 ms | 3768.75 ms | 2048.84 ms | 4403.91 ms |
+
+All **816 authorized reads** succeeded. All **100 additional cross-case requests** returned HTTP 403. Sampled peak memory was **299.7 MiB** for the combined server and client process. At 100 concurrent requests, graph p95 reached 4.40 seconds. Allow for that delay during a demonstration.
+
+These short bursts cannot establish capacity for 100 independently logged-in officers, concurrent AI inference, signing or writes. Run `python -B backend/scripts/benchmark_reads.py` from the root to repeat the disposable benchmark. Save the [existing measurements](evaluation/concurrent_reads.json) first if comparing runs.
+
 ### Current operating limits
 
 | Area | Current behavior | Practical consequence |
 | --- | --- | --- |
-| API deployment | One worker for the demo | Multi-worker consistency and concurrency remain unvalidated |
+| API deployment | One worker for the demo | Pairing and pending reviews are process-local. Multi-worker consistency remains unvalidated |
 | Money representation | Whole INR | General banking statements with paise need a future migration |
 | Nexus | Two to four selected presets | No unrestricted production case search |
 | Delay analysis | One five-point curve request, five simulations | Avoids repeating the immediate baseline for each point |
@@ -822,26 +971,51 @@ For a credible capacity claim, measure independent cases with varying account co
 
 ## Testing and operations
 
+### Release test results
+
+| Check | Result and scope |
+| --- | --- |
+| Backend regression | 337 passed, 4 failed, 1 optional local model test skipped. After correcting the assignment fixtures, 31 tests passed in a focused rerun covering all four failures. A full post-fix rerun remains outstanding |
+| React and TypeScript | All 74 tests passed across 18 files in the final direct run. The production build passed |
+| Chrome approval workflow | Investigator submission, independent approval, outbox refresh, signed PDF download, acknowledgment and blocked self-approval passed with offline delivery |
+| Signed narrative | The exported dossier contained the reviewed text after database reload. Signature verification passed |
+| Copilot recovery | Simulated two responses, worker failure, local fallback, rejection of the old code and reconnection. Live GPU validation remains open |
+| Accessibility | Keyboard expansion, Space selection, focus progression and panel reflow checks passed at 390 and 720 CSS pixels. Browser zoom, screen readers and first-time users still need evaluation |
+
+The [release verification guide](docs/RELEASE_VERIFICATION.md) includes the Colab drill and a worksheet for five participants. Keep all tests separate from real identities, bank data and SMTP credentials.
+
 ### Reproduce checks
 
 Use an isolated development environment. Test fixtures clear application stores. Keep operational databases, certificates and evidence separate from test runs.
 
 ```powershell
 python backend/scripts/run_checks.py
-npm --prefix frontend test
+npm.cmd --prefix frontend test -- --maxWorkers=2 --minWorkers=1 --silent
 npm --prefix frontend run build
 ```
 
 For browser checks, inspect [Playwright configuration](frontend/playwright.config.ts), install the browser in the frontend directory and run the managed suite.
 
 ```powershell
-cd frontend
-npx playwright install chromium
-npm run test:e2e
+Push-Location frontend
+$env:KAUTILYA_E2E_MANAGED = "1"
+$env:KAUTILYA_E2E_PORT = "8038"
+$env:KAUTILYA_AUTH_DIR = Join-Path $env:TEMP ("kautilya-e2e-" + [guid]::NewGuid())
+$env:KAUTILYA_CERT_PASSPHRASE = [guid]::NewGuid().ToString()
+$env:PYTHONPATH = (Resolve-Path ../backend).Path
+python -c "from pathlib import Path; import os; from kautilya.reports.setup_cert import setup_demo_certificate; setup_demo_certificate(Path(os.environ['KAUTILYA_AUTH_DIR'])/'certs',os.environ['KAUTILYA_CERT_PASSPHRASE'],force=True)"
+npx.cmd playwright install chromium
+npm.cmd run test:e2e -- maker_checker.spec.ts
+Pop-Location
 ```
+
+The managed configuration starts a separate Vite frontend on port 5177 and disables Gmail. Use a disposable PowerShell session with no existing database or certificate overrides. Close it after testing. For installed Chrome, set `PLAYWRIGHT_CHANNEL=chrome` and optionally `KAUTILYA_E2E_NO_VIDEO=1` before launching the suite.
 
 | Check | What to verify |
 | --- | --- |
+| [Copilot checks](backend/tests/test_copilot_review.py) | Assignment, cross-case denial, revocation, financial status and extracted fields |
+| [Colab tests](backend/tests/test_colab.py) | Worker failure, pairing, fallback and reconnection with simulated inference |
+| [Browser workflow](frontend/e2e/maker_checker.spec.ts) | Approval, keyboard operation and responsive panel layout |
 | [Review fixes](backend/tests/test_review_fixes.py) | Split debits, role boundaries, CSRF, upload limits and curve equivalence |
 | [Approval workflow](backend/tests/test_maker_checker_freeze.py) | Independent decision and sealed request behavior |
 | [Resumable signing](backend/tests/test_resumable_signing.py) | Recovery after interrupted signing or partial dispatch |
@@ -910,6 +1084,10 @@ Use a new folder such as `docs/screenshots/current/` when the captures are ready
 | `19-audit.png` | Chain and Merkle view | Evidence integrity |
 | `20-verification.png` | Successful and failed checks | Tamper detection |
 | `21-supervisor.png` | Pending queue and statistics | Operational follow-up |
+| `22-assignment.png` | Investigator access controls | Grant and revoke a fictional account |
+| `23-copilot-source.png` | Paired answer and expanded evidence | Provider, exact figures and source ID |
+| `24-narrative-review.png` | Supervisor comparison and acceptance | Independent review before signing |
+| `25-signed-dossier.png` | Reviewed text and signature result | Verified narrative in the exported bundle |
 
 Use the same fictional case and consistent viewport for before-and-after comparisons. Crop browser URLs, tokens, personal inboxes and sensitive identifiers. Never capture TOTP enrollment secrets. Example Markdown for a future image follows.
 
@@ -925,7 +1103,9 @@ The following proposals are planning targets. They are separate from the impleme
 
 | Priority | Development | Acceptance evidence |
 | --- | --- | --- |
-| P0 | Case-level and jurisdiction-based access | Tests show an otherwise authorized officer cannot open an unassigned case or its exports |
+| P0 | Extend assignments to jurisdiction policies | Test transfers of ownership, expired grants and jurisdiction changes across roles |
+| P0 | Live Colab recovery | Record a live generation, interruption, fallback and fresh pairing with provider labels and latency |
+| P0 | Unseen financial-language evaluation | Check ambiguous phrases, negation, swapped accounts and multilingual questions against independent labels |
 | P0 | Institutional bank identity and remote response service | Authenticated bank staff, revocation, secure remote access and auditable response ownership |
 | P0 | Exact paise representation | Fractional inputs reconcile through ingestion, scoring, attribution, reports and exports |
 | P0 | Delivery reliability | Durable jobs, recorded delivery attempts and restart tests without duplicate action |

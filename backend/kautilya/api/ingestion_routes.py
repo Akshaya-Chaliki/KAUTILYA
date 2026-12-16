@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 import base64
 import csv
 import io
@@ -607,7 +609,7 @@ def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str,
             auto_generate_accounts=True,
         )
         register = register_demo_fn if preset_id == "demo_case" and register_demo_fn else register_case_fn
-        resp = _ingest_payload(req, register)
+        resp = _ingest_payload(req, partial(register, owner=[user.id, user.username]))
         return _mask_upload_response(resp) if Role(user.role) == Role.VIEWER else resp
 
     @router.post("/cases/upload", response_model=CustomUploadResponse)
@@ -615,7 +617,7 @@ def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str,
         req: CustomUploadRequest,
         user: AuthenticatedUser = Depends(require_case_writer),
     ) -> CustomUploadResponse:
-        resp = _ingest_payload(req, register_case_fn)
+        resp = _ingest_payload(req, partial(register_case_fn, owner=[user.id, user.username]))
         return _mask_upload_response(resp) if Role(user.role) == Role.VIEWER else resp
 
     @router.post("/cases/generate", response_model=PresetFilesResponse)
@@ -677,7 +679,7 @@ def create_ingestion_router(register_case_fn: Callable[..., Tuple[str, Dict[str,
                     complaint_text=complaint,
                     auto_generate_accounts=True,
                 ),
-                register_case_fn,
+                partial(register_case_fn, owner=[user.id, user.username]),
             )
 
         if loaded_resp and Role(user.role) == Role.VIEWER:

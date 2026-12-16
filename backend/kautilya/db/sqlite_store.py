@@ -214,6 +214,9 @@ def _build_case_summary_json(entry: Dict[str, Any]) -> str:
         "total_recoverable": total_recoverable,
         "freeze_balances": freeze_balances,
         "demo_mail_case": entry.get("demo_mail_case") is True,
+        "owner": entry.get("owner"),
+        "assigned": entry.get("assigned", []),
+        "reviewed_narrative": entry.get("reviewed_narrative"),
         "resolution_status": entry.get("resolution_status"),
         "refund_reference": entry.get("refund_reference"),
     }
@@ -242,6 +245,9 @@ class SQLiteCaseStore(MutableMapping):
         summary = json.loads(row["summary_json"]) if row["summary_json"] else {}
         payload: Dict[str, Any] = {
             "demo_mail_case": summary.get("demo_mail_case") is True,
+            "owner": summary.get("owner"),
+            "assigned": summary.get("assigned", []),
+            "reviewed_narrative": summary.get("reviewed_narrative"),
             "accounts": [Account(**a) for a in json.loads(row["accounts_json"])],
             "account_types": json.loads(row["account_types_json"]),
             "transactions": [
@@ -447,6 +453,18 @@ class SQLiteCaseStore(MutableMapping):
                 conn.commit()
             self._versions.setdefault(db_path, {})[case_id] = (state_rev, next_db_ver, now)
             return next_db_ver
+
+    def save_metadata(self, case_id, case, version, **fields):
+        if set(fields) - {"reviewed_narrative", "assigned"}:
+            raise ValueError("Unsupported case metadata")
+        path = ensure_schema()
+        with _LOCK:
+            if self._get_fresh(path, case_id) is not case:
+                raise StaleCaseRevisionError("Case changed during review.")
+            updated = dict(case, **fields)
+            self._persist_case(path, case_id, updated, expected_state_revision=version[0],
+                               expected_db_version=version[1])
+            case.update(fields)
 
     def get_revision(self, case_id: str) -> Optional[Tuple[int, int]]:
         """Return persisted ``(state_revision, db_version)`` without hydrating the case."""

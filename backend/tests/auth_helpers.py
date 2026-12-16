@@ -46,9 +46,16 @@ def create_and_login_client(
     return c
 
 
+def assign_investigator(supervisor, case_id, investigator):
+    username = investigator.get("/auth/me").json()["username"]
+    response = supervisor.post(f"/cases/{case_id}/assignment", json={"username": username, "grant": True})
+    assert response.status_code == 200, response.text
+
+
 def approve_via_maker_checker(supervisor, case_id, account_ids=None):
     """Exercise independent authenticated submission, review, and signing."""
     investigator = create_and_login_client(role="investigator")
+    assign_investigator(supervisor, case_id, investigator)
     created = investigator.post("/freeze-requests", json={"case_id": case_id, "account_ids": account_ids})
     assert created.status_code == 200, created.text
     rid = created.json()["id"]

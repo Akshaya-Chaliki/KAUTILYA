@@ -17,7 +17,8 @@ import { formatINR } from "../../utils/format";
 import { AccountChip } from "../forensic/primitives";
 import { apiHttp } from "../../api/client";
 import { isAxiosError } from "axios";
-import { LocalBrief, type BriefResult } from "./LocalBrief";
+import { Findings, LocalBrief, providerLabel, type BriefResult } from "./LocalBrief";
+import { ColabPair } from "./ColabPair";
 
 interface CopilotPanelProps {
   caseId?: string;
@@ -65,7 +66,12 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
   onHighlightInGraph,
 }) => {
   const local = Boolean(caseId && role !== "viewer");
+  const [colabKey, setColabKey] = useState("");
   const [answer, setAnswer] = useState<BriefResult>();
+  const [focus, setFocus] = useState("");
+  const activeCase = React.useRef(caseId);
+  activeCase.current = caseId;
+  useEffect(()=>{setFocus(""); setAnswer(undefined); setHistory([]); setColabKey("");}, [caseId]);
   const [explaining, setExplaining] = useState(false);
   const loading = graphLoading || explaining;
   const [query, setQuery] = useState(
@@ -119,17 +125,21 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
     try {
       const question = resolveCopilotQueryAliases(clean);
       const graph = await onRunQuery(question);
+      if (activeCase.current !== caseId) return;
       if (local && caseId && graph) {
         setExplaining(true);
         try {
           const response = await apiHttp.post<BriefResult>(
             "/cases/" + encodeURIComponent(caseId) + "/copilot/brief",
-            {task: "ask", question}, {timeout: 195000}
+            {task: "ask", question, ...(focus && {account:focus}), ...(colabKey && {colab_key: colabKey})}, {timeout: 430000}
           );
+          if (activeCase.current !== caseId) return;
           setAnswer(response.data);
+          const account = response.data.sources.find(r=>r.account && accounts.includes(r.account))?.account;
+          if (account && (question.toLowerCase().split(/\W+/).includes(account.toLowerCase()) || /highest risk/i.test(question))) setFocus(account);
         } catch (err) {
           if (!isAxiosError(err) || err.response?.status !== 422) {
-            setRunError("The local explanation is unavailable. Check the query results below.");
+            setRunError("The explanation is unavailable. Check the query results below.");
           }
         } finally {
           setExplaining(false);
@@ -159,7 +169,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
         <div className="space-y-1 max-w-3xl">
           <div className="inline-flex items-center gap-2 rounded-full border border-[var(--info-rule)] bg-[var(--info-tint)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--info-text)]">
             <MessageSquareCode className="w-3 h-3" aria-hidden="true" />
-            <span>{local ? "Case graph · Local Qwen3 4B" : "Deterministic graph query"}</span>
+            <span>{colabKey ? "Demo · Colab Qwen3 32B" : local ? "Case graph · Local Qwen3 4B" : "Deterministic graph query"}</span>
           </div>
           <h2 className="text-[22px] font-semibold leading-7 tracking-tight text-[var(--ink)]">
             Forensic Copilot
@@ -261,20 +271,17 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           {local && caseId && (
             <details className={PANEL}>
               <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[var(--ink)]">
-                Case briefing · Six guided tools
+                Case briefing · 10 guided tools
               </summary>
-              <LocalBrief caseId={caseId} accounts={accounts} targets={targets} inspect={onHighlightInGraph} />
+              <LocalBrief key={caseId} supervisor={role==="supervisor"} caseId={caseId} accounts={accounts} targets={targets} inspect={onHighlightInGraph} colabKey={colabKey} />
             </details>
           )}
-          {explaining && <p role="status" className="text-sm text-[var(--ink-muted)]">Qwen is reviewing the case records on this laptop…</p>}
+          {focus && <button className="text-sm underline" onClick={()=>setFocus("")}>Follow-up account {focus} · Clear focus</button>}
+          {explaining && <p role="status" className="text-sm text-[var(--ink-muted)]">Reviewing case records…</p>}
           {answer && <article aria-live="polite" className={PANEL + " p-4 space-y-3 text-sm text-[var(--ink)] break-words"}>
-            <h3 className="font-semibold">{answer.mode === "qwen" ? "Local explanation · Review before use" : answer.mode === "ledger" ? "Ledger answer" : "Source records"}</h3>
+            <h3 className="font-semibold">{providerLabel(answer)} · {(answer.elapsed_ms/1000).toFixed(1)} s total</h3>
             {answer.reason && <p>{answer.reason}</p>}
-            {answer.mode !== "template" && <p className="leading-6 whitespace-pre-wrap">{answer.text}</p>}
-            <details open={answer.mode === "template"}>
-              <summary className="cursor-pointer font-medium">Check sources ({answer.sources.length})</summary>
-              {answer.sources.map((row,i) => <p className="mt-2" key={i}><b>{row.label}</b> · {row.detail}</p>)}
-            </details>
+            <Findings result={answer} inspect={onHighlightInGraph}/>
           </article>}
           {runError && (
             <div
@@ -480,6 +487,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
 
         {/* Right Sidebar: Matched Nodes & Query History */}
         <aside className="space-y-4" aria-label="Matched nodes and history">
+          {local && caseId && <ColabPair key={caseId} caseId={caseId} onReady={setColabKey} />}
           <section className={`${PANEL} p-4 space-y-2.5`}>
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[14px] font-semibold text-[var(--ink)]">

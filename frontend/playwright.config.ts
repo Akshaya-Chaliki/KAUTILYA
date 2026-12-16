@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 import path from "node:path";
 
 const isCI = Boolean(process.env.CI);
+const apiPort = Number(process.env.KAUTILYA_E2E_PORT || 8011);
 const managed = process.env.KAUTILYA_E2E_MANAGED === "1";
 const frontendDir = process.cwd();
 const backendDir = path.resolve(frontendDir, "../backend");
@@ -53,10 +54,10 @@ export default defineConfig({
   webServer: managed
     ? [
       {
-        command: `${pythonBin} -m uvicorn kautilya.api.main:app --host 127.0.0.1 --port 8011`,
+        command: `${pythonBin} -m uvicorn kautilya.api.main:app --host 127.0.0.1 --port ${apiPort}`,
         cwd: backendDir,
         env: managedEnv,
-        url: "http://127.0.0.1:8011/health",
+        url: `http://127.0.0.1:${apiPort}/health`,
         timeout: 60_000,
         reuseExistingServer: false,
         stdout: "pipe",
@@ -66,7 +67,7 @@ export default defineConfig({
         command: "npm run dev -- --host 127.0.0.1 --port 5177 --strictPort",
         cwd: frontendDir,
         env: {
-          KAUTILYA_DEV_API: "http://127.0.0.1:8011",
+          KAUTILYA_DEV_API: `http://127.0.0.1:${apiPort}`,
         },
         url: "http://127.0.0.1:5177",
         timeout: 60_000,
@@ -86,6 +87,6 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: process.env.KAUTILYA_E2E_NO_VIDEO === "1" ? "off" : "retain-on-failure",
   },
 });

@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from kautilya import config
+from . import review
 from kautilya.drafting.llm_client import generate
 from kautilya.legal_rag.rag import get_legal_rag
 from kautilya.llm.base import NotConfigured
@@ -17,9 +18,15 @@ from kautilya.reports.formatting import format_inr
 
 
 class BriefRequest(BaseModel):
-    task: Literal["summary", "trail", "risk", "supervisor", "freeze", "legal", "ask"]
+    task: Literal["summary", "trail", "risk", "supervisor", "freeze", "legal", "ask",
+                  "complaint", "bank", "nexus", "report"]
+    report: Literal["investigation", "money trail", "freeze request", "executive summary",
+                    "evidence index", "bank response"] = "investigation"
+    complaint: str = Field(default="", max_length=2400, repr=False)
+    submit_review: bool = False
     account: str = Field(default="", max_length=256)
     question: str = Field(default="", max_length=600)
+    colab_key: str = Field(default="", max_length=80, repr=False)
 
 
 _slot = Lock()
@@ -65,19 +72,25 @@ def sources(case, req):
             add(f"{hit['document']} · {hit['section']} · {hit['chunk_id']}", hit["text"])
         return rows
 
-    if req.task in ("summary", "supervisor"):
-        add("Recovery estimate", f"Reported loss {format_inr(recovery.total_victim_loss)}. "
-            f"Potential recovery {format_inr(recovery.total_recoverable)}. "
+    if req.task == "bank":
+        return review.bank_rows(case)
+    if req.task in ("summary", "supervisor", "report"):
+        add("Reported loss", f"Reported loss {format_inr(recovery.total_victim_loss)}.")
+        add("Recovery estimate", f"Potential recovery {format_inr(recovery.total_recoverable)}. "
             "This estimate does not confirm a bank hold.")
         add("Ledger", f"{len(case['transactions'])} transfers across {len(res['features'])} accounts.")
         add("Freeze queue", f"{len(targets)} candidates for review.")
-        if req.task == "supervisor":
+        if req.task in ("supervisor", "report"):
             approved = set(case.get("approved_accounts", []))
             add("Approval review", f"{len(targets.keys() & approved)} candidates approved. "
                 f"{len(targets.keys() - approved)} without approval.")
             if targets:
                 lead = next(iter(targets.values()))
                 add("First queue entry", f"{lead.account_id} · {format_inr(lead.balance)} estimated.")
+        rows.extend(review.bank_rows(case)[:10])
+        if req.task == "report" and req.report in ("money trail", "investigation", "evidence index"):
+            for t in sorted(case["transactions"], key=lambda t: t.timestamp)[:24]:
+                add(str(t.txn_id), f"{t.timestamp} · {t.from_account} → {t.to_account} · {format_inr(t.amount)}")
         return rows
 
     if account not in res["features"]:
@@ -86,9 +99,9 @@ def sources(case, req):
     if req.task == "trail":
         transfers = [t for t in case["transactions"] if account in (t.from_account, t.to_account)]
         add("Ledger totals", f"{account} received {format_inr(feat.inflow)} and sent "
-            f"{format_inr(feat.outflow)}. Showing {min(6,len(transfers))} of {len(transfers)} transfers.")
-        for t in transfers[:6]:
-            add(str(t.txn_id), f"{t.from_account} → {t.to_account} · {format_inr(t.amount)}")
+            f"{format_inr(feat.outflow)}. Showing {min(48,len(transfers))} of {len(transfers)} transfers.")
+        for t in sorted(transfers, key=lambda t:t.timestamp)[:48]:
+            add(str(t.txn_id), f"{t.timestamp} · {t.from_account} → {t.to_account} · {format_inr(t.amount)}")
         return rows
 
     if req.task == "freeze":
@@ -100,14 +113,14 @@ def sources(case, req):
     add("Risk engine", f"{account} scored {score}. Inflow {format_inr(feat.inflow)}, "
         f"outflow {format_inr(feat.outflow)}, unrelated senders {feat.unrelated_senders}.")
     flags = res["rule_flags"].get(account, [])
-    for flag in flags[:5]:
+    for flag in flags:
         add(flag.name, flag.reason)
     if not flags:
         add("Rules", "No rule flags recorded. Review the underlying features.")
     return rows
 
 
-def question_sources(case, question, graph):
+def question_sources(case, question, graph, focus=""):
     """Use the server's graph answer and select related facts from this case only."""
     rows = []
     if graph.accepted:
@@ -134,29 +147,57 @@ def question_sources(case, question, graph):
         rows.append({"label": graph.description + " (up to 12 rows)",
                      "detail": json.dumps(data, ensure_ascii=False, default=str)})
     tokens = set(re.findall(r"[\w-]+", question.casefold()))
-    accounts = [a for a in case["result"]["features"] if a.casefold() in tokens]
+    accounts = [a for a in case["result"]["features"] if a.casefold() in tokens
+                and (a.casefold() != "a" or re.search(r"(?i)account " + re.escape(a) + r"\b", question))]
+    if not accounts and focus in case["result"]["features"]:
+        accounts = [focus]
+    if ("highest" in tokens or not accounts) and "risk" in tokens and case["result"]["scores"]:
+        scores = case["result"]["scores"]
+        accounts = [max(scores, key=scores.get)]
+        rows.append(dict(label="Highest risk score", detail=f"{accounts[0]} scored {config.round_risk_score(scores[accounts[0]])}.", account=accounts[0]))
     if not accounts and graph.accepted:
         node = graph.parameters.get("node")
         if node in case["result"]["features"]:
             accounts = [node]
-    if not graph.accepted:
+    if not graph.accepted or accounts:
         for account in accounts[:2]:
             for task in ("risk", "trail"):
-                rows.extend(sources(case, BriefRequest(task=task, account=account)))
+                rows.extend(dict(r, account=account) for r in sources(case, BriefRequest(task=task, account=account)))
         if not accounts and tokens.intersection({"trail", "money", "transfers", "flow", "transactions"}):
-            for t in case["transactions"][:14]:
+            rows.append(dict(label="Chronology", detail=f"Showing first {min(48,len(case['transactions']))} of {len(case['transactions'])} transfers."))
+            for t in sorted(case["transactions"], key=lambda t:t.timestamp)[:48]:
                 rows.append({"label": str(t.txn_id),
-                             "detail": f"{t.from_account} → {t.to_account} · {format_inr(t.amount)}"})
-    overview = "summary" if not tokens.intersection({"approval", "approved", "queue", "candidates"}) else "supervisor"
+                             "detail": f"{t.timestamp} · {t.from_account} → {t.to_account} · {format_inr(t.amount)}"})
+    overview = "summary" if not tokens.intersection({"approval", "approved", "queue", "candidates", "supervisor"}) else "supervisor"
     rows.extend(sources(case, BriefRequest(task=overview)))
     return rows
 
 
-def draft(rows, task, question=""):
+def make_prompt(record, task, question):
+    instruction = (f"Answer this question using the records: {question}" if question
+                   else f"Explain these records for a {task} review.")
+    return (f"Evidence from the case:\n{record}\n\n{instruction}\n"
+            "Explain only what was asked. For recovery estimates explain why bank "
+            "confirmation matters. Do not repeat the question.")
+
+
+def valid_answer(value, record, question):
+    def numbers(text):
+        return set(re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d)", "", text)))
+    return (bool(value.strip()) and len(value) <= 6000 and review.supported(value, record)
+            and value.strip().casefold() != question.strip().casefold()
+            and numbers(value) <= numbers(record))
+
+
+def draft(rows, task, question="", remote=None):
     started = monotonic()
     record = "\n".join(f"{r['label']} — {r['detail']}" for r in rows)
     reason = ""
     text = ""
+    provider = "qwen"
+    performance = {}
+    sections = []
+    warning = ""
     if task == "ask" and rows and rows[0]["label"] == "Incoming transfers":
         # Exact sender answers need no inference or interpretation of direction.
         lines = [rows[0]["detail"]]
@@ -166,25 +207,36 @@ def draft(rows, task, question=""):
     if not rows:
         reason = ("No verified passage matched. Try another search phrase." if task == "legal"
                   else "No reliable query result. Check the account and time window.")
-    elif len(record.encode("utf8")) > 6500:
+    elif len(record.encode("utf8")) > (11000 if remote else 6500):
         reason = "Source record exceeds the local draft limit."
     elif not _slot.acquire(blocking=False):
         reason = "The laptop is generating another draft."
     else:
         try:
-            instruction = (f"Answer this question using the records: {question}" if question
-                           else f"Explain these records for a {task} review.")
-            text = generate(config.OLLAMA_HOST, config.OLLAMA_MODEL,
-                            f"Evidence from the case:\n{record}\n\n{instruction}\n"
-                            "State the answer in the summary field. Explain only what was asked. "
-                            "For recovery estimates explain why bank confirmation matters. "
-                            "Do not repeat the question.")
-            if question and text.strip().casefold() == question.strip().casefold():
-                reason = "The model repeated the question. Review the matching records."
-            def numbers(value):
-                return set(re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d)", "", value)))
-            if not numbers(text) <= numbers(record) or len(text) > 900:
-                reason = "The draft failed the number or length check."
+            prompt = make_prompt(record, task, question)
+            instruction = review.prompt(rows, task, question) if remote else ""
+            reply = remote(instruction) if remote else None
+            if reply and reply.text:
+                sections = review.findings(reply.text, rows)
+                if not sections:
+                    reply = remote(instruction + "\nRetry. Use one [E#] prefix per line, no headings. "
+                                   "Check every amount against that specific source. No unsupported conclusions.")
+                    sections = review.findings(reply.text, rows) if reply else []
+            if sections:
+                provider = "colab"
+                text = reply.text
+                performance = dict(gpu=reply.gpu, tokens=reply.tokens, seconds=round(reply.seconds, 2),
+                                   tps=round(reply.tokens / reply.seconds, 2) if reply.seconds else None)
+            else:
+                if remote:
+                    warning = ("Colab draft rejected. Check citations, figures and unsupported claims."
+                               if reply else "Colab did not return a complete draft.")
+                if len(record.encode()) > 6500:
+                    raise NotConfigured()
+                text = generate(config.OLLAMA_HOST, config.OLLAMA_MODEL,
+                                prompt + " State the answer in the summary field.")
+                if not valid_answer(text, record, question):
+                    reason = "The draft failed validation. Review the matching records."
         except NotConfigured:
             reason = "Local Qwen unavailable or response incomplete."
         finally:
@@ -194,6 +246,8 @@ def draft(rows, task, question=""):
         _stats["requests"] += 1
         _stats["fallbacks" if reason else "generated"] += 1
         _stats["elapsed_ms"] += elapsed
-    return dict(mode="template" if reason else "qwen", reason=reason, elapsed_ms=elapsed,
-                text=record if reason else text, sources=rows, metrics=metrics())
+    return dict(mode="template" if reason else provider, reason=reason, elapsed_ms=elapsed,
+                remote_fallback=bool(remote and provider != "colab"), performance=performance,
+                text=record if reason else text, sources=rows, metrics=metrics(),
+                sections=sections, warning=warning)
 

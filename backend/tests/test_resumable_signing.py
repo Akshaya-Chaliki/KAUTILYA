@@ -34,6 +34,7 @@ class _TrackingCaseStore(dict):
 
 def _make_user(username: str, role: str, display_name: str):
     return SimpleNamespace(
+        id=1 if username=="inv_1" else 2,
         username=username,
         role=role,
         display_name=display_name,
@@ -69,6 +70,7 @@ def _build_case(case_id: str, raw: Dict[str, Any] | None = None) -> Dict[str, An
     sup = Supervisor.create_case(case_id, accounts, txns)
     pre_gate = sup.run_until_gate()
     return {
+        "owner": [1, "inv_1"],
         "result": result,
         "accounts": accounts,
         "account_types": acct_types,

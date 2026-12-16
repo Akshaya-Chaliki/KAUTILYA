@@ -19,7 +19,7 @@ from pyhanko.pdf_utils.reader import PdfFileReader
 
 from kautilya.agents.base import CaseStatus
 from kautilya.agents.supervisor import Supervisor
-from kautilya.api.roles import Role, get_current_user, require_csrf, require_supervisor
+from kautilya.api.roles import Role, get_current_user, require_csrf, require_supervisor, check_case_access
 from kautilya.audit.log import audit_log
 from kautilya.auth.service import AuthenticatedUser
 from kautilya.crypto.matcher import crypto_watchlist
@@ -751,6 +751,18 @@ def create_freeze_request_router(
     from kautilya.api import bank_portal
     bank_portal.register(router, _get_store)
 
+    def visible(record, user):
+        if Role(user.role) != Role.INVESTIGATOR:
+            return True
+        case = cases_store.get(record.case_id)
+        if not case:
+            return False
+        try:
+            check_case_access(user, case)
+        except HTTPException:
+            return False
+        return True
+
     def check_gmail(rec, channel):
         if channel != "smtp":
             return
@@ -1127,6 +1139,7 @@ def create_freeze_request_router(
         if req.case_id not in cases_store:
             raise HTTPException(404, "Case not found")
         case = cases_store[req.case_id]
+        check_case_access(user, case)
         try:
             targets = build_target_accounts_for_case(case, req.account_ids)
         except ValueError as exc:
@@ -1160,6 +1173,8 @@ def create_freeze_request_router(
         role = _enforce_not_viewer(user)
         store = _get_store()
         existing = store.get(request_id)
+        if existing and not visible(existing, user):
+            raise HTTPException(403, "Case access required")
         if existing is None:
             raise HTTPException(404, "Freeze request not found")
         if existing.created_by != user.username:
@@ -1209,6 +1224,8 @@ def create_freeze_request_router(
         role = _enforce_not_viewer(user)
         store = _get_store()
         existing = store.get(request_id)
+        if existing and not visible(existing, user):
+            raise HTTPException(403, "Case access required")
         if existing is None:
             raise HTTPException(404, "Freeze request not found")
         if existing.created_by != user.username:
@@ -1303,7 +1320,7 @@ def create_freeze_request_router(
             case_id=case_id,
         )
         return {
-            "items": [serialize_freeze_request(r, is_viewer=is_viewer) for r in records],
+            "items": [serialize_freeze_request(r, is_viewer=is_viewer) for r in records if visible(r, user)],
             "review_alert_threshold_minutes": get_review_alert_minutes(),
             "statutory_hold_note": STATUTORY_HOLD_VERIFY_NOTE,
             "masked": is_viewer,
@@ -1318,6 +1335,8 @@ def create_freeze_request_router(
         is_viewer = role == Role.VIEWER
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         if role == Role.INVESTIGATOR and rec.created_by != user.username:
@@ -1335,6 +1354,8 @@ def create_freeze_request_router(
     ) -> Dict[str, Any]:
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         _enforce_separation_of_duties(rec.created_by, user)
@@ -1359,6 +1380,8 @@ def create_freeze_request_router(
     ) -> Any:
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         check_gmail(rec, req.dispatch_channel if req else None)
@@ -1474,6 +1497,8 @@ def create_freeze_request_router(
         """Resume unfinished per-bank signing (or crash-interrupted APPROVED state) idempotently."""
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         check_gmail(rec, req.dispatch_channel if req else None)
@@ -1548,6 +1573,8 @@ def create_freeze_request_router(
             )
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         _enforce_separation_of_duties(rec.created_by, user)
@@ -1578,6 +1605,8 @@ def create_freeze_request_router(
             )
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         _enforce_separation_of_duties(rec.created_by, user)
@@ -1602,6 +1631,8 @@ def create_freeze_request_router(
     ) -> Any:
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         check_gmail(rec, req.channel if req else None)
@@ -1674,6 +1705,8 @@ def create_freeze_request_router(
 
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         _enforce_separation_of_duties(rec.created_by, user)
@@ -1784,6 +1817,8 @@ def create_freeze_request_router(
     ) -> Dict[str, Any]:
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         _enforce_separation_of_duties(rec.created_by, user)
@@ -1820,6 +1855,8 @@ def create_freeze_request_router(
     ) -> Dict[str, Any]:
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         _enforce_separation_of_duties(rec.created_by, user)
@@ -1879,6 +1916,8 @@ def create_freeze_request_router(
             )
         store = _get_store()
         rec = store.get(request_id)
+        if rec and not visible(rec, user):
+            raise HTTPException(403, "Case access required")
         if rec is None:
             raise HTTPException(404, "Freeze request not found")
         if role == Role.INVESTIGATOR and rec.created_by != user.username:

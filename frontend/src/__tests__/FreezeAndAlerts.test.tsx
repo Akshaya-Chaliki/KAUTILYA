@@ -593,6 +593,7 @@ describe("Screen 5 — Supervisor-Gated Bank Dispatch Outbox", () => {
     });
 
     const outboxBefore = {
+      gmail_eligible: false,
       case_id: "case-123",
       smtp_configured: false,
       smtp_host: null,
@@ -676,6 +677,7 @@ describe("Screen 5 — Supervisor-Gated Bank Dispatch Outbox", () => {
     );
 
     const approveBtn = await screen.findByTestId("mc-approve-btn");
+    await waitFor(() => expect(approveBtn).toBeEnabled());
     await user.click(approveBtn);
     await waitFor(() => expect(onAuditUpdated).toHaveBeenCalledTimes(1));
 

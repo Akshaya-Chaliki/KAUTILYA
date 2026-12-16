@@ -404,13 +404,13 @@ export const MakerCheckerFreezePanel: React.FC<
         const banks = [...new Set(selectedDetail.target_accounts.map(t => t.bank_name))]
           .filter(name => ["Bharat Nagarik Bank", "Kaveri Co-operative Bank"].includes(name));
         if (!banks.length || config.gmail_eligible === false) {
-          setDelivery({id, mode:"local_outbox", hint:"Local outbox only. For Gmail, select Bharat or Kaveri in a fresh Operation Golden Hour demo."});
+          setDelivery({id, mode:"local_outbox", hint:"Local outbox only. Gmail is disabled for this case or the selected banks."});
         } else if (config.gmail_eligible !== true) {
           setDelivery({id, mode:"error", hint:"Restart the updated backend before using Gmail."});
         } else if (!config.demo_gmail || !config.smtp_configured) {
           setDelivery({id, mode:"error", hint:"Gmail delivery is unavailable. Ask the administrator to configure the server, then check again."});
         } else {
-          setDelivery({id, mode:"smtp", hint:"Gmail will send signed letters and proofs from " + config.from_address + " to " + banks.join(" and ") + ". Other banks stay local."});
+          setDelivery({id, mode:"smtp", hint:"Gmail will send each bank its signed letter, signed evidence PDF and money flow graph (PNG) from " + config.from_address + " to " + banks.join(" and ") + ". Other banks stay local."});
         }
       }).catch(() => { if (active) setDelivery({id,mode:"error",hint:"Cannot verify delivery mode. Check the backend."}); });
       return () => { active = false; };
@@ -730,7 +730,7 @@ export const MakerCheckerFreezePanel: React.FC<
     };
 
     function deliverySummary(item: FreezeRequestItem) {
-      if (item.dispatch_channel === "smtp") return "Gmail accepted the signed letters and proofs. Bank confirmation pending.";
+      if (item.dispatch_channel === "smtp") return "Gmail accepted the signed documents and money flow graph. Bank confirmation pending.";
       if (item.dispatch_channel === "mixed") return "Demo banks emailed. Other letters saved locally. Bank confirmation pending.";
       return "Dispatched to local outbox, bank confirmation pending";
     }

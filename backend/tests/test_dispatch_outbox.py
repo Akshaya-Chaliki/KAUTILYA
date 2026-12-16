@@ -5,6 +5,10 @@ from email.parser import BytesParser
 from unittest.mock import MagicMock
 
 import pytest
+import hashlib
+import io
+from PIL import Image
+from pyhanko.pdf_utils.reader import PdfFileReader
 
 from kautilya.api.main import _cases, _dispatch_outbox, _signed_reports
 from kautilya.audit.log import audit_log
@@ -149,6 +153,8 @@ def test_eml_export_for_investigator_and_smtp_relay(monkeypatch):
     )
 
     # Investigator can export RFC 5322 .eml (draft before approval)
+    from tests.auth_helpers import assign_investigator
+    assign_investigator(sup, case_id, inv)
     inv_eml = inv.post(
         f"/cases/{case_id}/dispatch/eml",
         json={"bank_name": bank_name, "actor": "Inv_Meera"},
@@ -207,6 +213,8 @@ def test_demo_gmail(monkeypatch, tmp_path, decision):
         monkeypatch.delenv("KAUTILYA_SMTP_USER")
         monkeypatch.delenv("KAUTILYA_SMTP_PASS")
         maker = create_and_login_client("investigator")
+        from tests.auth_helpers import assign_investigator
+        assign_investigator(sup, case_id, maker)
         rid = maker.post("/freeze-requests", json={"case_id": case_id}).json()["id"]
         assert maker.post(f"/freeze-requests/{rid}/submit", json={}).status_code == 200
         body = {"auto_dispatch": True, "dispatch_channel": "smtp"}
@@ -234,7 +242,9 @@ def test_demo_gmail(monkeypatch, tmp_path, decision):
         html = msg.get_body(preferencelist=("html",)).get_content()
         assert "Open demo bank portal" in html and f'#bank/{token}"' in html
         assert "Traced balance" in html and "Training simulation only" in html
-        assert "Supporting" in html or "supporting evidence" in html
+        for content in (plain, html):
+            assert "Dear Compliance Officer," in content and "Yours faithfully," in content
+            assert "Money flow graph (PNG)" in content
         access = sup.post("/freeze-requests/bank/access", json={"token": token})
         assert access.status_code == 200, access.text
         targets = access.json()["targets"]
@@ -245,8 +255,17 @@ def test_demo_gmail(monkeypatch, tmp_path, decision):
         assert response.status_code == 200, response.text
         assert response.json()["decision"] == decision
         assert sup.post("/freeze-requests/bank/respond", json=data).status_code == 410
-        letter, proof = msg.iter_attachments()
+        letter, proof, graph = msg.iter_attachments()
         assert proof.get_filename() == "Supporting_Evidence.pdf"
+        assert graph.get_filename() == "Money_Flow_Graph.png"
+        assert graph.get_content_type() == "image/png"
+        raw = graph.get_payload(decode=True)
+        with Image.open(io.BytesIO(raw)) as image:
+            assert image.format == "PNG"
+            image.verify()
+        reader = PdfFileReader(io.BytesIO(proof.get_payload(decode=True)))
+        page = reader.find_page_for_modification(0)[0].get_object()
+        assert hashlib.sha256(raw).hexdigest().encode() in page["/Contents"].data
         for attachment in (letter, proof):
             result = verify_pdf_bytes(attachment.get_payload(decode=True), cert_dir=tmp_path)
             assert result.valid and result.intact and result.signed

@@ -80,3 +80,42 @@ def test_export_role_and_csrf(supervisor):
         assert client.post(f"/cases/{case_id}/reports/bundle").status_code == 403
     supervisor.headers.pop("X-CSRF-Token")
     assert supervisor.post(f"/cases/{case_id}/reports/bundle").status_code == 403
+
+def test_reviewed_narrative(supervisor, monkeypatch, tmp_path):
+    from kautilya.copilot import brief
+    investigator = create_and_login_client("investigator")
+    case = investigator.post("/cases/demo/load").json()["case_id"]
+    base = f"/cases/{case}"
+    approve_via_maker_checker(supervisor, case)
+    monkeypatch.setattr(brief, "generate", lambda *_: "Compare the collector with the original ledger.")
+    def draft():
+        result = investigator.post(base+"/copilot/brief", json={"task":"report","submit_review":True})
+        assert result.status_code == 200, result.text
+        return result.json()["review_digest"]
+    old = draft()
+    current = draft()
+    decision = {"digest":current,"accept":True}
+    assert investigator.post(base+"/narrative", json=decision).status_code == 403
+    assert supervisor.post(base+"/narrative", json=dict(decision,digest=old)).status_code == 409
+    assert supervisor.get(base+"/narrative").json()["draft"]["digest"] == current
+    assert supervisor.post(base+"/narrative", json=decision).status_code == 200
+    assert supervisor.post(base+"/narrative", json=decision).status_code == 409
+    _cases.invalidate(case)
+    response = supervisor.post(base+"/reports/bundle")
+    assert response.status_code == 200, response.text[:100]
+    with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
+        for name in archive.namelist():
+            if not name.endswith(".pdf"):
+                continue
+            raw = archive.read(name)
+            with pdfplumber.open(io.BytesIO(raw)) as pdf:
+                text = " ".join(page.extract_text() or "" for page in pdf.pages)
+            if "Reviewed AI narrative" in text:
+                assert "Compare the collector" in text
+                assert verify_pdf_bytes(raw, cert_dir=tmp_path).valid
+                break
+        else:
+            pytest.fail("Missing signed reviewed narrative")
+    from kautilya.reports.narrative import approved_for
+    changed = dict(_cases[case], holds={"Z":{"status":"expired"}})
+    assert approved_for(case, changed) is None
