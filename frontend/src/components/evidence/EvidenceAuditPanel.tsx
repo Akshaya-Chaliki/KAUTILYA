@@ -149,7 +149,12 @@ function sha256HexSync(input: string): string {
   return hash.map((v) => v.toString(16).padStart(8, "0")).join("");
 }
 
-export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
+// Reset every local preview, dialog and simulation together when the case changes.
+export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = (props) => (
+  <CaseEvidencePanel key={props.evidence.case_id} {...props} />
+);
+
+const CaseEvidencePanel: React.FC<EvidenceAuditPanelProps> = ({
   evidence,
   role = "supervisor",
   actorName,
