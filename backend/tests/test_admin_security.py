@@ -164,3 +164,32 @@ def test_private_headers_on_success_denial_and_audit_outage(monkeypatch):
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["referrer-policy"] == "no-referrer"
         assert response.headers["x-content-type-options"] == "nosniff"
+
+
+def test_revocation_denies_existing_session_and_preserves_private_audit_trail():
+    owner = create_and_login_client("investigator", "case_owner")
+    officer = create_and_login_client("investigator", "assigned_officer")
+    supervisor = create_and_login_client("supervisor")
+    admin = create_and_login_client("admin")
+    case_id = owner.post("/cases/demo/load").json()["case_id"]
+    base = f"/cases/{case_id}"
+    assign_investigator(supervisor, case_id, officer)
+    assert officer.get(base + "/graph").status_code == 200
+
+    revoke = {"username": "assigned_officer", "grant": False}
+    assert supervisor.post(base + "/assignment", json=revoke).status_code == 200
+    # The session stays valid, but the officer loses access immediately.
+    assert officer.get("/auth/me").status_code == 200
+    marker = "PRIVATE-QUERY-721"
+    denied = officer.get(base + "/graph", params={"note": marker})
+    assert denied.status_code == 403
+    assert owner.get(base + "/graph").status_code == 200
+
+    journal = admin.get("/admin/audit")
+    assert journal.status_code == 200
+    assert case_id not in journal.text and marker not in journal.text
+    events = [e for e in journal.json()["events"]
+              if e["actor"] == "assigned_officer" and e["action"] == "GET /cases/{case_id}/graph"]
+    assert [e["status"] for e in events] == [403, 200]
+    assert events[0]["resource"] and events[0]["resource"] == events[1]["resource"]
+    assert all(e["occurred_at"] and e["role"] == "investigator" for e in events)
