@@ -40,6 +40,7 @@ interface Props {
 export function TransferToolbar({filters, onChange, visible, total, exits, onSelectExit}: Props) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const buttons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({});
   const panelId = useId();
   const panelFilters = {...emptyFilters};
   if (panel && panel !== "Exits") {
@@ -50,12 +51,13 @@ export function TransferToolbar({filters, onChange, visible, total, exits, onSel
   const active = (Object.keys(filters) as (keyof TrailFilters)[]).filter(k => filters[k] !== "");
   const close = () => {
     setPanel(null);
-    trigger.current?.focus();
+    (trigger.current ?? buttons.current.Amount)?.focus();
   };
   function toggle(name: Panel) {
     const open = name === panel;
     const applied = name !== "Exits" && groups[name].some(key => filters[key]);
     return <button type="button" key={name} aria-expanded={open} aria-controls={open ? panelId : undefined}
+      ref={node => { buttons.current[name] = node; }}
       disabled={name === "Exits" && !exits.length}
       onClick={event => { trigger.current = event.currentTarget; setPanel(open ? null : name); }}
       className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 font-medium transition-colors disabled:opacity-50 ${open || applied
@@ -112,7 +114,12 @@ export function TransferToolbar({filters, onChange, visible, total, exits, onSel
     </div>}
     {active.length > 0 && <div className="flex flex-wrap items-center gap-2 border-t border-[var(--hairline)] px-3 py-2">
       {active.map(key => <button key={key} type="button" aria-label={"Remove " + labels[key]}
-        onClick={() => onChange({...filters,[key]:""})}
+        onClick={() => {
+          onChange({...filters, [key]: ""});
+          // The focused chip disappears. Return to the control that can restore it.
+          const group = key === "hops" ? "Hops" : key === "start" || key === "end" ? "Date" : "Amount";
+          buttons.current[group]?.focus();
+        }}
         className="inline-flex items-center gap-1.5 rounded-full bg-[var(--violet-tint)] px-2.5 py-1.5 font-medium text-[var(--violet)]">
         {chip(key, filters[key])}<X size={13} aria-hidden="true"/>
       </button>)}
