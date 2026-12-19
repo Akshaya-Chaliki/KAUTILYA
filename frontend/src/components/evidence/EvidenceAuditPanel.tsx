@@ -423,9 +423,9 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
         </button>
       </section>
 
-      <VerifyDocument key={evidence.case_id} />
+      <VerifyDocument key={`verify-${evidence.case_id}`} />
       <SourceDocuments
-        key={evidence.case_id}
+        key={`sources-${evidence.case_id}`}
         caseId={evidence.case_id}
         role={role}
       />
