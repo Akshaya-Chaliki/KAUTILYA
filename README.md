@@ -7,7 +7,7 @@
 > **December 2026 · Local investigation prototype**
 > The core investigation runs locally after setup. The optional Gmail demonstration sends real messages to controlled inboxes. The bank portal simulates responses. Kautilya cannot move money, enforce a bank hold, establish guilt or authorize a refund.
 
-## Phase 2 evaluation
+## Phase 2 evaluation : 
 
 **HWA26-YDAD · Release tag `phase2-final`** · [Requirement evidence](EVIDENCE.md) | [Illustrated guide](HWA26-YDAD_docs.pdf) · [Architecture](#architecture) · [Environment variables](#configuration-reference) · [Tests](#reproduce-the-evaluation) 
 
