@@ -44,3 +44,20 @@ Run both servers (`127.0.0.1:8000` backend, `127.0.0.1:5173` frontend) with sepa
 4. **Maker-Checker (`freeze`):** Submit a freeze request as `investigator`, switch to `supervisor`, complete the 7-check review, and approve/sign.
 5. **Bank Portal & Restitution (`#bank/<token>` + `refunds`):** Submit a **Partial Hold** in the simulated bank portal, then show `VictimRefundsPanel` recalculating `traced` vs. `loss_pro_rata` shares.
 6. **Evidence (`evidence`):** Show hash-chain / Merkle verification and signed bundle export.
+
+---
+
+## 4. Judge Q&A Cheat Sheet
+
+- **Q: How is KAUTILYA different from RBI's MuleHunter.AI or I4C's CFCFRMS?**
+  - **A:** MuleHunter.AI and I4C's Suspect Registry detect mule accounts at the ecosystem level. KAUTILYA operates at the **investigator's desk** after a complaint/alert arrives—reconstructing the exact rupee-for-rupee trail, preventing double-counting, enforcing 7-check maker-checker approval before signing freeze letters, and reconciling partial bank holds to victim restitution.
+- **Q: What if the AI hallucinates a transaction or falsely freezes an innocent account?**
+  - **A:** The LLM never owns financial numbers and cannot freeze accounts. All balances, transfers, and hold states come deterministically from SQLite and typed backend fields, and every freeze request requires an independent supervisor's 7-check sign-off.
+- **Q: Does KAUTILYA connect to live bank core-banking APIs?**
+  - **A:** Not yet. Bank responses are simulated via `#bank/<token>` for two demo banks and optional Gmail demo dispatch; the signed `.eml`/PDF packet format is designed for future institutional integration.
+
+## 5. Claims to Avoid (Accuracy Guardrails)
+
+- Do **not** claim automatic real-time fraud detection or automatic bank freezing.
+- Do **not** attribute citizen-reported NCRP cyber-fraud losses (`₹22,495 crore` in 2025) as direct losses of the RBI.
+- Do **not** cite `evaluation/metrics.json` synthetic evaluation numbers as live production accuracy, and do **not** invent unmeasured time-savings percentages.
