@@ -59,7 +59,7 @@ For the separate development server and bank invitation workflow, see [Bank demo
 
 **Release verification** | [Officer assignments, reviewed AI narratives, recovery and accessibility](docs/RELEASE_VERIFICATION.md) | [Concurrent read measurements](evaluation/concurrent_reads.json)
 
-**Judge's review** · [Current marks and validation plan](PROJECTED_SCORE.md) · [Full engineering review](KAUTILYA_REVIEW.readme)
+**Judge's review** · [Current marks and validation plan](PROJECTED_SCORE.md) · [Full engineering review](KAUTILYA_REVIEW.readme) · [Hackathon pitch and demo guide](docs/HACKATHON_PITCH.md)
 
 **Copilot** · [Local Qwen3 4B](#local-case-briefing) · [Optional Colab A100 demo](#optional-colab-a100-demo)
 
