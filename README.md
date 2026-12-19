@@ -1,7 +1,7 @@
 # Kautilya | Financial investigation project book
 
 **Trace reported losses, review freeze requests, reconcile bank responses and hand over verifiable evidence.**
-
+ 
 [Run the project](#quick-start) · [Offline case report](#offline-case-report) · [Alerts and first use](#alerts-and-first-use) · [Walk through a case](#follow-the-money) · [Read the dashboard](#live-metrics) · [Bank demo](#bank-demo) · [Capacity](#capacity-and-performance) · [Screenshot checklist](#screenshot-plan)
 
 > **December 2026 · Local investigation prototype**
