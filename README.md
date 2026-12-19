@@ -16,7 +16,7 @@
 1. Check out `phase2-final` and follow [Quick start](#quick-start) to install dependencies and provision separate investigator and supervisor accounts. The local dashboard runs at <http://127.0.0.1:8050/>. Leave Gmail disabled for evaluation.
 2. Load [accounts](data/sample/accounts.csv) and [14 transfers](data/sample/transactions.csv). Inspect the money flow, filter by amount, inclusive dates or maximum hops from the victim, then reset the filters. Filters affect the view only. Compare the alert list for this case with the graph.
 3. From the repository root, run the following in a second PowerShell window. Run tests sequentially in a disposable checkout. Evaluation scripts refresh their saved results.
-
+ 
 ```powershell
 .\.venv\Scripts\Activate.ps1
 $env:PYTHONPATH = "backend"
