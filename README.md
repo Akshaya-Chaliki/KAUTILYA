@@ -85,7 +85,7 @@ For the separate development server and bank invitation workflow, see [Bank demo
 
 ## Problem and solution
 
-A victim reports a payment. By the time an investigator opens the statement, the money may have split across several accounts, merged with other victims’ proceeds and reached a cash-out point. Adding every transfer exaggerates the loss because the same rupee appears at multiple hops. Sending a freeze letter creates a second uncertainty. The bank may find less money than the statement suggests.
+A victim reports a payment. By the time an investigator opens the statement, the money may have split across several accounts, merged with other victims’ proceeds and reached a cash-out point. Adding every transfer exaggerates the loss because the same rupee appears at multiple hops. Sending a freeze letter creates a second uncertainty. The bank may find less money than the statement suggests. 
 
 Kautilya reconstructs the supplied transactions, estimates which funds remain, ranks accounts for review and records the decisions made by investigators, supervisors and participating demo banks. At handover, the reviewer can compare the report with the ledger, source records, approval history and cryptographic evidence.
 
