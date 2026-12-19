@@ -9,7 +9,7 @@
 
 ## Phase 2 evaluation
 
-**HWA26-YDAD · Release tag `phase2-final`** · [Requirement evidence](EVIDENCE.md) | [Illustrated guide](HWA26-YDAD_docs.pdf) · [Architecture](#architecture) · [Environment variables](#configuration-reference) · [Tests](#reproduce-the-evaluation)
+**HWA26-YDAD · Release tag `phase2-final`** · [Requirement evidence](EVIDENCE.md) | [Illustrated guide](HWA26-YDAD_docs.pdf) · [Architecture](#architecture) · [Environment variables](#configuration-reference) · [Tests](#reproduce-the-evaluation) 
 
 ### Reproduce the evaluation
 
