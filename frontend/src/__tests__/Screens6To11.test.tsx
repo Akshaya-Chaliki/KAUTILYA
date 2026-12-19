@@ -48,6 +48,12 @@ const MOCK_AGENTS: AgentsTraceResponse = {
   final_report: null,
 };
 
+// The QR preview otherwise contacts the report server during component tests.
+vi.mock("../components/common/ReportPdfActions", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../components/common/ReportPdfActions")>(),
+  ServerQrPreview: () => null,
+}));
+
 const MOCK_EVIDENCE: EvidenceAuditResponse = {
   case_id: "c1",
   chain_valid: true,
@@ -382,4 +388,34 @@ describe("Screens 6–11 Components", () => {
       "2 / 2 txns"
     );
   });
+});
+
+it("clears the previous case's source list, verification and simulated tampering on case switch", async () => {
+  const user = userEvent.setup({ delay: null });
+  const sources = vi.spyOn(apiClient, "getSourceDocuments").mockResolvedValue([
+    { filename: "case-one.csv", sha256: "a".repeat(64), size_bytes: 12, created_at: "2026-12-01" },
+  ]);
+  const verify = vi.spyOn(apiClient.apiHttp, "post").mockResolvedValue({
+    data: { valid: true, intact: true, trusted: true, summary: "Case one verified" },
+  });
+  try {
+    const { rerender } = render(<EvidenceAuditPanel evidence={MOCK_EVIDENCE} />);
+    await user.click(screen.getByRole("button", { name: /Load source manifest/i }));
+    expect(await screen.findByText("case-one.csv")).toBeInTheDocument();
+    expect(sources).toHaveBeenCalledWith("c1");
+    await user.upload(screen.getByLabelText(/Drop a signed PDF/i),
+      new File(["sample"], "case-one.pdf", { type: "application/pdf" }));
+    expect(await screen.findByText("Case one verified")).toBeInTheDocument();
+    await user.click(screen.getByTestId("simulate-tampering-btn"));
+    expect(screen.getByTestId("evidence-chain-status")).toHaveTextContent("TAMPERED");
+
+    rerender(<EvidenceAuditPanel evidence={{ ...MOCK_EVIDENCE, case_id: "c2", qr_data: "{}" }} />);
+    expect(screen.queryByText("case-one.csv")).not.toBeInTheDocument();
+    expect(screen.queryByText("Case one verified")).not.toBeInTheDocument();
+    expect(screen.getByTestId("evidence-chain-status")).toHaveTextContent("INTACT");
+    expect(screen.queryByTestId("tampered-block-row")).not.toBeInTheDocument();
+  } finally {
+    verify.mockRestore();
+    sources.mockRestore();
+  }
 });
