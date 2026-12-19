@@ -40,25 +40,30 @@ def evaluate(seed):
                 inactive_labels=len(truth.keys()-result["scores"].keys()), rules_only=baseline, **counts)
 
 
+def summarize(counts):
+    """Compute pooled account metrics, with zero for undefined ratios."""
+    tp, tn, fp, fn = (counts[key] for key in ("tp", "tn", "fp", "fn"))
+    return dict(totals=counts,
+                precision=tp / max(1, tp + fp),
+                recall=tp / max(1, tp + fn),
+                f1=2 * tp / max(1, 2 * tp + fp + fn),
+                accuracy=(tp + tn) / max(1, tp + tn + fp + fn),
+                false_positive_rate=fp / max(1, fp + tn))
+
+
 def main():
     runs = [evaluate(s) for s in SEEDS]
-    totals = {k: sum(r[k] for r in runs) for k in ("tp","tn","fp","fn")}
-    baseline = {k: sum(r["rules_only"][k] for r in runs) for k in totals}
-    tp = totals["tp"]
-    precision = tp / max(1, tp + totals["fp"])
-    recall = tp / (tp + totals["fn"])
-    passed = precision >= .85 and recall >= .80
+    keys = ("tp", "tn", "fp", "fn")
+    hybrid = summarize({k: sum(r[k] for r in runs) for k in keys})
+    baseline = summarize({k: sum(r["rules_only"][k] for r in runs) for k in keys})
+    passed = hybrid["precision"] >= .85 and hybrid["recall"] >= .80
     report = dict(version=VERSION, weights=WEIGHTS, policy=get_risk_policy(),
                   artifacts={p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                              for p in sorted(MODELS_DIR.glob("*.joblib"))},
                   scope="Synthetic, medium noise, all active accounts, same generator family as training",
                   rules_only=dict(method="100 * fired rules / rule count, same HIGH threshold",
-                                  totals=baseline,
-                                  precision=baseline["tp"] / max(1, baseline["tp"] + baseline["fp"]),
-                                  recall=baseline["tp"] / (baseline["tp"] + baseline["fn"])),
-                  f1=2 * tp / (2 * tp + totals["fp"] + totals["fn"]),
-                  accuracy=(tp + totals["tn"]) / sum(totals.values()),
-                  runs=runs, totals=totals, precision=precision, recall=recall, passed=passed)
+                                  **baseline),
+                  runs=runs, passed=passed, **hybrid)
     out = ROOT / "evaluation/phase2/mule-metrics.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")

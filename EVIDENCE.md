@@ -15,12 +15,12 @@ R5 evidence covers selected accessibility and onboarding checks. Full interface 
 
 ## Focused verification on the updated branch
 
-Run from the checkout root after setup. The final release tag may predate these checks. Verify the checkout revision before comparing results.
+Run from the checkout root after setup. Verify the checkout revision before comparing results.
 
 | Scope | Command | Expected evidence |
 | --- | --- | --- |
 | R1 and R4 | `python backend/scripts/run_checks.py backend/tests/test_phase2_extraction.py backend/tests/test_admin_security.py -q` | Blank OCR output prompts rescanning. Oversized pages skip rendering above 16 million estimated pixels at 150 dpi. API responses prevent caching on success, denial and simulated audit failure. |
-| R2 | `python backend/scripts/evaluate_phase2.py` | Compare matched synthetic samples under rules-only and hybrid scoring. Check confusion counts for each seed. |
+| R2 | [Independent metric checks](backend/tests/test_benchmark_evidence.py) and `python backend/scripts/evaluate_phase2.py` | Compare matched synthetic samples under rules-only and hybrid scoring. Check confusion counts for each seed. |
 | R3 | `python backend/scripts/run_offline.py --check` | Verify offline workflow, signature, same-origin framing and browser response headers on the page and API. The socket guard does not disconnect the physical adapter. |
 | R5 | `npm --prefix frontend test -- TransferToolbar trailFilters` | Open Amount by keyboard, check focus and linked validation feedback, then Escape to the trigger. |
 

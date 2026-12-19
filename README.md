@@ -44,10 +44,20 @@ Of 377 alerts, 359 matched mule labels and 18 were false alarms (4.77% of alerts
 
 The same benchmark now scores each active account twice. Both paths use the same labels, rounded HIGH threshold of 50 and transaction history. The baseline uses the percentage of rules fired before weighting. It has no separately tuned threshold.
 
-| Scorer | True alerts | False alerts | Missed mules | Precision | Recall |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Rules only | 327 | 4,512 | 32 | 6.76% | 91.09% |
-| Hybrid | 359 | 18 | 0 | 95.23% | 100% |
+| Scorer | True alerts | False alerts | Missed mules | Precision | Recall | F1 | Accuracy | False-positive rate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rules only | 327 | 4,512 | 32 | 6.76% | 91.09% | 12.58% | 24.81% | 79.38% |
+| Hybrid | 359 | 18 | 0 | 95.23% | 100% | 97.55% | 99.70% | 0.32% |
+
+The report pools counts across all three networks before computing percentages. The false-positive rate divides false alerts by all 5,684 labelled non-mules. F1 is the harmonic mean of precision and recall. Undefined ratios are recorded as zero.
+
+To verify the [saved report](evaluation/phase2/mule-metrics.json) without regenerating it, run this command first from the root after setup.
+
+```powershell
+python backend/scripts/run_checks.py backend/tests/test_benchmark_evidence.py -q
+```
+
+The [evidence tests](backend/tests/test_benchmark_evidence.py) independently sum the confusion matrices, recompute both sets of metrics and check model hashes, policy, weights and seeds. To repeat inference, run `python backend/scripts/evaluate_phase2.py`, repeat the evidence tests and inspect `git diff -- evaluation/phase2/mule-metrics.json`.
 
 The rules-only score flags many legitimate synthetic accounts at this cutoff. This comparison measures the two configurations on these fixtures. It does not establish the best possible rules threshold or accuracy on real banks. Inspect the per-seed counts in [mule-metrics.json](evaluation/phase2/mule-metrics.json).
 
