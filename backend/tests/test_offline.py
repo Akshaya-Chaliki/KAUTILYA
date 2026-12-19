@@ -113,3 +113,29 @@ def test_offline_browser_headers(tmp_path, monkeypatch):
                 assert response.headers["x-content-type-options"] == "nosniff"
     monkeypatch.setattr(uvicorn, "run", check)
     run_offline.main()
+
+
+@pytest.mark.parametrize("event,args", [
+    ("socket.connect", (None, ("192.0.2.1", 443))),
+    ("socket.connect", (None, ("2001:db8::1", 443, 0, 0))),
+    ("socket.sendto", (None, ("192.0.2.1", 53))),
+    ("socket.sendmsg", (None, ("2001:db8::1", 53, 0, 0))),
+    ("socket.getaddrinfo", ("example.invalid", 443, 0, 0, 0)),
+    ("socket.gethostbyname", (b"example.invalid",)),
+    ("socket.gethostbyaddr", ("192.0.2.1",)),
+])
+def test_offline_guard_rejects_external_destinations(event, args):
+    """Simulate audit events without opening sockets or performing DNS requests."""
+    from scripts.run_offline import restrict_network
+
+    with pytest.raises(PermissionError, match="External connections disabled"):
+        restrict_network(event, args)
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "::1", "localhost"])
+def test_offline_guard_permits_local_dashboard(host):
+    from scripts.run_offline import restrict_network
+
+    restrict_network("socket.getaddrinfo", (host, 8050, 0, 0, 0))
+    address = (host, 8050, 0, 0) if host == "::1" else (host, 8050)
+    restrict_network("socket.connect", (None, address))
