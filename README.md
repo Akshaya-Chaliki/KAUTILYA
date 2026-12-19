@@ -103,7 +103,7 @@ Kautilya reconstructs the supplied transactions, estimates which funds remain, r
 ## Users and beneficiaries
 
 | Participant | Main responsibilities | Access boundary |
-| --- | --- | --- |
+| --- | --- | --- |  
 | Investigator · maker | Create a case, inspect leads, add reviewed citations, select targets and submit evidence | Cannot approve the request |
 | Supervisor · checker | Review a peer’s submission, return or reject it, approve signing, monitor delivery, verify acknowledgments and export evidence | Cannot review their own submission |
 | Admin · audit reviewer | Inspect request outcomes and access denials by operator and time | Audit console only. Cannot read cases, approve freezes or dispatch notices |
