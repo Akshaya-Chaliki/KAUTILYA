@@ -52,12 +52,31 @@
     "xgboost_model.joblib": "d04242f9ae829cd8763c1bef5bbf9649d81df6a2794224a381efae4653c1faf8"
   },
   "scope": "Synthetic, medium noise, all active accounts, same generator family as training",
+  "rules_only": {
+    "method": "100 * fired rules / rule count, same HIGH threshold",
+    "totals": {
+      "tp": 327,
+      "tn": 1172,
+      "fp": 4512,
+      "fn": 32
+    },
+    "precision": 0.0675759454432734,
+    "recall": 0.9108635097493036
+  },
+  "f1": 0.9755434782608695,
+  "accuracy": 0.997021347013073,
   "runs": [
     {
       "seed": 260019,
       "transactions": 30000,
       "scored": 2014,
       "inactive_labels": 2,
+      "rules_only": {
+        "tp": 105,
+        "fp": 1494,
+        "tn": 406,
+        "fn": 9
+      },
       "tp": 114,
       "fp": 6,
       "tn": 1894,
@@ -68,6 +87,12 @@
       "transactions": 30000,
       "scored": 2015,
       "inactive_labels": 1,
+      "rules_only": {
+        "tp": 110,
+        "fp": 1527,
+        "tn": 368,
+        "fn": 10
+      },
       "tp": 120,
       "fp": 6,
       "tn": 1889,
@@ -78,6 +103,12 @@
       "transactions": 30000,
       "scored": 2014,
       "inactive_labels": 2,
+      "rules_only": {
+        "tp": 112,
+        "fp": 1491,
+        "tn": 398,
+        "fn": 13
+      },
       "tp": 125,
       "fp": 6,
       "tn": 1883,

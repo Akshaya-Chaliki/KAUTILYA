@@ -11,6 +11,7 @@ from kautilya.datagen.generator import generate_dataset
 from kautilya.ingestion.validator import Transaction
 from kautilya.pipeline import run_case
 from kautilya.scoring.hybrid import VERSION, WEIGHTS
+from kautilya.scoring.rules import ALL_RULES
 from kautilya.scoring.ml_models import MODELS_DIR
 
 SEEDS = (260019, 260020, 260021)
@@ -26,19 +27,23 @@ def evaluate(seed):
         raise RuntimeError("Benchmark requires all components")
     truth = {prefix+r["account_id"]: int(r["is_mule"]) for r in labels}
     counts = dict(tp=0, fp=0, tn=0, fn=0)
+    baseline = counts.copy()
     for aid, score in result["scores"].items():
-        positive = classify_risk(round_risk_score(score)) == "HIGH"
-        counts[("tp" if truth[aid] else "fp") if positive else
-               ("fn" if truth[aid] else "tn")] += 1
+        rules = 100 * len(result["rule_flags"].get(aid, [])) / len(ALL_RULES)
+        for values, prediction in ((counts, score), (baseline, rules)):
+            positive = classify_risk(round_risk_score(prediction)) == "HIGH"
+            label = ("tp" if truth[aid] else "fp") if positive else ("fn" if truth[aid] else "tn")
+            values[label] += 1
     if not counts["tp"] + counts["fn"] or not counts["tn"] + counts["fp"]:
         raise RuntimeError("Both classes required")
     return dict(seed=seed, transactions=len(rows), scored=len(result["scores"]),
-                inactive_labels=len(truth.keys()-result["scores"].keys()), **counts)
+                inactive_labels=len(truth.keys()-result["scores"].keys()), rules_only=baseline, **counts)
 
 
 def main():
     runs = [evaluate(s) for s in SEEDS]
     totals = {k: sum(r[k] for r in runs) for k in ("tp","tn","fp","fn")}
+    baseline = {k: sum(r["rules_only"][k] for r in runs) for k in totals}
     tp = totals["tp"]
     precision = tp / max(1, tp + totals["fp"])
     recall = tp / (tp + totals["fn"])
@@ -47,6 +52,12 @@ def main():
                   artifacts={p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                              for p in sorted(MODELS_DIR.glob("*.joblib"))},
                   scope="Synthetic, medium noise, all active accounts, same generator family as training",
+                  rules_only=dict(method="100 * fired rules / rule count, same HIGH threshold",
+                                  totals=baseline,
+                                  precision=baseline["tp"] / max(1, baseline["tp"] + baseline["fp"]),
+                                  recall=baseline["tp"] / (baseline["tp"] + baseline["fn"])),
+                  f1=2 * tp / (2 * tp + totals["fp"] + totals["fn"]),
+                  accuracy=(tp + totals["tn"]) / sum(totals.values()),
                   runs=runs, totals=totals, precision=precision, recall=recall, passed=passed)
     out = ROOT / "evaluation/phase2/mule-metrics.json"
     out.parent.mkdir(parents=True, exist_ok=True)

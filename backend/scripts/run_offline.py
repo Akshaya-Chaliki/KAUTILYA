@@ -64,8 +64,11 @@ def main():
             f"default-src 'self'; script-src 'self' {hashes}; connect-src 'self'; "
             "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
             "font-src 'self' data:; worker-src 'self' blob:; frame-src 'self' blob:; "
-            "object-src 'none'; form-action 'self'; base-uri 'self'"
+            "object-src 'none'; form-action 'self'; base-uri 'self'; frame-ancestors 'self'"
         )
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "SAMEORIGIN"
         return response
 
     server.mount("/api", app)

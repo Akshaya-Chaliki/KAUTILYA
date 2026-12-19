@@ -41,7 +41,12 @@ export function TransferToolbar({filters, onChange, visible, total, exits, onSel
   const [panel, setPanel] = useState<Panel | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const panelId = useId();
-  const error = filterError(filters);
+  const panelFilters = {...emptyFilters};
+  if (panel && panel !== "Exits") {
+    for (const key of groups[panel]) panelFilters[key] = filters[key];
+  }
+  const panelError = filterError(panelFilters);
+  const error = panelError || filterError(filters);
   const active = (Object.keys(filters) as (keyof TrailFilters)[]).filter(k => filters[k] !== "");
   const close = () => {
     setPanel(null);
@@ -89,13 +94,16 @@ export function TransferToolbar({filters, onChange, visible, total, exits, onSel
           <div className="flex flex-wrap gap-3">
             {groups[panel].map(key => <label key={key} className="w-full min-w-0 font-medium sm:w-48">
               {labels[key]}
-              <input type={panel === "Date" ? "date" : "number"} name={key} value={filters[key]}
+              <input autoFocus={key === groups[panel][0]}
+                aria-invalid={Boolean(panelError && filters[key])}
+                aria-describedby={panelId + "-hint" + (Boolean(panelError && filters[key]) ? " " + panelId + "-error" : "")}
+                type={panel === "Date" ? "date" : "number"} name={key} value={filters[key]}
                 min={panel === "Date" ? undefined : key === "hops" ? 1 : 0} placeholder="Any"
                 onChange={event => onChange({...filters, [key]:event.currentTarget.value})}
                 className="mt-1 block w-full min-w-0 rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 py-2 text-sm"/>
             </label>)}
           </div>
-          <p className="mt-2 text-[var(--ink-muted)]">{notes[panel]} Case totals and scores stay unchanged.</p>
+          <p id={panelId + "-hint"} className="mt-2 text-[var(--ink-muted)]">{notes[panel]} Case totals and scores stay unchanged.</p>
         </div>}
         <button type="button" aria-label="Close panel" onClick={close} className="rounded-lg p-2 hover:bg-[var(--surface-subtle)]">
           <X size={16}/>
@@ -111,7 +119,7 @@ export function TransferToolbar({filters, onChange, visible, total, exits, onSel
       <button type="button" className="px-1 py-1.5 font-semibold hover:underline"
         onClick={() => {onChange(emptyFilters); close();}}>Clear all</button>
     </div>}
-    {(error || !visible) && <p role="alert" className="px-3 pb-2 text-[var(--critical-text)]">
+    {(error || !visible) && <p id={panelId + "-error"} role="alert" className="px-3 pb-2 text-[var(--critical-text)]">
       {error || "No matching transfers. Widen the range or clear the filters."}
     </p>}
   </section>;

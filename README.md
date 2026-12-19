@@ -1,22 +1,22 @@
 # Kautilya | Financial investigation project book
 
 **Trace reported losses, review freeze requests, reconcile bank responses and hand over verifiable evidence.**
- 
+
 [Run the project](#quick-start) · [Offline case report](#offline-case-report) · [Alerts and first use](#alerts-and-first-use) · [Walk through a case](#follow-the-money) · [Read the dashboard](#live-metrics) · [Bank demo](#bank-demo) · [Capacity](#capacity-and-performance) · [Screenshot checklist](#screenshot-plan)
 
 > **December 2026 · Local investigation prototype**
 > The core investigation runs locally after setup. The optional Gmail demonstration sends real messages to controlled inboxes. The bank portal simulates responses. Kautilya cannot move money, enforce a bank hold, establish guilt or authorize a refund.
 
-## Phase 2 evaluation : 
+## Phase 2 evaluation
 
-**HWA26-YDAD · Release tag `phase2-final`** · [Requirement evidence](EVIDENCE.md) | [Illustrated guide](HWA26-YDAD_docs.pdf) · [Architecture](#architecture) · [Environment variables](#configuration-reference) · [Tests](#reproduce-the-evaluation) 
+**HWA26-YDAD · Release tag `phase2-final`** · [Requirement evidence](EVIDENCE.md) | [Illustrated guide](HWA26-YDAD_docs.pdf) · [Architecture](#architecture) · [Environment variables](#configuration-reference) · [Tests](#reproduce-the-evaluation)
 
 ### Reproduce the evaluation
 
-1. Check out `phase2-final` and follow [Quick start](#quick-start) to install dependencies and provision separate investigator and supervisor accounts. The local dashboard runs at <http://127.0.0.1:8050/>. Leave Gmail disabled for evaluation.
+1. Use the checkout containing this README and follow [Quick start](#quick-start) to install dependencies and provision separate investigator and supervisor accounts. The local dashboard runs at <http://127.0.0.1:8050/>. Leave Gmail disabled for evaluation.
 2. Load [accounts](data/sample/accounts.csv) and [14 transfers](data/sample/transactions.csv). Inspect the money flow, filter by amount, inclusive dates or maximum hops from the victim, then reset the filters. Filters affect the view only. Compare the alert list for this case with the graph.
 3. From the repository root, run the following in a second PowerShell window. Run tests sequentially in a disposable checkout. Evaluation scripts refresh their saved results.
- 
+
 ```powershell
 .\.venv\Scripts\Activate.ps1
 $env:PYTHONPATH = "backend"
@@ -39,6 +39,17 @@ See [performance and coverage checks](#phase-2-performance-and-test-gates) for t
 | Other | 18 | 5,666 |
 
 Of 377 alerts, 359 matched mule labels and 18 were false alarms (4.77% of alerts, 0.32% of labelled non-mules). Accuracy was 6,025 / 6,043 or **99.70%**. Classifying every account as a non-mule would achieve 94.06% accuracy and miss all 359 mules.
+
+#### Rules-only comparison
+
+The same benchmark now scores each active account twice. Both paths use the same labels, rounded HIGH threshold of 50 and transaction history. The baseline uses the percentage of rules fired before weighting. It has no separately tuned threshold.
+
+| Scorer | True alerts | False alerts | Missed mules | Precision | Recall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Rules only | 327 | 4,512 | 32 | 6.76% | 91.09% |
+| Hybrid | 359 | 18 | 0 | 95.23% | 100% |
+
+The rules-only score flags many legitimate synthetic accounts at this cutoff. This comparison measures the two configurations on these fixtures. It does not establish the best possible rules threshold or accuracy on real banks. Inspect the per-seed counts in [mule-metrics.json](evaluation/phase2/mule-metrics.json).
 
 **Demo interpretation.** In a separate run on the 14-transfer sample, A1-A4, CO_X, CO_Y and Z scored HIGH. Four accounts have the explicit mule role. The other three require review. Check the active case and model mode when comparing counts with older screenshots. The estimated INR 13 lakh remaining from INR 31 lakh reported is subject to bank confirmation.
 

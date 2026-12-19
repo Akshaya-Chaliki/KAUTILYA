@@ -46,3 +46,27 @@ def test_conflicting_references_require_review():
     response = client.post("/cases/upload", json={"transactions_csv_text": ledger})
     assert response.status_code == 422
     assert "Conflicting rows" in response.json()["detail"]
+
+
+def test_unreadable_scan_requires_rescan(monkeypatch):
+    from kautilya.ingestion import parsers
+    monkeypatch.setattr(parsers, "_scan_rows", lambda image: [])
+    result = parsers.parse_statement_pdf(DATA / "scan.pdf", use_ocr=True)
+    assert not result.records
+    assert any("Rescan upright" in e.message for e in result.errors)
+
+
+def test_oversize_scan_skips_rendering(tmp_path, monkeypatch):
+    import pdfplumber
+    from reportlab.pdfgen.canvas import Canvas
+    from kautilya.ingestion.parsers import parse_statement_pdf
+    path = tmp_path / "large.pdf"
+    canvas = Canvas(str(path), pagesize=(3000, 3000))
+    canvas.showPage()
+    canvas.save()
+    def unexpected_render(*args, **kwargs):
+        raise AssertionError("Oversized page should never be rendered")
+    monkeypatch.setattr(pdfplumber.page.Page, "to_image", unexpected_render)
+    result = parse_statement_pdf(path, use_ocr=True)
+    assert not result.records
+    assert any("OCR size limit" in e.message for e in result.errors)

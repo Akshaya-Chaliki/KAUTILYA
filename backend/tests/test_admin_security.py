@@ -148,3 +148,19 @@ def test_isolated_env_secrets_and_hashed_password(tmp_path, monkeypatch):
     assert user.password_hash.startswith("$argon2")
     report = admin.get("/admin/audit").text
     assert all(value not in report for value in (secret, key.decode(), user.password_hash, user.totp_secret_enc))
+
+
+def test_private_headers_on_success_denial_and_audit_outage(monkeypatch):
+    client = create_and_login_client("investigator")
+    def unavailable(*args):
+        raise sqlite3.OperationalError("sensitive database path")
+    ok = client.get("/auth/me")
+    denied = client.get("/admin/audit")
+    monkeypatch.setattr(security, "record_access", unavailable)
+    failure = client.get("/auth/me")
+    assert [ok.status_code, denied.status_code, failure.status_code] == [200, 403, 503]
+    assert "sensitive database path" not in failure.text
+    for response in (ok, denied, failure):
+        assert response.headers["cache-control"] == "no-store"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["x-content-type-options"] == "nosniff"

@@ -116,9 +116,11 @@ def install_controls(app):
         try:
             await run_in_threadpool(record_access, request, response.status_code)
         except sqlite3.Error:
-            return JSONResponse({"detail": "Audit storage unavailable. Verify state before retrying."},
+            response = JSONResponse({"detail": "Audit storage unavailable. Verify state before retrying."},
                                 status_code=503)
         response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
         return response
 
     def require_admin(user=Depends(get_current_user)):

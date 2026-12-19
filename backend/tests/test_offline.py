@@ -85,3 +85,31 @@ def test_disconnected_dossier(tmp_path, monkeypatch):
     assert ("investigator", "VIEW graph") in actions
     assert ("supervisor", "VIEW evidence") in actions
     assert ("investigator", "GET /cases/{case_id}/reports/pdf") in actions
+
+
+def test_offline_browser_headers(tmp_path, monkeypatch):
+    import uvicorn
+    from fastapi.testclient import TestClient
+    from scripts import run_offline
+    dist = tmp_path / "frontend" / "dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<html>offline</html>", encoding="utf8")
+    monkeypatch.setattr(run_offline, "ROOT", tmp_path)
+    # Avoid installing an irreversible process-wide hook in the test runner.
+    monkeypatch.setattr(sys, "addaudithook", lambda hook: None)
+    monkeypatch.setattr(sys, "argv", ["run_offline.py"])
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setenv("KAUTILYA_OFFLINE", "1")
+    monkeypatch.setenv("KAUTILYA_DEMO_GMAIL", "0")
+    def check(server, **options):
+        assert options["host"] == "127.0.0.1"
+        with TestClient(server) as browser:
+            for path in ("/", "/api/health"):
+                response = browser.get(path)
+                assert response.status_code == 200
+                assert "frame-ancestors 'self'" in response.headers["content-security-policy"]
+                assert response.headers["referrer-policy"] == "no-referrer"
+                assert response.headers["x-frame-options"] == "SAMEORIGIN"
+                assert response.headers["x-content-type-options"] == "nosniff"
+    monkeypatch.setattr(uvicorn, "run", check)
+    run_offline.main()

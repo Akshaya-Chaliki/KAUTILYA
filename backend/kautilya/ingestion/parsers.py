@@ -284,8 +284,18 @@ def parse_statement_pdf(
                                              "No table detected. Check the page or enable OCR."))
                     continue
                 try:
+                    # Bound raster allocation before rendering oversized PDF pages.
+                    if page.width * page.height * (150 / 72) ** 2 > 16_000_000:
+                        errors.append(ParseError(page_num, {"page": page_num},
+                                                 "Page exceeds OCR size limit. Rescan or split this page."))
+                        continue
                     image = page.to_image(resolution=150).original
-                    tables = [_scan_rows(image)]
+                    cells = _scan_rows(image)
+                    if len(cells) < 2:
+                        errors.append(ParseError(page_num, {"page": page_num},
+                                                 "OCR found no transaction rows. Rescan upright with clearer text."))
+                        continue
+                    tables = [cells]
                     errors.append(ParseError(page_num, {"page": page_num},
                                              "OCR transcription requires comparison with the original page"))
                 except Exception as exc:
