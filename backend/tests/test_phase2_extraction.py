@@ -70,3 +70,26 @@ def test_oversize_scan_skips_rendering(tmp_path, monkeypatch):
     result = parse_statement_pdf(path, use_ocr=True)
     assert not result.records
     assert any("OCR size limit" in e.message for e in result.errors)
+
+
+def test_missing_ocr_amount_cannot_shift_balance_into_transfer(monkeypatch):
+    """Exercise the PDF parser with simulated OCR cells, including a numeric balance."""
+    from kautilya.ingestion import parsers
+
+    rows = [
+        ["txn_id", "from_account", "to_account", "timestamp", "channel", "amount", "balance"],
+        # OCR missed the amount. A positional parser could silently accept 90000.
+        ["BAD1", "V", "A", "2026-12-01T10:00:00", "UPI", "90000"],
+        ["GOOD2", "A", "B", "2026-12-01T10:05:00", "UPI", "2500", "87500"],
+    ]
+    monkeypatch.setattr(parsers, "_scan_rows", lambda image: rows)
+    result = parsers.parse_statement_pdf(DATA / "scan.pdf", use_ocr=True)
+
+    assert [(t.txn_id, t.from_account, t.to_account, t.amount) for t in result.records] == [
+        ("GOOD2", "A", "B", 2500)
+    ]
+    flagged = [e for e in result.errors if "Unaligned OCR cells" in e.message]
+    assert len(flagged) == 1
+    assert flagged[0].line_number == 2
+    assert flagged[0].raw_data == {"page": 1}
+    assert "manual review" in flagged[0].message
