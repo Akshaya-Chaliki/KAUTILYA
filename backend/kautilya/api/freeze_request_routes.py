@@ -19,6 +19,7 @@ from pyhanko.pdf_utils.reader import PdfFileReader
 
 from kautilya.agents.base import CaseStatus
 from kautilya.agents.supervisor import Supervisor
+from kautilya.config import offline_mode
 from kautilya.api.roles import Role, get_current_user, require_csrf, require_supervisor, check_case_access
 from kautilya.audit.log import audit_log
 from kautilya.auth.service import AuthenticatedUser
@@ -749,7 +750,6 @@ def create_freeze_request_router(
         return store_provider() if store_provider else FreezeRequestStore()
 
     from kautilya.api import bank_portal
-    bank_portal.register(router, _get_store)
 
     def visible(record, user):
         if Role(user.role) != Role.INVESTIGATOR:
@@ -763,9 +763,13 @@ def create_freeze_request_router(
             return False
         return True
 
+    bank_portal.register(router, _get_store, visible)
+
     def check_gmail(rec, channel):
         if channel != "smtp":
             return
+        if offline_mode():
+            raise HTTPException(403, "SMTP is disabled in offline mode.")
         case = cases_store.get(rec.case_id)
         if not case or not case.get("demo_mail_case") or not any(
             t["bank_name"] in DEMO_BANKS for t in rec.target_accounts

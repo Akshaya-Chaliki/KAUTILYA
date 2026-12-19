@@ -74,9 +74,10 @@ def parse_accounts_csv(path: Union[str, Path]) -> ParseResult[Account]:
     records: List[Account] = []
     errors: List[ParseError] = []
 
-    with open(path, "r", encoding="utf-8", newline="") as f:
+    with open(path, "r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
-        fieldnames = {c.strip() for c in (reader.fieldnames or []) if c}
+        reader.fieldnames = [c.strip() for c in (reader.fieldnames or [])]
+        fieldnames = set(reader.fieldnames)
         missing_cols = {"account_id", "account_type"} - fieldnames
         if missing_cols:
             errors.append(
@@ -147,10 +148,13 @@ def parse_transactions_csv(path: Union[str, Path]) -> ParseResult[Transaction]:
     records: List[Transaction] = []
     errors: List[ParseError] = []
 
-    with open(path, "r", encoding="utf-8", newline="") as f:
+    with open(path, "r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
-        fieldnames = {c.strip() for c in (reader.fieldnames or []) if c}
+        reader.fieldnames = [c.strip() for c in (reader.fieldnames or [])]
+        fieldnames = set(reader.fieldnames)
         required_cols = {"txn_id", "from_account", "to_account", "amount", "timestamp", "channel"}
+        if len(reader.fieldnames) != len(fieldnames):
+            return ParseResult(records=[], errors=[ParseError(1, {}, "Duplicate transaction column names")])
         missing_cols = required_cols - fieldnames
         if missing_cols:
             errors.append(
@@ -165,6 +169,8 @@ def parse_transactions_csv(path: Union[str, Path]) -> ParseResult[Transaction]:
             if not row or not any(row.values()):
                 continue
             try:
+                if None in row:
+                    raise ValueError("Unexpected CSV columns. Quote amounts containing commas.")
                 txn_id = (row.get("txn_id") or "").strip()
                 from_acct = (row.get("from_account") or "").strip()
                 to_acct = (row.get("to_account") or "").strip()
@@ -214,6 +220,29 @@ def parse_transactions_csv(path: Union[str, Path]) -> ParseResult[Transaction]:
     return ParseResult(records=records, errors=errors)
 
 
+def _scan_rows(image):
+    """Read separated cells locally, preserving their row and column order."""
+    try:
+        from rapidocr_onnxruntime import RapidOCR
+    except ImportError:
+        import pytesseract
+        text = pytesseract.image_to_string(image, config="--psm 6 -c preserve_interword_spaces=1")
+        return [re.split(r"\s*\|\s*|\t+|\s{2,}", line.strip())
+                for line in text.splitlines() if line.strip()]
+
+    import numpy as np
+    boxes, _ = RapidOCR()(np.asarray(image))
+    lines = []
+    line_y = 0.0
+    for box, text, _confidence in sorted(boxes or [], key=lambda item: item[0][0][1]):
+        x, y = box[0]
+        if not lines or y - line_y > max(5, (box[3][1] - y) * .5):
+            lines.append([])
+            line_y = y
+        lines[-1].append((x, text))
+    return [[text for _, text in sorted(line)] for line in lines]
+
+
 def parse_statement_pdf(
     path: Union[str, Path], use_ocr: bool = False
 ) -> ParseResult[Transaction]:
@@ -248,20 +277,21 @@ def parse_statement_pdf(
         for page_num, page in enumerate(pdf.pages, start=1):
             tables = page.extract_tables()
 
-            # Optional OCR path: skipped cleanly if Tesseract is not installed
-            if not tables and use_ocr:
+            scanned = not tables
+            if scanned:
+                if not use_ocr:
+                    errors.append(ParseError(page_num, {"page": page_num},
+                                             "No table detected. Check the page or enable OCR."))
+                    continue
                 try:
-                    import pytesseract
-                    img = page.to_image(resolution=150).original
-                    text = pytesseract.image_to_string(img, config="--psm 6")
-                    # Explicit six-column interchange format; ambiguous layouts
-                    # remain review items rather than guessed bank transactions.
-                    rows = [re.split(r"\s*\|\s*|\t+|\s{2,}", line.strip()) for line in text.splitlines() if line.strip()]
-                    if rows:
-                        tables = [rows]
-                    errors.append(ParseError(page_num, {"page": page_num, "ocr_text": text}, "OCR transcription requires comparison with the original page"))
+                    image = page.to_image(resolution=150).original
+                    tables = [_scan_rows(image)]
+                    errors.append(ParseError(page_num, {"page": page_num},
+                                             "OCR transcription requires comparison with the original page"))
                 except Exception as exc:
-                    errors.append(ParseError(page_num, {"page": page_num}, f"OCR unavailable: {exc}"))
+                    errors.append(ParseError(page_num, {"page": page_num},
+                                             f"OCR unavailable ({type(exc).__name__})"))
+                    continue
 
             for table in tables:
                 if not table or len(table) < 2:
@@ -275,7 +305,9 @@ def parse_statement_pdf(
                     if req in mapped_header:
                         col_indices[req] = mapped_header.index(req)
 
-                if len(col_indices) < 6:
+                if len(col_indices) < 6 or any(mapped_header.count(k) != 1 for k in col_indices):
+                    errors.append(ParseError(page_num, {"page": page_num},
+                                             "Unrecognized or ambiguous statement columns"))
                     continue
 
                 for row in table[1:]:
@@ -283,6 +315,10 @@ def parse_statement_pdf(
                     if not any(row):
                         continue
 
+                    if scanned and len(row) != len(mapped_header):
+                        errors.append(ParseError(row_index, {"page": page_num},
+                                                 "Unaligned OCR cells require manual review"))
+                        continue
                     row_dict = {}
                     for col_name, idx in col_indices.items():
                         if idx < len(row):

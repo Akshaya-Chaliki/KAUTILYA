@@ -4,6 +4,7 @@ const VALID_ROLES: ReadonlySet<string> = new Set([
   "viewer",
   "investigator",
   "supervisor",
+  "admin",
 ]);
 
 /**
@@ -23,7 +24,8 @@ export function canApproveFreezes(role?: string | null): boolean {
 }
 
 export function shouldMaskPii(role?: string | null): boolean {
-  return normalizeRole(role) === "viewer";
+  const normalized = normalizeRole(role);
+  return normalized === "viewer" || normalized === "admin";
 }
 
 /**

@@ -11,7 +11,9 @@ describe("RBAC role gating and viewer masking", () => {
   it("treats missing or unknown roles as viewer (least privilege)", () => {
     expect(normalizeRole(undefined)).toBe("viewer");
     expect(normalizeRole(null)).toBe("viewer");
-    expect(normalizeRole("admin")).toBe("viewer");
+    expect(normalizeRole("admin")).toBe("admin");
+    expect(canApproveFreezes("admin")).toBe(false);
+    expect(shouldMaskPii("admin")).toBe(true);
     expect(normalizeRole("root")).toBe("viewer");
     expect(normalizeRole("SUPERVISOR")).toBe("supervisor");
     expect(normalizeRole("Investigator")).toBe("investigator");

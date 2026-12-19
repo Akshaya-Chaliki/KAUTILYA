@@ -153,7 +153,7 @@
     }
   ],
   "errors": [
-    "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('kpi-recoverable') to be visible\u001b[22m\n\n    at loadDemo (C:\\Users\\danni\\OneDrive\\Desktop\\Kautilya\\docs\\documentation\\tools\\capture.cjs:70:45)\n    at async C:\\Users\\danni\\OneDrive\\Desktop\\Kautilya\\docs\\documentation\\tools\\capture.cjs:146:173"
+    "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByTestId('kpi-recoverable') to be visible\u001b[22m\n\n    at loadDemo (<repo>\\docs\\documentation\\tools\\capture.cjs:70:45)\n    at async <repo>\\docs\\documentation\\tools\\capture.cjs:146:173"
   ],
   "case_id": "0f1c1ca0-ad5d-4a7e-8ca9-257739b33c30",
   "request_id": "FRQ-3C91339F"

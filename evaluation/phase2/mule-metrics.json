@@ -1,0 +1,96 @@
+{
+  "version": "hybrid-v1",
+  "weights": {
+    "rules": 0.2,
+    "xgboost": 0.65,
+    "isolation": 0.15
+  },
+  "policy": {
+    "version": "2026-12-11-v1",
+    "scale_min": 0.0,
+    "scale_max": 100.0,
+    "flag_threshold": 50.0,
+    "high_threshold": 50.0,
+    "medium_threshold": 30.0,
+    "is_calibrated_probability": false,
+    "description": "Behavioral priority score bands (0\u2013100) for the active scorer. Accounts scoring at or above flag_threshold are classified HIGH across alerts, graph nodes, counts, and agent traces. Not a calibrated probability of fraud.",
+    "bands": [
+      {
+        "level": "HIGH",
+        "label": "High",
+        "min_score": 50.0,
+        "max_score": 100.0,
+        "inclusive_min": true,
+        "inclusive_max": true,
+        "flagged": true,
+        "description": "Score >= 50; prioritized for investigator review."
+      },
+      {
+        "level": "MEDIUM",
+        "label": "Medium",
+        "min_score": 30.0,
+        "max_score": 50.0,
+        "inclusive_min": true,
+        "inclusive_max": false,
+        "flagged": false,
+        "description": "Score >= 30 and < 50; held under observation."
+      },
+      {
+        "level": "LOW",
+        "label": "Low",
+        "min_score": 0.0,
+        "max_score": 30.0,
+        "inclusive_min": true,
+        "inclusive_max": false,
+        "flagged": false,
+        "description": "Score < 30; below observation threshold."
+      }
+    ]
+  },
+  "artifacts": {
+    "isolation_forest.joblib": "90922bfd33a1c707626c17e01a372e3ca76892841c2aadf0c5f132d51f04cdbc",
+    "xgboost_model.joblib": "d04242f9ae829cd8763c1bef5bbf9649d81df6a2794224a381efae4653c1faf8"
+  },
+  "scope": "Synthetic, medium noise, all active accounts, same generator family as training",
+  "runs": [
+    {
+      "seed": 260019,
+      "transactions": 30000,
+      "scored": 2014,
+      "inactive_labels": 2,
+      "tp": 114,
+      "fp": 6,
+      "tn": 1894,
+      "fn": 0
+    },
+    {
+      "seed": 260020,
+      "transactions": 30000,
+      "scored": 2015,
+      "inactive_labels": 1,
+      "tp": 120,
+      "fp": 6,
+      "tn": 1889,
+      "fn": 0
+    },
+    {
+      "seed": 260021,
+      "transactions": 30000,
+      "scored": 2014,
+      "inactive_labels": 2,
+      "tp": 125,
+      "fp": 6,
+      "tn": 1883,
+      "fn": 0
+    }
+  ],
+  "totals": {
+    "tp": 359,
+    "tn": 5666,
+    "fp": 18,
+    "fn": 0
+  },
+  "precision": 0.9522546419098143,
+  "recall": 1.0,
+  "passed": true
+}

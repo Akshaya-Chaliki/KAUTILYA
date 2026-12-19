@@ -3,7 +3,7 @@ import { HelpCircle } from "lucide-react";
 
 const GLOSSARY: Record<string, string> = {
   RBAC: "Role-Based Access Control masks customer names and account numbers for viewers and limits fund-freeze approvals to supervisors.",
-  SHAP: "Feature attribution scores showing exactly why an account was flagged—for example, rapid forwarding within minutes or high pass-through.",
+  SHAP: "How each feature shifts the XGBoost output from its baseline in log-odds.",
   "Hash Chain":
     "Tamper-evident SHA-256 log linking each triage check, freeze approval, and officer badge into an immutable custody trail.",
   "Golden Hour":

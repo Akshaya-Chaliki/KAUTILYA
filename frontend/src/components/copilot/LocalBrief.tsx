@@ -21,7 +21,7 @@ export type BriefResult = {
   review_digest?: string;
   sources: {label: string; detail: string; account?:string}[]; metrics: Metrics;
 };
-type Props = { caseId: string; accounts: string[]; targets: string[]; inspect: (id: string) => void; colabKey?: string; supervisor?:boolean };
+type Props = { offline?: boolean; caseId: string; accounts: string[]; targets: string[]; inspect: (id: string) => void; colabKey?: string; supervisor?:boolean };
 
 export function providerLabel(r: BriefResult) {
   if (r.mode === "ledger") return "Ledger answer";
@@ -53,7 +53,7 @@ export function Findings({result, inspect}: {result:BriefResult; inspect:(id:str
   </>;
 }
 
-export function LocalBrief({caseId, accounts, targets, inspect, colabKey, supervisor}: Props) {
+export function LocalBrief({offline, caseId, accounts, targets, inspect, colabKey, supervisor}: Props) {
   const [submit, setSubmit] = useState(false);
   const [complaint, setComplaint] = useState("");
   const [report, setReport] = useState("investigation");
@@ -123,7 +123,7 @@ export function LocalBrief({caseId, accounts, targets, inspect, colabKey, superv
     </header>
     {statusError && <p role="alert" className="text-sm">{statusError}</p>}
     <div className="flex flex-wrap gap-2">
-      {(Object.keys(actions) as Task[]).map((key,i) => <button key={key} disabled={busy} aria-pressed={key === task}
+      {(Object.keys(actions) as Task[]).filter(key => !offline || key !== "complaint").map((key,i) => <button key={key} disabled={busy} aria-pressed={key === task}
         className={key === task ? "rounded-lg bg-teal-800 text-white px-3 py-2 text-sm" : field}
         onClick={()=>{reset();setSubmit(false);setTask(key);}}><span aria-hidden="true" className="mr-2 opacity-75">{String(i+1).padStart(2,"0")}</span>{actions[key]}</button>)}
     </div>

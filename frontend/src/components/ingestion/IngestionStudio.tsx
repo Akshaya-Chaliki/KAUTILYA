@@ -333,6 +333,7 @@ function analyzeCsvPreFlight(
     "to_account",
     "amount",
     "timestamp",
+    "channel",
   ];
   const missingHeaderCols = required.filter((col) => !headers.includes(col));
 
@@ -369,7 +370,9 @@ function analyzeCsvPreFlight(
   let invalidAmounts = 0;
 
   for (let i = 1; i < lines.length; i++) {
-    const cols = lines[i].split(",").map((c) => c.trim());
+    // Quoted amounts such as "125,000.00" occupy one column.
+    const cols = lines[i].split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+      .map(c => c.trim().replace(/^"|"$/g, "").replace(/""/g, '"'));
     if (idxTxn >= 0) {
       const tid = cols[idxTxn] ?? "";
       if (tid) {
@@ -382,7 +385,7 @@ function analyzeCsvPreFlight(
     }
     if (idxAmt >= 0) {
       const amtStr = cols[idxAmt] ?? "";
-      const amt = Number(amtStr);
+      const amt = Number(amtStr.replace(/,/g, ""));
       if (!amtStr || !Number.isFinite(amt) || amt <= 0) {
         invalidAmounts += 1;
       }
@@ -1734,8 +1737,7 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                         <div className="flex items-center gap-2 text-[12px] text-[var(--ink-muted)]">
                           <ShieldCheck className="h-4 w-4 text-[var(--verified-text)] shrink-0" />
                           <span>
-                            Ready for graph trace, XAI scoring &amp; Maker–Checker
-                            freeze
+                            Ready for graph trace, XAI scoring &amp; Maker–Checker freeze
                           </span>
                         </div>
 
@@ -2368,6 +2370,25 @@ export const IngestionStudio: React.FC<IngestionStudioProps> = ({
                             FIR or complaint narrative (English / Hindi /
                             Telugu)
                           </span>
+                          <label className="block text-xs text-[var(--ink-muted)]">
+                            Upload complaint (.txt)
+                            <input type="file" accept=".txt,text/plain" className="block w-full"
+                              onChange={async e => {
+                                const file = e.target.files?.[0];
+                                e.target.value = "";
+                                if (!file) return;
+                                if (!/\.txt$/i.test(file.name) || file.size > 100000) {
+                                  setUploadFormatError("Choose a complaint text file up to 100 KB.");
+                                  return;
+                                }
+                                try {
+                                  setComplaintText(await readFileAsText(file));
+                                  setUploadFormatError(null);
+                                } catch {
+                                  setUploadFormatError("Could not read the complaint. Paste its text below.");
+                                }
+                              }} />
+                          </label>
                           <textarea
                             aria-label="FIR complaint text"
                             rows={4}

@@ -1,6 +1,7 @@
-export type Role = "viewer" | "investigator" | "supervisor";
+export type Role = "viewer" | "investigator" | "supervisor" | "admin";
 
 export interface HealthResponse {
+  offline?: boolean;
   status: string;
   version: string;
 }
@@ -84,7 +85,19 @@ export interface RuleFlag {
   reason: string;
 }
 
-export interface AlertItem {
+type ScoreParts = Record<"rules" | "xgboost" | "isolation", number>;
+
+export interface ScoringInfo {
+  scoring_mode?: "hybrid" | "logistic" | "degraded";
+  score_breakdown?: {
+    components: ScoreParts;
+    weights: ScoreParts;
+    version: string;
+    base_margin: number;
+  } | null;
+}
+
+export interface AlertItem extends ScoringInfo {
   account_id: string;
   risk_score: number;
   rules: RuleFlag[];
@@ -157,7 +170,7 @@ export interface GraphResponse {
   risk_policy?: RiskPolicyResponse;
 }
 
-export interface AccountDetailResponse {
+export interface AccountDetailResponse extends ScoringInfo {
   case_id: string;
   account_id: string;
   role: string;

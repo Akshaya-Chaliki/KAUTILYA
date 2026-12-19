@@ -1,0 +1,49 @@
+{
+  "timestamp": "2026-12-19T03:30:34.808553+00:00",
+  "seed": 260019,
+  "command": "python backend/scripts/benchmark_trail.py",
+  "revision": "b2b2b1c2c8471e9efa2dc6ca6570e846d9210813",
+  "machine": {
+    "os": "Windows-11-10.0.26300-SP0",
+    "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+    "threads": 12,
+    "ram_gib": 15.7,
+    "python": "3.13.14"
+  },
+  "input_sha256": "c960c7843081faf7f8a864b7d7dff133950354d71384c181dfb161fde1faf2bc",
+  "scope": "In-process API upload to decoded graph, excluding startup, authentication and browser rendering. 100 five-hop paths, ten rounds.",
+  "limit_seconds": 30,
+  "runs": [
+    {
+      "upload_seconds": 3.1338,
+      "graph_seconds": 0.8463,
+      "total_seconds": 3.9801,
+      "nodes": 600,
+      "edges": 5000,
+      "paths": 100,
+      "transfers_verified": true,
+      "passed": true
+    },
+    {
+      "upload_seconds": 2.1189,
+      "graph_seconds": 0.3182,
+      "total_seconds": 2.4372,
+      "nodes": 600,
+      "edges": 5000,
+      "paths": 100,
+      "transfers_verified": true,
+      "passed": true
+    },
+    {
+      "upload_seconds": 1.9778,
+      "graph_seconds": 0.2247,
+      "total_seconds": 2.2025,
+      "nodes": 600,
+      "edges": 5000,
+      "paths": 100,
+      "transfers_verified": true,
+      "passed": true
+    }
+  ],
+  "passed": true
+}

@@ -317,6 +317,10 @@ describe("IngestionStudio (Presets, Search/Filter, Show More, Upload & Generator
     const user = userEvent.setup({ applyAccept: false });
     await user.click(screen.getByTestId("import-case-tile"));
 
+    await user.upload(screen.getByLabelText(/Upload complaint/),
+      new File(["Synthetic complaint text"], "complaint.txt", { type: "text/plain" }));
+    await waitFor(() => expect(screen.getByLabelText("FIR complaint text")).toHaveValue("Synthetic complaint text"));
+
     // Paste CSV with a missing timestamp and duplicate txn_id
     const txInput = screen.getByLabelText("Transactions CSV content");
     await user.type(

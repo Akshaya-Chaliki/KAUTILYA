@@ -55,16 +55,14 @@ class AuthStore:
         conn.execute("PRAGMA foreign_keys = ON")
         return conn
 
-    def _init_schema(self) -> None:
-        with self._connect() as conn:
-            conn.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS users (
+    @staticmethod
+    def _ensure_user_roles(conn: sqlite3.Connection) -> None:
+        schema = """CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     username TEXT UNIQUE NOT NULL,
                     display_name TEXT NOT NULL,
                     badge_id TEXT NOT NULL,
-                    role TEXT NOT NULL CHECK (role IN ('viewer', 'investigator', 'supervisor')),
+                    role TEXT NOT NULL CHECK (role IN ('viewer', 'investigator', 'supervisor', 'admin')),
                     password_hash TEXT NOT NULL,
                     totp_secret_enc TEXT,
                     totp_enabled INTEGER NOT NULL DEFAULT 0,
@@ -73,6 +71,44 @@ class AuthStore:
                     locked_until TEXT,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
+                );"""
+        # SQLite cannot widen a CHECK constraint in place. Keep user IDs and
+        # the session/token foreign keys while rebuilding the parent table.
+        conn.execute("PRAGMA foreign_keys = OFF")
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+            if not existing:
+                conn.execute(schema)
+            elif "'admin'" not in existing[0]:
+                conn.execute(schema.replace("IF NOT EXISTS users", "users_upgrade"))
+                columns = [row[1] for row in conn.execute("PRAGMA table_info(users_upgrade)")]
+                if set(columns) != {row[1] for row in conn.execute("PRAGMA table_info(users)")}:
+                    raise RuntimeError("Unexpected user schema. Migration cancelled.")
+                names = ", ".join(columns)
+                conn.execute(f"INSERT INTO users_upgrade ({names}) SELECT {names} FROM users")
+                conn.execute("DROP TABLE users")
+                conn.execute("ALTER TABLE users_upgrade RENAME TO users")
+                if conn.execute("PRAGMA foreign_key_check").fetchone():
+                    raise RuntimeError("Account migration failed its foreign key check")
+            conn.commit()
+        finally:
+            if conn.in_transaction:
+                conn.rollback()
+            conn.execute("PRAGMA foreign_keys = ON")
+
+    def _init_schema(self) -> None:
+        with self._connect() as conn:
+            self._ensure_user_roles(conn)
+            conn.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS access_events (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    occurred_at TEXT NOT NULL, actor TEXT NOT NULL, role TEXT NOT NULL,
+                    action TEXT NOT NULL, resource TEXT NOT NULL, status INTEGER NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS request_windows (
+                    bucket TEXT PRIMARY KEY, expires INTEGER NOT NULL, hits INTEGER NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS pending_tokens (
                     jti TEXT PRIMARY KEY,

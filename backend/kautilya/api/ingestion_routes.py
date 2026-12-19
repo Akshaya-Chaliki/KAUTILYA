@@ -93,6 +93,8 @@ def _infer_account_types(
         out_deg[t.from_account] = out_deg.get(t.from_account, 0) + 1
         in_deg[t.to_account] = in_deg.get(t.to_account, 0) + 1
 
+    exit_targets = {t.to_account for t in txns
+                    if t.channel.strip().upper() in {"ATM", "CRYPTO", "MERCHANT"}}
     # Detect sinks (no outflow) and sources (no inflow)
     sinks = {a for a in nodes if outflow.get(a, 0) == 0 and inflow.get(a, 0) > 0}
     sources = {a for a in nodes if inflow.get(a, 0) == 0 and outflow.get(a, 0) > 0}
@@ -101,7 +103,7 @@ def _infer_account_types(
     for a in sorted(nodes):
         if a in victim_hints or (a in sources and a not in suspect_hints):
             acct_types[a] = "victim"
-        elif a in sinks and (a == "OFFRAMP" or a.upper().startswith("OFF") or len(sinks) <= 2):
+        elif a in sinks and (a in exit_targets or a.upper().startswith("OFF") or len(sinks) <= 2):
             acct_types[a] = "offramp"
         else:
             acct_types[a] = "mule"
@@ -415,13 +417,15 @@ def _ingest_payload(
             )
 
         # Deduplicate transactions cleanly while recording removed duplicate IDs
-        seen_txn_ids: Set[str] = set()
+        seen_txn_ids: Dict[str, Transaction] = {}
         duplicate_txn_ids: List[str] = []
         for t in txns:
             if t.txn_id in seen_txn_ids:
+                if seen_txn_ids[t.txn_id] != t:
+                    raise HTTPException(422, "Conflicting rows share a transaction ID. Reconcile the source files before import.")
                 duplicate_txn_ids.append(t.txn_id)
             else:
-                seen_txn_ids.add(t.txn_id)
+                seen_txn_ids[t.txn_id] = t
         deduped_txns = remove_duplicates(txns)
 
         # 4. Accounts CSV or role inference

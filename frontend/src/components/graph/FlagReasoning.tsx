@@ -101,7 +101,7 @@ export const FlagReasoning: React.FC<FlagReasoningProps> = ({
           <div className="space-y-2">
             {sortedShap.map((s) => {
               const desc = describeShapFeature(s);
-              const barWidth = Math.min(100, Math.max(4, desc.contributionPct));
+              const barWidth = Math.min(100, desc.contributionPct);
               return (
                 <div
                   key={s.feature}
@@ -122,7 +122,7 @@ export const FlagReasoning: React.FC<FlagReasoningProps> = ({
                         : "border-[var(--verified-rule)] bg-[var(--verified-tint)] text-[var(--verified-text)]"
                         }`}
                     >
-                      {desc.increasesRisk ? (
+                      {s.shap_value === 0 ? null : desc.increasesRisk ? (
                         <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
                       ) : (
                         <ArrowDownRight className="w-3 h-3" aria-hidden="true" />
@@ -142,7 +142,7 @@ export const FlagReasoning: React.FC<FlagReasoningProps> = ({
                   </div>
 
                   <p className="text-[11px] text-[var(--ink-muted)] leading-snug">
-                    {desc.plainExplanation}
+                    {s.method === "xgboost_tree_shap" && <strong>SHAP {desc.shapDeltaFormatted} · </strong>}{desc.plainExplanation}
                   </p>
                 </div>
               );

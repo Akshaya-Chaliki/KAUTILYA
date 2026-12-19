@@ -121,7 +121,7 @@ export function getStageSummary(
   const counts = new Map<number, number>();
   for (const n of nodes) {
     let tier = TIER_ORDER[n.data.type] ?? 2;
-    if (n.data.id === topCollector || n.data.is_top_collector) {
+    if (n.data.type !== "offramp" && (n.data.id === topCollector || n.data.is_top_collector)) {
       tier = 3;
     }
     counts.set(tier, (counts.get(tier) ?? 0) + 1);
@@ -155,7 +155,7 @@ export function computeLayeredPositions(
 
   for (const n of nodes) {
     let tier = TIER_ORDER[n.data.type] ?? 2;
-    if (n.data.id === topCollector || n.data.is_top_collector) {
+    if (n.data.type !== "offramp" && (n.data.id === topCollector || n.data.is_top_collector)) {
       tier = 3;
     }
     const list = tierBuckets.get(tier) ?? [];

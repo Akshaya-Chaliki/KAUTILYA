@@ -22,13 +22,7 @@ from kautilya.ingestion.validator import (
 from kautilya.recovery.balances import recovery_summary
 from kautilya.recovery.freeze_list import compute_freeze_list
 from kautilya.scoring.logistic_core import logistic_risk
-from kautilya.scoring.ml_models import (
-    blend_scores,
-    extract_features,
-    load_models,
-    predict_isolation_forest_risk,
-    predict_xgboost_risk,
-)
+from kautilya.scoring.hybrid import score_accounts
 from kautilya.scoring.rules import RuleFlag, apply_rules
 
 
@@ -37,7 +31,7 @@ def run_case(
     account_types: Optional[Dict[str, str]] = None,
     victims: Optional[Set[str]] = None,
     offramps: Optional[Set[str]] = None,
-    use_ml: bool = False,
+    use_ml: bool = True,
     models: Optional[Tuple[Any, Any, Dict[str, Any]]] = None,
     models_dir: Optional[Path] = None,
     *, include_graph: bool = False,
@@ -64,47 +58,30 @@ def run_case(
         if flags:
             rule_flags[aid] = flags
 
-    # 4. Scoring (all accounts)
-    all_scores: Dict[str, float] = {}
-
-    if use_ml:
-        try:
-            if models is None:
-                xgb_m, if_m, meta = load_models(models_dir)
-            else:
-                xgb_m, if_m, meta = models
-
-            X, aids, _ = extract_features(clean, account_types)
-            xgb_risks = predict_xgboost_risk(xgb_m, X)
-            if_risks = predict_isolation_forest_risk(if_m, X)
-            weights = meta.get("weights", {"alpha": 0.3, "beta": 0.5, "gamma": 0.2})
-
-            for i, aid in enumerate(aids):
-                feat = features[aid]
-                r_lr = logistic_risk(feat)
-                r_xgb = float(xgb_risks[i])
-                r_if = float(if_risks[i])
-                all_scores[aid] = blend_scores(
-                    r_lr, r_xgb, r_if,
-                    alpha=weights.get("alpha", 0.3),
-                    beta=weights.get("beta", 0.5),
-                    gamma=weights.get("gamma", 0.2),
-                )
-        except Exception:
-            # Fallback to transparent logistic core if models are not loaded/found
-            for aid, feat in features.items():
-                all_scores[aid] = logistic_risk(feat)
-    else:
-        for aid, feat in features.items():
-            all_scores[aid] = logistic_risk(feat)
-
-    # 5. Graph
+    # 4. Share graph metrics with inference.
     graph = build_graph(clean, account_types, features)
     crypto_watchlist.enrich_graph(graph)
     pr = weighted_pagerank(graph)
     bc = betweenness(graph)
     collector = top_collector(graph)
     crypto_matches = crypto_watchlist.match_accounts(list(graph.nodes()))
+
+    scoring_mode = "logistic"
+    details = {}
+    if use_ml and features:
+        try:
+            all_scores, details = score_accounts(
+                features, rule_flags, graph, pr, bc, models, models_dir
+            )
+            scoring_mode = "hybrid"
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).warning(
+                "Hybrid scoring unavailable (%s), using logistic fallback", type(exc).__name__
+            )
+            scoring_mode = "degraded"
+    if scoring_mode != "hybrid":
+        all_scores = {aid: logistic_risk(feat) for aid, feat in features.items()}
 
     # 6. Recovery & freeze list (intermediary scores only)
     recovery = recovery_summary(clean, victims, offramps)
@@ -121,6 +98,8 @@ def run_case(
         "features": features,
         "rule_flags": rule_flags,
         "scores": all_scores,
+        "scoring_mode": scoring_mode,
+        "score_details": details,
         "graph": {
             "num_nodes": graph.number_of_nodes(),
             "num_edges": graph.number_of_edges(),

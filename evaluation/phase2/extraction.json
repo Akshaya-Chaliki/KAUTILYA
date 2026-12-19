@@ -1,0 +1,118 @@
+{
+  "files": [
+    {
+      "file": "layered.csv",
+      "sha256": "88dc2dee2d7b282c5bf717838839957dd4f9080cdb738021f9d26b54542f8238",
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 0,
+      "accuracy": 1.0
+    },
+    {
+      "file": "reordered.csv",
+      "sha256": "ccccc3991d97e5410f82c2776c1526ce964ec5ac5396e91793d20c2a45462def",
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 0,
+      "accuracy": 1.0
+    },
+    {
+      "file": "duplicates.csv",
+      "sha256": "5d59371387f30837730b2e2957a2832252b6ec7b51eb734e3e04aa62c9d241f5",
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "extra": [],
+      "duplicates": 1,
+      "review_items": 0,
+      "accuracy": 1.0
+    },
+    {
+      "file": "invalid.csv",
+      "sha256": "0ff9b3251d8e164de4f183b6f326025dd5f461dd14dddbdceb37b8eef06a46b6",
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 1,
+      "accuracy": 1.0
+    },
+    {
+      "file": "formatted.csv",
+      "sha256": "9329d724d8697ccfe804814daa46888f6c7ab6cb88b227ca5008f9f91979c898",
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 0,
+      "accuracy": 1.0
+    },
+    {
+      "file": "standard.pdf",
+      "sha256": "407e76708f9226f2a05b3a5e0efa16c7a592ca2cebc13f89d6478a8d4fed74f6",
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 0,
+      "accuracy": 1.0
+    },
+    {
+      "file": "aliases.pdf",
+      "sha256": "b2256352a9be9db1b746f4e710e1a98520c3a03f7a0b47df386a4bba1212bd3b",
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 0,
+      "accuracy": 1.0
+    },
+    {
+      "file": "multipage.pdf",
+      "sha256": "cc16414a36782291355a2f9e79f478286e1f5ba3e24aff328f3f9ac1f7c1ac4a",
+      "expected": 60,
+      "matched": 60,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 0,
+      "accuracy": 1.0
+    },
+    {
+      "file": "noisy.pdf",
+      "sha256": "b6fd12ef9c08fc5defde3bd0f57b2b70086f863a4594bbd3b2cca98ff8ff8616",
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 1,
+      "accuracy": 1.0
+    },
+    {
+      "file": "exits.pdf",
+      "sha256": "a37c1ff1c0a52962779788333fd72d6a566cae33e071d55233152c06ccda6937",
+      "expected": 10,
+      "matched": 10,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 0,
+      "accuracy": 1.0
+    }
+  ],
+  "matched": 150,
+  "denominator": 150,
+  "accuracy": 1.0,
+  "passed": true
+}

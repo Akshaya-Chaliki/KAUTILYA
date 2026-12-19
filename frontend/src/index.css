@@ -904,3 +904,82 @@ html.k-perf-mode .k-orb-backdrop {
     stroke-dashoffset: 0;
   }
 }
+.workspace-help { position:relative; font-size:13px; line-height:1.5; color:var(--ink); }
+.help-row { display:flex; align-items:center; gap:4px; }
+.help-row button {
+  display:inline-flex; align-items:center; justify-content:center; gap:5px;
+  min-height:32px; min-width:32px; padding:4px 7px;
+  border-radius:var(--r-input); color:var(--ink-muted);
+}
+.help-row button:is(:hover,[aria-expanded=true]) { background:var(--surface-subtle); color:var(--ink); }
+.help-row button:disabled { opacity:.5; }
+.guide-card {
+  position:absolute; top:calc(100% + 12px); right:0; z-index:55;
+  width:min(360px,calc(100vw - 24px)); padding:16px;
+  border-radius:14px; border:1px solid var(--hairline); background:var(--surface);
+  box-shadow:var(--shadow-float); white-space:normal;
+}
+.guide-card p { margin:6px 0 14px; color:var(--text-secondary); }
+.guide-card .help-row { justify-content:flex-end; gap:8px; }
+.guide-card .guide-next { background:#0f625f; color:white; padding-inline:16px; }
+.guide-card .guide-next:hover { background:#104c4a; color:white; }
+@media (max-width: 800px) {
+  .workspace-help { position:static; }
+  .app-topbar { position:relative; }
+  .guide-card { right:12px; top:calc(100% + 4px); }
+  .app-topbar [data-testid="command-palette-trigger"] { width:32px; }
+  .app-topbar [data-testid="command-palette-trigger"] :is(kbd,.truncate) { display:none; }
+  .app-topbar [data-testid="signed-in-user-name"] { display:none; }
+}
+.app-shell :is(button,a,select,input,textarea,[tabindex]):focus-visible {
+  outline:3px solid var(--link); outline-offset:2px;
+}
+@media (max-width: 600px) {
+  .app-main > div:first-child { padding:12px; }
+  .app-topbar { padding-inline:6px; gap:4px; justify-content:space-between; }
+  .app-topbar button[aria-haspopup="menu"] span.truncate { max-width:20vw; }
+  .app-topbar [data-testid="signed-in-role-badge"] { max-width:25vw; overflow:hidden; }
+  .app-topbar button > span.max-w-\[120px\] { display:none; }
+  .app-main { overflow-wrap:anywhere; }
+  .app-topbar .help-row { gap:0; }
+  .app-topbar button[aria-label="Go to Cases & Intake"] { display:none; }
+  .app-topbar button[aria-label="Case"] { padding-inline:5px; gap:3px; }
+  .app-topbar [role="menu"] { left:-30px; }
+  .app-topbar .flex-1.min-w-0 { display:none; }
+  .guide-card { padding:10px; }
+}
+
+@media (max-width: 600px) {
+  .app-topbar > div { gap:4px; }
+  .app-topbar [data-testid="hash-chain-badge"] span,
+  .app-topbar [data-testid="signed-in-user-name"] { display:none; }
+  .app-topbar [data-testid="hash-chain-badge"] { padding-inline:6px; }
+  .app-topbar [data-testid="user-menu-trigger"] { padding-inline:3px; gap:2px; }
+  .app-topbar [role="menu"] { left:-30px; max-width:calc(100vw - 28px); }
+}
+
+@media (max-width: 600px) {
+  [data-testid="alert-queue-list"] :is(table,thead,tbody) { display:block; width:100%; }
+  [data-testid="alert-queue-list"] tr {
+    display:grid; grid-template-columns:1fr 1fr; height:auto; gap:4px; padding:10px;
+  }
+  [data-testid="alert-queue-list"] :is(td,th) {
+    min-width:0; padding:2px; white-space:normal; text-align:start;
+  }
+  [data-testid="alert-queue-list"] :is(td,th):first-child { display:none; }
+  [data-testid="alert-queue-list"] :is(td,th):nth-child(2) { grid-column:1/-1; }
+  [data-testid="alert-queue-list"] th:nth-child(-n+3),
+  [data-testid="alert-queue-list"] th:nth-child(5) { display:none; }
+  [data-testid="alert-queue-list"] th button { white-space:normal; }
+  [data-testid="alert-queue-list"] td:nth-child(2) .truncate { white-space:normal; }
+  [data-testid="alert-queue-list"] td:nth-child(5)::before {
+    content:attr(data-label); display:block; font-size:11px; color:var(--ink-muted);
+  }
+}
+
+@media (max-width: 600px) {
+  .evidence-page .grid > *, .evidence-page .flex > div { min-width:0; }
+  .evidence-page :is(button,code) { white-space:normal; overflow-wrap:anywhere; max-width:100%; height:auto; }
+  .evidence-page section > .flex { flex-wrap:wrap; }
+  .evidence-page .overflow-auto { max-width:100%; }
+}

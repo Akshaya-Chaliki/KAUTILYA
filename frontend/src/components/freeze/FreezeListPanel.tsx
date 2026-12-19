@@ -217,7 +217,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
           <div
             role="tablist"
             aria-label="Freeze views"
-            className="inline-flex h-9 items-center rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-0.5"
+            className="inline-flex flex-wrap max-w-full min-h-9 items-center rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)] p-0.5"
             onKeyDown={(e) => {
               if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
               e.preventDefault();
@@ -385,7 +385,7 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
               <p className="text-[12px] text-[var(--ink-muted)]">
                 {groupByBank
                   ? "Consolidated balances by bank for single-letter Nodal Officer dispatch."
-                  : "Ordered by freeze priority score (Held balance × Risk / 100)."}
+                  : "Suggested review order by attributed balance × risk / 100. Requires approval."}
               </p>
             </div>
 
@@ -508,10 +508,10 @@ export const FreezeListPanel: React.FC<FreezeListPanelProps> = ({
                   <tr className="bg-[var(--surface-subtle)]/70 border-b border-[var(--hairline)] text-[11px] font-semibold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
                     <th className="py-2.5 px-4">Rank</th>
                     <th className="py-2.5 px-3">Account</th>
-                    <th className="py-2.5 px-3 text-right">Held balance</th>
+                    <th className="py-2.5 px-3 text-right">Attributed balance</th>
                     <th className="py-2.5 px-3">Risk</th>
                     <th className="py-2.5 px-3 text-right">
-                      <Tooltip text="Priority = Held Balance × Risk / 100">
+                      <Tooltip text="Priority = Attributed balance × Risk / 100">
                         <span>Priority</span>
                       </Tooltip>
                     </th>

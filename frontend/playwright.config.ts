@@ -4,6 +4,11 @@ import path from "node:path";
 const isCI = Boolean(process.env.CI);
 const apiPort = Number(process.env.KAUTILYA_E2E_PORT || 8011);
 const managed = process.env.KAUTILYA_E2E_MANAGED === "1";
+// Only use this against an isolated offline server with disposable credentials.
+const builtOffline = managed && process.env.KAUTILYA_E2E_BUILT_OFFLINE === "1";
+if (builtOffline && (!process.env.KAUTILYA_AUTH_DIR || process.env.KAUTILYA_OFFLINE !== "1")) {
+  throw new Error("Set an isolated KAUTILYA_AUTH_DIR and KAUTILYA_OFFLINE=1 first.");
+}
 const frontendDir = process.cwd();
 const backendDir = path.resolve(frontendDir, "../backend");
 
@@ -51,7 +56,7 @@ export default defineConfig({
   reporter: isCI
     ? [["list"], ["html", { outputFolder: "playwright-report", open: "never" }]]
     : [["list"]],
-  webServer: managed
+  webServer: managed && !builtOffline
     ? [
       {
         command: `${pythonBin} -m uvicorn kautilya.api.main:app --host 127.0.0.1 --port ${apiPort}`,
@@ -79,7 +84,7 @@ export default defineConfig({
     : undefined,
   use: {
     baseURL:
-      process.env.PLAYWRIGHT_BASE_URL ||
+      builtOffline ? "http://127.0.0.1:8050" : process.env.PLAYWRIGHT_BASE_URL ||
       (managed ? "http://127.0.0.1:5177" : "http://127.0.0.1:5173"),
     browserName: "chromium",
     ...(browserChannel ? { channel: browserChannel } : {}),

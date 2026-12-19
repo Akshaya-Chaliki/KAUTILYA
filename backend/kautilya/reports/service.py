@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -605,6 +606,48 @@ def _build_crypto_str_payload(
     return payload, content_hash, {"matched_count": len(target_ids), "total_matched_inr": total_matched_inr}, f"kautilya_draft_str_{case_id[:8]}.pdf"
 
 
+def _case_tables(case_id, case, masked):
+    """Verify archived bytes before showing digests. Preserve every accepted transfer."""
+    from kautilya.ingestion.evidence import list_sources, read_source
+    sources = list_sources(case_id)
+    rows = []
+    for doc in sources:
+        content = read_source(case_id, doc["filename"])
+        if content is None or hashlib.sha256(content).hexdigest() != doc["sha256"]:
+            raise ValueError("Source evidence failed its SHA-256 integrity check")
+        rows.append([doc["filename"], str(len(content)), doc["sha256"]])
+
+    transactions = case["transactions"]
+    normalized = json.dumps([t.model_dump() for t in transactions], sort_keys=True,
+                            indent=2, default=str).encode("utf-8")
+    rows.append(["transaction_ledger.json (derived)", str(len(normalized)),
+                 hashlib.sha256(normalized).hexdigest()])
+    tables = [PdfTableSpec(
+        heading="Evidence inventory and file hashes",
+        headers=["File", "Bytes", "SHA-256"], rows=rows,
+        col_widths_mm=[48, 20, 106], mono_cols=[2], right_cols=[1],
+    )]
+    # Distinct aliases avoid conflating accounts that have the same last four digits.
+    ids = sorted({a for t in transactions for a in (t.from_account, t.to_account)})
+    labels = {a: f"Node {i}" if masked else a for i, a in enumerate(ids, 1)}
+    trail = []
+    for index, txn in enumerate(sorted(transactions, key=lambda t: (t.timestamp, t.txn_id)), 1):
+        start = "Victim " if txn.from_account in case["victims"] else ""
+        end = "Exit " if txn.to_account in case["offramps"] else ""
+        trail.append([str(index) if masked else txn.txn_id, txn.timestamp,
+                      start + labels[txn.from_account], end + labels[txn.to_account],
+                      txn.channel, f"{txn.amount:,}"])
+    # Keep pagination work bounded for long ledgers.
+    for offset in range(0, len(trail), 40):
+        tables.append(PdfTableSpec(
+            heading=f"Money trail | transfers {offset+1} to {min(offset+40, len(trail))} of {len(trail)}",
+            headers=["Reference", "Statement time", "From", "To", "Channel", "INR"],
+            rows=trail[offset:offset+40], col_widths_mm=[27, 36, 27, 27, 25, 32],
+            mono_cols=[0], right_cols=[5],
+        ))
+    return tables, len(sources)
+
+
 def _build_evidence_dossier_payload(
     case_id: str,
     case: Dict[str, Any],
@@ -619,6 +662,7 @@ def _build_evidence_dossier_payload(
 ) -> tuple[PdfReportPayload, str, Dict[str, Any], str]:
     is_viewer = role == Role.VIEWER
     res = case["result"]
+    case_tables, source_count = _case_tables(case_id, case, is_viewer)
 
     evidence_items: List[Dict[str, Any]] = [
         {
@@ -707,12 +751,16 @@ def _build_evidence_dossier_payload(
             ("Hash Chain Integrity", f"INTACT ({len(raw_blocks)} blocks)" if chain_valid else f"TAMPERED (#{tampered_idx})"),
             ("Merkle Bundle", f"VALID ({tree_dict['leaf_count']} leaves)" if bundle_valid else "INVALID"),
             ("Merkle Root (SHA-256)", tree.root_hash),
-            ("Total Recoverable", format_inr(int(res["recovery"].total_recoverable))),
+            ("Accepted transfers", str(len(case["transactions"]))),
+            ("Archived files verified", str(source_count) if source_count else "No original files archived"),
+            ("Estimated balance", format_inr(int(res["recovery"].total_recoverable))),
         ],
         narrative_paragraphs=[
-            "Every investigative state transition, freeze approval, deadline extension, and PDF generation/signing event is chained with SHA-256 links so any post-hoc modification invalidates downstream digests."
+            "Compare the file hashes with SHA-256 of the archived intake files. The derived ledger uses the accepted records in the evidence ZIP. The Merkle root below covers the listed evidence summaries.",
+            "The trail shows recorded transfers. Estimated balances do not establish a bank hold or recovery. Exit labels use case roles and require confirmation."
         ],
         tables=[
+            *case_tables,
             PdfTableSpec(
                 heading=f"Merkle Evidence Tree Leaves ({tree_dict['leaf_count']} leaves)",
                 headers=["#", "Evidence Artifact", "SHA-256 Leaf Digest"],

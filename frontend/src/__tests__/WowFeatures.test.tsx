@@ -130,7 +130,7 @@ describe("Hackathon Wow Features", () => {
     );
 
     expect(screen.getByTestId("airgapped-badge")).toHaveTextContent(
-      /100% Air-Gapped/i
+      /Mode unknown/i
     );
     expect(screen.getByTestId("golden-hour-clock")).toHaveTextContent(
       /\/sec/i

@@ -1,0 +1,53 @@
+{
+  "browser": "Chrome",
+  "scanner": "@axe-core/playwright",
+  "viewport": "360x800",
+  "role": "synthetic supervisor",
+  "widths": "document, header, workspace in CSS pixels",
+  "scans": [
+    {
+      "screen": "alerts",
+      "result": {
+        "widths": [
+          360,
+          360,
+          360
+        ],
+        "issues": []
+      }
+    },
+    {
+      "screen": "graph",
+      "result": {
+        "widths": [
+          360,
+          360,
+          360
+        ],
+        "issues": []
+      }
+    },
+    {
+      "screen": "freeze",
+      "result": {
+        "widths": [
+          360,
+          360,
+          360
+        ],
+        "issues": []
+      }
+    },
+    {
+      "screen": "evidence",
+      "result": {
+        "widths": [
+          360,
+          360,
+          360
+        ],
+        "issues": []
+      }
+    }
+  ]
+}

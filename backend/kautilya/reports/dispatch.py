@@ -7,6 +7,7 @@ import io
 import os
 import re
 import smtplib
+from kautilya.config import offline_mode
 from dotenv import dotenv_values
 import ssl
 import uuid
@@ -68,7 +69,7 @@ def _gmail_settings():
 
 
 def demo_mail_enabled():
-    return _gmail_settings().get("KAUTILYA_DEMO_GMAIL") == "1"
+    return not offline_mode() and _gmail_settings().get("KAUTILYA_DEMO_GMAIL") == "1"
 
 
 def mask_email(email: str) -> str:
@@ -101,6 +102,9 @@ def resolve_nodal_officer(bank_name: str, is_viewer: bool = False) -> Dict[str, 
 
 def get_smtp_config() -> Dict[str, Any]:
     """Read optional agency/local SMTP relay settings from environment variables."""
+    if offline_mode():
+        return dict(configured=False, host="", port=0, user="", password="",
+                    use_tls=True, from_address="demo@kautilya.local.example")
     host = os.getenv("KAUTILYA_SMTP_HOST", "").strip()
     port_raw = os.getenv("KAUTILYA_SMTP_PORT", "587").strip() or "587"
     try:
@@ -485,6 +489,8 @@ def send_freeze_dispatch(
     """Supervisor-gated dispatch of a signed Freeze Request Letter via air-gapped outbox or SMTP."""
     if role != Role.SUPERVISOR:
         raise PermissionError("Only a supervisor may dispatch official freeze orders")
+    if mode == "smtp" and offline_mode():
+        raise PermissionError("SMTP is disabled in offline mode.")
     if mode not in ("local_outbox", "smtp"):
         raise ValueError("mode must be 'local_outbox' or 'smtp'")
 

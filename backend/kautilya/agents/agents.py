@@ -11,14 +11,12 @@ from kautilya.crypto.matcher import crypto_watchlist
 from kautilya.entities.resolution import cluster_entities
 from kautilya.entities.shell_company import flag_shell_companies
 from kautilya.entities.store import EntityMemoryStore
-from kautilya.features.behaviour import compute_all_features
+from kautilya.pipeline import run_case
 from kautilya.graph.analysis import betweenness, top_collector, trace_paths, weighted_pagerank
 from kautilya.graph.builder import build_graph
 from kautilya.ingestion.validator import money_conservation, reject_non_positive, remove_duplicates
 from kautilya.recovery.balances import recovery_summary
 from kautilya.recovery.freeze_list import compute_freeze_list
-from kautilya.scoring.logistic_core import logistic_risk
-from kautilya.scoring.rules import apply_rules
 
 
 # ── 1. Triage Agent ───────────────────────────────────────────────────
@@ -134,17 +132,13 @@ class AnalystAgent(BaseAgent):
     def execute(self, state: InvestigationState) -> AgentResult:
         self.log_step(state, "analysis_start", {"accounts": len(state.accounts)})
 
-        features = state.precomputed.get("features") or compute_all_features(state.transactions, state.account_types)
-        state.features = features
-
-        scores: Dict[str, float] = {}
-        rule_flags: Dict[str, Any] = {}
-
-        for aid, feat in features.items():
-            scores[aid] = logistic_risk(feat)
-            flags = apply_rules(feat)
-            if flags:
-                rule_flags[aid] = [f.name for f in flags]
+        result = state.precomputed
+        if "scores" not in result:
+            result = run_case(state.transactions, state.account_types)
+        features = state.features = result["features"]
+        scores = result["scores"]
+        rule_flags = {aid: [flag.name for flag in flags]
+                      for aid, flags in result["rule_flags"].items()}
 
         policy = get_risk_policy(
             flag_threshold=app_config.FLAG_THRESHOLD,

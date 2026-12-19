@@ -17,6 +17,7 @@ class HealthResponse(BaseModel):
 
     status: str
     version: str
+    offline: bool = False
 
 
 # ── Risk Policy ──────────────────────────────────────────────────────
@@ -67,8 +68,15 @@ class CaseLoadResponse(BaseModel):
 # ── Explainability / Legal ──────────────────────────────────────────
 
 
+class ScoreBreakdown(BaseModel):
+    components: Dict[str, float]
+    weights: Dict[str, float]
+    version: str
+    base_margin: float
+
+
 class ShapReason(BaseModel):
-    """Exact deployed-model contribution; legacy field name kept for clients."""
+    """TreeSHAP value or a labelled fallback logistic term in log odds."""
 
     feature: str
     value: float
@@ -124,6 +132,8 @@ class AlertItem(BaseModel):
     dwell_minutes: Optional[float] = None
     risk_level: str = "LOW"
     alert_text: str = ""
+    scoring_mode: str = "logistic"
+    score_breakdown: Optional[ScoreBreakdown] = None
     shap_reasons: List[ShapReason] = Field(default_factory=list)
 
 
@@ -182,6 +192,8 @@ class AccountDetailResponse(BaseModel):
     risk_score: float
     risk_level: str
     rules: List[Dict[str, str]]
+    scoring_mode: str = "logistic"
+    score_breakdown: Optional[ScoreBreakdown] = None
     shap_reasons: List[ShapReason]
     legal_citations: List[LegalCitation]
     crypto_match: Optional[Dict[str, Any]] = None
@@ -618,11 +630,11 @@ class PresetFilesResponse(BaseModel):
 class CustomUploadRequest(BaseModel):
     """POST /cases/upload payload (supports CSV, PDF base64, and complaint text)."""
 
-    case_name: Optional[str] = None
-    accounts_csv_text: Optional[str] = None
-    transactions_csv_text: Optional[str] = None
-    statement_pdf_base64: Optional[str] = None
-    complaint_text: Optional[str] = None
+    case_name: Optional[str] = Field(None, max_length=200)
+    accounts_csv_text: Optional[str] = Field(None, max_length=5000000)
+    transactions_csv_text: Optional[str] = Field(None, max_length=20000000)
+    statement_pdf_base64: Optional[str] = Field(None, max_length=30000000)
+    complaint_text: Optional[str] = Field(None, max_length=100000)
     use_ocr: bool = False
     auto_generate_accounts: bool = True
 
@@ -729,8 +741,8 @@ class ReportVerifyResponse(BaseModel):
 
 
 class LoginPasswordRequest(BaseModel):
-    username: str
-    password: str
+    username: str = Field(min_length=1, max_length=128)
+    password: str = Field(min_length=1, max_length=512, repr=False)
 
 
 class LoginPasswordResponse(BaseModel):
@@ -740,7 +752,7 @@ class LoginPasswordResponse(BaseModel):
 
 
 class PendingTokenRequest(BaseModel):
-    pending_token: str
+    pending_token: str = Field(min_length=1, max_length=4096, repr=False)
 
 
 class EnrollmentStartResponse(BaseModel):
@@ -751,9 +763,8 @@ class EnrollmentStartResponse(BaseModel):
     issuer: str
 
 
-class TotpVerifyRequest(BaseModel):
-    pending_token: str
-    code: str
+class TotpVerifyRequest(PendingTokenRequest):
+    code: str = Field(min_length=1, max_length=32, repr=False)
 
 
 class AuthSessionResponse(BaseModel):

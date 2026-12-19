@@ -111,7 +111,7 @@ try {
     $HealthUrl = "$BackendUrl/health"
 
     Write-Host "`n[1/2] Starting authenticated FastAPI backend at $BackendUrl..." -ForegroundColor Green
-    $BackendArgs = @("-m", "uvicorn", "kautilya.api.main:app", "--host", "127.0.0.1", "--port", "$BackendPort")
+    $BackendArgs = @("-m", "uvicorn", "kautilya.api.main:app", "--host", "127.0.0.1", "--port", "$BackendPort", "--no-access-log")
     $BackendProc = Start-Process -FilePath $PythonExe `
         -ArgumentList $BackendArgs `
         -WorkingDirectory $BackendDir `

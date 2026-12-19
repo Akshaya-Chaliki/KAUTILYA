@@ -97,3 +97,30 @@ def test_demo_case_ml_scoring(demo_transactions, account_types):
     res_ml = run_case(demo_transactions, account_types, use_ml=True)
     assert "A1" in res_ml["scores"]
     assert 0.0 <= res_ml["scores"]["A1"] <= 100.0
+
+
+def test_live_score_and_tree_explanations(demo_transactions, account_types):
+    from math import exp
+    result = run_case(demo_transactions, account_types)
+    assert result["scoring_mode"] == "hybrid"
+    for aid, score in result["scores"].items():
+        d = result["score_details"][aid]
+        parts = d["components"]
+        assert parts["rules"] == 25 * len(result["rule_flags"].get(aid, []))
+        margin = d["base_margin"] + sum(t["shap_value"] for t in d["reasons"])
+        assert 100 / (1 + exp(-margin)) == pytest.approx(parts["xgboost"], abs=.001)
+        assert score == pytest.approx(.2 * parts["rules"] + .65 * parts["xgboost"] + .15 * parts["isolation"])
+
+
+def test_unavailable_models_are_visible(demo_transactions, account_types, tmp_path):
+    result = run_case(demo_transactions, account_types, models_dir=tmp_path)
+    assert result["scoring_mode"] == "degraded"
+    assert not result["score_details"]
+    assert result["scores"] == run_case(demo_transactions, account_types, use_ml=False)["scores"]
+
+
+def test_priority_ties_are_deterministic():
+    from kautilya.recovery.freeze_list import compute_freeze_list
+    rows = compute_freeze_list({"b": 100, "a": 100, "c": 200, "d": 0, "e": 300},
+                               {"a": 80, "b": 80, "c": 40, "d": 100, "e": 50})
+    assert [(r.account_id, r.priority) for r in rows] == [("e", 150), ("c", 80), ("a", 80), ("b", 80)]

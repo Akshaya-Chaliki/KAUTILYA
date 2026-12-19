@@ -118,8 +118,8 @@ def get_risk_policy(
         "medium_threshold": med_cut,
         "is_calibrated_probability": False,
         "description": (
-            "Behavioral priority score bands (0–100) for the deployed hand-set logistic "
-            "baseline. Accounts scoring at or above flag_threshold are classified HIGH "
+            "Behavioral priority score bands (0–100) for the active "
+            "scorer. Accounts scoring at or above flag_threshold are classified HIGH "
             "across alerts, graph nodes, counts, and agent traces. Not a calibrated "
             "probability of fraud."
         ),
@@ -158,3 +158,7 @@ def get_risk_policy(
             },
         ],
     }
+
+def offline_mode() -> bool:
+    """Process-level switch for disconnected investigations."""
+    return os.environ.get("KAUTILYA_OFFLINE", "").strip().lower() in {"1", "true", "yes", "on"}

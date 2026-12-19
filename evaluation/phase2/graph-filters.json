@@ -1,0 +1,184 @@
+{
+  "browser": "159.0.8154.60",
+  "canvas": {
+    "x": 1,
+    "y": 178.5,
+    "width": 1438,
+    "height": 660
+  },
+  "nodes": 6,
+  "edges": 60,
+  "measurement": "React input through Cytoscape render with expected edge count plus two animation frames",
+  "maxMs": 140,
+  "passed": true,
+  "runs": [
+    {
+      "repeat": 1,
+      "name": "minimum",
+      "value": "40000",
+      "visible": 36,
+      "ms": 63
+    },
+    {
+      "repeat": 1,
+      "name": "maximum",
+      "value": "100000",
+      "visible": 24,
+      "ms": 104
+    },
+    {
+      "repeat": 1,
+      "name": "start",
+      "value": "2026-12-07",
+      "visible": 12,
+      "ms": 54
+    },
+    {
+      "repeat": 1,
+      "name": "end",
+      "value": "2026-12-08",
+      "visible": 4,
+      "ms": 43
+    },
+    {
+      "repeat": 1,
+      "name": "hops",
+      "value": "2",
+      "visible": 0,
+      "ms": 38
+    },
+    {
+      "repeat": 1,
+      "name": "reset",
+      "value": "",
+      "visible": 60,
+      "ms": 140
+    },
+    {
+      "repeat": 1,
+      "name": "hops",
+      "value": "1",
+      "visible": 12,
+      "ms": 52
+    },
+    {
+      "repeat": 1,
+      "name": "reset",
+      "value": "",
+      "visible": 60,
+      "ms": 98
+    },
+    {
+      "repeat": 2,
+      "name": "minimum",
+      "value": "40000",
+      "visible": 36,
+      "ms": 34
+    },
+    {
+      "repeat": 2,
+      "name": "maximum",
+      "value": "100000",
+      "visible": 24,
+      "ms": 41
+    },
+    {
+      "repeat": 2,
+      "name": "start",
+      "value": "2026-12-07",
+      "visible": 12,
+      "ms": 35
+    },
+    {
+      "repeat": 2,
+      "name": "end",
+      "value": "2026-12-08",
+      "visible": 4,
+      "ms": 33
+    },
+    {
+      "repeat": 2,
+      "name": "hops",
+      "value": "2",
+      "visible": 0,
+      "ms": 27
+    },
+    {
+      "repeat": 2,
+      "name": "reset",
+      "value": "",
+      "visible": 60,
+      "ms": 69
+    },
+    {
+      "repeat": 2,
+      "name": "hops",
+      "value": "1",
+      "visible": 12,
+      "ms": 38
+    },
+    {
+      "repeat": 2,
+      "name": "reset",
+      "value": "",
+      "visible": 60,
+      "ms": 51
+    },
+    {
+      "repeat": 3,
+      "name": "minimum",
+      "value": "40000",
+      "visible": 36,
+      "ms": 30
+    },
+    {
+      "repeat": 3,
+      "name": "maximum",
+      "value": "100000",
+      "visible": 24,
+      "ms": 36
+    },
+    {
+      "repeat": 3,
+      "name": "start",
+      "value": "2026-12-07",
+      "visible": 12,
+      "ms": 30
+    },
+    {
+      "repeat": 3,
+      "name": "end",
+      "value": "2026-12-08",
+      "visible": 4,
+      "ms": 30
+    },
+    {
+      "repeat": 3,
+      "name": "hops",
+      "value": "2",
+      "visible": 0,
+      "ms": 34
+    },
+    {
+      "repeat": 3,
+      "name": "reset",
+      "value": "",
+      "visible": 60,
+      "ms": 68
+    },
+    {
+      "repeat": 3,
+      "name": "hops",
+      "value": "1",
+      "visible": 12,
+      "ms": 53
+    },
+    {
+      "repeat": 3,
+      "name": "reset",
+      "value": "",
+      "visible": 60,
+      "ms": 70
+    }
+  ]
+}

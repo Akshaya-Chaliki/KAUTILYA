@@ -1,0 +1,19 @@
+{
+  "files": [
+    {
+      "file": "scan.pdf",
+      "sha256": "603709d53af58f6025287bc4595275e23a316e2b55703cf63765d0aa49c03d46",
+      "expected": 3,
+      "matched": 3,
+      "missing": [],
+      "extra": [],
+      "duplicates": 0,
+      "review_items": 1,
+      "accuracy": 1.0
+    }
+  ],
+  "matched": 3,
+  "denominator": 3,
+  "accuracy": 1.0,
+  "passed": true
+}

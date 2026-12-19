@@ -4,7 +4,7 @@ z = b + w₁·ptr + w₂·speed + w₃·fan_in + w₄·new_cp
 R = 100 / (1 + exp(−z))
 
 Default weights are loaded from :mod:`kautilya.config` (hand-set values used by
-the default API path when ``pipeline.run_case(..., use_ml=False)`` runs).
+the fallback path when ``pipeline.run_case(..., use_ml=False)`` runs).
 Fitted weights can be learned on training data via :func:`fit_logistic_weights`.
 """
 
@@ -272,7 +272,7 @@ def get_deployed_model_card(
     eval_metrics_path: Optional[Path] = None,
     research_metadata_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Return a structured model card strictly describing the deployed API scorer.
+    """Return a structured model card describing the logistic fallback.
 
     Any stored ML blend artifacts from ``backend/models/metadata.json`` are
     returned separately under ``research_comparison`` with ``deployed_in_api=False``.
@@ -335,8 +335,9 @@ def get_deployed_model_card(
         "model_id": DEPLOYED_MODEL_ID,
         "model_type": "hand_set_logistic_scorer",
         "deployed_in_api": True,
-        "use_ml_default": False,
-        "serving_entrypoint": "kautilya.pipeline.run_case (default use_ml=False)",
+        "use_ml_default": True,
+        "role": "fallback",
+        "serving_entrypoint": "kautilya.pipeline.run_case (explicit use_ml=False or degraded mode)",
         "model_hash": model_hash,
         "feature_schema": DEPLOYED_FEATURE_SCHEMA,
         "features": [

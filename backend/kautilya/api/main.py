@@ -6,6 +6,7 @@ Case state is persisted in SQLite with an on-demand, revision-checked cache.
 from __future__ import annotations
 
 import csv
+import io
 import uuid
 from datetime import date, datetime, timezone
 from functools import lru_cache, partial
@@ -113,7 +114,11 @@ from kautilya.recovery.deadlines import evaluate_hold_deadline
 from kautilya.recovery.freeze_list import what_if
 from kautilya.scoring.ml_models import load_models
 
-app = FastAPI(title="Kautilya", version="0.1.0")
+from kautilya.api.security import install_controls, public_limit
+from kautilya.config import offline_mode
+
+app = FastAPI(title="Kautilya", version="0.1.0", dependencies=[Depends(public_limit)])
+install_controls(app)
 
 
 @app.exception_handler(StaleCaseRevisionError)
@@ -169,16 +174,15 @@ def _get_cached_xgb_model() -> Optional[Any]:
         return None
 
 
-def _load_sample_data() -> tuple[
+def _load_sample_data(originals=None) -> tuple[
     list[Account], list[Transaction], dict[str, str], set[str], set[str]
 ]:
     """Read accounts + transactions from the sample CSVs."""
-    acct_path = SAMPLE_DIR / "accounts.csv"
-    txn_path = SAMPLE_DIR / "transactions.csv"
+    originals = originals or {name: (SAMPLE_DIR / name).read_bytes() for name in ("accounts.csv", "transactions.csv")}
 
     accounts: list[Account] = []
     account_types: dict[str, str] = {}
-    with open(acct_path, newline="") as fh:
+    with io.StringIO(originals["accounts.csv"].decode("utf-8-sig"), newline="") as fh:
         for row in csv.DictReader(fh):
             aid = row["account_id"]
             atype = row["account_type"]
@@ -186,7 +190,7 @@ def _load_sample_data() -> tuple[
             accounts.append(Account(account_id=aid, account_type=atype))
 
     transactions: list[Transaction] = []
-    with open(txn_path, newline="") as fh:
+    with io.StringIO(originals["transactions.csv"].decode("utf-8-sig"), newline="") as fh:
         for row in csv.DictReader(fh):
             transactions.append(
                 Transaction(
@@ -226,7 +230,7 @@ def _compute_shap_for_case(
     acct_types: Dict[str, str],
     features: Dict[str, Any],
 ) -> Dict[str, List[ShapReason]]:
-    """Explain the deployed logistic score in log-odds, not a different model.
+    """Explain the fallback logistic score in log-odds, not a different model.
 
     ``shap_value`` is retained as a wire-format compatibility alias for the
     weighted term. These are exact logistic contributions, not SHAP values.
@@ -313,7 +317,7 @@ def _get_legal_citations_for_account(
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
     """Liveness probe."""
-    return HealthResponse(status="ok", version="0.1.0")
+    return HealthResponse(status="ok", version="0.1.0", offline=offline_mode())
 
 
 @app.get("/risk-policy", response_model=RiskPolicyResponse)
@@ -393,7 +397,13 @@ def _build_case_entry_from_inputs(
 ) -> Dict[str, Any]:
     """Build deterministic case state; when ``restore_only=True``, emit no new audit events."""
     result = run_case(txns, acct_types, victims, offramps, include_graph=True)
-    shap_map = _compute_shap_for_case(txns, acct_types, result["features"])
+    if result["scoring_mode"] == "hybrid":
+        shap_map = {
+            aid: [ShapReason(**term) for term in detail["reasons"]]
+            for aid, detail in result["score_details"].items()
+        }
+    else:
+        shap_map = _compute_shap_for_case(txns, acct_types, result["features"])
 
     nx_graph = result.pop("nx_graph")
     paths: List[List[str]] = []
@@ -549,9 +559,12 @@ app.include_router(create_nexus_router(_cases, _register_loaded_case))
 
 @app.post("/cases/demo/load", response_model=CaseLoadResponse)
 def load_demo(user: AuthenticatedUser = Depends(require_case_writer)) -> CaseLoadResponse:
-    accounts, txns, acct_types, victims, offramps = _load_sample_data()
+    from kautilya.ingestion.evidence import archive_sources
+    originals = {name: (SAMPLE_DIR / name).read_bytes() for name in ("accounts.csv", "transactions.csv")}
+    accounts, txns, acct_types, victims, offramps = _load_sample_data(originals)
     case_id, _ = _register_loaded_case(accounts, txns, acct_types, victims, offramps, demo_mail_case=True,
                                        owner=[user.id, user.username])
+    archive_sources(case_id, originals)
     return CaseLoadResponse(
         case_id=case_id,
         num_transactions=len(txns),
@@ -619,6 +632,8 @@ def get_alerts(
                 else None,
                 risk_level=_risk_level(rounded_score),
                 alert_text=_redact_text_id(raw_alert_text, aid, masked_id) if is_viewer else raw_alert_text,
+                scoring_mode=res["scoring_mode"],
+                score_breakdown=res["score_details"].get(aid),
                 shap_reasons=shap_map.get(aid, []),
             )
         )
@@ -692,7 +707,7 @@ def get_graph(
     edges = [
         CytoscapeEdge(
             data={
-                "id": t.txn_id,
+                "id": f"transfer-{index}" if is_viewer else t.txn_id,
                 "source": id_map.get(t.from_account, t.from_account),
                 "target": id_map.get(t.to_account, t.to_account),
                 "amount": t.amount,
@@ -700,7 +715,7 @@ def get_graph(
                 "channel": t.channel,
             }
         )
-        for t in txns
+        for index, t in enumerate(sorted(txns, key=lambda row: (row.timestamp, row.txn_id)) if is_viewer else txns, 1)
     ]
     paths_out = [
         [id_map.get(n, mask_account(n)) for n in p] if is_viewer else p
@@ -769,6 +784,8 @@ def get_account_detail(
         risk_score=score,
         risk_level=_risk_level(score),
         rules=rules_dicts,
+        scoring_mode=res["scoring_mode"],
+        score_breakdown=res["score_details"].get(account_id),
         shap_reasons=case["shap_map"].get(account_id, []),
         legal_citations=citations,
         crypto_match=cm_dict,
@@ -803,7 +820,7 @@ def get_replay(
         steps.append(
             ReplayStep(
                 step=idx,
-                txn_id=t.txn_id,
+                txn_id=f"transfer-{idx}" if is_viewer else t.txn_id,
                 from_account=src,
                 to_account=dst,
                 amount=t.amount,
@@ -1103,17 +1120,16 @@ def get_agents_trace(
                 else "COMPLETED"
             )
             out_data = dict(res.output_data) if res else {}
-            if is_viewer and "freeze_recommendations" in out_data:
-                out_data["freeze_recommendations"] = [
-                    mask_account(str(a)) for a in out_data["freeze_recommendations"]
-                ]
+            # Free-form summaries and nested agent data can contain raw identifiers.
+            if is_viewer:
+                out_data = {}
             agents_out.append(
                 AgentPipelineItem(
                     order=order,
                     name=ag.name,
                     role=ag.role,
                     status=st,
-                    summary=res.summary if res else f"{ag.name} executed",
+                    summary=res.summary if res and not is_viewer else f"{ag.name} executed",
                     output_data=out_data,
                 )
             )
@@ -1164,7 +1180,7 @@ def get_agents_trace(
                         role=ag.role,
                         status="COMPLETED",
                         summary="Forensic case dossier compiled and closed after verified bank hold confirmation.",
-                        output_data=report_data,
+                        output_data={} if is_viewer else report_data,
                     )
                 )
             elif state.approval_granted:
@@ -1225,7 +1241,7 @@ def get_agents_trace(
         legal_notices=[]
         if is_viewer
         else list(state.legal_packet.get("statutory_notices", [])),
-        final_report=final_rep,
+        final_report=None if is_viewer else final_rep,
     )
 
 
@@ -1298,6 +1314,7 @@ def get_case_evidence(
             continue
         if is_viewer and isinstance(b.get("payload"), dict):
             payload = dict(b["payload"])
+            payload["details"] = {}
             if payload.get("account_id"):
                 payload["account_id"] = mask_account(str(payload["account_id"]))
             blocks.append(AuditBlockItem(**{**b, "payload": payload}))
@@ -1408,6 +1425,8 @@ def local_status(user: AuthenticatedUser = Depends(get_current_user)):
 
 @app.post("/cases/{case_id}/copilot/manual")
 def manual_colab(case_id: str, req: colab.ManualRequest, user: AuthenticatedUser = Depends(require_csrf)):
+    if offline_mode():
+        raise HTTPException(403, "Colab is disabled in offline mode.")
     import hashlib
     if Role(user.role) == Role.VIEWER or case_id not in _cases or not _cases[case_id].get("demo_mail_case"):
         raise HTTPException(403, "Load the built-in demo case as an officer.")
@@ -1440,6 +1459,8 @@ def manual_colab(case_id: str, req: colab.ManualRequest, user: AuthenticatedUser
 
 @app.post("/cases/{case_id}/copilot/colab/{action}")
 def colab_pair(case_id: str, action: str, request: Request, user: AuthenticatedUser = Depends(require_csrf)):
+    if offline_mode():
+        raise HTTPException(403, "Colab is disabled in offline mode.")
     from pathlib import Path
     if Role(user.role) == Role.VIEWER or case_id not in _cases or not _cases[case_id].get("demo_mail_case"):
         raise HTTPException(403, "Colab is limited to the built-in demo case and officer accounts.")
@@ -1457,6 +1478,8 @@ def colab_pair(case_id: str, action: str, request: Request, user: AuthenticatedU
 
 @app.post("/copilot/colab/exchange")
 async def colab_exchange(request: Request):
+    if offline_mode():
+        raise HTTPException(403, "Colab is disabled in offline mode.")
     # Credentialless browser call. Only this route accepts the ephemeral notebook key.
     if request.headers.get("content-type", "").split(";")[0] != "text/plain":
         raise HTTPException(415)
@@ -1523,6 +1546,8 @@ def local_brief(case_id: str, req: brief.BriefRequest, user: AuthenticatedUser =
     bank_query = (req.task == "bank" or (req.task == "report" and req.report == "bank response")
                   or (req.task == "ask" and review.asks_bank_status(req.question)))
     remote = None
+    if req.colab_key and offline_mode():
+        raise HTTPException(403, "Colab is disabled in offline mode.")
     if req.colab_key and _cases[case_id].get("demo_mail_case"):
         remote = partial(colab.request, user.session_jti, case_id, req.colab_key)
     if req.task == "complaint":
@@ -1630,7 +1655,7 @@ def run_copilot_query(
         accepted=True,
         intent=resolved_plan.intent,
         description=resolved_plan.description,
-        parameters=resolved_plan.parameters,
+        parameters={} if is_viewer else resolved_plan.parameters,
         rejection_reason=None,
         data={"masked": True} if is_viewer else res.data,
         highlight_nodes=highlight_unique,

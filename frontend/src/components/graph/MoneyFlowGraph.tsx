@@ -1,3 +1,5 @@
+import { TransferToolbar } from "./TransferToolbar";
+import { emptyFilters, filterTrail } from "./trailFilters";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import cytoscape, { type Core } from "cytoscape";
 import {
@@ -61,10 +63,12 @@ const FIT_PADDING = 44;
 const MAX_FIT_ZOOM = 1.25;
 
 function fitGraph(cy: Core) {
-  cy.fit(undefined, FIT_PADDING);
+  const visible = cy.elements(":visible");
+  if (!visible.length) return;
+  cy.fit(visible, FIT_PADDING);
   if (cy.zoom() > MAX_FIT_ZOOM) {
     cy.zoom(MAX_FIT_ZOOM);
-    cy.center();
+    cy.center(visible);
   }
 }
 
@@ -159,7 +163,7 @@ function getCyTokenStyles() {
 }
 
 export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
-  graph,
+  graph: sourceGraph,
   role,
   selectedAccountId,
   selectedAccountDetail,
@@ -167,6 +171,8 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
   onSelectAccount,
   onOpenGeoMap,
 }) => {
+  const [filters, setFilters] = useState(emptyFilters);
+  const graph = useMemo(() => filterTrail(sourceGraph, filters), [sourceGraph, filters]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const cyRef = useRef<Core | null>(null);
   const [highlightPaths, setHighlightPaths] = useState(true);
@@ -199,8 +205,8 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
 
   const initialPositions = useMemo(
     () =>
-      computeLayeredPositions(graph.nodes, graph.edges, graph.top_collector),
-    [graph.nodes, graph.edges, graph.top_collector]
+      computeLayeredPositions(sourceGraph.nodes, sourceGraph.edges, sourceGraph.top_collector),
+    [sourceGraph.nodes, sourceGraph.edges, sourceGraph.top_collector]
   );
 
   const stages = useMemo(
@@ -219,9 +225,9 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
     if (!el) return;
 
     const elements = [
-      ...graph.nodes.map((n) => {
+      ...sourceGraph.nodes.map((n) => {
         const isTop = Boolean(
-          n.data.is_top_collector || n.data.id === graph.top_collector
+          n.data.is_top_collector || n.data.id === sourceGraph.top_collector
         );
         return {
           data: {
@@ -232,7 +238,7 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
           position: { ...initialPositions[n.data.id] },
         };
       }),
-      ...graph.edges.map((e) => {
+      ...sourceGraph.edges.map((e) => {
         const channelSuffix = e.data.channel ? `, ${e.data.channel}` : "";
         return {
           data: {
@@ -301,7 +307,24 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
       cy.destroy();
       cyRef.current = null;
     };
-  }, [graph, role, initialPositions]);
+  }, [sourceGraph, role, initialPositions]);
+
+  // Keep Cytoscape and all node coordinates stable across filter changes.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy) return;
+    setHoveredNode(null);
+    setHoveredEdge(null);
+    const ids = new Set(graph.nodes.map(item => item.data.id));
+    for (const edge of graph.edges) ids.add(edge.data.id);
+    cy.batch(() => {
+      cy.elements().forEach(el => {
+        el.style("display", ids.has(el.id()) ? "element" : "none");
+      });
+    });
+    if (selectedAccountId && !ids.has(selectedAccountId)) selectRef.current(null);
+    if (graph.nodes.length) fitGraph(cy);
+  }, [graph, role]);
 
   // Selection and path highlight only toggle classes; zoom and layout survive.
   useEffect(() => {
@@ -430,6 +453,18 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
     };
   }, [initialPositions]);
 
+  const exits = useMemo(() => {
+    const sinks = new Set(graph.nodes.filter(n => n.data.type === "offramp").map(n => n.data.id));
+    const channels = new Map<string, Set<string>>();
+    for (const { data } of graph.edges) {
+      if (!sinks.has(data.target)) continue;
+      const channel = data.channel?.trim().toUpperCase() ?? "";
+      if (!channels.has(data.target)) channels.set(data.target, new Set());
+      channels.get(data.target)!.add(["ATM", "CRYPTO", "MERCHANT"].includes(channel)
+        ? channel : "Unknown exit type");
+    }
+    return Array.from(channels);
+  }, [graph]);
   const samplePath = graph.victim_offramp_paths[0] ?? [];
   const zoomPct = viewportBox ? Math.round(viewportBox.zoom * 100) : 100;
 
@@ -501,6 +536,12 @@ export const MoneyFlowGraph: React.FC<MoneyFlowGraphProps> = ({
           )}
         </div>
       </div>
+
+      <TransferToolbar filters={filters} onChange={setFilters}
+        visible={graph.edges.length} total={sourceGraph.edges.length}
+        exits={exits.map(([id, channels]) => ({
+          id, label: getEntityDisplay(id, role).idTag, channels: [...channels].join(" / "),
+        }))} onSelectExit={onSelectAccount} />
 
       {/* Main Graph Workbench Frame */}
       <div className="flex flex-col overflow-hidden rounded-[var(--r-float)] border border-[var(--hairline)] bg-[var(--surface)] shadow-[var(--card-shadow)]">

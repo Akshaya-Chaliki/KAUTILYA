@@ -53,7 +53,7 @@ def high_pass_through(f: AccountFeatures) -> Optional[RuleFlag]:
             name="high_pass_through",
             reason=(
                 f"{f.account_id} pass-through ratio "
-                f"{f.ptr:.2%} exceeds 85%"
+                f"{f.ptr:.2%} meets the 85% threshold"
             ),
         )
     return None

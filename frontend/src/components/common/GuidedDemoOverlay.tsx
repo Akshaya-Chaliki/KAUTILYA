@@ -1,3 +1,4 @@
+import { speakLocal } from "../layout/WorkspaceHelp";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -47,7 +48,7 @@ function buildGuidedSteps(
       tab: "graph",
       durationSec: 8,
       narration: `The directional Money-Flow Graph isolates the central suspected collector node ${collectorLabel} receiving layered proceeds from intermediary accounts.`,
-      highlight: "Click any node to inspect logistic contribution risk attribution and statutory citations.",
+      highlight: "Click any node to inspect risk components, model explanations and statutory citations.",
     },
     {
       step: 3,
@@ -106,17 +107,9 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
     typeof window.SpeechSynthesisUtterance !== "undefined";
 
   useEffect(() => {
-    if (!speechSupported) return;
-    if (!open || !voiceEnabled) {
-      window.speechSynthesis.cancel();
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new window.SpeechSynthesisUtterance(
-      `${current.title}. ${current.narration}`
-    );
-    utterance.rate = 1.03;
-    window.speechSynthesis.speak(utterance);
+    // An inactive tour must not cancel the case alert announced on load.
+    if (!speechSupported || !open || !voiceEnabled) return;
+    speakLocal(current.title + ". " + current.narration);
     return () => {
       window.speechSynthesis.cancel();
     };
@@ -227,7 +220,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
         </div>
         <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
           <span>
-            Step {stepIdx + 1} of {steps.length}
+            {stepIdx + 1} / {steps.length}
           </span>
           <span className="font-mono">
             {elapsed}s / {current.durationSec}s
@@ -235,7 +228,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2">
           <button
             type="button"

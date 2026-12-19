@@ -272,13 +272,13 @@ def test_demo_gmail(monkeypatch, tmp_path, decision):
     replies = sup.get(f"/freeze-requests/{approved['id']}/bank-replies").json()
     assert len(replies) == len(expected)
     assert sup.get(f"/cases/{case_id}/attribution").json()["confirmed_pool"] == 0
-    from datetime import date
+    from datetime import datetime, timezone
     confirmed = {t["account_id"]: 0 for t in approved["target_accounts"]}
     for row in replies:
         confirmed.update(row["reply"]["amounts"])
     imported = sup.post(f"/freeze-requests/{approved['id']}/bank-review").json()
     assert all(confirmed[k] == v for k,v in imported["amounts"].items())
-    review = dict(reference=imported["reference"], confirmed_on=date.today().isoformat(),
+    review = dict(reference=imported["reference"], confirmed_on=datetime.now(timezone.utc).date().isoformat(),
                   evidence_pdf_base64=imported["pdf"], amounts=confirmed)
     result = sup.post(f"/freeze-requests/{approved['id']}/confirm-hold", json=review)
     assert result.status_code == (422 if decision == "Rejected" else 200), result.text[:200]

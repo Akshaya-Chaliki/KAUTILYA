@@ -1,0 +1,2 @@
+# Optional local OCR engine with packaged models for image-only statements
+rapidocr-onnxruntime==1.2.3

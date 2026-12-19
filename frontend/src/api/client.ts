@@ -207,6 +207,24 @@ export async function verifyTotpCode(
   return data;
 }
 
+export interface AccessPage {
+  events: Array<{
+    id: number;
+    occurred_at: string;
+    actor: string;
+    role: string;
+    action: string;
+    resource: string;
+    status: number;
+  }>;
+  before: number | null;
+}
+
+export async function fetchAccessPage(outcome: string, before?: number) {
+  const { data } = await apiHttp.get<AccessPage>("/admin/audit", { params: { outcome, before } });
+  return data;
+}
+
 export async function fetchCurrentSession(): Promise<AuthSessionResponse> {
   const { data } = await apiHttp.get<AuthSessionResponse>("/auth/me");
   setCsrfToken(data.csrf_token);

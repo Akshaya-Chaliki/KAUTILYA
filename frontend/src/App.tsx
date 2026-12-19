@@ -71,7 +71,8 @@ const PanelErrorCard: React.FC<{
   </div>
 );
 
-import { fetchCurrentSession, logoutSession, setUnauthorizedHandler } from "./api/client";
+import { AdminAudit } from "./components/auth/AdminAudit";
+import { apiHttp, getHealth, fetchCurrentSession, logoutSession, setUnauthorizedHandler } from "./api/client";
 const AgentPipelinePanel = lazy(() =>
   import("./components/agents/AgentPipelinePanel").then((m) => ({
     default: m.AgentPipelinePanel,
@@ -196,7 +197,7 @@ export function App(): React.ReactElement {
   }, []);
 
   useEffect(() => {
-    if (!session) return;
+    if (!session || session.role === "admin") return;
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -273,7 +274,7 @@ export function App(): React.ReactElement {
     updateHoldAsOfDate,
     extendHold,
     coverHoldLegal,
-  } = useCaseData(session?.role ?? "viewer", Boolean(session));
+  } = useCaseData(session?.role ?? "viewer", Boolean(session && session.role !== "admin"));
 
   const highRiskCount = useMemo(
     () => alerts?.alerts.filter((a) => a.risk_level === "HIGH").length ?? 0,
@@ -381,6 +382,37 @@ export function App(): React.ReactElement {
     setActiveTab("ingest");
   };
 
+  const [offline, setOffline] = useState<boolean>();
+  const [viewWarning, setViewWarning] = useState("");
+  const [viewAttempt, setViewAttempt] = useState(0);
+  useEffect(() => {
+    if (!session) return;
+    let current = true;
+    getHealth().then(h => { if (current) setOffline(h.offline); })
+      .catch(() => { if (current) setOffline(undefined); });
+    return () => { current = false; };
+  }, [session]);
+
+  useEffect(() => {
+    let current = true;
+    setViewWarning("");
+    if (session && session.role !== "admin" && caseMeta?.case_id) {
+      apiHttp.post(`/cases/${encodeURIComponent(caseMeta.case_id)}/views/${activeTab}`, {})
+        .then(response => {
+          if (current && response.data?.recorded !== true) setViewWarning("Server did not confirm the audit entry.");
+        })
+        .catch(error => {
+          if (!current) return;
+          const status = error?.response?.status;
+          setViewWarning(status === 404 ? "Case or audit endpoint unavailable. Check the case and API version."
+            : status === 403 ? "Check your session and case access."
+            : status === 429 ? "Request limit reached. Wait a minute before retrying."
+            : "Check the API connection and audit storage.");
+        });
+    }
+    return () => { current = false; };
+  }, [caseMeta?.case_id, activeTab, session, viewAttempt]);
+
   const handleLogout = () => {
     void logoutSession().catch(() => { });
     setSessionNotice(null);
@@ -420,6 +452,10 @@ export function App(): React.ReactElement {
     );
   }
 
+  if (session.role === "admin") {
+    return <AdminAudit name={session.operatorName} onLogout={handleLogout} />;
+  }
+
   return (
     <div
       className={`app-shell relative k-glass-backdrop text-[var(--ink)] ${sidebarCollapsed ? "app-shell-collapsed" : ""
@@ -428,6 +464,9 @@ export function App(): React.ReactElement {
       <GlassBackdrop paused={performanceMode} />
 
       <TopHeader
+        highRiskCount={highRiskCount}
+        onOpenAssignedCase={id => void openCaseById(id, "copilot")}
+        offline={offline}
         session={session}
         role={role}
         onLogout={handleLogout}
@@ -490,24 +529,18 @@ export function App(): React.ReactElement {
               tabKey={`${activeTab}:${caseMeta?.case_id ?? "none"}`}
             >
               <Suspense fallback={<SkeletonLoader />}>
+                {viewWarning && (
+                  <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--critical-text)]">
+                    <AlertCircle size={16} aria-hidden="true" />
+                    <span>View audit unconfirmed. {viewWarning}</span>
+                    <button className="font-semibold underline" onClick={() => setViewAttempt(n => n + 1)}>Retry audit</button>
+                  </div>
+                )}
                 {caseMeta && activeTab !== "ingest" && <InvestigationGuide activeTab={activeTab} onNavigate={setActiveTab} />}
                 {activeTab === "nexus" ? (
                   <NexusPanel role={role} actorName={session.operatorName} />
                 ) : activeTab === "ingest" || !caseMeta ? (
                   <>
-                  {role !== "viewer" && <details className="mb-3 rounded-lg border border-[var(--hairline)] p-3 text-sm text-[var(--ink)]">
-                    <summary className="cursor-pointer font-semibold">Open an assigned case for review</summary>
-                    <form className="mt-3 flex flex-wrap items-center gap-3" onSubmit={event=>{
-                      event.preventDefault();
-                      const id = String(new FormData(event.currentTarget).get("caseId") || "").trim();
-                      if (id) void openCaseById(id, "copilot");
-                    }}>
-                      <label className="min-w-0">Case ID <input required name="caseId" maxLength={36}
-                        pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
-                        title="Use the full case UUID" className="w-80 max-w-full rounded border border-[var(--hairline)] bg-transparent p-2" /></label>
-                      <button type="submit" disabled={loading} className="rounded-lg bg-teal-800 px-3 py-2 text-white">Open Copilot</button>
-                    </form>
-                  </details>}
                   <IngestionStudio
                     role={role}
                     presets={presets}
@@ -587,7 +620,7 @@ export function App(): React.ReactElement {
                                   onRetry={() => void retryAccountDetail()}
                                 />
                               )}
-                            <MoneyFlowGraph
+                            <MoneyFlowGraph key={graph!.case_id}
                               graph={graph!}
                               role={role}
                               selectedAccountId={selectedAccountId}
@@ -747,6 +780,7 @@ export function App(): React.ReactElement {
                     {activeTab === "copilot" && (
                       <div key="tab-copilot" className="k-page-enter">
                         <CopilotPanel
+                          offline={offline !== false}
                           key={caseMeta?.case_id}
                           caseId={caseMeta?.case_id}
                           accounts={Object.keys(accountTypesMap)}
@@ -813,8 +847,7 @@ export function App(): React.ReactElement {
                 aria-hidden="true"
               />
               <span>
-                Synthetic demo data — no real persons or institutions. Runs
-                offline on CPU. Verify statutory citations with a legal source.
+                Synthetic demo data — no real persons or institutions. Runs offline on CPU. Verify statutory citations with a legal source.
               </span>
             </span>
 

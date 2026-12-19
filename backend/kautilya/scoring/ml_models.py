@@ -65,6 +65,11 @@ def extract_features(
     pr = weighted_pagerank(G)
     bc = betweenness(G)
 
+    return feature_matrix(feat_map, G, pr, bc)
+
+
+def feature_matrix(feat_map, G, pr, bc):
+    """Use the same feature order for training and live inference."""
     account_ids = sorted(feat_map.keys())
     rows: List[List[float]] = []
     features_by_account: Dict[str, Dict[str, float]] = {}

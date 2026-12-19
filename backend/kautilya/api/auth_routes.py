@@ -122,6 +122,7 @@ def create_auth_router() -> APIRouter:
             raise HTTPException(503, "Offline authentication keys are not configured.") from exc
         except AuthError as exc:
             raise HTTPException(exc.status_code, exc.detail) from exc
+        request.state.operator = user
         _set_session_cookies(response, request, token, user.csrf_token)
         return _session_response(user)
 
@@ -138,6 +139,7 @@ def create_auth_router() -> APIRouter:
             raise HTTPException(503, "Offline authentication keys are not configured.") from exc
         except AuthError as exc:
             raise HTTPException(exc.status_code, exc.detail) from exc
+        request.state.operator = user
         _set_session_cookies(response, request, token, user.csrf_token)
         return _session_response(user)
 

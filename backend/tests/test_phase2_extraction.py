@@ -1,0 +1,48 @@
+"""R1 acceptance checks over fixed statement files and the live upload route."""
+import base64
+from scripts.evaluate_extraction import DATA, evaluate
+from tests.auth_helpers import create_and_login_client
+
+
+def test_ten_digital_statements():
+    report = evaluate()
+    assert report["passed"] and report["matched"] == 150
+    rows = {r["file"]: r for r in report["files"]}
+    assert rows["duplicates.csv"]["duplicates"] == 1
+    assert rows["invalid.csv"]["review_items"] == rows["noisy.pdf"]["review_items"] == 1
+    assert rows["multipage.pdf"]["matched"] == 60
+
+
+def test_upload_tracks_three_exit_channels():
+    client = create_and_login_client("investigator")
+    for body in [
+        {"statement_pdf_base64": base64.b64encode((DATA / "exits.pdf").read_bytes()).decode()},
+        {"transactions_csv_text": (DATA / "layered.csv").read_text()},
+    ]:
+        response = client.post("/cases/upload", json={**body, "case_name": "Synthetic exits",
+                                                       "auto_generate_accounts": True})
+        assert response.status_code == 200, response.text[:200]
+        case_id = response.json()["case_id"]
+        graph = client.get(f"/cases/{case_id}/graph").json()
+        assert len(graph["edges"]) == 10
+        assert {tuple(p) for p in graph["victim_offramp_paths"]} == {
+            ("V", "A", "B", target) for target in ("OFF_ATM", "OFF_CRYPTO", "OFF_SHOP")
+        }
+        assert {"ATM", "MERCHANT", "CRYPTO"} <= {e["data"]["channel"] for e in graph["edges"]}
+
+
+def test_scan_requires_review_without_ocr():
+    from kautilya.ingestion.parsers import parse_statement_pdf
+    parsed = parse_statement_pdf(DATA / "scan.pdf")
+    assert not parsed.records
+    assert any("enable OCR" in error.message for error in parsed.errors)
+
+
+def test_conflicting_references_require_review():
+    client = create_and_login_client("investigator")
+    row = "D1,V,A,1000,2026-12-01T10:00:00,UPI"
+    ledger = "\n".join(["txn_id,from_account,to_account,amount,timestamp,channel",
+                         row, row.replace("1000", "2000")])
+    response = client.post("/cases/upload", json={"transactions_csv_text": ledger})
+    assert response.status_code == 422
+    assert "Conflicting rows" in response.json()["detail"]

@@ -1,3 +1,4 @@
+import { ScoreBreakdown } from "../common/ScoreBreakdown";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -447,8 +448,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
     if (!activeAlert || !activeDisplay) {
       return (
         <div className="flex h-full items-center justify-center p-6 text-center text-[13px] text-[var(--ink-muted)]">
-          Select an account from the queue to inspect its priority score and
-          supporting drivers.
+          Select an account from the queue to inspect its priority score and supporting drivers.
         </div>
       );
     }
@@ -761,6 +761,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
               </div>
             )}
 
+            <ScoreBreakdown data={activeAlert} />
             <div className="flex items-start gap-2 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)]/35 px-2.5 py-2 text-[11px] leading-relaxed text-[var(--ink-muted)]">
               <Info
                 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--info-text)]"
@@ -769,8 +770,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
               <p>
                 Behavioral priority score (High ≥ {highCut}, Medium ≥ {medCut},
                 Low &lt; {medCut}), not a calibrated probability of fraud.
-                Contributions explain the deployed logistic model in log-odds;
-                missing history adds no counterparty-novelty risk.
+                Scores guide human review.
               </p>
             </div>
 
@@ -805,7 +805,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                           : "border-[var(--verified-rule)] bg-[var(--verified-tint)] text-[var(--verified-text)]"
                           }`}
                       >
-                        {up ? (
+                        {shap.shap_value === 0 ? null : up ? (
                           <ArrowUpRight
                             className="h-3 w-3"
                             aria-label="Raises risk"
@@ -817,7 +817,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                           />
                         )}
                         {showTechnicalXai
-                          ? `logistic contribution ${desc.shapDeltaFormatted}`
+                          ? `${activeAlert.score_breakdown ? "SHAP" : "logistic contribution"} ${desc.shapDeltaFormatted}`
                           : `${shap.contribution_pct.toFixed(1)}%`}
                       </span>
                     </div>
@@ -827,7 +827,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                       aria-hidden="true"
                     >
                       <div
-                        style={{ width: `${width}%` }}
+                        style={{ width: shap.shap_value === 0 ? 0 : `${width}%` }}
                         className={`h-full rounded-full ${up
                           ? "bg-[var(--critical-text)]"
                           : "bg-[var(--verified-text)]"
@@ -927,8 +927,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
             Alert queue
           </h1>
           <p className="text-[13px] text-[var(--ink-muted)]">
-            Ranked by behavioral priority score. Select an account to inspect
-            its triggered rules and logistic model drivers.
+            Ranked by behavioral priority score. Select an account to inspect its triggered rules and model drivers.
           </p>
         </div>
 
@@ -1016,7 +1015,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
           </div>
           <div className="mt-0.5 flex items-baseline gap-2">
             <strong className="font-mono text-[18px] font-semibold text-[var(--ink)]">
-              {hrCount}
+              <span role="status" aria-label="High-risk account count">{hrCount}</span>
             </strong>
             <span className="text-[11px] text-[var(--ink-muted)]">
               of {alerts.length} scored (≥ {highCut})
@@ -1131,7 +1130,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
             </div>
           ) : (
             <>
-              <div className="min-h-0 flex-1 overflow-auto glass-sidebar-scroll">
+              <div className="relative min-h-0 flex-1 overflow-auto glass-sidebar-scroll">
                 <table className="w-full border-collapse text-left text-[13px] tabular-nums">
                   <thead className="sticky top-0 z-10 bg-[var(--surface-subtle)]/90 backdrop-blur-sm">
                     <tr className="h-9 border-b border-[var(--hairline)] text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--ink-muted)]">
@@ -1144,7 +1143,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                       >
                         <button
                           type="button"
-                          aria-label="Sort: Risk"
+                          title="Priority"
                           onClick={() => setSortMode("risk")}
                           className={sortClass(sortMode === "risk")}
                         >
@@ -1268,7 +1267,7 @@ export const AlertQueue: React.FC<AlertQueueProps> = ({
                             </div>
                           </td>
 
-                          <td className="whitespace-nowrap py-2.5 px-2.5 text-right">
+                          <td data-label="Forwarded %" className="whitespace-nowrap py-2.5 px-2.5 text-right">
                             <div className="inline-flex flex-col items-end gap-1">
                               <span className="font-mono text-[12px] text-[var(--ink)]">
                                 {fwdPct.toFixed(1)}%

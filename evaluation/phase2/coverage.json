@@ -1,0 +1,1140 @@
+{
+  "timestamp": "2026-12-19T03:35:45.361438+00:00",
+  "command": "python backend/scripts/check_coverage.py",
+  "revision": "b2b2b1c2c8471e9efa2dc6ca6570e846d9210813",
+  "threshold": 60,
+  "test_exit_code": 0,
+  "passed": true,
+  "totals": {
+    "covered_lines": 10489,
+    "num_statements": 11917,
+    "percent_covered": 88.01711840228245,
+    "percent_covered_display": "88",
+    "missing_lines": 1428,
+    "excluded_lines": 5,
+    "percent_statements_covered": 88.01711840228245,
+    "percent_statements_covered_display": "88"
+  },
+  "files": {
+    "backend/kautilya/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/agents/__init__.py": {
+      "covered_lines": 4,
+      "num_statements": 4,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/agents/agents.py": {
+      "covered_lines": 139,
+      "num_statements": 145,
+      "percent_covered": 95.86206896551724,
+      "percent_covered_display": "96",
+      "missing_lines": 6,
+      "excluded_lines": 0,
+      "percent_statements_covered": 95.86206896551724,
+      "percent_statements_covered_display": "96"
+    },
+    "backend/kautilya/agents/base.py": {
+      "covered_lines": 61,
+      "num_statements": 62,
+      "percent_covered": 98.38709677419355,
+      "percent_covered_display": "98",
+      "missing_lines": 1,
+      "excluded_lines": 0,
+      "percent_statements_covered": 98.38709677419355,
+      "percent_statements_covered_display": "98"
+    },
+    "backend/kautilya/agents/supervisor.py": {
+      "covered_lines": 164,
+      "num_statements": 184,
+      "percent_covered": 89.1304347826087,
+      "percent_covered_display": "89",
+      "missing_lines": 20,
+      "excluded_lines": 0,
+      "percent_statements_covered": 89.1304347826087,
+      "percent_statements_covered_display": "89"
+    },
+    "backend/kautilya/api/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/api/auth_routes.py": {
+      "covered_lines": 62,
+      "num_statements": 82,
+      "percent_covered": 75.60975609756098,
+      "percent_covered_display": "76",
+      "missing_lines": 20,
+      "excluded_lines": 0,
+      "percent_statements_covered": 75.60975609756098,
+      "percent_statements_covered_display": "76"
+    },
+    "backend/kautilya/api/bank_portal.py": {
+      "covered_lines": 100,
+      "num_statements": 109,
+      "percent_covered": 91.74311926605505,
+      "percent_covered_display": "92",
+      "missing_lines": 9,
+      "excluded_lines": 0,
+      "percent_statements_covered": 91.74311926605505,
+      "percent_statements_covered_display": "92"
+    },
+    "backend/kautilya/api/dispatch_routes.py": {
+      "covered_lines": 60,
+      "num_statements": 76,
+      "percent_covered": 78.94736842105263,
+      "percent_covered_display": "79",
+      "missing_lines": 16,
+      "excluded_lines": 0,
+      "percent_statements_covered": 78.94736842105263,
+      "percent_statements_covered_display": "79"
+    },
+    "backend/kautilya/api/freeze_request_routes.py": {
+      "covered_lines": 662,
+      "num_statements": 814,
+      "percent_covered": 81.32678132678133,
+      "percent_covered_display": "81",
+      "missing_lines": 152,
+      "excluded_lines": 0,
+      "percent_statements_covered": 81.32678132678133,
+      "percent_statements_covered_display": "81"
+    },
+    "backend/kautilya/api/ingestion_routes.py": {
+      "covered_lines": 267,
+      "num_statements": 302,
+      "percent_covered": 88.41059602649007,
+      "percent_covered_display": "88",
+      "missing_lines": 35,
+      "excluded_lines": 0,
+      "percent_statements_covered": 88.41059602649007,
+      "percent_statements_covered_display": "88"
+    },
+    "backend/kautilya/api/main.py": {
+      "covered_lines": 671,
+      "num_statements": 800,
+      "percent_covered": 83.875,
+      "percent_covered_display": "84",
+      "missing_lines": 129,
+      "excluded_lines": 0,
+      "percent_statements_covered": 83.875,
+      "percent_statements_covered_display": "84"
+    },
+    "backend/kautilya/api/nexus_routes.py": {
+      "covered_lines": 61,
+      "num_statements": 61,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/api/report_routes.py": {
+      "covered_lines": 108,
+      "num_statements": 141,
+      "percent_covered": 76.59574468085107,
+      "percent_covered_display": "77",
+      "missing_lines": 33,
+      "excluded_lines": 0,
+      "percent_statements_covered": 76.59574468085107,
+      "percent_statements_covered_display": "77"
+    },
+    "backend/kautilya/api/roles.py": {
+      "covered_lines": 68,
+      "num_statements": 71,
+      "percent_covered": 95.77464788732394,
+      "percent_covered_display": "96",
+      "missing_lines": 3,
+      "excluded_lines": 0,
+      "percent_statements_covered": 95.77464788732394,
+      "percent_statements_covered_display": "96"
+    },
+    "backend/kautilya/api/routes/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/api/routes/alerts.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/api/routes/cases.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/api/routes/freeze.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/api/routes/graph.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/api/schemas.py": {
+      "covered_lines": 742,
+      "num_statements": 744,
+      "percent_covered": 99.73118279569893,
+      "percent_covered_display": "99",
+      "missing_lines": 2,
+      "excluded_lines": 0,
+      "percent_statements_covered": 99.73118279569893,
+      "percent_statements_covered_display": "99"
+    },
+    "backend/kautilya/api/security.py": {
+      "covered_lines": 91,
+      "num_statements": 99,
+      "percent_covered": 91.91919191919192,
+      "percent_covered_display": "92",
+      "missing_lines": 8,
+      "excluded_lines": 0,
+      "percent_statements_covered": 91.91919191919192,
+      "percent_statements_covered_display": "92"
+    },
+    "backend/kautilya/audit/__init__.py": {
+      "covered_lines": 2,
+      "num_statements": 2,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/audit/log.py": {
+      "covered_lines": 86,
+      "num_statements": 90,
+      "percent_covered": 95.55555555555556,
+      "percent_covered_display": "96",
+      "missing_lines": 4,
+      "excluded_lines": 0,
+      "percent_statements_covered": 95.55555555555556,
+      "percent_statements_covered_display": "96"
+    },
+    "backend/kautilya/auth/__init__.py": {
+      "covered_lines": 2,
+      "num_statements": 2,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/auth/cli.py": {
+      "covered_lines": 83,
+      "num_statements": 105,
+      "percent_covered": 79.04761904761905,
+      "percent_covered_display": "79",
+      "missing_lines": 22,
+      "excluded_lines": 0,
+      "percent_statements_covered": 79.04761904761905,
+      "percent_statements_covered_display": "79"
+    },
+    "backend/kautilya/auth/config.py": {
+      "covered_lines": 49,
+      "num_statements": 55,
+      "percent_covered": 89.0909090909091,
+      "percent_covered_display": "89",
+      "missing_lines": 6,
+      "excluded_lines": 0,
+      "percent_statements_covered": 89.0909090909091,
+      "percent_statements_covered_display": "89"
+    },
+    "backend/kautilya/auth/crypto.py": {
+      "covered_lines": 81,
+      "num_statements": 86,
+      "percent_covered": 94.18604651162791,
+      "percent_covered_display": "94",
+      "missing_lines": 5,
+      "excluded_lines": 0,
+      "percent_statements_covered": 94.18604651162791,
+      "percent_statements_covered_display": "94"
+    },
+    "backend/kautilya/auth/service.py": {
+      "covered_lines": 205,
+      "num_statements": 227,
+      "percent_covered": 90.30837004405286,
+      "percent_covered_display": "90",
+      "missing_lines": 22,
+      "excluded_lines": 0,
+      "percent_statements_covered": 90.30837004405286,
+      "percent_statements_covered_display": "90"
+    },
+    "backend/kautilya/auth/store.py": {
+      "covered_lines": 146,
+      "num_statements": 151,
+      "percent_covered": 96.6887417218543,
+      "percent_covered_display": "97",
+      "missing_lines": 5,
+      "excluded_lines": 0,
+      "percent_statements_covered": 96.6887417218543,
+      "percent_statements_covered_display": "97"
+    },
+    "backend/kautilya/config.py": {
+      "covered_lines": 55,
+      "num_statements": 55,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/copilot/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/copilot/brief.py": {
+      "covered_lines": 162,
+      "num_statements": 194,
+      "percent_covered": 83.50515463917526,
+      "percent_covered_display": "84",
+      "missing_lines": 32,
+      "excluded_lines": 0,
+      "percent_statements_covered": 83.50515463917526,
+      "percent_statements_covered_display": "84"
+    },
+    "backend/kautilya/copilot/colab.py": {
+      "covered_lines": 125,
+      "num_statements": 136,
+      "percent_covered": 91.91176470588235,
+      "percent_covered_display": "92",
+      "missing_lines": 11,
+      "excluded_lines": 0,
+      "percent_statements_covered": 91.91176470588235,
+      "percent_statements_covered_display": "92"
+    },
+    "backend/kautilya/copilot/query_engine.py": {
+      "covered_lines": 283,
+      "num_statements": 391,
+      "percent_covered": 72.37851662404093,
+      "percent_covered_display": "72",
+      "missing_lines": 108,
+      "excluded_lines": 0,
+      "percent_statements_covered": 72.37851662404093,
+      "percent_statements_covered_display": "72"
+    },
+    "backend/kautilya/copilot/relay.py": {
+      "covered_lines": 46,
+      "num_statements": 51,
+      "percent_covered": 90.19607843137256,
+      "percent_covered_display": "90",
+      "missing_lines": 5,
+      "excluded_lines": 0,
+      "percent_statements_covered": 90.19607843137256,
+      "percent_statements_covered_display": "90"
+    },
+    "backend/kautilya/copilot/review.py": {
+      "covered_lines": 106,
+      "num_statements": 125,
+      "percent_covered": 84.8,
+      "percent_covered_display": "85",
+      "missing_lines": 19,
+      "excluded_lines": 0,
+      "percent_statements_covered": 84.8,
+      "percent_statements_covered_display": "85"
+    },
+    "backend/kautilya/crypto/__init__.py": {
+      "covered_lines": 2,
+      "num_statements": 2,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/crypto/matcher.py": {
+      "covered_lines": 65,
+      "num_statements": 66,
+      "percent_covered": 98.48484848484848,
+      "percent_covered_display": "98",
+      "missing_lines": 1,
+      "excluded_lines": 0,
+      "percent_statements_covered": 98.48484848484848,
+      "percent_statements_covered_display": "98"
+    },
+    "backend/kautilya/datagen/__init__.py": {
+      "covered_lines": 4,
+      "num_statements": 4,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/datagen/__main__.py": {
+      "covered_lines": 0,
+      "num_statements": 4,
+      "percent_covered": 0.0,
+      "percent_covered_display": "0",
+      "missing_lines": 4,
+      "excluded_lines": 0,
+      "percent_statements_covered": 0.0,
+      "percent_statements_covered_display": "0"
+    },
+    "backend/kautilya/datagen/camouflage.py": {
+      "covered_lines": 68,
+      "num_statements": 69,
+      "percent_covered": 98.55072463768116,
+      "percent_covered_display": "99",
+      "missing_lines": 1,
+      "excluded_lines": 0,
+      "percent_statements_covered": 98.55072463768116,
+      "percent_statements_covered_display": "99"
+    },
+    "backend/kautilya/datagen/generate.py": {
+      "covered_lines": 0,
+      "num_statements": 16,
+      "percent_covered": 0.0,
+      "percent_covered_display": "0",
+      "missing_lines": 16,
+      "excluded_lines": 0,
+      "percent_statements_covered": 0.0,
+      "percent_statements_covered_display": "0"
+    },
+    "backend/kautilya/datagen/generator.py": {
+      "covered_lines": 131,
+      "num_statements": 132,
+      "percent_covered": 99.24242424242425,
+      "percent_covered_display": "99",
+      "missing_lines": 1,
+      "excluded_lines": 0,
+      "percent_statements_covered": 99.24242424242425,
+      "percent_statements_covered_display": "99"
+    },
+    "backend/kautilya/datagen/typologies.py": {
+      "covered_lines": 293,
+      "num_statements": 299,
+      "percent_covered": 97.9933110367893,
+      "percent_covered_display": "98",
+      "missing_lines": 6,
+      "excluded_lines": 0,
+      "percent_statements_covered": 97.9933110367893,
+      "percent_statements_covered_display": "98"
+    },
+    "backend/kautilya/datagen/upi_typologies.py": {
+      "covered_lines": 209,
+      "num_statements": 209,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/db/__init__.py": {
+      "covered_lines": 2,
+      "num_statements": 2,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/db/sqlite_store.py": {
+      "covered_lines": 475,
+      "num_statements": 600,
+      "percent_covered": 79.16666666666667,
+      "percent_covered_display": "79",
+      "missing_lines": 125,
+      "excluded_lines": 0,
+      "percent_statements_covered": 79.16666666666667,
+      "percent_statements_covered_display": "79"
+    },
+    "backend/kautilya/drafting/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/drafting/alert.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/drafting/llm_client.py": {
+      "covered_lines": 18,
+      "num_statements": 23,
+      "percent_covered": 78.26086956521739,
+      "percent_covered_display": "78",
+      "missing_lines": 5,
+      "excluded_lines": 0,
+      "percent_statements_covered": 78.26086956521739,
+      "percent_statements_covered_display": "78"
+    },
+    "backend/kautilya/entities/__init__.py": {
+      "covered_lines": 4,
+      "num_statements": 4,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/entities/device_sim.py": {
+      "covered_lines": 46,
+      "num_statements": 53,
+      "percent_covered": 86.79245283018868,
+      "percent_covered_display": "87",
+      "missing_lines": 7,
+      "excluded_lines": 0,
+      "percent_statements_covered": 86.79245283018868,
+      "percent_statements_covered_display": "87"
+    },
+    "backend/kautilya/entities/resolution.py": {
+      "covered_lines": 83,
+      "num_statements": 86,
+      "percent_covered": 96.51162790697674,
+      "percent_covered_display": "97",
+      "missing_lines": 3,
+      "excluded_lines": 0,
+      "percent_statements_covered": 96.51162790697674,
+      "percent_statements_covered_display": "97"
+    },
+    "backend/kautilya/entities/shell_company.py": {
+      "covered_lines": 47,
+      "num_statements": 50,
+      "percent_covered": 94.0,
+      "percent_covered_display": "94",
+      "missing_lines": 3,
+      "excluded_lines": 0,
+      "percent_statements_covered": 94.0,
+      "percent_statements_covered_display": "94"
+    },
+    "backend/kautilya/entities/store.py": {
+      "covered_lines": 58,
+      "num_statements": 72,
+      "percent_covered": 80.55555555555556,
+      "percent_covered_display": "81",
+      "missing_lines": 14,
+      "excluded_lines": 0,
+      "percent_statements_covered": 80.55555555555556,
+      "percent_statements_covered_display": "81"
+    },
+    "backend/kautilya/evaluation/__init__.py": {
+      "covered_lines": 2,
+      "num_statements": 2,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/evaluation/evaluate.py": {
+      "covered_lines": 61,
+      "num_statements": 213,
+      "percent_covered": 28.63849765258216,
+      "percent_covered_display": "29",
+      "missing_lines": 152,
+      "excluded_lines": 0,
+      "percent_statements_covered": 28.63849765258216,
+      "percent_statements_covered_display": "29"
+    },
+    "backend/kautilya/evidence/__init__.py": {
+      "covered_lines": 2,
+      "num_statements": 2,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/evidence/hash_chain.py": {
+      "covered_lines": 52,
+      "num_statements": 53,
+      "percent_covered": 98.11320754716981,
+      "percent_covered_display": "98",
+      "missing_lines": 1,
+      "excluded_lines": 0,
+      "percent_statements_covered": 98.11320754716981,
+      "percent_statements_covered_display": "98"
+    },
+    "backend/kautilya/evidence/merkle.py": {
+      "covered_lines": 87,
+      "num_statements": 97,
+      "percent_covered": 89.69072164948453,
+      "percent_covered_display": "90",
+      "missing_lines": 10,
+      "excluded_lines": 0,
+      "percent_statements_covered": 89.69072164948453,
+      "percent_statements_covered_display": "90"
+    },
+    "backend/kautilya/features/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/features/behaviour.py": {
+      "covered_lines": 65,
+      "num_statements": 65,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/federated/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/federated/gnn_comparison.py": {
+      "covered_lines": 119,
+      "num_statements": 131,
+      "percent_covered": 90.83969465648855,
+      "percent_covered_display": "91",
+      "missing_lines": 12,
+      "excluded_lines": 0,
+      "percent_statements_covered": 90.83969465648855,
+      "percent_statements_covered_display": "91"
+    },
+    "backend/kautilya/federated/simulation.py": {
+      "covered_lines": 74,
+      "num_statements": 78,
+      "percent_covered": 94.87179487179488,
+      "percent_covered_display": "95",
+      "missing_lines": 4,
+      "excluded_lines": 0,
+      "percent_statements_covered": 94.87179487179488,
+      "percent_statements_covered_display": "95"
+    },
+    "backend/kautilya/feedback/__init__.py": {
+      "covered_lines": 2,
+      "num_statements": 2,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/feedback/store.py": {
+      "covered_lines": 43,
+      "num_statements": 45,
+      "percent_covered": 95.55555555555556,
+      "percent_covered_display": "96",
+      "missing_lines": 2,
+      "excluded_lines": 0,
+      "percent_statements_covered": 95.55555555555556,
+      "percent_statements_covered_display": "96"
+    },
+    "backend/kautilya/formulas.py": {
+      "covered_lines": 66,
+      "num_statements": 71,
+      "percent_covered": 92.95774647887323,
+      "percent_covered_display": "93",
+      "missing_lines": 5,
+      "excluded_lines": 0,
+      "percent_statements_covered": 92.95774647887323,
+      "percent_statements_covered_display": "93"
+    },
+    "backend/kautilya/graph/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/graph/analysis.py": {
+      "covered_lines": 38,
+      "num_statements": 40,
+      "percent_covered": 95.0,
+      "percent_covered_display": "95",
+      "missing_lines": 2,
+      "excluded_lines": 0,
+      "percent_statements_covered": 95.0,
+      "percent_statements_covered_display": "95"
+    },
+    "backend/kautilya/graph/builder.py": {
+      "covered_lines": 58,
+      "num_statements": 64,
+      "percent_covered": 90.625,
+      "percent_covered_display": "91",
+      "missing_lines": 6,
+      "excluded_lines": 0,
+      "percent_statements_covered": 90.625,
+      "percent_statements_covered_display": "91"
+    },
+    "backend/kautilya/ingestion/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/ingestion/evidence.py": {
+      "covered_lines": 23,
+      "num_statements": 25,
+      "percent_covered": 92.0,
+      "percent_covered_display": "92",
+      "missing_lines": 2,
+      "excluded_lines": 0,
+      "percent_statements_covered": 92.0,
+      "percent_statements_covered_display": "92"
+    },
+    "backend/kautilya/ingestion/extractor.py": {
+      "covered_lines": 109,
+      "num_statements": 119,
+      "percent_covered": 91.59663865546219,
+      "percent_covered_display": "92",
+      "missing_lines": 10,
+      "excluded_lines": 0,
+      "percent_statements_covered": 91.59663865546219,
+      "percent_statements_covered_display": "92"
+    },
+    "backend/kautilya/ingestion/parsers.py": {
+      "covered_lines": 172,
+      "num_statements": 224,
+      "percent_covered": 76.78571428571429,
+      "percent_covered_display": "77",
+      "missing_lines": 52,
+      "excluded_lines": 0,
+      "percent_statements_covered": 76.78571428571429,
+      "percent_statements_covered_display": "77"
+    },
+    "backend/kautilya/ingestion/validator.py": {
+      "covered_lines": 62,
+      "num_statements": 62,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/legal_rag/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/legal_rag/rag.py": {
+      "covered_lines": 187,
+      "num_statements": 198,
+      "percent_covered": 94.44444444444444,
+      "percent_covered_display": "94",
+      "missing_lines": 11,
+      "excluded_lines": 0,
+      "percent_statements_covered": 94.44444444444444,
+      "percent_statements_covered_display": "94"
+    },
+    "backend/kautilya/llm/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/llm/base.py": {
+      "covered_lines": 49,
+      "num_statements": 52,
+      "percent_covered": 94.23076923076923,
+      "percent_covered_display": "94",
+      "missing_lines": 3,
+      "excluded_lines": 4,
+      "percent_statements_covered": 94.23076923076923,
+      "percent_statements_covered_display": "94"
+    },
+    "backend/kautilya/nexus/__init__.py": {
+      "covered_lines": 4,
+      "num_statements": 4,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/nexus/advisory.py": {
+      "covered_lines": 89,
+      "num_statements": 91,
+      "percent_covered": 97.8021978021978,
+      "percent_covered_display": "98",
+      "missing_lines": 2,
+      "excluded_lines": 0,
+      "percent_statements_covered": 97.8021978021978,
+      "percent_statements_covered_display": "98"
+    },
+    "backend/kautilya/nexus/hasher.py": {
+      "covered_lines": 58,
+      "num_statements": 60,
+      "percent_covered": 96.66666666666667,
+      "percent_covered_display": "97",
+      "missing_lines": 2,
+      "excluded_lines": 0,
+      "percent_statements_covered": 96.66666666666667,
+      "percent_statements_covered_display": "97"
+    },
+    "backend/kautilya/nexus/linker.py": {
+      "covered_lines": 166,
+      "num_statements": 168,
+      "percent_covered": 98.80952380952381,
+      "percent_covered_display": "99",
+      "missing_lines": 2,
+      "excluded_lines": 0,
+      "percent_statements_covered": 98.80952380952381,
+      "percent_statements_covered_display": "99"
+    },
+    "backend/kautilya/pipeline.py": {
+      "covered_lines": 50,
+      "num_statements": 50,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/recovery/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/recovery/attribution.py": {
+      "covered_lines": 156,
+      "num_statements": 164,
+      "percent_covered": 95.1219512195122,
+      "percent_covered_display": "95",
+      "missing_lines": 8,
+      "excluded_lines": 0,
+      "percent_statements_covered": 95.1219512195122,
+      "percent_statements_covered_display": "95"
+    },
+    "backend/kautilya/recovery/balances.py": {
+      "covered_lines": 33,
+      "num_statements": 33,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/recovery/deadlines.py": {
+      "covered_lines": 45,
+      "num_statements": 45,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/recovery/freeze_list.py": {
+      "covered_lines": 69,
+      "num_statements": 74,
+      "percent_covered": 93.24324324324324,
+      "percent_covered_display": "93",
+      "missing_lines": 5,
+      "excluded_lines": 0,
+      "percent_statements_covered": 93.24324324324324,
+      "percent_statements_covered_display": "93"
+    },
+    "backend/kautilya/recovery/freeze_requests.py": {
+      "covered_lines": 580,
+      "num_statements": 625,
+      "percent_covered": 92.8,
+      "percent_covered_display": "93",
+      "missing_lines": 45,
+      "excluded_lines": 0,
+      "percent_statements_covered": 92.8,
+      "percent_statements_covered_display": "93"
+    },
+    "backend/kautilya/reports/__init__.py": {
+      "covered_lines": 1,
+      "num_statements": 1,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/reports/bank_email.py": {
+      "covered_lines": 36,
+      "num_statements": 36,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/reports/bank_graph.py": {
+      "covered_lines": 49,
+      "num_statements": 54,
+      "percent_covered": 90.74074074074075,
+      "percent_covered_display": "91",
+      "missing_lines": 5,
+      "excluded_lines": 0,
+      "percent_statements_covered": 90.74074074074075,
+      "percent_statements_covered_display": "91"
+    },
+    "backend/kautilya/reports/bundle.py": {
+      "covered_lines": 122,
+      "num_statements": 127,
+      "percent_covered": 96.06299212598425,
+      "percent_covered_display": "96",
+      "missing_lines": 5,
+      "excluded_lines": 0,
+      "percent_statements_covered": 96.06299212598425,
+      "percent_statements_covered_display": "96"
+    },
+    "backend/kautilya/reports/bundle_verify.py": {
+      "covered_lines": 46,
+      "num_statements": 67,
+      "percent_covered": 68.65671641791045,
+      "percent_covered_display": "69",
+      "missing_lines": 21,
+      "excluded_lines": 0,
+      "percent_statements_covered": 68.65671641791045,
+      "percent_statements_covered_display": "69"
+    },
+    "backend/kautilya/reports/check_upload.py": {
+      "covered_lines": 27,
+      "num_statements": 33,
+      "percent_covered": 81.81818181818181,
+      "percent_covered_display": "82",
+      "missing_lines": 6,
+      "excluded_lines": 0,
+      "percent_statements_covered": 81.81818181818181,
+      "percent_statements_covered_display": "82"
+    },
+    "backend/kautilya/reports/dispatch.py": {
+      "covered_lines": 256,
+      "num_statements": 281,
+      "percent_covered": 91.1032028469751,
+      "percent_covered_display": "91",
+      "missing_lines": 25,
+      "excluded_lines": 0,
+      "percent_statements_covered": 91.1032028469751,
+      "percent_statements_covered_display": "91"
+    },
+    "backend/kautilya/reports/formatting.py": {
+      "covered_lines": 90,
+      "num_statements": 93,
+      "percent_covered": 96.7741935483871,
+      "percent_covered_display": "97",
+      "missing_lines": 3,
+      "excluded_lines": 0,
+      "percent_statements_covered": 96.7741935483871,
+      "percent_statements_covered_display": "97"
+    },
+    "backend/kautilya/reports/narrative.py": {
+      "covered_lines": 52,
+      "num_statements": 57,
+      "percent_covered": 91.2280701754386,
+      "percent_covered_display": "91",
+      "missing_lines": 5,
+      "excluded_lines": 0,
+      "percent_statements_covered": 91.2280701754386,
+      "percent_statements_covered_display": "91"
+    },
+    "backend/kautilya/reports/pdf_builder.py": {
+      "covered_lines": 334,
+      "num_statements": 338,
+      "percent_covered": 98.81656804733728,
+      "percent_covered_display": "99",
+      "missing_lines": 4,
+      "excluded_lines": 0,
+      "percent_statements_covered": 98.81656804733728,
+      "percent_statements_covered_display": "99"
+    },
+    "backend/kautilya/reports/service.py": {
+      "covered_lines": 256,
+      "num_statements": 283,
+      "percent_covered": 90.45936395759718,
+      "percent_covered_display": "90",
+      "missing_lines": 27,
+      "excluded_lines": 0,
+      "percent_statements_covered": 90.45936395759718,
+      "percent_statements_covered_display": "90"
+    },
+    "backend/kautilya/reports/setup_cert.py": {
+      "covered_lines": 50,
+      "num_statements": 61,
+      "percent_covered": 81.9672131147541,
+      "percent_covered_display": "82",
+      "missing_lines": 11,
+      "excluded_lines": 0,
+      "percent_statements_covered": 81.9672131147541,
+      "percent_statements_covered_display": "82"
+    },
+    "backend/kautilya/reports/signing.py": {
+      "covered_lines": 101,
+      "num_statements": 109,
+      "percent_covered": 92.66055045871559,
+      "percent_covered_display": "93",
+      "missing_lines": 8,
+      "excluded_lines": 0,
+      "percent_statements_covered": 92.66055045871559,
+      "percent_statements_covered_display": "93"
+    },
+    "backend/kautilya/scoring/__init__.py": {
+      "covered_lines": 0,
+      "num_statements": 0,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    },
+    "backend/kautilya/scoring/explain.py": {
+      "covered_lines": 27,
+      "num_statements": 42,
+      "percent_covered": 64.28571428571429,
+      "percent_covered_display": "64",
+      "missing_lines": 15,
+      "excluded_lines": 1,
+      "percent_statements_covered": 64.28571428571429,
+      "percent_statements_covered_display": "64"
+    },
+    "backend/kautilya/scoring/hybrid.py": {
+      "covered_lines": 33,
+      "num_statements": 36,
+      "percent_covered": 91.66666666666667,
+      "percent_covered_display": "92",
+      "missing_lines": 3,
+      "excluded_lines": 0,
+      "percent_statements_covered": 91.66666666666667,
+      "percent_statements_covered_display": "92"
+    },
+    "backend/kautilya/scoring/logistic_core.py": {
+      "covered_lines": 33,
+      "num_statements": 85,
+      "percent_covered": 38.8235294117647,
+      "percent_covered_display": "39",
+      "missing_lines": 52,
+      "excluded_lines": 0,
+      "percent_statements_covered": 38.8235294117647,
+      "percent_statements_covered_display": "39"
+    },
+    "backend/kautilya/scoring/ml_models.py": {
+      "covered_lines": 170,
+      "num_statements": 212,
+      "percent_covered": 80.18867924528301,
+      "percent_covered_display": "80",
+      "missing_lines": 42,
+      "excluded_lines": 0,
+      "percent_statements_covered": 80.18867924528301,
+      "percent_statements_covered_display": "80"
+    },
+    "backend/kautilya/scoring/retrain.py": {
+      "covered_lines": 62,
+      "num_statements": 63,
+      "percent_covered": 98.41269841269842,
+      "percent_covered_display": "98",
+      "missing_lines": 1,
+      "excluded_lines": 0,
+      "percent_statements_covered": 98.41269841269842,
+      "percent_statements_covered_display": "98"
+    },
+    "backend/kautilya/scoring/rules.py": {
+      "covered_lines": 27,
+      "num_statements": 27,
+      "percent_covered": 100.0,
+      "percent_covered_display": "100",
+      "missing_lines": 0,
+      "excluded_lines": 0,
+      "percent_statements_covered": 100.0,
+      "percent_statements_covered_display": "100"
+    }
+  }
+}

@@ -31,7 +31,11 @@ class TestEnrichedAlertsAndGraph:
         a1 = next(a for a in alerts if a["account_id"] == "A1")
         assert a1["role"] == "mule"
         assert a1["ptr"] == 0.968
-        assert 80.28 <= a1["risk_score"] <= 80.30
+        assert a1["scoring_mode"] == "hybrid"
+        parts = a1["score_breakdown"]
+        score = sum(parts["components"][k] * w for k, w in parts["weights"].items())
+        assert a1["risk_score"] == pytest.approx(score, abs=.005)
+        assert all(r["method"] == "xgboost_tree_shap" for r in a1["shap_reasons"])
         assert a1["risk_level"] == "HIGH"
         assert "HIGH RISK" in a1["alert_text"]
         assert len(a1["shap_reasons"]) > 0

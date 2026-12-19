@@ -98,6 +98,18 @@ export function describeShapFeature(
       ? formatINR(Math.round(reason.value))
       : reason.value.toFixed(3);
 
+  if (reason.method === "xgboost_tree_shap") {
+    const label = reason.feature.replace(/_/g, " ");
+    const formattedValue = reason.feature === "dwell_minutes" && reason.value === 999
+      ? "999 min (also used for missing data)" : rawValueFormatted;
+    return {
+      rawFeature: reason.feature, label, formattedValue, rawValueFormatted,
+      plainExplanation: reason.shap_value === 0 ? "No effect on the XGBoost output."
+        : `This feature ${increasesRisk ? "raised" : "lowered"} the XGBoost output.`,
+      increasesRisk, contributionPct: reason.contribution_pct, shapDeltaFormatted,
+    };
+  }
+
   switch (reason.feature) {
     case "retention": {
       const pct = (reason.value * 100).toFixed(1);

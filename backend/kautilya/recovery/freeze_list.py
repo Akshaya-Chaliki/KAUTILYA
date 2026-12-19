@@ -44,7 +44,7 @@ def compute_freeze_list(
                     priority=priority,
                 )
             )
-    entries.sort(key=lambda e: e.priority, reverse=True)
+    entries.sort(key=lambda e: (-e.priority, -e.balance, e.account_id))
     return entries
 
 

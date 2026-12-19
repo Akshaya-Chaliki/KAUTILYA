@@ -9,6 +9,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
+from kautilya.config import offline_mode
 from kautilya.api.roles import Role, get_current_user, require_csrf, require_supervisor
 from kautilya.api.schemas import (
     DispatchEmlRequest,
@@ -60,7 +61,7 @@ def create_dispatch_router(
         return DispatchOutboxListResponse(
             case_id=case_id,
             demo_gmail=demo_mail_enabled(),
-            gmail_eligible=bool(cases_store[case_id].get("demo_mail_case")) and os.getenv("KAUTILYA_DEMO_GMAIL") != "0",
+            gmail_eligible=not offline_mode() and bool(cases_store[case_id].get("demo_mail_case")) and os.getenv("KAUTILYA_DEMO_GMAIL") != "0",
             smtp_configured=smtp_cfg["configured"] and (not demo_mail_enabled() or bool(cases_store[case_id].get("demo_mail_case"))),
             smtp_host=None if is_viewer else (smtp_cfg["host"] or None),
             smtp_port=smtp_cfg["port"] if (smtp_cfg["configured"] and not is_viewer) else None,

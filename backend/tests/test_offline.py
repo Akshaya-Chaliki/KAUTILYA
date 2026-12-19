@@ -1,0 +1,87 @@
+"""R3 integration check. Use scripts/run_offline.py --check to also restrict sockets."""
+import hashlib
+import io
+import sys
+from time import perf_counter
+
+import pdfplumber
+import pytest
+
+from kautilya.config import SAMPLE_DIR, offline_mode
+from kautilya.reports.dispatch import demo_mail_enabled, get_smtp_config
+from kautilya.reports.setup_cert import setup_demo_certificate
+from kautilya.reports.signing import verify_pdf_bytes
+from tests.auth_helpers import assign_investigator, create_and_login_client
+
+
+def extract(content):
+    with pdfplumber.open(io.BytesIO(content)) as pdf:
+        return " ".join(" ".join(
+            page.filter(lambda obj: obj.get("size", 0) < 30).extract_text() or ""
+            for page in pdf.pages
+        ).split())
+
+
+def test_disconnected_dossier(tmp_path, monkeypatch):
+    if offline_mode() and "run_checks.py" == sys.argv[0]:
+        with pytest.raises(PermissionError):
+            sys.audit("socket.connect", None, ("192.0.2.1", 443))
+    monkeypatch.setenv("KAUTILYA_OFFLINE", "1")
+    monkeypatch.setenv("KAUTILYA_DEMO_GMAIL", "1")
+    assert not demo_mail_enabled() and not get_smtp_config()["configured"]
+    monkeypatch.setenv("KAUTILYA_CERT_DIR", str(tmp_path))
+    monkeypatch.setattr("kautilya.reports.signing.DEFAULT_CERT_DIR", tmp_path)
+    phrase = "offline-test-only"
+    monkeypatch.setenv("KAUTILYA_CERT_PASSPHRASE", phrase)
+    setup_demo_certificate(cert_dir=tmp_path, passphrase=phrase, force=True)
+    sup = create_and_login_client("supervisor")
+    officer = create_and_login_client("investigator")
+    assert sup.get("/health").json()["offline"]
+    assert sup.post("/copilot/colab/exchange", json={}).status_code == 403
+    cid = sup.post("/cases/demo/load").json()["case_id"]
+    base = f"/cases/{cid}"
+    assert officer.post(base + "/views/graph").status_code == 403
+    assign_investigator(sup, cid, officer)
+    for view in ("graph", "alerts"):
+        officer.get(base + "/" + view).raise_for_status()
+        officer.post(base + "/views/" + view).raise_for_status()
+    sup.post(base + "/views/evidence").raise_for_status()
+    from kautilya.copilot import brief
+
+    def missing_model(*args):
+        raise brief.NotConfigured()
+
+    monkeypatch.setattr(brief, "generate", missing_model)
+    result = officer.post(base + "/copilot/brief", json={"task": "summary"}).raise_for_status()
+    assert result.json()["mode"] == "template"
+    reports = base + "/reports"
+    params = {"report_type": "evidence_dossier"}
+    start = perf_counter()
+    draft = officer.get(reports + "/pdf", params=params).raise_for_status()
+    elapsed = perf_counter() - start
+    print(f"Draft {elapsed:.3f}s, {len(draft.content)} bytes")
+    assert elapsed < 10
+    assert hashlib.sha256(draft.content).hexdigest() == draft.headers["x-pdf-sha256"]
+    text = extract(draft.content)
+    assert "Money trail" in text and "Evidence inventory" in text
+    for i in range(1, 15):
+        assert f"T{i:02}" in text
+    for name in ("accounts.csv", "transactions.csv"):
+        digest = hashlib.sha256((SAMPLE_DIR / name).read_bytes()).hexdigest()
+        assert name in text and digest in text.replace(" ", "")
+    start = perf_counter()
+    meta = sup.post(reports + "/sign", json=params).raise_for_status().json()
+    signed = sup.get(reports + "/signed/" + meta["report_number"]).raise_for_status()
+    print(f"Sign and retrieve {perf_counter()-start:.3f}s")
+    check = verify_pdf_bytes(signed.content, cert_dir=tmp_path, passphrase=phrase)
+    assert check.valid and check.signed and check.intact
+    bank = "Pragati Small Finance Bank"
+    notice = sup.get(reports + "/pdf", params={"report_type":"freeze_letter", "bank_name":bank})
+    letter = extract(notice.raise_for_status().content)
+    assert "XXXX5527" in letter and "3,50,000" in letter and "KTY-FRL-" in letter
+    assert bank in letter and "pending" in letter.lower()
+    events = create_and_login_client("admin").get("/admin/audit").json()["events"]
+    actions = {(e["role"], e["action"]) for e in events if e["status"] == 200}
+    assert ("investigator", "VIEW graph") in actions
+    assert ("supervisor", "VIEW evidence") in actions
+    assert ("investigator", "GET /cases/{case_id}/reports/pdf") in actions

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { SourceDocuments } from "./SourceDocuments";
 import { VerifyDocument } from "./VerifyDocument";
-import { downloadCaseBundle, extractApiError } from "../../api/client";
+import { downloadCaseBundle, fetchReportPdfBlob, extractApiError } from "../../api/client";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   AlertTriangle,
@@ -156,6 +156,27 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   onVerifyChain,
 }) => {
   const [verifying, setVerifying] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfStatus, setPdfStatus] = useState("");
+  const downloadCasePdf = async () => {
+    if (pdfBusy) return;
+    setPdfBusy(true);
+    setPdfStatus("");
+    const start = performance.now();
+    try {
+      const { blob, filename } = await fetchReportPdfBlob(evidence.case_id, {reportType: "evidence_dossier"});
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      setPdfStatus(`Draft ready in ${((performance.now()-start)/1000).toFixed(2)} s`);
+    } catch {
+      setPdfStatus("PDF unavailable. Check source integrity and case access.");
+    } finally {
+      setPdfBusy(false);
+    }
+  };
   const [exportingBundle, setExportingBundle] = useState(false);
   const [bundleError, setBundleError] = useState<string | null>(null);
   const exportLock = useRef(false);
@@ -337,20 +358,16 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
   return (
     <section
       aria-label="Evidence integrity and audit hash chain"
-      className="space-y-4"
+      className="space-y-4 evidence-page"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 max-w-3xl">
           <div className="flex items-center gap-2">
-            <h2 className="text-title font-semibold text-[var(--text)]">
-              Evidence &amp; Audit Integrity
-            </h2>
+            <h1 className="text-title font-semibold text-[var(--text)]">Evidence &amp; Audit Integrity</h1>
             <Tooltip term="Hash Chain" />
           </div>
           <p className="text-body text-[var(--text-secondary)]">
-            Every action on this case is recorded as a SHA-256 custody block, so
-            an officer, a bank or a court can check what was done, by whom and
-            that the record has not changed since.
+            Every action on this case is recorded as a SHA-256 custody block, so an officer, a bank or a court can check what was done, by whom and that the record has not changed since.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -376,6 +393,11 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
               <span>Simulate tampering</span>
             </button>
           )}
+          <button type="button" className="k-btn-primary px-3" disabled={pdfBusy}
+            onClick={() => void downloadCasePdf()} title="Transfer trail, evidence inventory, file hashes and custody history">
+            <FileDown className="h-4 w-4" />{pdfBusy ? "Preparing PDF…" : "Download draft case PDF"}
+          </button>
+          {pdfStatus && <span role="status" className="text-xs">{pdfStatus}</span>}
           <button
             type="button"
             data-testid="export-dossier-btn"
@@ -390,7 +412,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
 
       <section className={`${PANEL} p-4 flex flex-wrap items-center justify-between gap-3`} aria-label="Case bundle export">
         <div>
-          <h3 className="font-semibold text-[var(--text)]">Complete evidence bundle</h3>
+          <h2 className="font-semibold text-[var(--text)]">Complete evidence bundle</h2>
           <p className="text-[12px] text-[var(--text-secondary)]">Sign and download all four report types, ledger CSV, graph PNG, audit verification and Merkle proofs.</p>
           <p className="text-[12px] text-[var(--text-secondary)]">Requires supervisor access and an independently approved freeze request. Uses the configured signing certificate.</p>
           {bundleError && <p role="alert" className="mt-2 text-[var(--critical-text)]">{bundleError}</p>}
@@ -502,7 +524,7 @@ export const EvidenceAuditPanel: React.FC<EvidenceAuditPanelProps> = ({
           <div
             onScroll={(e) => windowed && setScrollTop(e.currentTarget.scrollTop)}
             style={{ maxHeight: VIEW_H }}
-            className="overflow-auto rounded border border-[var(--border)]"
+            className="relative overflow-auto rounded border border-[var(--border)]"
           >
             <table className="w-full text-body text-left tabular-nums">
               <thead className="text-label font-medium text-[var(--text-secondary)] sticky top-0 bg-[var(--surface-muted)] z-10">

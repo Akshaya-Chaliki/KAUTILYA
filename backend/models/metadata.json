@@ -1,6 +1,12 @@
 {
   "version": "1.0.0",
-  "artifact_role": "synthetic_research_comparison",
+  "artifact_role": "historical_blend_comparison",
+  "active_scorer": {
+    "id": "hybrid-v1",
+    "implementation": "kautilya.scoring.hybrid",
+    "metrics": "evaluation/phase2/mule-metrics.json",
+    "note": "The live scorer reuses the two model binaries. Top-level weights, threshold and metrics refer to the historical blend."
+  },
   "deployed_in_api": false,
   "feature_schema": "behaviour-v2-label-independent",
   "validation_scope": "synthetic research; not deployed API score",
@@ -39,7 +45,7 @@
   "deployed_api_baseline": {
     "model_id": "logistic-behaviour-v2",
     "deployed_in_api": true,
-    "pipeline_flag": "use_ml=False (default)",
+    "pipeline_flag": "use_ml=False (fallback)",
     "feature_schema": "behaviour-v2-logistic-4f",
     "features": [
       "ptr",

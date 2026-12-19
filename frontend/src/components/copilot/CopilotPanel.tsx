@@ -21,6 +21,7 @@ import { Findings, LocalBrief, providerLabel, type BriefResult } from "./LocalBr
 import { ColabPair } from "./ColabPair";
 
 interface CopilotPanelProps {
+  offline?: boolean;
   caseId?: string;
   accounts?: string[];
   targets?: string[];
@@ -58,7 +59,7 @@ function cellText(value: unknown): string {
 }
 
 export const CopilotPanel: React.FC<CopilotPanelProps> = ({
-  caseId, accounts = [], targets = [],
+  offline, caseId, accounts = [], targets = [],
   result,
   loading: graphLoading,
   role,
@@ -271,9 +272,9 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
           {local && caseId && (
             <details className={PANEL}>
               <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-[var(--ink)]">
-                Case briefing · 10 guided tools
+                Case briefing · {offline ? 9 : 10} guided tools
               </summary>
-              <LocalBrief key={caseId} supervisor={role==="supervisor"} caseId={caseId} accounts={accounts} targets={targets} inspect={onHighlightInGraph} colabKey={colabKey} />
+              <LocalBrief offline={offline} key={caseId} supervisor={role==="supervisor"} caseId={caseId} accounts={accounts} targets={targets} inspect={onHighlightInGraph} colabKey={colabKey} />
             </details>
           )}
           {focus && <button className="text-sm underline" onClick={()=>setFocus("")}>Follow-up account {focus} · Clear focus</button>}
@@ -487,7 +488,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
 
         {/* Right Sidebar: Matched Nodes & Query History */}
         <aside className="space-y-4" aria-label="Matched nodes and history">
-          {local && caseId && <ColabPair key={caseId} caseId={caseId} onReady={setColabKey} />}
+          {local && !offline && caseId && <ColabPair key={caseId} caseId={caseId} onReady={setColabKey} />}
           <section className={`${PANEL} p-4 space-y-2.5`}>
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[14px] font-semibold text-[var(--ink)]">

@@ -17,12 +17,15 @@ from kautilya.auth.service import AuthError, AuthenticatedUser, get_auth_service
 
 
 class Role(str, enum.Enum):
+    ADMIN = "admin"
     VIEWER = "viewer"
     INVESTIGATOR = "investigator"
     SUPERVISOR = "supervisor"
 
 
 def check_case_access(user: AuthenticatedUser, case: dict) -> None:
+    if user.role == Role.ADMIN:
+        raise HTTPException(403, "Administrator access is limited to the audit console.")
     identity = [user.id, user.username]
     if (Role(user.role) == Role.INVESTIGATOR and case.get("owner") != identity
             and identity not in case.get("assigned", [])):
@@ -35,6 +38,12 @@ def get_current_user(
 ) -> AuthenticatedUser:
     try:
         user = get_auth_service().authenticate_session(session_token)
+        request.state.operator = user
+        from kautilya.api.security import officer_limit
+        officer_limit(request, user.id)
+        route = request.scope["route"].path
+        if user.role == Role.ADMIN and route not in {"/admin/audit", "/auth/me", "/auth/logout"}:
+            raise HTTPException(403, "Administrator access is limited to the audit console.")
         case_id = request.path_params.get("case_id")
         if case_id and Role(user.role) == Role.INVESTIGATOR:
             case = request.app.state.case_store.get(case_id)

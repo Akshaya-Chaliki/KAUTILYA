@@ -158,7 +158,10 @@ def test_gate_demo_case_runs_from_pdf_and_complaint():
     assert result["graph"]["top_collector"] == "Z"
 
     # Mule A1 scored
-    assert result["scores"]["A1"] == pytest.approx(80.2868, abs=0.01)
+    from kautilya.ingestion.parsers import parse_transactions_csv
+    ledger, _ = parse_transactions_csv(SAMPLE_DIR / "transactions.csv")
+    assert result["scoring_mode"] == "hybrid"
+    assert result["scores"] == pytest.approx(run_case(ledger, acct_types)["scores"])
 
     # Recovery freeze list prioritized
     fl_accounts = [item.account_id for item in result["freeze_list"]]

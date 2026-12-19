@@ -426,3 +426,119 @@ test("all Recover and Governance tabs render non-blank without runtime errors be
 
   expect(pageErrors).toEqual([]);
 });
+
+test("audit administrator signs in, sees a blocked request and signs out", async ({ page }) => {
+  test.skip(process.env.KAUTILYA_E2E_MANAGED !== "1", "Requires an isolated managed server");
+  test.setTimeout(120_000);
+  const backend = path.resolve(process.cwd(), "..", "backend");
+  const username = "audit_" + Date.now();
+  const password = "A!" + crypto.randomUUID();
+  provisionUsers(backend, [[username, "admin", "Audit Officer", "TEST-AUD"]], password);
+  await page.goto("/?view=login");
+  await signInWithTotpEnrollment(page, backend, username, password, "admin");
+  await expect(page.getByRole("heading", { name: "Access audit" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /Freeze/ })).toHaveCount(0);
+  const denied = await page.request.get("/api/cases/presets");
+  expect(denied.status()).toBe(403);
+  await page.getByRole("combobox").selectOption("denied");
+  await expect(page.getByText("GET /cases/presets").first()).toBeVisible();
+  await expect(page.getByText("403 · Denied").first()).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByTestId("login-username-input")).toBeVisible();
+});
+
+test("offline dossier downloads and cached views are audited", async ({ page }) => {
+  test.skip(process.env.KAUTILYA_E2E_MANAGED !== "1" || process.env.KAUTILYA_OFFLINE !== "1");
+  test.setTimeout(120_000);
+  const backend = path.resolve(process.cwd(), "..", "backend");
+  const username = "offline_" + Date.now();
+  const password = "A!" + crypto.randomUUID();
+  provisionUsers(backend, [[username, "supervisor", "Offline Review", "TEST-R3"]], password);
+  const external: string[] = [];
+  await page.context().route("**/*", route => {
+    const host = new URL(route.request().url()).hostname;
+    if (["localhost", "127.0.0.1"].includes(host)) return route.continue();
+    external.push(host);
+    return route.abort();
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?view=login");
+  await signInWithTotpEnrollment(page, backend, username, password, "supervisor");
+  await expect(page.getByText("Offline mode", {exact:true}).first()).toBeVisible();
+  const health = await page.request.get("/api/health");
+  expect((await health.json()).offline).toBe(true);
+  await page.getByTestId("import-case-tile").click();
+  const files = page.locator('input[type="file"][accept=".csv,text/csv"]');
+  const sample = path.resolve(backend, "../data/sample");
+  await files.nth(0).setInputFiles(path.join(sample,"transactions.csv"));
+  await files.nth(1).setInputFiles(path.join(sample,"accounts.csv"));
+  const uploaded = page.waitForResponse(r => r.url().endsWith("/cases/upload") && r.request().method() === "POST");
+  await page.getByRole("button", {name:/Analyze & Launch Case/i}).click();
+  expect((await (await uploaded).json()).num_transactions).toBe(14);
+  await page.getByTestId("screen-alerts").click();
+  await expect(page.getByTestId("kpi-recoverable")).toBeVisible({timeout:15000});
+  await page.getByTestId("screen-graph").click();
+  await expect(page.getByTestId("cytoscape-canvas")).toBeVisible({timeout:15000});
+  for (let visit = 0; visit < 2; visit++) {
+    if (visit) await page.getByRole("tab", {name:/Checks & approvals/i}).click();
+    const recorded = page.waitForResponse(r => r.url().endsWith("/views/evidence"), {timeout:10000});
+    await page.getByRole("tab", {name:/Evidence & audit/i}).click();
+    expect((await recorded).ok()).toBeTruthy();
+  }
+  const download = page.waitForEvent("download", {timeout:10000});
+  await page.getByRole("button", {name:/Download draft case PDF/i}).click();
+  const bytes = (await import("node:fs")).readFileSync(await (await download).path());
+  expect(bytes.subarray(0,4).toString()).toBe("%PDF");
+  expect(external).toEqual([]);
+});
+
+test("mobile accessibility walkthrough", async ({ page }, testInfo) => {
+  test.skip(process.env.KAUTILYA_E2E_MANAGED !== "1");
+  test.setTimeout(180000);
+  const { default: AxeBuilder } = await import("@axe-core/playwright");
+  const backend = path.resolve(process.cwd(), "..", "backend");
+  const username = "mobile_" + Date.now();
+  const password = "A!" + crypto.randomUUID();
+  provisionUsers(backend, [[username, "supervisor", "Mobile Test", "TEST-R5"]], password);
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/?view=login");
+  await signInWithTotpEnrollment(page, backend, username, password, "supervisor");
+  const guide = page.getByTestId("first-guide");
+  await expect(guide).toBeVisible();
+  for (let step=0;step<4;step++) await guide.locator(".guide-next").click();
+  await expect(guide).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Help",exact:true})).toBeFocused();
+  await page.keyboard.press("Enter");
+  await guide.getByText("Skip").click();
+  await expect(page.locator("header").getByRole("button",{name:"Help",exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Case",exact:true}).click();
+  await page.getByRole("menuitem",{name:"Open assigned case"}).click();
+  const assigned = page.getByRole("dialog",{name:"Open assigned case"});
+  await expect(assigned.getByLabel("Case ID")).toBeVisible();
+  await assigned.getByRole("button",{name:"Cancel"}).click();
+  await page.getByRole("button",{name:"Case",exact:true}).click();
+  await page.getByRole("menuitem",{name:/Open Demo Case/i}).click();
+  await expect(page.getByTestId("kpi-recoverable")).toBeVisible({timeout:15000});
+  const failures: string[] = [];
+  await expect(page.getByTestId("language")).toHaveCount(0);
+  for (const screen of ["alerts","graph","freeze","evidence"]) {
+    await page.getByTestId("mobile-nav-trigger").click();
+    await page.getByRole("dialog").getByTestId("screen-"+screen).click();
+    const ready = {alerts:"kpi-recoverable", graph:"cytoscape-canvas", evidence:"evidence-chain-status"}[screen];
+    if (ready) await expect(page.getByTestId(ready)).toBeVisible({timeout:15000});
+    else await expect(page.locator("#freeze-tab-requests")).toBeVisible({timeout:15000});
+    if (screen === "alerts") {
+      await expect(page.getByRole("heading", {name:"Alert queue", exact:true})).toBeVisible();
+    }
+    const widths = await page.evaluate(() => [document.documentElement, ...document.querySelectorAll<HTMLElement>(".app-main,.app-topbar")].map(el=>el.scrollWidth));
+    if (widths.some(w=>w>360)) console.log("Overflows",JSON.stringify(await page.evaluate(()=>
+      Array.from(document.querySelectorAll<HTMLElement>(".app-main *")).filter(e=>e.scrollWidth>e.clientWidth+2 && e.clientWidth>1)
+      .slice(0,10).map(e=>[e.className.toString().slice(0,50),e.scrollWidth,e.clientWidth,getComputedStyle(e).overflowX]))));
+    const result = await new AxeBuilder({page}).analyze();
+    const issues = result.violations.map(v => ({rule:v.id,impact:v.impact,count:v.nodes.length,example:v.nodes[0].target}));
+    console.log("Mobile",screen,JSON.stringify({widths,issues}));
+    await testInfo.attach(screen, {body:JSON.stringify({widths,issues}),contentType:"application/json"});
+    if (widths.some(w=>w>361) || issues.some(v=>v.impact==="critical")) failures.push(screen);
+  }
+  expect(failures).toEqual([]);
+});

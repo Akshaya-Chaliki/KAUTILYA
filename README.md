@@ -2,16 +2,49 @@
 
 **Trace reported losses, review freeze requests, reconcile bank responses and hand over verifiable evidence.**
 
-[Run the project](#quick-start) · [Walk through a case](#follow-the-money) · [Read the dashboard](#live-metrics) · [Bank demo](#bank-demo) · [Capacity](#capacity-and-performance) · [Screenshot checklist](#screenshot-plan)
+[Run the project](#quick-start) · [Offline case report](#offline-case-report) · [Alerts and first use](#alerts-and-first-use) · [Walk through a case](#follow-the-money) · [Read the dashboard](#live-metrics) · [Bank demo](#bank-demo) · [Capacity](#capacity-and-performance) · [Screenshot checklist](#screenshot-plan)
 
 > **December 2026 · Local investigation prototype**
 > The core investigation runs locally after setup. The optional Gmail demonstration sends real messages to controlled inboxes. The bank portal simulates responses. Kautilya cannot move money, enforce a bank hold, establish guilt or authorize a refund.
 
-## Release overview
+## Phase 2 evaluation
 
-**16 December 2026 · [93/100 engineering estimate](PROJECTED_SCORE.md)**
+**HWA26-YDAD · Release tag `phase2-final`** · [Requirement evidence](EVIDENCE.md) | [Illustrated guide](HWA26-YDAD_docs.pdf) · [Architecture](#architecture) · [Environment variables](#configuration-reference) · [Tests](#reproduce-the-evaluation)
 
-The previous estimate was 89/100. Four improvements earned one point each in the project rubric. The [full review](KAUTILYA_REVIEW.readme) explains the conditional 96/100 target. A live Colab recovery drill, an unseen financial-language evaluation and five independent usability sessions remain open. No official judging result has been issued.
+### Reproduce the evaluation
+
+1. Check out `phase2-final` and follow [Quick start](#quick-start) to install dependencies and provision separate investigator and supervisor accounts. The local dashboard runs at <http://127.0.0.1:8050/>. Leave Gmail disabled for evaluation.
+2. Load [accounts](data/sample/accounts.csv) and [14 transfers](data/sample/transactions.csv). Inspect the money flow, filter by amount, inclusive dates or maximum hops from the victim, then reset the filters. Filters affect the view only. Compare the alert list for this case with the graph.
+3. From the repository root, run the following in a second PowerShell window. Run tests sequentially in a disposable checkout. Evaluation scripts refresh their saved results.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+$env:PYTHONPATH = "backend"
+python -m pytest -q backend/tests
+npm --prefix frontend test
+npm --prefix frontend run build
+python backend/scripts/evaluate_phase2.py
+python backend/scripts/evaluate_extraction.py
+```
+
+See [performance and coverage checks](#phase-2-performance-and-test-gates) for the timed workload and [offline report](#offline-case-report) for the disconnected workflow.
+
+### Synthetic mule detection results
+
+**95.23% precision · 100% observed recall · 97.55% F1** at a HIGH threshold of 50. The [saved evaluation](evaluation/phase2/mule-metrics.json) records model hashes and three seeds (260019-260021). Each network contains 30,000 transactions. The evaluation counts **6,043 active account instances**, excluding five inactive labels.
+
+| Synthetic label | HIGH | Below HIGH |
+| --- | ---: | ---: |
+| Mule | 359 | 0 |
+| Other | 18 | 5,666 |
+
+Of 377 alerts, 359 matched mule labels and 18 were false alarms (4.77% of alerts, 0.32% of labelled non-mules). Accuracy was 6,025 / 6,043 or **99.70%**. Classifying every account as a non-mule would achieve 94.06% accuracy and miss all 359 mules.
+
+**Demo interpretation.** In a separate run on the 14-transfer sample, A1-A4, CO_X, CO_Y and Z scored HIGH. Four accounts have the explicit mule role. The other three require review. Check the active case and model mode when comparing counts with older screenshots. The estimated INR 13 lakh remaining from INR 31 lakh reported is subject to bank confirmation.
+
+**Real-world accuracy remains unmeasured.** Training and evaluation share a simulator family. These results cover account prioritization only. Extraction, OCR, Copilot factuality and actual recovery require separate evidence. Before operational use, compare the frozen model with a rules-only baseline on authorized, de-identified, later-period bank data with disjoint accounts. Independently review flagged and unflagged cases, keep unresolved cases separate and report uncertainty, missed cases and false alerts per 1,000 accounts by bank. Run in shadow mode without enforcement.
+
+### Workflow checks
 
 | Improvement | What to try | What was verified |
 | --- | --- | --- |
@@ -20,7 +53,7 @@ The previous estimate was 89/100. Four improvements earned one point each in the
 | Access control | [Share a case](#case-access-and-assignment) | Ownership, grant, revocation and reload checks passed. All 100 unauthorized reads were denied |
 | Validation | [Review test results](#release-test-results) | Chrome covered approval, outbox refresh, signed PDF download and bank confirmation |
 
-**Choose a launch path.** The [local review build](http://127.0.0.1:5176/) serves the compiled UI and API together while that process runs. For a fresh installation or emailed bank invitations, use [Quick start](#quick-start). Invitations open the frontend on port 5173.
+For the separate development server and bank invitation workflow, see [Bank demo](#bank-demo).
 
 ## Contents
 
@@ -73,10 +106,11 @@ Kautilya reconstructs the supplied transactions, estimates which funds remain, r
 | --- | --- | --- |
 | Investigator · maker | Create a case, inspect leads, add reviewed citations, select targets and submit evidence | Cannot approve the request |
 | Supervisor · checker | Review a peer’s submission, return or reject it, approve signing, monitor delivery, verify acknowledgments and export evidence | Cannot review their own submission |
+| Admin · audit reviewer | Inspect request outcomes and access denials by operator and time | Audit console only. Cannot read cases, approve freezes or dispatch notices |
 | Viewer | Inspect permitted masked views and read-only case information | Cannot create cases, sign or dispatch |
 | Demo bank recipient | Report full, partial or zero amounts for the addressed bank | Possession of a valid emailed link grants one response. This is separate from officer login |
 | Independent examiner | Verify a received package and compare signatures | Needs an independently trusted signing certificate |
-| Local operator | Provision identities, authentication keys, signing material and configuration | Operational responsibility outside the three application roles |
+| Local operator | Provision identities, authentication keys, signing material and configuration | Operational responsibility outside the four application roles |
 
 **Who benefits**
 
@@ -92,10 +126,104 @@ Kautilya reconstructs the supplied transactions, estimates which funds remain, r
 Investigators can open their own cases and cases a supervisor explicitly shares. The API checks case access for source files, graphs, Copilot, reports and dispatch records. Knowing the UUID alone grants no access.
 
 1. **Supervisor** — Open the case and expand **Forensic Copilot → Case briefing → Supervisor review → Manage additional investigators**. Enter the investigator’s username and select **Grant case access**.
-2. **Investigator** — In intake, expand **Open an assigned case for review**, enter the full case UUID and select **Open Copilot**. Loading a fresh demo creates a different case.
+2. **Investigator** — Choose **Case → Open assigned case**, enter the full case UUID and select **Open Copilot**. Loading a fresh demo creates a different case.
 3. **Supervisor** — Use **Revoke case access** to remove an additional investigator. This does not revoke creator access or retract downloaded files.
 
 Assignments persist in SQLite. Older cases without an owner require a supervisor grant for investigator access. Investigators cannot open supervisor statistics. Viewers retain separate masked views. Case sharing does not grant approval rights.
+
+### Alerts and first use
+
+The dashboard uses English. After signing in as an investigator or supervisor, use **Help** in the top navigation bar to replay the introduction.
+
+1. The four-step introduction explains intake, tracing, independent review and evidence export. **Skip** or **Finish** dismisses it for that operator in the current browser. **Help** starts it again without opening a demo case. The separate **Guided Demo** can load a sample case.
+2. The **High-risk accounts** card in the alert queue shows the count and warning icon. A local browser voice reads the count and a reminder to review. Account names and transaction details are excluded from this cue.
+3. Use the speaker button in the header to mute or enable the cue. The circular arrow replays it. When the local English voice is unavailable, the browser attempts a short two-note chime. Browser audio restrictions may require a click first. Check audio with the network disconnected before the demo.
+4. At phone width, use the navigation menu to switch screens. The alert list reflows into rows with paired fields. Detailed evidence tables have their own scroll area.
+
+**Evaluation scope.** The [mobile walkthrough](frontend/e2e/maker_checker.spec.ts) uses a synthetic supervisor account in Chrome at 360 × 800 CSS pixels. It checks the document, header and main workspace widths and runs axe on alerts, the graph, freeze review and evidence in English. The [saved scanner report](evaluation/phase2/mobile-accessibility.json) covers those four screens. Browser automation cannot confirm speaker output or every dialog state.
+
+To repeat the scan, use a fresh PowerShell window with the project Python environment active, Chrome installed and frontend dependencies installed from the lockfile. Run from the repository root. This creates a disposable synthetic operator under the temporary directory.
+
+```powershell
+Set-Location frontend
+$env:KAUTILYA_AUTH_DIR = Join-Path $env:TEMP ("kty-mobile-" + [guid]::NewGuid())
+$env:KAUTILYA_AUTH_DB = Join-Path $env:KAUTILYA_AUTH_DIR "auth.sqlite3"
+$env:KAUTILYA_STATE_DB = Join-Path $env:KAUTILYA_AUTH_DIR "state.sqlite3"
+$env:KAUTILYA_FREEZE_DB = Join-Path $env:KAUTILYA_AUTH_DIR "freeze.sqlite3"
+$env:KAUTILYA_CERT_DIR = Join-Path $env:KAUTILYA_AUTH_DIR "certs"
+$env:KAUTILYA_E2E_MANAGED = "1"
+$env:KAUTILYA_OFFLINE = "1"
+$env:KAUTILYA_E2E_NO_VIDEO = "1"
+$env:PLAYWRIGHT_CHANNEL = "chrome"
+npm run test:e2e -- maker_checker.spec.ts -g "mobile accessibility" --trace off --output "$env:KAUTILYA_AUTH_DIR/results"
+```
+
+Close that PowerShell window when finished so the temporary database settings do not carry over into normal use.
+
+### Offline case report
+
+Complete [Quick start](#quick-start) first, including officer accounts and local signing material. Install the frontend dependencies and any optional OCR or Ollama models before disconnecting. Run these commands from the repository root using the backend Python environment.
+
+```powershell
+npm --prefix frontend run build
+python backend/scripts/run_offline.py
+```
+
+Open [the offline dashboard](http://127.0.0.1:8050/) and confirm **Offline mode**. The launcher serves the built UI and API on loopback. It disables SMTP and Colab, restricts Python socket connections to loopback and sets a browser policy for local assets and API calls. The flag `KAUTILYA_OFFLINE=1` alone disables the integrations. Use the launcher for the additional network controls. Separate processes such as Ollama and the laptop’s network adapters remain under the operator’s control.
+
+#### Disconnected demonstration
+
+1. Turn off Wi-Fi and unplug Ethernet before starting the launcher. Sign in, then choose **Case → Open Demo Case**. Review alerts and trace transfers into the exit. In this fictional case ₹31,00,000 was reported and ₹18,00,000 reached an exit. The remaining ₹13,00,000 is an estimate. Bank confirmation is pending.
+2. Ask Copilot for a case summary. With no local model, check the labelled template and its sources. Open **Evidence & audit → Download draft case PDF** and note the elapsed time. The draft is unsigned. Use the supervisor signing workflow for a signed copy.
+3. Compare the money trail and file inventory with the evidence. For the built-in demo run `Get-FileHash -Algorithm SHA256 data/sample/accounts.csv, data/sample/transactions.csv` in PowerShell. Compare each digest with the corresponding row. For uploads compare against downloaded archive bytes. CSV text is archived as accepted UTF-8 and can differ from a file with different encoding or line endings. The normalized ledger has its own digest. Older cases without originals are identified in the report.
+4. Preview the bank freeze letter and check the recipient, reference, masked account, amount and confirmation status. Keep the draft local. A local outbox entry does not establish delivery or a bank hold.
+5. Reopen **Evidence & audit** after switching tabs. Sign in separately as an admin, refresh **Access audit** and find both `VIEW evidence` entries and the PDF request. Stop the launcher with Ctrl+C.
+
+#### Reproduce the R3 checks
+
+Run `python backend/scripts/run_offline.py --check` from the root with test dependencies installed. The [dossier check](backend/tests/test_offline.py) and [investigation workflow](backend/tests/test_investigation_flow.py) run under the launcher’s socket guard with disposable credentials and test certificates. The workflow uploads both CSVs, checks the graph and score explanation, denies self-review, exercises independent approval and verifies the PDF response and audit trail. An SMTP connection attempt fails the test. Run this command separately from other tests using the sample CSVs.
+
+| Check on the 14-transfer fixture | Observed locally |
+|---|---|
+| Draft request through complete PDF response, in-process API client | 0.862 s, 1.054 s and 1.182 s across three runs, under the 10 s target |
+| Supervisor signing and retrieval, timed separately | 1.105 s, 2.674 s and 2.686 s, signature and integrity checks passed |
+| PDF content | All 14 references, both source SHA-256 values and the response digest matched |
+| Access and fallback | Unassigned officer denied, assigned officer and supervisor views logged, template available with missing model |
+| Chrome with external requests blocked | Downloaded a PDF and recorded both visits to the cached evidence tab |
+
+The [Chrome test](frontend/e2e/maker_checker.spec.ts) passed against the compiled offline dashboard with both CSVs uploaded through the UI. See the [combined setup and browser check](evaluation/phase2/clean-start.md) and [offline API results](evaluation/phase2/offline-run.md). These measurements cover a small synthetic case. Repeat the full walkthrough with the laptop disconnected for the live evaluation.
+
+### Admin access and request limits
+
+On an existing installation, use the backend's usual Python environment and authentication directory. Back up the auth database with the server stopped before upgrading. The first authentication-store initialization widens the SQLite role constraint and preserves existing users, pending tokens and sessions. There is no default admin password.
+
+```powershell
+$env:PYTHONPATH = "backend"
+python -m kautilya.auth.cli create-user --username audit_admin --role admin --display-name "Audit Officer" --badge-id AUD-01
+```
+
+Enter a private password at the prompt. Sign in through the normal login page and complete authenticator enrollment. **Access audit** opens automatically for admins. Use **Show** to filter outcomes and **Refresh** for recent events. Older and Newer navigate by event ID. Other roles receive HTTP 403 from `GET /admin/audit`. Admins can inspect their own session and sign out. Officer actions and case records are blocked.
+
+The [request journal](backend/kautilya/api/security.py) uses the authentication SQLite database. It stores UTC time, authenticated username or anonymous, role, HTTP method and route template, a shortened SHA-256 reference when the path identifies a case or request, and response status. The UI displays local time. A successful HTTP write reports request acceptance. Bank confirmation still requires the recorded bank response. The journal is separate from the signed case evidence chain. The dashboard posts a view event when a user opens a case tab, including cached revisits. If confirmation fails, check access and use **Retry audit**. A missing endpoint can indicate an older API still running. Restart the backend from the same checkout before retrying. The journal records PDF requests. Opening a saved file outside Kautilya is beyond its scope. Restrict database file access and plan retention before deployment.
+
+| Request group | Maximum per 60-second window | Scope |
+|---|---:|---|
+| Login, enrollment or TOTP verification | 12 | Each route and client address |
+| Demo bank access and reply | 40 | Each route and client address |
+| Risk policy and Colab exchange | 240 | Each route and client address |
+| Upload, generate or load cases | 12 | Shared per officer |
+| Copilot POST requests | 20 | Per officer |
+| Case tab view events | 240 | Per officer |
+| Other authenticated reads | 240 | Per officer |
+| Other authenticated writes | 60 | Per officer |
+
+Windows begin on the first request in a group. HTTP 429 includes a `Retry-After` delay in seconds. Logout and the health probe remain available. Reverse proxies can cause clients to share an address. Demo the limit safely using the disposable tests below, which shorten the test quota and verify recovery. Avoid repeated failed sign-ins on an enrolled account.
+
+```powershell
+python backend/scripts/run_checks.py backend/tests/test_admin_security.py backend/tests/test_auth.py backend/tests/test_copilot_review.py -q
+```
+
+**Credential handling.** Passwords are hashed with Argon2. Existing key files continue to work. Authentication checks process environment first, then the configured key files, then `KAUTILYA_JWT_SECRET` and `KAUTILYA_TOTP_KEY` in the ignored root `.env`. If using an isolated auth directory or database, set `KAUTILYA_AUTH_ENV_FILE` explicitly to opt in to a secrets file. Leave the new placeholders empty when using CLI-generated keys. Never replace an existing TOTP key during upgrade. Keep JWT secrets, TOTP keys and SMTP passwords out of source control. The demo and Docker launch commands disable raw Uvicorn access logs. Configure equivalent redaction on any external proxy.
 
 ## Investigation workflow
 
@@ -228,7 +356,11 @@ The example above is fixed. This README does not query a running server. The app
 
 ## Scoring and intelligence
 
-The default API uses a transparent logistic model. A score of 90 ranks an account for review. It does not mean a 90% probability of fraud.
+The dashboard and analyst agent share **hybrid-v1**. Review priority combines 20% deterministic rules, 65% XGBoost and 15% Isolation Forest. A score of 90 ranks an account for review. It does not mean a 90% probability of fraud.
+
+Open an alert or graph node to inspect weighted points and fired rules. TreeSHAP values explain the XGBoost portion in log-odds. If hybrid inference fails, the inspector identifies the logistic fallback and labels its contributions separately. See the [model card](backend/models/MODEL_CARD.md) and [implementation](backend/kautilya/scoring/hybrid.py).
+
+Run `python backend/scripts/evaluate_phase2.py` from the project root. The [Phase 2 benchmark](evaluation/phase2/mule-metrics.json) measured **95.23% precision and 100% recall** on 6,043 active accounts across three independently generated synthetic networks. It exits unsuccessfully on degraded inference, precision below 85% or recall below 80%. These synthetic results do not establish accuracy on real cases.
 
 | Signal | Calculation | Limitation |
 | --- | --- | --- |
@@ -238,7 +370,7 @@ The default API uses a transparent logistic model. A score of 90 ranks an accoun
 | Fan-in | Distinct senders divided by five, capped at one | Sender count alone cannot establish coordination |
 | New counterparty | Novelty against an available historical window | No history means zero novelty contribution |
 
-Weighted contributions and a bias form the log-odds. The logistic function converts that result to the displayed 0–100 scale. The legacy `shap_value` field contains explanation terms for the deployed formula. Read the [model card](backend/models/MODEL_CARD.md) and [scoring implementation](backend/kautilya/scoring/logistic_core.py).
+The graph also supplies PageRank, betweenness and node degrees. These features depend on which transfers were supplied.
 
 Default bands are **low below 30**, **medium from 30 to below 50** and **high from 50**. Check `GET /risk-policy` for the configured thresholds.
 
@@ -594,7 +726,7 @@ flowchart TB
 | Visual analysis | Cytoscape.js, D3 and geographic assets | Interactive graphs, timelines and maps |
 | API | Python, FastAPI, Uvicorn, Pydantic | Validation, permissions and request transitions |
 | Analysis | NetworkX, Python fractions, NumPy and pandas | Graph metrics and monetary attribution |
-| Research | scikit-learn and XGBoost | Experimental scoring and evaluation |
+| Scoring | scikit-learn and XGBoost | Hybrid ranking and synthetic evaluation |
 | Identity | Argon2, PyOTP, signed sessions and CSRF checks | Password verification, second factor and request integrity |
 | Persistence | SQLite and retained source files | Identity, case state, approvals, audit and dispatch records |
 | Documents | pdfplumber, ReportLab, Pillow, QR codes and pyHanko | Parse statements, render graphs, sign and verify PDFs |
@@ -728,17 +860,47 @@ Kautilya/
 
 ## Quick start
 
-The examples use PowerShell from the repository root. The CI configuration lists Python 3.11–3.13 and Node.js 22. Use a virtual environment, npm, a browser and a TOTP authenticator. OCR additionally requires a working Tesseract installation.
+The examples use PowerShell from the repository root. The CI configuration lists Python 3.11–3.13 and Node.js 22. Use a virtual environment, npm, a browser and a TOTP authenticator. For image-only statements, see the optional OCR setup under [Statement extraction and graph checks](#statement-extraction-and-graph-checks).
 
-### 1. Install dependencies
+### 1. Set up the project with one command
+
+From a clean checkout with Python 3.11–3.13, Node.js 22+ and npm installed, run the following in PowerShell. The first setup requires network access to the Python and npm registries.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r backend/requirements.txt
-$env:PYTHONPATH = "backend"
-npm --prefix frontend ci
+python scripts/setup.py --start
 ```
+
+The [setup script](scripts/setup.py) creates or reuses `.venv`, installs the backend requirements, checks dependencies and imports the API. It runs `npm ci` against the frontend lockfile, builds the dashboard and starts the [loopback server](http://127.0.0.1:8050/). Stop existing frontend development servers before reinstalling dependencies. Use `python scripts/setup.py` without the flag for installation and build only. No operator passwords or signing keys are bundled. For a first installation, provision accounts below before signing in. For repeat disconnected launches use `python backend/scripts/run_offline.py` with the virtual environment active.
+
+Open a second PowerShell window in the repository root for provisioning and checks.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+$env:PYTHONPATH = "backend"
+```
+
+If a registry download is interrupted, repeat the setup command. If port 8050 is busy, check whether the offline server is already running. If a model file is missing, restore the matching files under `backend/models` from this checkout. Keep the matching scikit-learn and XGBoost versions from `backend/requirements.txt`. The standard demonstration uses CPU inference and synthetic CSVs. Local Qwen, OCR and Gmail are optional.
+
+See the [isolated setup results](evaluation/phase2/clean-start.md) for the tested environment and remaining live demonstration.
+
+### Phase 2 performance and test gates
+
+Run these commands from the root with the backend virtual environment active. The tests use disposable accounts. Run only one backend test suite at a time because tests temporarily replace the sample CSVs.
+
+```powershell
+python backend/scripts/benchmark_trail.py
+python backend/scripts/check_coverage.py
+```
+
+| Check | Scope and acceptance criterion |
+|---|---|
+| [Trail benchmark](evaluation/phase2/trail.json) | Three authenticated uploads with seed 260019. Each case contains 5,000 transfers across 600 accounts in 100 five-hop chains. The timer runs from the upload request through decoding the graph response. Each run must finish in under 30 seconds and preserve all transaction IDs, amounts and endpoints. |
+| [Backend coverage](evaluation/phase2/coverage.json) | The entire backend pytest suite must pass and statement coverage of `backend/kautilya` must reach 60%. Includes Phase 2 ingestion, hybrid scoring, API, access controls and reporting. The denominator excludes tests, setup and benchmark scripts, frontend code and dependencies. Per-file counts are included. |
+| [Investigation workflow](backend/tests/test_investigation_flow.py) | Authenticated synthetic upload, graph, score breakdown and SHAP reasons, request submission, denied self-review, independent supervisor approval, PDF generation and audit verification. The test fails if an SMTP connection is attempted. |
+
+The backend suite recorded **357 passed, one skipped and six warnings**, with **88.02% statement coverage** (10,489 of 11,917). The optional live Qwen test requires `KAUTILYA_TEST_QWEN=1` and a local model. Coverage uses the default coverage.py exclusions, with five lines excluded and no custom module omissions inside the source directory. Both report commands use Git to identify the base revision. The measurements include local changes beyond that revision.
+
+The in-process benchmark measured **3.9801 s, 2.4372 s and 2.2025 s** on the development machine. Startup, login, browser rendering and concurrent load are outside these timings. Run `python backend/scripts/benchmark_reads.py` separately for concurrent API reads. Timing varies with hardware and graph topology.
 
 ### 2. Provision a fresh local installation
 
@@ -748,6 +910,7 @@ Skip key and user creation if the installation is already configured. Existing s
 python -m kautilya.auth.cli init-keys
 python -m kautilya.auth.cli create-user --username investigator --role investigator --display-name "Investigating Officer" --badge-id INV-01
 python -m kautilya.auth.cli create-user --username supervisor --role supervisor --display-name "Reviewing Supervisor" --badge-id SUP-01
+python -m kautilya.auth.cli create-user --username audit_admin --role admin --display-name "Audit Officer" --badge-id AUD-01
 python -m kautilya.auth.cli create-user --username viewer --role viewer --display-name "Read Only Reviewer" --badge-id VIEW-01
 python -m kautilya.reports.setup_cert
 python -m kautilya.auth.cli list-users
@@ -760,7 +923,7 @@ Enter passwords at the prompts. Enroll each account separately on first sign-in.
 ```powershell
 .\.venv\Scripts\Activate.ps1
 $env:PYTHONPATH = "backend"
-python -m uvicorn kautilya.api.main:app --host 127.0.0.1 --port 8000 --workers 1
+python -m uvicorn kautilya.api.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
 ```
 
 Open [health](http://127.0.0.1:8000/health) to check availability. The standard backend supports Gmail through the root `.env`.
@@ -882,6 +1045,39 @@ This four-row illustration is independent of Operation Golden Hour. It leaves �
 | `channel` | Preserve the recorded payment channel |
 
 The upload API accepts CSV text, statement PDF data encoded in base64 and complaint text. Account inference can help prepare incomplete directories. Review inferred roles before making a request. PDF and OCR support focuses on the six-column layout above. Check extracted amounts and timestamps against the original. Resolve unreadable rows and duplicate IDs before relying on totals. An incomplete complaint may need a completed ledger.
+
+### Statement extraction and graph checks
+
+1. Open **Import case**. Choose a CSV ledger or PDF. Attach a UTF-8 complaint as a `.txt` file up to 100 KB, or paste the narrative. Review the text before starting the case.
+2. Try [exits.pdf](data/phase2/statements/exits.pdf) without an account directory. The synthetic chain runs from V through A and B to ATM, crypto and merchant exits. Open **Exits** in the graph toolbar to inspect the visible exit accounts and their recorded channels. An unspecified channel appears as **Unknown exit type**.
+3. Open **Money-Flow Graph → Hops**. Set **Max hops from victim** to 2 to hide the third-hop exits. Choose **Clear all**, then open **Date** and set **From date** to 2 December 2026. Five of ten transfers remain. Under **Amount**, try a minimum of ₹40,000 to narrow those five to three. Press Escape to collapse the panel. Remove individual filters with the × on each chip.
+4. Amount and statement-date bounds are inclusive. A hop is a directed transfer. With a hop limit, only transfers reachable from victims through the amount and date matches are shown. The graph uses shortest distances and handles cycles. Node balances, scores and case totals still refer to the full ledger.
+5. Review parser diagnostics. Identical transaction references with identical fields count once. Conflicting rows with the same reference block import until reconciled. Keep comma-formatted amounts quoted in CSV and use the required six columns.
+
+Run these checks from the repository root with the backend and frontend dependencies installed. The browser check uses Chrome through Playwright and starts a temporary local Vite server.
+
+```powershell
+python backend/scripts/evaluate_extraction.py
+node frontend/e2e/benchmarkFilters.mjs
+python backend/scripts/run_checks.py backend/tests/test_phase2_extraction.py -q
+```
+
+| Check | Recorded result | Scope |
+|---|---|---|
+| [Digital extraction](evaluation/phase2/extraction.json) | 150/150 exact matches | Five synthetic CSVs and five tabular PDFs |
+| [Graph filters](evaluation/phase2/graph-filters.json) | 140 ms slowest across 24 updates | Chrome, six nodes and 60 transfers |
+| [Optional scan](evaluation/phase2/ocr.json) | 3/3 matched with review warning | One clean image-only PDF |
+
+The [expected rows](data/phase2/statements/ground_truth.json) use reference, sender, receiver, whole rupees, ISO timestamp and channel in that order. Each expected row matches once. Accuracy equals matches divided by expected rows plus extra accepted rows. Every digital statement must reach 90%. These fixtures exercise supported layouts. Results on other bank formats, poor scans and larger graphs may differ.
+
+**Optional scan setup.** Install RapidOCR in the backend environment before starting the server. It runs locally. If RapidOCR is absent the existing Tesseract fallback requires the Tesseract executable on PATH.
+
+```powershell
+python -m pip install -r backend/requirements-ocr.txt
+python backend/scripts/evaluate_extraction.py --scan
+```
+
+Enable **OCR fallback** when importing [scan.pdf](data/phase2/statements/scan.pdf). Compare all fields with the source image. The scan check is separate from the ten digital fixtures and does not certify general OCR reliability.
 
 ## API map
 
@@ -1089,13 +1285,9 @@ Use a new folder such as `docs/screenshots/current/` when the captures are ready
 | `24-narrative-review.png` | Supervisor comparison and acceptance | Independent review before signing |
 | `25-signed-dossier.png` | Reviewed text and signature result | Verified narrative in the exported bundle |
 
-Use the same fictional case and consistent viewport for before-and-after comparisons. Crop browser URLs, tokens, personal inboxes and sensitive identifiers. Never capture TOTP enrollment secrets. Example Markdown for a future image follows.
+Use the same fictional case and consistent viewport for before-and-after comparisons. Crop browser URLs, tokens, personal inboxes and sensitive identifiers. Never capture TOTP enrollment secrets. The earlier graph view is shown below.
 
-```markdown
-![The collector Z receives three incoming transfers and sends funds to the exit](docs/screenshots/current/05-graph.png)
-
-*Figure 5. Three paths converge at Z before the final recorded transfer.*
-```
+![Synthetic case graph](docs/documentation/images/07-money-flow.png)
 
 ## Future development
 

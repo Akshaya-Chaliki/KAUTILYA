@@ -1,3 +1,5 @@
+import { WorkspaceHelp } from "./WorkspaceHelp";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../ui/Dialog";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
@@ -5,6 +7,7 @@ import {
   Compass,
   Database,
   FolderUp,
+  FolderOpen,
   Gauge,
   Lock,
   LogOut,
@@ -27,6 +30,9 @@ import type { OperatorSession } from "../auth/LoginPage";
 import { Logo } from "../common/Logo";
 
 interface TopHeaderProps {
+  highRiskCount?: number;
+  onOpenAssignedCase?: (id: string) => void;
+  offline?: boolean;
   session: OperatorSession;
   role: Role;
   onLogout: () => void;
@@ -57,6 +63,7 @@ function formatElapsed(ms: number): string {
 }
 
 const ROLE_AVATAR_STYLE: Record<Role, string> = {
+  admin: "bg-[var(--surface-subtle)] text-[var(--ink)]",
   supervisor:
     "bg-[var(--violet-tint)] text-[var(--violet)] border border-[var(--violet-border-30)]",
   investigator:
@@ -66,6 +73,7 @@ const ROLE_AVATAR_STYLE: Record<Role, string> = {
 };
 
 const ROLE_BADGE_STYLE: Record<Role, string> = {
+  admin: "bg-[var(--surface-subtle)] text-[var(--ink)]",
   supervisor:
     "bg-[var(--violet-tint)] border-[var(--violet-border-30)] text-[var(--violet)]",
   investigator:
@@ -75,6 +83,9 @@ const ROLE_BADGE_STYLE: Record<Role, string> = {
 };
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
+  highRiskCount = 0,
+  onOpenAssignedCase,
+  offline,
   session,
   role,
   onLogout,
@@ -96,6 +107,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   performanceMode = false,
   onTogglePerformanceMode,
 }) => {
+  const [assignedOpen, setAssignedOpen] = useState(false);
   const [caseMenuOpen, setCaseMenuOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -196,8 +208,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 className="h-2 w-2 rounded-full bg-[var(--violet)] shrink-0"
               />
             )}
-            <span className="max-w-[36vw] truncate lg:max-w-[340px]">
-              {caseMeta ? `Case › ${caseTitle}` : "Cases & Intake"}
+            <span className="max-w-[36vw] truncate lg:max-w-[340px]" aria-hidden="true">
+              Case
             </span>
             <ChevronDown
               className={`w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0 transition-transform ${caseMenuOpen ? "rotate-180" : ""
@@ -229,6 +241,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   <span>Cases &amp; Intake ({presetsCount})</span>
                 </span>
               </button>
+
+              {role !== "viewer" && onOpenAssignedCase && (
+                <button type="button" role="menuitem" disabled={loading}
+                  className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] hover:bg-[var(--surface-subtle)]"
+                  onClick={() => { setCaseMenuOpen(false); setAssignedOpen(true); }}>
+                  <FolderOpen size={16} className="text-[var(--violet)]" />
+                  Open assigned case
+                </button>
+              )}
 
               <button
                 type="button"
@@ -348,15 +369,15 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         {/* Air-Gapped & Active Case Clock Telemetry */}
         <div
           data-testid="airgapped-badge"
-          title="100% Air-Gapped Offline — Zero external APIs, CDNs, or cloud LLM calls."
+          title={offline ? "SMTP and Colab are disabled. Local analysis remains available." : "Check server settings before handling sensitive records."}
           className="hidden xl:inline-flex items-center gap-2 h-8 rounded-[var(--r-input)] border border-[var(--hairline)] bg-[var(--surface-subtle)] px-2.5 text-[12px] text-[var(--ink-muted)] whitespace-nowrap"
         >
           <span className="inline-flex items-center gap-1.5 font-medium text-[var(--verified-text)]">
             <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.7} />
-            <span>Offline</span>
+            <span>{offline === undefined ? "Mode unknown" : offline ? "Offline mode" : "Standard mode"}</span>
           </span>
           <span className="sr-only">
-            100% Air-Gapped. Zero external APIs, CDNs, or cloud LLM calls.
+            {offline ? "External delivery disabled" : "Offline restrictions unconfirmed"}
           </span>
           {caseMeta && caseLoadedAtMs && (
             <>
@@ -383,6 +404,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
             </>
           )}
         </div>
+
+        <WorkspaceHelp key={session.username} username={session.username} count={highRiskCount} caseId={caseMeta?.case_id} />
 
         {/* Hash Chain Verification Pill */}
         <button
@@ -416,7 +439,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         <div className="relative" ref={userRef}>
           <button
             type="button"
-            aria-haspopup="menu"
             aria-expanded={userMenuOpen}
             data-testid="user-menu-trigger"
             onClick={() => setUserMenuOpen((v) => !v)}
@@ -447,7 +469,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </button>
 
           <div
-            role="menu"
+            role="group"
             onFocus={(e) => {
               // Keyboard users must never land on an invisible control.
               if (e.target.matches(":focus-visible")) setUserMenuOpen(true);
@@ -502,6 +524,36 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           </div>
         </div>
       </div>
+      {role !== "viewer" && onOpenAssignedCase && (
+        <Dialog open={assignedOpen} onOpenChange={setAssignedOpen}>
+          <DialogContent className="max-w-md" onCloseAutoFocus={event => {
+            event.preventDefault();
+            menuRef.current?.querySelector("button")?.focus();
+          }}>
+            <DialogTitle>Open assigned case</DialogTitle>
+            <DialogDescription className="mt-2">
+              Enter the full case ID to review an assigned investigation in Copilot.
+            </DialogDescription>
+            <form className="mt-5 space-y-4" onSubmit={event => {
+              event.preventDefault();
+              const id = String(new FormData(event.currentTarget).get("caseId")).trim();
+              setAssignedOpen(false);
+              onOpenAssignedCase(id);
+            }}>
+              <label className="block text-sm font-medium">Case ID
+                <input required autoFocus name="caseId" maxLength={36} autoComplete="off"
+                  pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+                  title="Use the full case UUID" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                  className="mt-2 block w-full rounded-lg border border-[var(--border-control)] bg-transparent p-2 font-mono text-sm" />
+              </label>
+              <div className="flex justify-end gap-3">
+                <button type="button" className="k-btn-secondary px-3" onClick={() => setAssignedOpen(false)}>Cancel</button>
+                <button type="submit" disabled={loading} className="k-btn-primary px-3">Open Copilot</button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      )}
     </header>
   );
 };

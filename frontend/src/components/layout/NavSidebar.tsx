@@ -231,6 +231,7 @@ export const NavSidebar: React.FC<NavSidebarProps> = ({
                       key={item.id}
                       type="button"
                       role="tab"
+                      data-testid={`screen-${item.id}`}
                       aria-selected={active}
                       aria-label={item.ariaLabel ?? item.label}
                       title={

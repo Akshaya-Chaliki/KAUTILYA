@@ -92,7 +92,7 @@ def check_amounts(store, request_id, amounts):
             raise HTTPException(409, "Amounts must match the bank responses, including any rejected accounts.")
 
 
-def register(router, provider):
+def register(router, provider, visible):
     @router.post("/bank/access")
     def access(body: Access):
         rec, bank, targets, _ = resolve(provider(), body.token)
@@ -139,7 +139,13 @@ def register(router, provider):
     def replies(request_id: str, user=Depends(get_current_user)):
         if user.role not in ("supervisor", "investigator"):
             raise HTTPException(403, "Officer access required")
-        with connect(provider()) as db:
+        store = provider()
+        record = store.get(request_id)
+        if not record:
+            raise HTTPException(404, "Freeze request not found")
+        if not visible(record, user) or (user.role == "investigator" and record.created_by != user.username):
+            raise HTTPException(403, "Case access required")
+        with connect(store) as db:
             rows = db.execute("SELECT bank,reply FROM demo_bank_replies WHERE request_id=?", (request_id,)).fetchall()
         return [dict(bank=bank, reply=json.loads(raw) if raw else None,
                      pdf=receipt(json.loads(raw)) if raw and user.role == "supervisor" else None)

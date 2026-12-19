@@ -35,7 +35,7 @@ from kautilya.auth.crypto import (
 )
 from kautilya.auth.store import AuthStore, UserRecord
 
-VALID_ROLES = ("viewer", "investigator", "supervisor")
+VALID_ROLES = ("viewer", "investigator", "supervisor", "admin")
 INVALID_CREDENTIALS_MSG = "Invalid username or password."
 LOCKED_ACCOUNT_MSG = (
     "Account is temporarily locked after repeated failed verification attempts. Try again later."
@@ -120,7 +120,7 @@ class AuthService:
         if not clean_username or len(clean_username) < 2:
             raise AuthError(400, "Username must be at least 2 characters.")
         if clean_role not in VALID_ROLES:
-            raise AuthError(400, "Role must be viewer, investigator, or supervisor.")
+            raise AuthError(400, "Role must be viewer, investigator, supervisor, or admin.")
         if len(password) < 8:
             raise AuthError(400, "Password must be at least 8 characters.")
 
@@ -253,7 +253,7 @@ class AuthService:
             dummy_password_verify(password)
             self._log_auth(
                 "auth_login_failed",
-                clean_username or "unknown",
+                "unknown",
                 {"reason": "invalid_credentials"},
                 ref_now,
             )

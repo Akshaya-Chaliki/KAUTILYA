@@ -1,3 +1,4 @@
+import { ScoreBreakdown } from "../common/ScoreBreakdown";
 import React, { useEffect, useRef } from "react";
 import { Cpu, Star, X } from "lucide-react";
 import type { AccountDetailResponse, Role } from "../../api/types";
@@ -203,11 +204,12 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({
       {ready && detail && entityInfo ? (
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-[var(--surface)]/90 px-3.5 py-3.5">
           <EntitySnapshot detail={detail} entityInfo={entityInfo} />
+          <ScoreBreakdown data={detail} />
           <FlagReasoning
             rules={detail.rules}
             shapReasons={detail.shap_reasons}
             modelName={modelName ?? undefined}
-            explanationMethod={explanationMethod ?? undefined}
+            explanationMethod={detail.score_breakdown ? "XGBoost SHAP" : explanationMethod ?? undefined}
             fallbackUsed={fallbackUsed}
           />
           <LegalCitations citations={detail.legal_citations} />
